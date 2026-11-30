@@ -44,14 +44,6 @@ class YeffoPrint_Admin_Pricing_Controller {
 	}
 
 	public function get_rule(): \WP_REST_Response {
-		if ( isset( $sticker['sheet_multiplier'] ) ) {
-			YeffoPrint_Sticker_Pricing::save_sheet_settings(
-				$rule_id,
-				(float) $sticker['sheet_multiplier'],
-				is_array( $sticker['sheet_sizes'] ?? null ) ? $sticker['sheet_sizes'] : []
-			);
-		}
-
 		return rest_ensure_response( $this->rule_payload() );
 	}
 
@@ -96,6 +88,21 @@ class YeffoPrint_Admin_Pricing_Controller {
 			);
 		}
 
+		// Sticker sheet multiplier + sizes (this block used to sit in
+		// get_rule(), where $sticker never existed, so sheet settings
+		// never saved).
+		if ( isset( $sticker['sheet_multiplier'] ) ) {
+			YeffoPrint_Sticker_Pricing::save_sheet_settings(
+				$rule_id,
+				(float) $sticker['sheet_multiplier'],
+				is_array( $sticker['sheet_sizes'] ?? null ) ? $sticker['sheet_sizes'] : []
+			);
+		}
+
+		if ( isset( $params['sticker_packs'] ) && class_exists( 'YeffoPrint_Sticker_Packs' ) ) {
+			YeffoPrint_Sticker_Packs::save_prices( $params['sticker_packs'] );
+		}
+
 		return rest_ensure_response( $this->rule_payload() );
 	}
 
@@ -119,6 +126,7 @@ class YeffoPrint_Admin_Pricing_Controller {
 				'types'                 => YeffoPrint_Sticker_Pricing::TYPES,
 				'shapes'                => YeffoPrint_Sticker_Pricing::SHAPES,
 			] ),
+			'sticker_packs'     => class_exists( 'YeffoPrint_Sticker_Packs' ) ? YeffoPrint_Sticker_Packs::get_prices() : null,
 		];
 	}
 }

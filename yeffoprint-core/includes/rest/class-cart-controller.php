@@ -447,6 +447,11 @@ class YeffoPrint_Cart_Controller {
 			$thumbnail = YeffoPrint_Sticker_Design::preview_url( (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] ?? [] ), 'medium' );
 		}
 		$title    = $template_id ? get_the_title( $template_id ) : ( $is_sticker ? __( 'Custom Stickers', 'yeffoprint-core' ) : '' );
+		$pack     = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ?? [] );
+		if ( $pack && isset( YeffoPrint_Sticker_Packs::DESIGNS[ $pack['design'] ?? '' ] ) ) {
+			/* translators: %s: sticker pack design name */
+			$title = sprintf( __( '%s Stickers', 'yeffoprint-core' ), YeffoPrint_Sticker_Packs::DESIGNS[ $pack['design'] ]['name'] );
+		}
 		$edit_url = $template_id ? add_query_arg( 'edit', $cart_item_key, get_permalink( $template_id ) ) : '';
 		?>
 		<div class="yp-cart-drawer__item">

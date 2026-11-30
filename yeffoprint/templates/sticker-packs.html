@@ -1,0 +1,70 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"1240px"}} -->
+<main class="wp-block-group">
+
+	<!-- wp:html -->
+	<div id="yp-sticker-packs" class="yp-sp yp-section">
+
+		<p class="yp-eyebrow">Sticker Packs</p>
+		<h1 class="yp-sp__title">Thank-you &amp; packaging stickers</h1>
+		<p class="yp-sp__lede">Ready-made designs in packs of 25, 50 or 100. Add your shop name, @handle, logo or a QR code, and you'll see exactly what prints. No design fee and no waiting for a proof.</p>
+
+		<div class="yp-configurator__status" role="status" aria-live="polite" data-sp-status>Loading&hellip;</div>
+
+		<div class="yp-sp__layout" data-sp-layout hidden>
+
+			<section class="yp-sp__designs" aria-labelledby="yp-sp-designs-h">
+				<h2 id="yp-sp-designs-h" class="yp-sp__h">1. Pick a design</h2>
+				<div class="yp-sp__grid" data-sp-grid role="radiogroup" aria-label="Sticker designs"></div>
+			</section>
+
+			<form class="yp-sp__panel" data-sp-form novalidate>
+				<div class="yp-sp__preview">
+					<canvas data-sp-preview role="img" aria-label="Preview of your sticker"></canvas>
+					<p class="yp-sp__size" data-sp-size></p>
+				</div>
+
+				<h2 class="yp-sp__h">2. Make it yours</h2>
+				<div class="yp-sp__fields">
+					<div class="yp-sp__field" data-sp-field="line">
+						<label for="yp-sp-line" data-sp-line-label>Your text</label>
+						<input type="text" id="yp-sp-line" maxlength="28" autocomplete="organization" />
+						<p class="yp-sp__hint" data-sp-line-hint></p>
+					</div>
+					<div class="yp-sp__field" data-sp-field="handle">
+						<label for="yp-sp-handle">@handle or website</label>
+						<input type="text" id="yp-sp-handle" maxlength="30" placeholder="@yourshop" />
+					</div>
+					<div class="yp-sp__field" data-sp-field="qr">
+						<label for="yp-sp-qr" data-sp-qr-label>QR code link</label>
+						<input type="url" id="yp-sp-qr" inputmode="url" placeholder="https://" />
+						<p class="yp-sp__hint" data-sp-qr-hint>Paste the page the QR code should open, like your Google or Etsy review page, Instagram, or website.</p>
+					</div>
+					<div class="yp-sp__field" data-sp-field="logo">
+						<label for="yp-sp-logo">Logo (optional)</label>
+						<input type="file" id="yp-sp-logo" accept="image/png,image/jpeg,image/webp" />
+						<p class="yp-sp__hint">PNG with a see-through background looks best. A QR code link takes the logo's place if you add both.</p>
+					</div>
+				</div>
+
+				<h2 class="yp-sp__h">3. Material</h2>
+				<div class="yp-sp__chips" data-sp-materials role="radiogroup" aria-label="Material"></div>
+
+				<h2 class="yp-sp__h">4. Pack size</h2>
+				<div class="yp-sp__chips yp-sp__chips--packs" data-sp-packs role="radiogroup" aria-label="Pack size"></div>
+
+				<div class="yp-sp__total"><span>Total</span><strong data-sp-total>&mdash;</strong></div>
+				<p class="yp-sp__each" data-sp-each></p>
+
+				<button type="submit" class="wp-block-button__link is-style-accent yp-sp__add" data-sp-add>Add to cart</button>
+				<div class="yp-sp__note" data-sp-note role="status" aria-live="polite"></div>
+			</form>
+		</div>
+	</div>
+	<!-- /wp:html -->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

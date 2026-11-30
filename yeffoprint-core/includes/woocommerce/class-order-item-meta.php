@@ -412,7 +412,10 @@ class YeffoPrint_Order_Item_Meta {
 		$custom_height_in  = (float) ( $values[ YeffoPrint_Cart_Item_Keys::CUSTOM_HEIGHT_IN ] ?? 0 );
 		$quantity          = (int) ( $values[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 );
 		$is_custom_size    = $size_id && (bool) get_post_meta( $size_id, YeffoPrint_Sticker_Size_Meta::IS_CUSTOM, true );
-		$pricing           = YeffoPrint_Cart_Pricing::calculate_sticker_for_cart_item( $values, $tier_quantity );
+		$pack              = (array) ( $values[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ?? [] );
+		$pricing           = $pack
+			? YeffoPrint_Sticker_Packs::pricing_snapshot( $values )
+			: YeffoPrint_Cart_Pricing::calculate_sticker_for_cart_item( $values, $tier_quantity );
 
 		$item->add_meta_data( '_yp_custom_order_id', $custom_order_id, true );
 		$item->add_meta_data( '_yp_size_snapshot', wp_json_encode( self::record_snapshot( $size_id ) ), true );
@@ -446,6 +449,14 @@ class YeffoPrint_Order_Item_Meta {
 				$item->add_meta_data( __( 'Proof before printing', 'yeffoprint-core' ), __( 'Yes', 'yeffoprint-core' ), true );
 			}
 			return;
+		}
+
+		// Thank-you / packaging sticker pack: its own readable rows (design, pack, text, QR link).
+		if ( $pack ) {
+			$item->add_meta_data( YeffoPrint_Sticker_Packs::ITEM_META, wp_json_encode( $pack ), true );
+			foreach ( YeffoPrint_Sticker_Packs::display_rows( $pack ) as $row ) {
+				$item->add_meta_data( $row['key'], $row['value'], true );
+			}
 		}
 
 		$item->add_meta_data( __( 'Type', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::TYPES[ $sticker_type ] ?? '—', true );
@@ -961,6 +972,7 @@ class YeffoPrint_Order_Item_Meta {
 			'_yp_shape',
 			'_yp_sticker_design',
 			'_yp_sticker_preview_id',
+			'_yp_sticker_pack',
 			'_yp_batch_row_index',
 			'_yp_compound_strength_snapshot',
 			'_yp_qr_url_snapshot',

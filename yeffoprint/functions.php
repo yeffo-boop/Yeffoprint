@@ -572,6 +572,43 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
+	// Thank-you & packaging sticker packs (/sticker-packs/).
+	if ( is_page() && in_array( get_page_template_slug(), [ 'sticker-packs', 'sticker-packs.html' ], true ) ) {
+		wp_enqueue_style(
+			'yeffoprint-configurator',
+			get_theme_file_uri( 'assets/css/configurator.css' ),
+			[ 'yeffoprint-global' ],
+			yeffoprint_asset_version( 'assets/css/configurator.css' )
+		);
+		// The sticker fonts, so the canvas draws them (Geist is in the site's own font link).
+		wp_enqueue_style(
+			'yeffoprint-sticker-pack-fonts',
+			'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700;800&family=Pacifico&family=Playfair+Display:ital,wght@1,700&display=swap',
+			[],
+			null
+		);
+		wp_enqueue_style(
+			'yeffoprint-sticker-packs',
+			get_theme_file_uri( 'assets/css/sticker-packs.css' ),
+			[ 'yeffoprint-configurator' ],
+			yeffoprint_asset_version( 'assets/css/sticker-packs.css' )
+		);
+		wp_enqueue_script(
+			'yeffoprint-sticker-packs',
+			get_theme_file_uri( 'assets/js/sticker-packs.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/sticker-packs.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		if ( is_user_logged_in() ) {
+			nocache_headers();
+		}
+		wp_localize_script( 'yeffoprint-sticker-packs', 'yeffoprintStickerPacks', [
+			'restUrl' => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'nonce'   => wp_create_nonce( 'wp_rest' ),
+		] );
+	}
+
 	if ( is_page() && in_array( get_page_template_slug(), [ 'proof-approval', 'proof-approval.html' ], true ) ) {
 		wp_enqueue_style(
 			'yeffoprint-configurator',

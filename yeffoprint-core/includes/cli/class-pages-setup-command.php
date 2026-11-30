@@ -67,6 +67,14 @@ class YeffoPrint_Pages_Setup_Command {
 			'stickers.html'
 		);
 
+		// Thank-you & packaging sticker packs (class-sticker-packs.php).
+		$this->create_page(
+			'sticker-packs',
+			__( 'Thank-You Sticker Packs', 'yeffoprint-core' ),
+			'',
+			'sticker-packs.html'
+		);
+
 		// No FSE template — the Label Designer moved into Custom Design as
 		// a choice (blocks/label-designer-choice), so this page only
 		// exists to 301 to /custom-design/ (functions.php's own

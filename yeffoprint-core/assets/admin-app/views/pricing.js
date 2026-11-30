@@ -146,6 +146,8 @@
 					'<p class="yp-panel__hint">Same rules as the label tiers above, evaluated separately against the customer’s combined sticker quantity — never mixed with label orders.</p>' +
 				'</div>' +
 
+				packPanelHtml( schema.sticker_packs ) +
+
 				'<button type="button" class="wp-block-button__link is-style-accent" data-yp-save>Save Pricing</button>';
 
 			var labelTierBody = viewEl.querySelector( '[data-yp-label-tiers]' );
@@ -178,6 +180,42 @@
 			} );
 		}
 
+		// Thank-you / packaging sticker packs (/sticker-packs/): one flat price per pack.
+		var PACK_GROUPS = [
+			[ 'premade', 'Ready-made design' ],
+			[ 'personal', 'With their own text, logo or QR code' ],
+			[ 'finish', 'Extra for holographic / prism / metallic' ]
+		];
+		var PACK_SIZES = [ 25, 50, 100 ];
+
+		function packPanelHtml( prices ) {
+			if ( ! prices ) {
+				return '';
+			}
+			return '<div class="yp-panel">' +
+				'<div class="yp-panel__head"><h2>Sticker Packs</h2></div>' +
+				'<table class="yp-tier-table yp-stack-rows"><thead><tr><th>Price per pack</th>' + PACK_SIZES.map( function ( n ) { return '<th>' + n + ' pack</th>'; } ).join( '' ) + '</tr></thead><tbody>' +
+					PACK_GROUPS.map( function ( g ) {
+						return '<tr><td>' + YP.escapeHtml( g[ 1 ] ) + '</td>' + PACK_SIZES.map( function ( n ) {
+							var v = prices[ g[ 0 ] ] && null != prices[ g[ 0 ] ][ n ] ? prices[ g[ 0 ] ][ n ] : '';
+							return '<td><input type="number" step="0.01" min="0" aria-label="' + YP.escapeAttr( g[ 1 ] + ', ' + n + ' pack' ) + '" data-yp-pack="' + g[ 0 ] + ':' + n + '" value="' + YP.escapeAttr( v ) + '" /></td>';
+						} ).join( '' ) + '</tr>';
+					} ).join( '' ) +
+				'</tbody></table>' +
+				'<p class="yp-panel__hint">Thank-you and packaging sticker packs on /sticker-packs/. Packs don’t use the sticker bulk tiers and don’t count toward them.</p>' +
+			'</div>';
+		}
+
+		function readPackPrices() {
+			var out = {};
+			viewEl.querySelectorAll( '[data-yp-pack]' ).forEach( function ( input ) {
+				var parts = input.getAttribute( 'data-yp-pack' ).split( ':' );
+				out[ parts[ 0 ] ] = out[ parts[ 0 ] ] || {};
+				out[ parts[ 0 ] ][ parts[ 1 ] ] = parseFloat( input.value ) || 0;
+			} );
+			return out;
+		}
+
 		function save( refs ) {
 			var body = {
 				base_unit_price: parseFloat( viewEl.querySelector( '#yp-base-price' ).value ) || 0,
@@ -196,7 +234,8 @@
 					type_adjustments: readAdjustments( refs.typeAdjustmentsEl ),
 					shape_adjustments: readAdjustments( refs.shapeAdjustmentsEl ),
 					tiers: readTierRows( refs.stickerTierBody )
-				}
+				},
+				sticker_packs: readPackPrices()
 			};
 
 			refs.saveButton.disabled = true;
