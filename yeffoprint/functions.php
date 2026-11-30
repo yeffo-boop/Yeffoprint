@@ -306,6 +306,16 @@ add_action( 'wp_enqueue_scripts', function () {
 		yeffoprint_register_label_pickers();
 		yeffoprint_register_label_proofing();
 
+		// Vial View in 3D: the live label on a real-looking vial. Small;
+		// it loads three.js (assets/vendor/three) only when that view opens.
+		wp_register_script(
+			'yeffoprint-vial-3d',
+			get_theme_file_uri( 'assets/js/vial-3d.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/vial-3d.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+
 		wp_enqueue_script(
 			'yeffoprint-configurator',
 			get_theme_file_uri( 'assets/js/configurator.js' ),
@@ -313,7 +323,7 @@ add_action( 'wp_enqueue_scripts', function () {
 			// (class-label-svg.php); only depended on when registered, so
 			// the theme still loads against an older plugin.
 			array_merge(
-				[ 'yeffoprint-label-pickers', 'yeffoprint-label-proofing' ],
+				[ 'yeffoprint-label-pickers', 'yeffoprint-label-proofing', 'yeffoprint-vial-3d' ],
 				wp_script_is( 'yeffoprint-label-svg', 'registered' ) ? [ 'yeffoprint-label-svg' ] : []
 			),
 			yeffoprint_asset_version( 'assets/js/configurator.js' ),
@@ -374,6 +384,8 @@ add_action( 'wp_enqueue_scripts', function () {
 			'accountUrl'  => function_exists( 'wc_get_page_permalink' ) ? esc_url_raw( wc_get_page_permalink( 'myaccount' ) ) : esc_url_raw( home_url( '/my-account/' ) ),
 			// Linked from the reconstitution/dose tip on peptide templates.
 			'calculatorUrl' => yeffoprint_reconstitution_calculator_url(),
+			// Loaded on demand by vial-3d.js (an ES module).
+			'threeUrl'      => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
 		] );
 	}
 
