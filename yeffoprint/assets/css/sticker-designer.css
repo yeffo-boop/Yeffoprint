@@ -100,7 +100,15 @@
 
 .yp-sd__shapes { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; }
 .yp-sd__shape { border: 1.5px solid var(--sd-line); background: #fff; border-radius: 12px; padding: 8px 4px 6px; display: flex; flex-direction: column; align-items: center; gap: 4px; font-size: 12px; font-weight: 500; }
-.yp-sd__shape svg { width: 34px; height: 34px; }
+.yp-sd__shape svg { width: 34px; height: 34px; flex: none; }
+/* The theme's button styles (bigger font, letter spacing) pushed the
+   shape names out of their boxes on phones. Pin them here. */
+.yp-sd .yp-sd__shape, .yp-sd .yp-sd__card { min-width: 0; font-family: inherit; letter-spacing: normal; text-transform: none; line-height: 1.2; }
+.yp-sd .yp-sd__shape { font-size: 12px; }
+.yp-sd .yp-sd__card-t { font-size: 13.5px; }
+.yp-sd__shape-t { display: block; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yp-sd__type-hint { margin: 2px 0 0; padding: 10px 12px; border-radius: 10px; background: #F4F2ED; font-size: 13px; line-height: 1.45; color: var(--sd-ink-2); }
+.yp-sd__type-hint b { color: var(--sd-ink); }
 
 .yp-sd__slider { display: grid; grid-template-columns: auto 1fr auto; gap: 12px; align-items: center; }
 .yp-sd__slider input[type=range] { width: 100%; accent-color: var(--sd-magenta); }
@@ -175,7 +183,10 @@
 	.yp-sd__qty { gap: 6px; }
 	.yp-sd__q { padding: 7px; }
 	.yp-sd__step { padding: 14px; }
-	.yp-sd__shapes { gap: 6px; }
+	.yp-sd__shapes { gap: 5px; }
+	.yp-sd .yp-sd__shape { font-size: 11px; padding: 7px 2px 6px; }
+	.yp-sd__shape svg { width: 28px; height: 28px; }
+	.yp-sd .yp-sd__card-t { font-size: 13px; }
 	.yp-sd__stage-bar { gap: 6px; padding: 8px; }
 	.yp-sd__seg button { font-size: 12px; padding: 4px 8px; }
 	.yp-sd__toggle { font-size: 12px; gap: 4px; }

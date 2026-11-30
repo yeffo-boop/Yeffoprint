@@ -52,6 +52,13 @@
 		sheet: { t: 'Sticker sheet', d: 'Several stickers kiss-cut on one sheet.', svg: '<rect x="30" y="2" width="60" height="48" rx="3" fill="#F2F0EB" stroke="#c9c5bd"/><g fill="#fff" stroke="#EC008C" stroke-width="1.1" stroke-dasharray="2.5 1.8"><circle cx="46" cy="15" r="8"/><circle cx="74" cy="15" r="8"/><circle cx="46" cy="37" r="8"/><circle cx="74" cy="37" r="8"/></g>' }
 	};
 	var TYPE_ORDER = [ 'die_cut', 'kiss_cut', 'sheet' ];
+	// The longer explanation under the cut cards. Shown on every screen
+	// size: phones hide the card descriptions for room.
+	var TYPE_HINT = {
+		die_cut: '<b>Die-cut:</b> we cut through the sticker <i>and</i> the backing, right along your shape. Each sticker comes as one piece, the same shape as your design. Best for laptops, bottles and selling.',
+		kiss_cut: '<b>Kiss-cut:</b> we cut only the sticker layer. The backing stays a rectangle around it, so the edges are easy to lift and stay protected until it\'s used. Best for handouts, mailers and packaging.',
+		sheet: '<b>Sticker sheet:</b> several kiss-cut stickers on one sheet of backing. Peel them off one at a time.'
+	};
 	var SHAPE_INFO = {
 		custom: { t: 'Contour', svg: '<path d="M9 6c6-4 12 0 13 4 5-1 9 3 8 9-1 6-8 7-12 5-4 4-12 3-14-2-5-2-6-10 5-16z" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
 		circle: { t: 'Circle', svg: '<circle cx="17" cy="17" r="13" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
@@ -540,7 +547,7 @@
 		} ).join( '' );
 		$( '[data-sd-shapes]' ).innerHTML = SHAPE_ORDER.filter( function ( k ) { return OPT.shapes[ k ]; } ).map( function ( k ) {
 			var i = SHAPE_INFO[ k ];
-			return '<button type="button" class="yp-sd__shape" data-sd-shape="' + k + '" aria-pressed="false"><svg viewBox="0 0 34 34" aria-hidden="true">' + i.svg + '</svg>' + esc( i.t ) + '</button>';
+			return '<button type="button" class="yp-sd__shape" data-sd-shape="' + k + '" aria-pressed="false"><svg viewBox="0 0 34 34" aria-hidden="true">' + i.svg + '</svg><span class="yp-sd__shape-t">' + esc( i.t ) + '</span></button>';
 		} ).join( '' );
 		$( '[data-sd-sizes]' ).innerHTML = OPT.sizes.map( function ( sz ) {
 			var label = sz.is_custom ? 'Custom' : ( sz.width_in && sz.height_in && sz.width_in !== sz.height_in ? fmtIn( sz.width_in ) + ' × ' + fmtIn( sz.height_in ) : fmtIn( Math.max( sz.width_in, sz.height_in ) || 0 ) );
@@ -588,6 +595,8 @@
 			oval: 'Your art is centered in an oval.'
 		};
 		$( '[data-sd-cut-hint]' ).textContent = hints[ S.shape ] || '';
+		var typeHint = $( '[data-sd-type-hint]' );
+		if ( typeHint ) { typeHint.innerHTML = TYPE_HINT[ S.type ] || ''; }
 		var sizeProblem = customSizeProblem();
 		$( '[data-sd-size-out]' ).innerHTML = sizeProblem ? '<span class="yp-sd__size-err">' + esc( sizeProblem ) + '</span>' : b ? 'Your sticker: <b>' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH ) + '</b>' + ( 'kiss_cut' === S.type ? ' on a ' + fmtIn( b.inW + 0.36 ) + ' × ' + fmtIn( b.inH + 0.36 ) + ' backing' : '' ) : 'Upload your art to see its exact size.';
 
