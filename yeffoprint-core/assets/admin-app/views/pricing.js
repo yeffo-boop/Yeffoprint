@@ -126,6 +126,12 @@
 						'<div class="yp-field"><label for="yp-sticker-min-qty">Minimum stickers per design</label><input type="number" step="1" min="1" id="yp-sticker-min-qty" value="' + YP.escapeAttr( schema.sticker.min_quantity ) + '" /></div>' +
 					'</div>' +
 					'<p class="yp-panel__hint">Custom size price = base + rate &times; width &times; height, never billed below the smallest area (4 sq. in = 2″ &times; 2″). Custom sizes go up to ' + YP.escapeHtml( String( schema.sticker.custom_max_short_in ) ) + '″ on the short side and ' + YP.escapeHtml( String( schema.sticker.custom_max_long_in ) ) + '″ on the long side. Preset sizes use their own fixed price (Sticker Sizes screen).</p>' +
+					'<p><strong>Sticker sheets (several designs on one sheet, priced per sheet)</strong></p>' +
+					'<div class="yp-form__row">' +
+						'<div class="yp-field"><label for="yp-sheet-mult">Sheet multiplier</label><input type="number" step="0.05" min="0" id="yp-sheet-mult" value="' + YP.escapeAttr( schema.sticker.sheet_multiplier ) + '" /></div>' +
+						'<div class="yp-field"><label for="yp-sheet-sizes">Sheet sizes (inches, comma separated)</label><input type="text" id="yp-sheet-sizes" value="' + YP.escapeAttr( ( schema.sticker.sheet_sizes || [] ).map( function ( z ) { return z.width_in + 'x' + z.height_in; } ).join( ', ' ) ) + '" placeholder="4x6, 5.5x8.5, 8.5x11" /></div>' +
+					'</div>' +
+					'<p class="yp-panel__hint">Price per sheet = (custom size base + rate &times; sheet width &times; height) &times; multiplier. Right now: <span data-yp-sheet-prices>' + YP.escapeHtml( ( schema.sticker.sheet_sizes || [] ).map( function ( z ) { return z.width_in + '″ × ' + z.height_in + '″ $' + Number( z.price ).toFixed( 2 ); } ).join( ' · ' ) ) + '</span>. No minimum. Percent bulk tiers apply, counting every sticker on the sheets; the material add-on and the Sticker Sheet type adjustment are charged once per sheet.</p>' +
 					'<p><strong>Sticker type adjustment ($, added to size price)</strong></p>' +
 					'<div class="yp-form__row" data-yp-type-adjustments>' + adjustmentFieldsHtml( 'yp-sticker-type', schema.sticker.type_adjustments, schema.sticker.types ) + '</div>' +
 					'<p><strong>Shape adjustment ($, added to size price)</strong></p>' +
@@ -182,6 +188,11 @@
 					custom_rate_per_sq_in: parseFloat( viewEl.querySelector( '#yp-sticker-rate' ).value ) || 0,
 					custom_min_area_sq_in: parseFloat( viewEl.querySelector( '#yp-sticker-min-area' ).value ) || 0,
 					min_quantity: parseInt( viewEl.querySelector( '#yp-sticker-min-qty' ).value, 10 ) || 1,
+					sheet_multiplier: parseFloat( viewEl.querySelector( '#yp-sheet-mult' ).value ) || 0,
+					sheet_sizes: viewEl.querySelector( '#yp-sheet-sizes' ).value.split( ',' ).map( function ( part ) {
+						var m = part.replace( /["″\s]/g, '' ).match( /^(\d+(?:\.\d+)?)[x×*](\d+(?:\.\d+)?)$/i );
+						return m ? [ parseFloat( m[ 1 ] ), parseFloat( m[ 2 ] ) ] : null;
+					} ).filter( Boolean ),
 					type_adjustments: readAdjustments( refs.typeAdjustmentsEl ),
 					shape_adjustments: readAdjustments( refs.shapeAdjustmentsEl ),
 					tiers: readTierRows( refs.stickerTierBody )
@@ -197,6 +208,11 @@
 					refs.saveButton.disabled = false;
 					refs.saveButton.textContent = 'Save Pricing';
 					refs.statusEl.innerHTML = '<p class="yp-panel__hint">Saved — live on the storefront now (rule version ' + schema.rule_version + ').</p>';
+					var sp = viewEl.querySelector( '[data-yp-sheet-prices]' );
+					if ( sp && schema.sticker && schema.sticker.sheet_sizes ) {
+						sp.textContent = schema.sticker.sheet_sizes.map( function ( z ) { return z.width_in + '″ × ' + z.height_in + '″ $' + Number( z.price ).toFixed( 2 ); } ).join( ' · ' );
+						viewEl.querySelector( '#yp-sheet-sizes' ).value = schema.sticker.sheet_sizes.map( function ( z ) { return z.width_in + 'x' + z.height_in; } ).join( ', ' );
+					}
 				} )
 				.catch( function ( error ) {
 					refs.saveButton.disabled = false;

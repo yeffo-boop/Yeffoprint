@@ -419,8 +419,34 @@ class YeffoPrint_Order_Item_Meta {
 		$item->add_meta_data( '_yp_material_snapshot', wp_json_encode( self::record_snapshot( $material_id ) ), true );
 		$item->add_meta_data( '_yp_sticker_type', $sticker_type, true );
 		$item->add_meta_data( '_yp_shape', $shape, true );
-		$item->add_meta_data( '_yp_batch_quantity', $quantity, true );
+		$sheet_design      = (array) ( $values[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] ?? [] );
+		$per_sheet         = YeffoPrint_Sticker_Design::per_sheet( $sheet_design );
+		// Sticker sheet: the batch count is every sticker (for "120 labels · 225 stickers"); sheets are kept too.
+		$item->add_meta_data( '_yp_batch_quantity', $per_sheet ? $quantity * $per_sheet : $quantity, true );
 		$item->add_meta_data( '_yp_pricing_snapshot', wp_json_encode( $pricing ), true );
+
+		if ( $per_sheet ) {
+			$item->add_meta_data( '_yp_sheet_count', $quantity, true );
+			$item->add_meta_data( __( 'Type', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::TYPES['sheet'], true );
+			$item->add_meta_data( __( 'Material', 'yeffoprint-core' ), $material_id ? get_the_title( $material_id ) : '—', true );
+			/* translators: 1: number of sheets, 2: total stickers */
+			$item->add_meta_data( __( 'Sheets', 'yeffoprint-core' ), sprintf( __( '%1$s (%2$s stickers)', 'yeffoprint-core' ), $quantity, $quantity * $per_sheet ), true );
+			$item->add_meta_data( YeffoPrint_Sticker_Design::ITEM_META, wp_json_encode( $sheet_design ), true );
+			foreach ( YeffoPrint_Sticker_Design::display_rows( $sheet_design, '', $material_id ) as $row ) {
+				$item->add_meta_data( $row['key'], $row['value'], true );
+			}
+			if ( ! empty( $sheet_design['preview_id'] ) ) {
+				$item->add_meta_data( YeffoPrint_Sticker_Design::ITEM_PREVIEW_META, (int) $sheet_design['preview_id'], true );
+				$url = YeffoPrint_Sticker_Design::preview_url( $sheet_design );
+				if ( $url ) {
+					$item->add_meta_data( __( 'Sticker preview', 'yeffoprint-core' ), $url, true );
+				}
+			}
+			if ( get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, true ) ) {
+				$item->add_meta_data( __( 'Proof before printing', 'yeffoprint-core' ), __( 'Yes', 'yeffoprint-core' ), true );
+			}
+			return;
+		}
 
 		$item->add_meta_data( __( 'Type', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::TYPES[ $sticker_type ] ?? '—', true );
 		$item->add_meta_data( __( 'Shape', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::SHAPES[ $shape ] ?? '—', true );

@@ -218,3 +218,26 @@
 .yp-sd__tdot { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.18); padding: 0; cursor: pointer; }
 .yp-sd__tdot[aria-pressed="true"] { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
 .yp-sd__text-note { margin: 2px 0 0; font-size: 12.5px; color: var(--sd-muted); }
+
+/* Mixed-design sticker sheets (designer idea C) */
+.yp-sd__sheet { display: flex; flex-direction: column; gap: 8px; margin-top: 12px; padding: 12px; border: 1px solid var(--sd-line); border-radius: 12px; background: #FAF9F6; }
+.yp-sd__sheet .yp-sd__chips { flex-wrap: wrap; }
+.yp-sd__sheet-list { display: flex; flex-direction: column; border-top: 1px solid var(--sd-line); }
+.yp-sd__srow { display: grid; grid-template-columns: 44px minmax(0, 1fr) auto 28px; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--sd-line); }
+.yp-sd__srow.is-current .yp-sd__sname small { color: #B0006A; }
+.yp-sd__sthumb { width: 44px; height: 44px; object-fit: contain; }
+.yp-sd__sname { display: flex; flex-direction: column; min-width: 0; font-size: 14px; }
+.yp-sd__sname b { font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yp-sd__sname small { font-size: 12px; color: var(--sd-muted); font-variant-numeric: tabular-nums; }
+.yp-sd__step-n { display: inline-flex; align-items: center; border: 1px solid var(--sd-line); border-radius: 999px; background: #fff; }
+.yp-sd__step-n button { width: 32px; height: 32px; border: 0; background: none; font-size: 17px; line-height: 1; color: var(--sd-ink); cursor: pointer; padding: 0; }
+.yp-sd__step-n button:disabled { color: #c9c5bd; cursor: default; }
+.yp-sd__step-n output { min-width: 22px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums; }
+.yp-sd__sx { width: 28px; height: 28px; border: 0; background: none; color: var(--sd-muted); font-size: 18px; border-radius: 50%; cursor: pointer; padding: 0; }
+.yp-sd__sx:hover { background: #EFEDE8; color: var(--sd-ink); }
+.yp-sd__sheet-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.yp-sd__sheet-actions .yp-sd__btn-ghost:disabled { opacity: .45; cursor: default; }
+.yp-sd__fit { font-size: 12px; font-weight: 600; color: #1F7A45; background: #E6F4EA; border-radius: 999px; padding: 4px 10px; }
+.yp-sd__fit:empty { display: none; }
+.yp-sd__fit.is-bad { color: #A3161D; background: #FBE7E8; }
+.yp-sd.is-sheet [data-sd-sizes] .yp-sd__chip-s { display: none; }

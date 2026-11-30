@@ -50,7 +50,7 @@
 	var TYPE_INFO = {
 		die_cut: { t: 'Die-cut', d: 'Cut through the backing too. Each sticker is its own shape.', svg: '<path d="M30 8c14-6 30 2 34 12 10-2 22 6 20 18-2 10-16 12-26 8-10 6-28 4-32-6-10-2-12-16 4-32z" fill="#fff" stroke="#141414" stroke-width="1.5"/>' },
 		kiss_cut: { t: 'Kiss-cut', d: 'Sticker is cut, backing stays square. Easy to peel and hand out.', svg: '<rect x="22" y="3" width="76" height="46" rx="5" fill="#F2F0EB" stroke="#c9c5bd"/><path d="M42 12c10-4 20 1 23 8 7-1 14 4 13 12-1 7-11 8-17 5-7 4-19 3-21-4-7-1-8-11 2-21z" fill="#fff" stroke="#EC008C" stroke-width="1.3" stroke-dasharray="3 2"/>' },
-		sheet: { t: 'Sticker sheet', d: 'Several stickers kiss-cut on one sheet.', svg: '<rect x="30" y="2" width="60" height="48" rx="3" fill="#F2F0EB" stroke="#c9c5bd"/><g fill="#fff" stroke="#EC008C" stroke-width="1.1" stroke-dasharray="2.5 1.8"><circle cx="46" cy="15" r="8"/><circle cx="74" cy="15" r="8"/><circle cx="46" cy="37" r="8"/><circle cx="74" cy="37" r="8"/></g>' }
+		sheet: { t: 'Sticker sheet', d: 'Mix several designs on one sheet. Priced per sheet.', svg: '<rect x="30" y="2" width="60" height="48" rx="3" fill="#F2F0EB" stroke="#c9c5bd"/><g fill="#fff" stroke="#EC008C" stroke-width="1.1" stroke-dasharray="2.5 1.8"><circle cx="46" cy="15" r="8"/><circle cx="74" cy="15" r="8"/><circle cx="46" cy="37" r="8"/><circle cx="74" cy="37" r="8"/></g>' }
 	};
 	var TYPE_ORDER = [ 'die_cut', 'kiss_cut', 'sheet' ];
 	// The longer explanation under the cut cards. Shown on every screen
@@ -58,7 +58,7 @@
 	var TYPE_HINT = {
 		die_cut: '<b>Die-cut:</b> we cut through the sticker <i>and</i> the backing, right along your shape. Each sticker comes as one piece, the same shape as your design. Best for laptops, bottles and selling.',
 		kiss_cut: '<b>Kiss-cut:</b> we cut only the sticker layer. The backing stays a rectangle around it, so the edges are easy to lift and stay protected until it\'s used. Best for handouts, mailers and packaging.',
-		sheet: '<b>Sticker sheet:</b> several kiss-cut stickers on one sheet of backing. Peel them off one at a time.'
+		sheet: '<b>Sticker sheet:</b> kiss-cut stickers on one sheet, priced per sheet. Mix as many designs as you like: we arrange them and fill the sheet for you.'
 	};
 	var SHAPE_INFO = {
 		custom: { t: 'Contour', svg: '<path d="M9 6c6-4 12 0 13 4 5-1 9 3 8 9-1 6-8 7-12 5-4 4-12 3-14-2-5-2-6-10 5-16z" fill="none" stroke="currentColor" stroke-width="1.8"/>' },
@@ -85,6 +85,10 @@
 		sizeId: 0, customLong: 4, materialId: 0, qty: 50, otherQty: 75, isOther: false,
 		view: 'close', cutline: true, dark: false, removeBg: true, underlay: true,
 		tilt: 0.35, hover: false,
+		// Sticker sheets (designer idea C): sheet size, auto-fill, the edited design's count.
+		sheet: { key: '', auto: true, curCount: 0 },
+		// The other quantity set: sheets while stickers are shown, and back.
+		altQ: { qty: 10, otherQty: 15, isOther: false },
 		// Text added in step 1 (designer idea B).
 		text: { lines: '', font: 'serif', color: '#14131A', style: 'straight', outline: false, place: 'below', size: 22 }
 	};
@@ -130,7 +134,8 @@
 		return sz.price || 0;
 	}
 	function P( key, fallback ) { var v = OPT.pricing && OPT.pricing[ key ]; return null == v ? fallback : +v; }
-	function minQty() { return Math.max( 1, P( 'min_quantity', 1 ) ); }
+	function minQty() { return 'sheet' === S.type ? 1 : Math.max( 1, P( 'min_quantity', 1 ) ); }
+	function presets() { return 'sheet' === S.type ? SHEET_PRESETS : OPT.presets; }
 	/** base + rate × max(area, min area), rounded half up to the cent — same as YeffoPrint_Sticker_Pricing::custom_size_price(). */
 	function customPrice( w, h ) {
 		var area = Math.max( w * h, P( 'custom_min_area_sq_in', 0 ) );
@@ -147,6 +152,7 @@
 		return '';
 	}
 	function unitPrice( q ) {
+		if ( 'sheet' === S.type ) { return sheetUnit( q ); }
 		var base = sizeBase(), m = material(), p = OPT.pricing;
 		var adj = ( m ? m.price_adjustment || 0 : 0 ) + ( ( p.type_adjustments || {} )[ S.type ] || 0 ) + ( ( p.shape_adjustments || {} )[ S.shape ] || 0 );
 		var tier = null;
@@ -525,8 +531,9 @@
 	}
 
 	/* ---------- materials ---------- */
-	function composeFace() {
-		var b = built, c = mk( b.w, b.h ), x = c.getContext( '2d' ), fin = finish();
+	function composeFace() { face = composeFaceFor( built ); }
+	function composeFaceFor( b ) {
+		var c = mk( b.w, b.h ), x = c.getContext( '2d' ), fin = finish();
 		x.drawImage( b.body, 0, 0 );
 		x.globalCompositeOperation = 'source-in';
 		x.fillStyle = 'clear' === fin ? 'rgba(255,255,255,0.22)' : ( 'matte' === fin ? '#fbfaf8' : '#ffffff' );
@@ -539,10 +546,11 @@
 		x.restore();
 		x.globalCompositeOperation = 'destination-in';
 		x.drawImage( b.body, 0, 0 );
-		face = c;
+		return c;
 	}
-	function materialLayer( tilt ) {
-		var b = built, fin = finish();
+	function materialLayer( tilt, b ) {
+		b = b || built;
+		var fin = finish();
 		if ( 'holographic' !== fin && 'prism' !== fin && 'metallic' !== fin ) { return null; }
 		var W = b.w, H = b.h, c = mk( W, H ), x = c.getContext( '2d' ), g;
 		if ( 'holographic' === fin ) {
@@ -581,8 +589,9 @@
 		x.drawImage( b.body, 0, 0 );
 		return c;
 	}
-	function sheenLayer( tilt ) {
-		var b = built, fin = finish();
+	function sheenLayer( tilt, b ) {
+		b = b || built;
+		var fin = finish();
 		if ( 'matte' === fin ) { return null; }
 		var W = b.w, H = b.h, c = mk( W, H ), x = c.getContext( '2d' ), cx = ( 1.2 - tilt * 1.4 ) * W;
 		var g = x.createLinearGradient( cx - W * 0.35, 0, cx + W * 0.35, H * 0.55 );
@@ -599,7 +608,7 @@
 
 	/* ---------- drawing ---------- */
 	function drawSticker( x, X, Y, s, opts ) {
-		var b = built, W = b.w * s, H = b.h * s, fin = finish();
+		var b = opts.b || built, fc = opts.face || face, W = b.w * s, H = b.h * s, fin = finish();
 		x.save();
 		x.shadowColor = 'rgba(0,0,0,' + ( opts.shadow || 0.22 ) + ')';
 		x.shadowBlur = 28 * s;
@@ -610,10 +619,10 @@
 			x.save(); x.globalCompositeOperation = 'destination-out'; x.drawImage( b.body, X, Y, W, H ); x.restore();
 			if ( opts.under ) { opts.under(); }
 		}
-		x.drawImage( face, X, Y, W, H );
-		var ml = materialLayer( S.tilt );
+		x.drawImage( fc, X, Y, W, H );
+		var ml = materialLayer( S.tilt, b );
 		if ( ml ) { x.save(); x.globalCompositeOperation = 'multiply'; x.drawImage( ml, X, Y, W, H ); x.restore(); }
-		var sh = opts.noSheen ? null : sheenLayer( S.tilt );
+		var sh = opts.noSheen ? null : sheenLayer( S.tilt, b );
 		if ( sh ) { x.save(); x.globalCompositeOperation = 'screen'; x.drawImage( sh, X, Y, W, H ); x.restore(); }
 		if ( 'clear' === fin ) { x.save(); x.globalAlpha = 0.55; x.filter = 'grayscale(1) brightness(1.6)'; x.drawImage( b.ring, X - 4 * s, Y - 4 * s, b.ring.width * s, b.ring.height * s ); x.restore(); }
 		if ( opts.cut ) { x.drawImage( b.ring, X - 4 * s, Y - 4 * s, b.ring.width * s, b.ring.height * s ); }
@@ -629,11 +638,236 @@
 		x.fillStyle = dark ? '#fff' : '#3A3A3C';
 		x.fillText( text, X, Y );
 	}
-	function sheetLayout() {
-		var b = built, shW = 5.5, shH = 8.5, gap = 0.18, m = 0.25;
-		var cols = Math.max( 1, Math.floor( ( shW - 2 * m + gap ) / ( b.inW + gap ) ) ), rows = Math.max( 1, Math.floor( ( shH - 2 * m + gap ) / ( b.inH + gap ) ) );
-		if ( b.inW > shW - 2 * m || b.inH > shH - 2 * m ) { cols = rows = 1; shW = b.inW + 2 * m; shH = b.inH + 2 * m; }
-		return { shW: shW, shH: shH, gap: gap, cols: cols, rows: rows };
+	/* ---------- mixed-design sticker sheets (designer idea C) ---------- */
+	/*
+	 * "Sticker sheet" holds several designs. The design being edited is
+	 * the last row; "+ Add another design" keeps it on the sheet and
+	 * clears the editor for the next upload. Designs are packed in rows
+	 * (tallest first) and, until the customer changes a count, each
+	 * count goes up in turn until the sheet is full. Priced per sheet
+	 * (YeffoPrint_Sticker_Pricing::calculate_sheet()).
+	 */
+	var SHEET_PRESETS = [ 1, 5, 10, 25, 50, 100 ];
+	var sheetDesigns = []; // saved: { b, face, faceKey, count, name, thumb, meta, files }
+	function isSheet() { return 'sheet' === S.type; }
+	function sheetSizes() { return ( OPT.pricing && OPT.pricing.sheet_sizes ) || []; }
+	function sheetSize() {
+		var list = sheetSizes();
+		return list.filter( function ( z ) { return z.key === S.sheet.key; } )[ 0 ] || list[ 0 ] || { key: '', width_in: 5.5, height_in: 8.5, price: 0 };
+	}
+	function faceKey() { return finish() + ( S.underlay ? '1' : '0' ); }
+	function designName( n ) {
+		if ( art && art.name ) { return String( art.name ).replace( /\.[a-z0-9]+$/i, '' ).slice( 0, 40 ); }
+		if ( hasText() ) { return '“' + textLines()[ 0 ].slice( 0, 30 ) + '”'; }
+		return 'Design ' + n;
+	}
+	/** Every design on the sheet: the saved ones, then the one being edited. */
+	function sheetEntries() {
+		var key = faceKey();
+		var list = sheetDesigns.map( function ( d ) {
+			if ( d.faceKey !== key ) { d.face = composeFaceFor( d.b ); d.faceKey = key; }
+			return d;
+		} );
+		if ( built && ! customSizeProblem() ) {
+			if ( ! face ) { composeFace(); }
+			list = list.concat( [ { b: built, face: face, count: S.sheet.curCount, name: designName( sheetDesigns.length + 1 ), current: true } ] );
+		}
+		return list;
+	}
+	/** Rows, tallest designs first. Returns where each sticker goes (inches from the sheet's corner). */
+	function packSheet( entries, sz ) {
+		var M = P( 'sheet_margin_in', 0.25 ), G = P( 'sheet_gap_in', 0.15 ), W = sz.width_in, H = sz.height_in;
+		var order = entries.map( function ( e, i ) { return { e: e, i: i }; } ).sort( function ( a, b ) { return ( b.e.b.inH - a.e.b.inH ) || ( a.i - b.i ); } );
+		var x = M, y = M, rowH = 0, places = [], over = 0, used = 0, tooBig = false;
+		order.forEach( function ( o ) {
+			var w = o.e.b.inW, h = o.e.b.inH;
+			if ( w > W - 2 * M + 1e-6 || h > H - 2 * M + 1e-6 ) { tooBig = true; over += o.e.count; return; }
+			for ( var k = 0; k < o.e.count; k++ ) {
+				if ( x > M && x + w > W - M + 1e-6 ) { x = M; y += rowH + G; rowH = 0; }
+				if ( y + h > H - M + 1e-6 ) { over++; continue; }
+				places.push( { e: o.e, x: x, y: y } );
+				used += w * h;
+				x += w + G;
+				rowH = Math.max( rowH, h );
+			}
+		} );
+		return { places: places, over: over, tooBig: tooBig, ok: ! over && ! tooBig, free: Math.max( 0, 1 - used / ( W * H ) ) };
+	}
+	/** Raise each design's count in turn until nothing else fits. */
+	function fillSheet( entries, sz ) {
+		entries.forEach( function ( e ) { e.count = 1; } );
+		if ( ! packSheet( entries, sz ).ok ) { return; }
+		for ( var guard = 0, grew = true; grew && guard < 600; guard++ ) {
+			grew = false;
+			entries.forEach( function ( e ) {
+				e.count++;
+				if ( packSheet( entries, sz ).ok ) { grew = true; } else { e.count--; }
+			} );
+		}
+	}
+	/** Keeps the counts in step (auto-fill) and writes the edited design's count back. */
+	function syncSheet() {
+		var E = sheetEntries(), sz = sheetSize();
+		E.forEach( function ( e ) { if ( ! e.count ) { e.count = 1; } } );
+		if ( S.sheet.auto && E.length ) { fillSheet( E, sz ); }
+		E.forEach( function ( e ) { if ( e.current ) { S.sheet.curCount = e.count; } } );
+		return { E: E, L: packSheet( E, sz ), sz: sz };
+	}
+	function perSheet() { return sheetEntries().reduce( function ( n, e ) { return n + ( e.count || 0 ); }, 0 ); }
+	function sheetUnit( q ) {
+		var base = sheetSize().price || 0, m = material(), p = OPT.pricing || {};
+		var adj = ( m ? m.price_adjustment || 0 : 0 ) + ( ( p.type_adjustments || {} ).sheet || 0 );
+		var tier = null, n = q * Math.max( 1, perSheet() );
+		( p.tiers || [] ).forEach( function ( t ) { if ( n >= t.threshold ) { tier = t; } } );
+		var disc = tier && 'percent' === tier.type ? base * tier.value / 100 : 0;
+		var before = Math.max( 0, base + adj ), after = Math.max( 0, Math.max( 0, base - disc ) + adj );
+		return { before: before, unit: after, tier: disc ? tier : null, pct: before ? Math.round( ( 1 - after / before ) * 100 ) : 0 };
+	}
+	function thumbOf( b, f ) {
+		var c = mk( 88, 88 ), x = c.getContext( '2d' ), k = Math.min( 80 / b.w, 80 / b.h );
+		x.drawImage( b.body, ( 88 - b.w * k ) / 2, ( 88 - b.h * k ) / 2, b.w * k, b.h * k );
+		x.globalCompositeOperation = 'source-in'; x.fillStyle = '#d6d2ca'; x.fillRect( 0, 0, 88, 88 ); x.globalCompositeOperation = 'source-over';
+		x.drawImage( f, ( 88 - b.w * k ) / 2 + 1, ( 88 - b.h * k ) / 2 + 1, b.w * k - 2, b.h * k - 2 );
+		return c.toDataURL( 'image/png' );
+	}
+	/** The edited design's files: its print art (with text), the upload, the original if enhanced, and a preview. */
+	function designFiles() {
+		var a = art, b = built, f = face || composeFaceFor( built );
+		var printP = printBlob(), prevP = previewBlobFor( b, f, false );
+		return Promise.all( [
+			a ? waitForUploadOf( a ) : Promise.resolve( 0 ),
+			printP.then( function ( blob ) { return blob ? postUpload( blob, 'sticker-print-art.png' ) : 0; } ),
+			prevP.then( function ( blob ) { return blob ? postUpload( blob, 'sticker-design-preview.png' ).catch( function () { return 0; } ) : 0; } )
+		] ).then( function ( r ) {
+			return { uploads: [ r[ 1 ], r[ 0 ], a && a.enhanced && a.original ? a.original.uploadId : 0 ].filter( Boolean ), preview_id: r[ 2 ] || 0 };
+		} );
+	}
+	function designMeta( b ) {
+		return {
+			width_in: Math.round( b.inW * 100 ) / 100, height_in: Math.round( b.inH * 100 ) / 100,
+			shape: S.shape, border_in: BORDERS[ S.border ],
+			text: hasText() ? textLines().join( ' / ' ) : ''
+		};
+	}
+	function addSheetDesign() {
+		if ( ! built ) { return; }
+		if ( customSizeProblem() ) { return; }
+		if ( sheetDesigns.length + 1 >= P( 'sheet_max_designs', 12 ) ) { showNote( 'That\'s the most designs one sheet can hold.', true ); return; }
+		if ( ! face ) { composeFace(); }
+		var d = { b: built, face: face, faceKey: faceKey(), count: S.sheet.curCount || 1, name: designName( sheetDesigns.length + 1 ), meta: designMeta( built ) };
+		d.thumb = thumbOf( d.b, d.face );
+		d.files = designFiles();
+		d.files.catch( function () {} );
+		sheetDesigns.push( d );
+		// Clear the editor for the next design.
+		art = null; built = null; face = null;
+		S.text.lines = '';
+		var ti = document.getElementById( 'yp-sd-text' );
+		if ( ti ) { ti.value = ''; }
+		openTextPanel( false );
+		$( '[data-sd-thumb]' ).hidden = true;
+		$( '[data-sd-file-name]' ).textContent = 'Upload your next design';
+		$( '[data-sd-file-sub]' ).textContent = 'Design ' + ( sheetDesigns.length + 1 ) + ' for this sheet';
+		$( '[data-sd-file-btn]' ).textContent = 'Choose file';
+		S.sheet.curCount = 0;
+		rebuild();
+		var drop = $( '[data-sd-drop]' );
+		if ( drop && drop.scrollIntoView ) { drop.scrollIntoView( { block: 'center', behavior: 'smooth' } ); }
+	}
+	function renderSheetPanel() {
+		var el = $( '[data-sd-sheet]' );
+		if ( ! el ) { return; }
+		el.hidden = ! isSheet();
+		if ( ! isSheet() ) { return; }
+		var st = syncSheet(), E = st.E, L = st.L, sz = st.sz;
+		$( '[data-sd-sheet-sizes]' ).innerHTML = sheetSizes().map( function ( z ) {
+			return '<button type="button" class="yp-sd__chip" data-sd-sheet-size="' + esc( z.key ) + '" aria-pressed="' + ( z.key === sz.key ) + '"><span class="yp-sd__chip-t">' + fmtIn( z.width_in ) + ' × ' + fmtIn( z.height_in ) + '</span><span class="yp-sd__chip-s">' + money( z.price ) + ' / sheet</span></button>';
+		} ).join( '' );
+		$( '[data-sd-sheet-count]' ).textContent = E.length ? perSheet() + ' stickers per sheet' : '';
+		var rows = E.map( function ( e, i ) {
+			var canAdd = ( function () { e.count++; var ok = packSheet( E, sz ).ok; e.count--; return ok; } )();
+			var thumb = e.current ? thumbOf( e.b, e.face ) : e.thumb;
+			return '<div class="yp-sd__srow' + ( e.current ? ' is-current' : '' ) + '">' +
+				'<img class="yp-sd__sthumb" src="' + thumb + '" alt="" />' +
+				'<span class="yp-sd__sname"><b>' + esc( e.name ) + '</b><small>' + fmtIn( e.b.inW ) + ' × ' + fmtIn( e.b.inH ) + ( e.current ? ' · editing now' : '' ) + '</small></span>' +
+				'<span class="yp-sd__step-n" role="group" aria-label="Copies of ' + esc( e.name ) + ' per sheet">' +
+					'<button type="button" data-sd-sheet-dec="' + i + '" aria-label="One fewer"' + ( e.count <= 1 ? ' disabled' : '' ) + '>−</button>' +
+					'<output>' + e.count + '</output>' +
+					'<button type="button" data-sd-sheet-inc="' + i + '" aria-label="One more"' + ( canAdd ? '' : ' disabled' ) + '>+</button>' +
+				'</span>' +
+				( e.current ? '<span class="yp-sd__sx"></span>' : '<button type="button" class="yp-sd__sx" data-sd-sheet-del="' + i + '" aria-label="Remove ' + esc( e.name ) + '">×</button>' ) +
+			'</div>';
+		} ).join( '' );
+		$( '[data-sd-sheet-list]' ).innerHTML = rows || '<p class="yp-sd__hint-text">Upload your first design above. Then add as many as you like to the same sheet.</p>';
+		$( '[data-sd-sheet-add]' ).disabled = ! built || !! customSizeProblem();
+		$( '[data-sd-sheet-fill]' ).hidden = ! E.length || S.sheet.auto;
+		var fit = $( '[data-sd-sheet-fit]' );
+		if ( ! E.length ) { fit.textContent = ''; fit.className = 'yp-sd__fit'; }
+		else if ( L.tooBig ) { fit.textContent = 'A design is bigger than this sheet. Pick a smaller size or a bigger sheet.'; fit.className = 'yp-sd__fit is-bad'; }
+		else if ( L.over ) { fit.textContent = L.over + ' won’t fit. Take some off or pick a bigger sheet.'; fit.className = 'yp-sd__fit is-bad'; }
+		else {
+			var room = E.some( function ( e ) { e.count++; var ok = packSheet( E, sz ).ok; e.count--; return ok; } );
+			fit.textContent = room ? 'All fit · room for more' : 'All fit · the sheet is full';
+			fit.className = 'yp-sd__fit';
+		}
+		// The row list's own entries are the counts' home: write them back.
+		E.forEach( function ( e ) { if ( e.current ) { S.sheet.curCount = e.count; } } );
+	}
+	function bindSheet() {
+		var el = $( '[data-sd-sheet]' );
+		if ( ! el ) { return; }
+		var first = sheetSizes();
+		S.sheet.key = ( first.filter( function ( z ) { return '5.5x8.5' === z.key; } )[ 0 ] || first[ 0 ] || {} ).key || '';
+		el.addEventListener( 'click', function ( e ) {
+			var b = e.target.closest( 'button' );
+			if ( ! b || b.disabled ) { return; }
+			var E = sheetEntries();
+			if ( b.hasAttribute( 'data-sd-sheet-size' ) ) { S.sheet.key = b.getAttribute( 'data-sd-sheet-size' ); }
+			else if ( b.hasAttribute( 'data-sd-sheet-add' ) ) { addSheetDesign(); return; }
+			else if ( b.hasAttribute( 'data-sd-sheet-fill' ) ) { S.sheet.auto = true; }
+			else if ( b.hasAttribute( 'data-sd-sheet-inc' ) || b.hasAttribute( 'data-sd-sheet-dec' ) ) {
+				var i = +( b.getAttribute( 'data-sd-sheet-inc' ) || b.getAttribute( 'data-sd-sheet-dec' ) ), ent = E[ i ];
+				if ( ! ent ) { return; }
+				ent.count = Math.max( 1, ent.count + ( b.hasAttribute( 'data-sd-sheet-inc' ) ? 1 : -1 ) );
+				if ( ent.current ) { S.sheet.curCount = ent.count; }
+				S.sheet.auto = false;
+			} else if ( b.hasAttribute( 'data-sd-sheet-del' ) ) {
+				var j = +b.getAttribute( 'data-sd-sheet-del' );
+				sheetDesigns.splice( j, 1 );
+			} else { return; }
+			updateUI();
+			draw();
+		} );
+	}
+	function drawSheet( x, Wc, Hc, dark ) {
+		var st = syncSheet(), L = st.L, sz = st.sz, D = dpr();
+		var scale = Math.min( Wc * 0.8 / sz.width_in, Hc * 0.8 / sz.height_in ), sw = sz.width_in * scale, shh = sz.height_in * scale, sx = ( Wc - sw ) / 2, sy = ( Hc - shh ) / 2 - 8 * D;
+		x.save(); x.shadowColor = 'rgba(0,0,0,.18)'; x.shadowBlur = 18 * D; x.shadowOffsetY = 6 * D; x.fillStyle = '#fbfaf7'; x.fillRect( sx, sy, sw, shh ); x.restore();
+		if ( S.cutline ) {
+			x.save(); x.strokeStyle = '#EC008C'; x.lineWidth = 1.2 * D; x.setLineDash( [ 5 * D, 4 * D ] ); x.strokeRect( sx + 0.5 * D, sy + 0.5 * D, sw - D, shh - D ); x.restore();
+		}
+		L.places.forEach( function ( p ) {
+			drawSticker( x, sx + p.x * scale, sy + p.y * scale, scale / p.e.b.ppi, { b: p.e.b, face: p.e.face, shadow: 0.06, cut: S.cutline, noSheen: true } );
+		} );
+		var n = L.places.length;
+		dimLabel( x, fmtIn( sz.width_in ) + ' × ' + fmtIn( sz.height_in ) + ' sheet · ' + n + ' sticker' + ( 1 === n ? '' : 's' ) + ( L.over ? ' · ' + L.over + ' don’t fit' : '' ), Wc / 2, sy + shh + 16 * D, dark );
+	}
+	/** The whole sheet as a PNG: print=true is the art at up to 300 ppi with no cut lines; false is a preview with them. */
+	function sheetBlob( print ) {
+		return new Promise( function ( resolve ) {
+			var st = syncSheet(), sz = st.sz;
+			var ppi = print ? Math.min( 300, 6000 / Math.max( sz.width_in, sz.height_in ) ) : 1100 / Math.max( sz.width_in, sz.height_in );
+			var c = mk( sz.width_in * ppi, sz.height_in * ppi ), x = c.getContext( '2d' ), saved = S.tilt;
+			S.tilt = 0.5;
+			if ( ! print ) { x.fillStyle = '#fbfaf7'; x.fillRect( 0, 0, c.width, c.height ); x.strokeStyle = '#EC008C'; x.lineWidth = 2; x.setLineDash( [ 8, 6 ] ); x.strokeRect( 1, 1, c.width - 2, c.height - 2 ); x.setLineDash( [] ); }
+			st.L.places.forEach( function ( p ) {
+				var b = p.e.b, k = ppi / b.ppi, X = p.x * ppi, Y = p.y * ppi;
+				if ( print ) { x.drawImage( p.e.face, X, Y, b.w * k, b.h * k ); }
+				else { drawSticker( x, X, Y, k, { b: b, face: p.e.face, shadow: 0.0001, cut: true, noSheen: true } ); }
+			} );
+			S.tilt = saved;
+			if ( c.toBlob ) { c.toBlob( resolve, 'image/png' ); } else { resolve( null ); }
+		} );
 	}
 
 	function sizeCanvas() {
@@ -647,23 +881,16 @@
 		x.setTransform( 1, 0, 0, 1, 0, 0 );
 		x.clearRect( 0, 0, Wc, Hc );
 		var legend = $( '[data-sd-legend-size]' );
+		if ( isSheet() && 'close' === S.view && ( built || sheetDesigns.length ) ) {
+			drawSheet( x, Wc, Hc, S.dark );
+			legend.textContent = built ? 'This design: ' + fmtIn( built.inW ) + ' × ' + fmtIn( built.inH ) : '';
+			return;
+		}
 		if ( ! built ) { legend.textContent = ''; return; }
 		if ( ! face ) { composeFace(); }
 		var b = built, dark = S.dark && 'close' === S.view, D = dpr();
 
 		if ( 'close' === S.view ) {
-			if ( 'sheet' === S.type ) {
-				var L = sheetLayout(), scale = Math.min( Wc * 0.78 / L.shW, Hc * 0.82 / L.shH ), sw = L.shW * scale, shh = L.shH * scale, sx = ( Wc - sw ) / 2, sy = ( Hc - shh ) / 2;
-				x.save(); x.shadowColor = 'rgba(0,0,0,.18)'; x.shadowBlur = 18 * D; x.shadowOffsetY = 6 * D; x.fillStyle = '#f4f2ed'; rr( x, sx, sy, sw, shh, 6 * D ); x.fill(); x.restore();
-				x.strokeStyle = '#d6d2ca'; x.lineWidth = D; rr( x, sx, sy, sw, shh, 6 * D ); x.stroke();
-				var gw = L.cols * b.inW + ( L.cols - 1 ) * L.gap, gh = L.rows * b.inH + ( L.rows - 1 ) * L.gap, ox = sx + ( sw - gw * scale ) / 2, oy = sy + ( shh - gh * scale ) / 2, s1 = scale / b.ppi;
-				for ( var r = 0; r < L.rows; r++ ) {
-					for ( var c = 0; c < L.cols; c++ ) { drawSticker( x, ox + c * ( b.inW + L.gap ) * scale, oy + r * ( b.inH + L.gap ) * scale, s1, { shadow: 0.06, cut: S.cutline } ); }
-				}
-				dimLabel( x, L.cols * L.rows + ' per ' + fmtIn( L.shW ) + ' × ' + fmtIn( L.shH ) + ' sheet', Wc / 2, sy + shh + 16 * D, dark );
-				legend.textContent = 'Each: ' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH );
-				return;
-			}
 			var margin = 'kiss_cut' === S.type ? 0.18 : 0, totW = b.inW + 2 * margin, totH = b.inH + 2 * margin;
 			var sc = Math.min( Wc * 0.66 / totW, Hc * 0.66 / totH ), s = sc / b.ppi;
 			var X = ( Wc - b.w * s ) / 2, Y = ( Hc - b.h * s ) / 2 - 6 * D;
@@ -737,18 +964,21 @@
 
 	/** A PNG of the finished sticker with its cut line, saved with the order for production. */
 	function previewBlob() {
+		if ( built && ! face ) { composeFace(); }
+		return previewBlobFor( built, face, 'kiss_cut' === S.type );
+	}
+	function previewBlobFor( b, f, backing ) {
 		return new Promise( function ( resolve ) {
-			if ( ! built ) { resolve( null ); return; }
-			if ( ! face ) { composeFace(); }
-			var b = built, pad = 24, c = mk( b.w + pad * 2, b.h + pad * 2 ), x = c.getContext( '2d' ), saved = S.tilt;
+			if ( ! b ) { resolve( null ); return; }
+			var pad = 24, c = mk( b.w + pad * 2, b.h + pad * 2 ), x = c.getContext( '2d' ), saved = S.tilt;
 			S.tilt = 0.5;
-			if ( 'kiss_cut' === S.type || 'sheet' === S.type ) {
+			if ( backing ) {
 				var m = 0.18 * b.ppi;
 				x.fillStyle = '#f4f2ed';
 				rr( x, pad - m, pad - m, b.w + 2 * m, b.h + 2 * m, 0.08 * b.ppi );
 				x.fill();
 			}
-			drawSticker( x, pad, pad, 1, { shadow: 0.0001, cut: true, noSheen: true } );
+			drawSticker( x, pad, pad, 1, { b: b, face: f, shadow: 0.0001, cut: true, noSheen: true } );
 			S.tilt = saved;
 			if ( c.toBlob ) { c.toBlob( resolve, 'image/png' ); } else { resolve( null ); }
 		} );
@@ -777,10 +1007,20 @@
 			return '<button type="button" class="yp-sd__sw" data-sd-material="' + m.id + '" aria-pressed="false"' + ( out ? ' disabled' : '' ) + '><span class="yp-sd__sw-c" style="background:' + ( FINISH_SWATCH[ m.finish ] || '#fff' ) + '"></span>' + esc( m.name ) + '<span class="yp-sd__sw-p">' + ( out ? 'back soon' : ( adj ? '+' + money( adj ) : 'included' ) ) + '</span></button>';
 		} ).join( '' );
 
-		$$( '[data-sd-type]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { S.type = el.getAttribute( 'data-sd-type' ); updateUI(); draw(); } ); } );
+		$$( '[data-sd-type]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { setType( el.getAttribute( 'data-sd-type' ) ); updateUI(); draw(); } ); } );
 		$$( '[data-sd-shape]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { S.shape = el.getAttribute( 'data-sd-shape' ); rebuild(); } ); } );
 		$$( '[data-sd-size]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { S.sizeId = +el.getAttribute( 'data-sd-size' ); rebuild(); } ); } );
 		$$( '[data-sd-material]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { if ( el.disabled ) { return; } S.materialId = +el.getAttribute( 'data-sd-material' ); face = null; updateUI(); draw(); } ); } );
+	}
+
+	/** Sheets count sheets, other types count stickers: each keeps its own quantity pick. */
+	function setType( t ) {
+		if ( ( 'sheet' === t ) !== ( 'sheet' === S.type ) ) {
+			var keep = { qty: S.qty, otherQty: S.otherQty, isOther: S.isOther };
+			S.qty = S.altQ.qty; S.otherQty = S.altQ.otherQty; S.isOther = S.altQ.isOther;
+			S.altQ = keep;
+		}
+		S.type = t;
 	}
 
 	var SHAPE_NAMES = { custom: 'Contour', circle: 'Circle', square: 'Square', rounded_square: 'Rounded', oval: 'Oval' };
@@ -798,8 +1038,9 @@
 		$( '[data-sd-custom-size]' ).hidden = ! ( sz && sz.is_custom );
 		$( '[data-sd-holo]' ).hidden = 'holographic' !== fin;
 		$( '[data-sd-underlay-row]' ).hidden = 'clear' !== fin;
-		$( '[data-sd-empty]' ).hidden = !! art || hasText();
-		$( '[data-sd-hint]' ).hidden = ! built || 'matte' === fin;
+		$( '[data-sd-empty]' ).hidden = !! art || hasText() || ( isSheet() && sheetDesigns.length > 0 );
+		$( '[data-sd-hint]' ).hidden = ! built || 'matte' === fin || ( isSheet() && 'close' === S.view );
+		root.classList.toggle( 'is-sheet', isSheet() );
 		stage.classList.toggle( 'is-clear', 'clear' === fin && 'close' === S.view && ! S.dark );
 		stage.classList.toggle( 'is-dark', S.dark && 'close' === S.view );
 
@@ -852,6 +1093,10 @@
 		var undo = $( '[data-sd-enhance-undo]' );
 		if ( undo ) { undo.addEventListener( 'click', undoEnhance ); }
 
+		renderSheetPanel();
+		var qt = $( '[data-sd-qty-title]' ), qa = $( '[data-sd-qty-aside]' );
+		if ( qt ) { qt.textContent = isSheet() ? 'How many sheets' : 'Quantity'; }
+		if ( qa ) { qa.textContent = isSheet() ? 'price per sheet' : 'price per sticker'; }
 		renderQty();
 		renderSummary();
 	}
@@ -859,12 +1104,13 @@
 
 	function renderQty() {
 		var el = $( '[data-sd-qty]' ), h = '';
-		OPT.presets.filter( function ( q ) { return q >= minQty(); } ).forEach( function ( q ) {
+		var per = isSheet() ? ' / sheet' : ' ea', m3 = isSheet() ? money : money3;
+		presets().filter( function ( q ) { return q >= minQty(); } ).forEach( function ( q ) {
 			var p = unitPrice( q );
-			h += '<button type="button" class="yp-sd__q" data-sd-q="' + q + '" aria-pressed="' + ( ! S.isOther && S.qty === q ) + '"><span class="yp-sd__q-n">' + q + '</span><span class="yp-sd__q-p">' + money3( p.unit ) + ' ea</span>' + ( p.tier && p.pct ? '<span class="yp-sd__q-save">save ' + p.pct + '%</span>' : '' ) + '</button>';
+			h += '<button type="button" class="yp-sd__q" data-sd-q="' + q + '" aria-pressed="' + ( ! S.isOther && S.qty === q ) + '"><span class="yp-sd__q-n">' + q + '</span><span class="yp-sd__q-p">' + m3( p.unit ) + per + '</span>' + ( p.tier && p.pct ? '<span class="yp-sd__q-save">save ' + p.pct + '%</span>' : '' ) + '</button>';
 		} );
 		var po = unitPrice( S.otherQty );
-		h += '<div class="yp-sd__q" aria-pressed="' + S.isOther + '"><input type="number" min="' + minQty() + '" inputmode="numeric" id="yp-cs-quantity-input" value="' + S.otherQty + '" aria-label="Other quantity"><span class="yp-sd__q-p">' + money3( po.unit ) + ' ea</span></div>';
+		h += '<div class="yp-sd__q" aria-pressed="' + S.isOther + '"><input type="number" min="' + minQty() + '" inputmode="numeric" id="yp-cs-quantity-input" value="' + S.otherQty + '" aria-label="Other quantity"><span class="yp-sd__q-p">' + m3( po.unit ) + per + '</span></div>';
 		el.innerHTML = h;
 		$$( '[data-sd-q]' ).forEach( function ( b ) { b.addEventListener( 'click', function () { S.qty = +b.getAttribute( 'data-sd-q' ); S.isOther = false; renderQty(); renderSummary(); } ); } );
 		var oq = document.getElementById( 'yp-cs-quantity-input' );
@@ -874,6 +1120,7 @@
 	}
 
 	function renderSummary() {
+		if ( isSheet() ) { renderSheetSummary(); return; }
 		var q = qty(), p = unitPrice( q ), total = Math.round( p.unit * q * 100 ) / 100, m = material(), b = built;
 		var typeName = ( TYPE_INFO[ S.type ] || {} ).t || '';
 		$( '[data-sd-sum-what]' ).textContent = typeName + ' · ' + ( SHAPE_NAMES[ S.shape ] || '' ) + ( b ? ' · ' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH ) : '' );
@@ -885,6 +1132,19 @@
 		$( '[data-sd-total]' ).textContent = money( total );
 		$( '[data-sd-m-total]' ).textContent = money( total );
 		$( '[data-sd-m-sub]' ).textContent = q + ' stickers · ' + money3( p.unit ) + ' each';
+	}
+
+	function renderSheetSummary() {
+		var q = qty(), p = unitPrice( q ), total = Math.round( p.unit * q * 100 ) / 100, m = material(), sz = sheetSize(), n = perSheet(), designs = sheetEntries().length;
+		$( '[data-sd-sum-what]' ).textContent = 'Sticker sheet · ' + fmtIn( sz.width_in ) + ' × ' + fmtIn( sz.height_in ) + ( designs ? ' · ' + designs + ' design' + ( 1 === designs ? '' : 's' ) : '' );
+		$( '[data-sd-sum-unit]' ).textContent = money( p.unit ) + ' per sheet';
+		$( '[data-sd-sum-mat]' ).textContent = ( m ? m.name : '' ) + ( 'holographic' === finish() ? ' · +1 day to cure' : '' );
+		$( '[data-sd-sum-qty]' ).textContent = '× ' + q + ' sheet' + ( 1 === q ? '' : 's' );
+		$( '[data-sd-sum-save-row]' ).hidden = ! ( p.tier && p.before > p.unit );
+		$( '[data-sd-sum-save]' ).textContent = '−' + money( Math.round( ( p.before - p.unit ) * q * 100 ) / 100 );
+		$( '[data-sd-total]' ).textContent = money( total );
+		$( '[data-sd-m-total]' ).textContent = money( total );
+		$( '[data-sd-m-sub]' ).textContent = q + ' sheet' + ( 1 === q ? '' : 's' ) + ( n ? ' · ' + ( q * n ) + ' stickers' : '' );
 	}
 
 	/* ---------- artwork in ---------- */
@@ -1039,7 +1299,7 @@
 	if ( ! reduce ) {
 		var t0 = performance.now(), last = 0;
 		( function tick( t ) {
-			if ( ! S.hover && built && visible && 'matte' !== finish() && t - last > 40 ) { last = t; S.tilt = 0.5 + 0.35 * Math.sin( ( t - t0 ) / 2600 ); draw(); }
+			if ( ! S.hover && built && visible && 'matte' !== finish() && ! ( isSheet() && 'close' === S.view ) && t - last > 40 ) { last = t; S.tilt = 0.5 + 0.35 * Math.sin( ( t - t0 ) / 2600 ); draw(); }
 			requestAnimationFrame( tick );
 		} )( t0 );
 	}
@@ -1062,12 +1322,13 @@
 		$$( '.yp-sd__cta' ).forEach( function ( b ) { b.disabled = busy; } );
 		submitButton.textContent = label || 'Add to cart';
 	}
-	function waitForUpload() {
+	function waitForUpload() { return waitForUploadOf( art ); }
+	function waitForUploadOf( a ) {
 		return new Promise( function ( resolve, reject ) {
 			( function check() {
-				if ( ! art ) { reject( new Error( 'Please upload your artwork.' ) ); return; }
-				if ( art.error ) { reject( new Error( art.error ) ); return; }
-				if ( art.uploadId ) { resolve( art.uploadId ); return; }
+				if ( ! a ) { reject( new Error( 'Please upload your artwork.' ) ); return; }
+				if ( a.error ) { reject( new Error( a.error ) ); return; }
+				if ( a.uploadId ) { resolve( a.uploadId ); return; }
 				setTimeout( check, 250 );
 			} )();
 		} );
@@ -1075,6 +1336,7 @@
 
 	form.addEventListener( 'submit', function ( e ) {
 		e.preventDefault();
+		if ( isSheet() ) { submitSheet(); return; }
 		if ( ! art && ! hasText() ) { showNote( 'Please upload your artwork or add some text first.', true ); return; }
 		var sz = size(), m = material();
 		if ( ! sz || ! m ) { showNote( 'Please pick a size and material.', true ); return; }
@@ -1139,6 +1401,79 @@
 		} );
 	} );
 
+	function addedToCart( res ) {
+		setBusy( false );
+		if ( ! res.ok ) { showNote( esc( ( res.data && res.data.message ) || "Couldn't add your stickers. Please try again." ), true ); return false; }
+		if ( ! document.getElementById( 'yp-cart-drawer' ) ) { window.location.href = res.data.checkout_url; return false; }
+		document.dispatchEvent( new CustomEvent( 'yp:cart-updated', { detail: { count: res.data.cart_count, drawerHtml: res.data.drawer_html } } ) );
+		return true;
+	}
+	/** Add a sticker sheet: every design's files, the sheet layout + preview, priced per sheet. */
+	function submitSheet() {
+		var st = syncSheet(), E = st.E, sz = st.sz, m = material();
+		if ( ! E.length ) { showNote( 'Please upload a design for your sheet first.', true ); return; }
+		if ( ! m ) { showNote( 'Please pick a material.', true ); return; }
+		if ( customSizeProblem() ) { showNote( esc( customSizeProblem() ), true ); return; }
+		if ( ! st.L.ok ) { showNote( 'Some stickers don’t fit on this sheet. Take a few off or pick a bigger sheet.', true ); return; }
+		if ( qty() < 1 ) { showNote( 'Please choose how many sheets.', true ); return; }
+		setBusy( true, 'Adding…' );
+		var current = E.filter( function ( e ) { return e.current; } )[ 0 ];
+		var curFiles = current ? designFiles() : null, curMeta = current ? designMeta( current.b ) : null;
+		var saved = sheetDesigns.slice();
+		Promise.all( saved.map( function ( d ) { return d.files; } ).concat( curFiles ? [ curFiles ] : [] ) ).then( function ( files ) {
+			return Promise.all( [
+				sheetBlob( true ).then( function ( blob ) { return blob ? postUpload( blob, 'sticker-sheet-layout.png' ) : 0; } ),
+				sheetBlob( false ).then( function ( blob ) { return blob ? postUpload( blob, 'sticker-sheet-preview.png' ).catch( function () { return 0; } ) : 0; } )
+			] ).then( function ( ids ) { return { files: files, layoutId: ids[ 0 ], previewId: ids[ 1 ] }; } );
+		} ).then( function ( r ) {
+			var designs = saved.map( function ( d, i ) {
+				return Object.assign( { name: d.name, count: d.count }, d.meta, r.files[ i ] );
+			} );
+			if ( current ) { designs.push( Object.assign( { name: current.name, count: current.count }, curMeta, r.files[ saved.length ] ) ); }
+			var uploads = [ r.layoutId ];
+			designs.forEach( function ( d ) { uploads = uploads.concat( d.uploads || [] ); } );
+			var sz0 = size();
+			var payload = {
+				size_id: sz0 ? sz0.id : 0,
+				material_id: m.id,
+				sticker_type: 'sheet',
+				shape: designs[ designs.length - 1 ].shape,
+				custom_width_in: 0,
+				custom_height_in: 0,
+				quantity: qty(),
+				instructions: instructionsEl ? instructionsEl.value : '',
+				proof_requested: !! ( proofEl && proofEl.checked ),
+				uploads: uploads.filter( Boolean ),
+				design: {
+					border_in: designs[ 0 ].border_in,
+					white_underlay: 'clear' === finish() ? !! S.underlay : false,
+					width_in: sz.width_in,
+					height_in: sz.height_in,
+					preview_id: r.previewId || 0,
+					sheet: { key: sz.key, layout_id: r.layoutId || 0, designs: designs }
+				}
+			};
+			if ( ! payload.size_id ) { throw new Error( 'Please pick a size.' ); }
+			return fetch( cfg.restUrl + 'custom-stickers', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
+				body: JSON.stringify( payload )
+			} ).then( function ( r2 ) { return r2.json().then( function ( d ) { return { ok: r2.ok, data: d }; } ); } );
+		} ).then( function ( res ) {
+			if ( ! addedToCart( res ) ) { return; }
+			showNote( 'Sheet added to your cart. Start another sheet above, or <a href="' + esc( res.data.checkout_url ) + '">go to checkout</a>.' );
+			sheetDesigns = [];
+			S.sheet.auto = true;
+			if ( instructionsEl ) { instructionsEl.value = ''; }
+			if ( proofEl ) { proofEl.checked = false; }
+			updateUI();
+			draw();
+		} ).catch( function ( err ) {
+			setBusy( false );
+			showNote( esc( ( err && err.message ) || "Couldn't reach the server. Please try again." ), true );
+		} );
+	}
+
 	/* ---------- reorder: ?reorder=<custom order id> ---------- */
 	function prefill( id ) {
 		return fetch( cfg.restUrl + 'custom-orders/' + encodeURIComponent( id ), { headers: { 'X-WP-Nonce': cfg.nonce } } )
@@ -1146,7 +1481,7 @@
 			.then( function ( res ) {
 				var d = res.data || {};
 				if ( ! res.ok || ( d.order_type && 'sticker' !== d.order_type ) ) { showNote( esc( d.message || "Couldn't load that past sticker order." ), true ); return; }
-				if ( d.sticker_type && OPT.types[ d.sticker_type ] ) { S.type = d.sticker_type; }
+				if ( d.sticker_type && OPT.types[ d.sticker_type ] ) { setType( d.sticker_type ); }
 				if ( d.shape && OPT.shapes[ d.shape ] ) { S.shape = d.shape; }
 				if ( d.size_id && OPT.sizes.some( function ( s ) { return s.id === d.size_id; } ) ) { S.sizeId = d.size_id; }
 				if ( d.material_id && OPT.materials.some( function ( m ) { return m.id === d.material_id && false !== m.in_stock; } ) ) { S.materialId = d.material_id; }
@@ -1200,6 +1535,7 @@
 			S.qty = OPT.presets.indexOf( 50 ) !== -1 ? 50 : OPT.presets[ Math.min( 2, OPT.presets.length - 1 ) ];
 			renderStatic();
 			bindText();
+			bindSheet();
 			statusEl.hidden = true;
 			form.hidden = false;
 			sizeCanvas();

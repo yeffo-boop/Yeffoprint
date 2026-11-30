@@ -77,6 +77,18 @@
 						<button type="button" class="yp-sd__guide" data-yp-drawer-trigger="yp-sticker-size-info-modal" aria-haspopup="dialog">Size &amp; shape guide</button></div>
 					<div class="yp-sd__cards" role="group" aria-label="Cut type" data-sd-types></div>
 					<p class="yp-sd__type-hint" data-sd-type-hint aria-live="polite"></p>
+					<div class="yp-sd__sheet" data-sd-sheet hidden>
+						<div class="yp-sd__sub">Sheet size</div>
+						<div class="yp-sd__chips" role="group" aria-label="Sheet size" data-sd-sheet-sizes></div>
+						<div class="yp-sd__sub">Designs on this sheet <span class="yp-sd__sub-note" data-sd-sheet-count></span></div>
+						<div class="yp-sd__sheet-list" data-sd-sheet-list></div>
+						<div class="yp-sd__sheet-actions">
+							<button type="button" class="yp-sd__btn-ghost" data-sd-sheet-add>+ Add another design</button>
+							<button type="button" class="yp-sd__btn-ghost" data-sd-sheet-fill hidden>Fill the sheet</button>
+							<span class="yp-sd__fit" data-sd-sheet-fit aria-live="polite"></span>
+						</div>
+						<p class="yp-sd__hint-text">Shape, border, size and text below are for the design you're editing. Each sticker is kiss-cut so it peels off on its own.</p>
+					</div>
 					<div class="yp-sd__sub">Shape</div>
 					<div class="yp-sd__shapes" role="group" aria-label="Shape" data-sd-shapes></div>
 					<div class="yp-sd__slider">
@@ -113,7 +125,7 @@
 				</div>
 
 				<div class="yp-sd__step">
-					<div class="yp-sd__step-h"><span class="yp-sd__n">5</span><span class="yp-sd__step-t">Quantity</span><span class="yp-sd__aside">price per sticker</span></div>
+					<div class="yp-sd__step-h"><span class="yp-sd__n">5</span><span class="yp-sd__step-t" data-sd-qty-title>Quantity</span><span class="yp-sd__aside" data-sd-qty-aside>price per sticker</span></div>
 					<div class="yp-sd__qty" data-sd-qty></div>
 					<details class="yp-sd__notes">
 						<summary>Add a note for our designer <span>(optional)</span></summary>
