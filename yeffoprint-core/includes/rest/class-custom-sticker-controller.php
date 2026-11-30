@@ -151,7 +151,12 @@ class YeffoPrint_Custom_Sticker_Controller {
 		}
 
 		$quantity     = absint( $request->get_param( 'quantity' ) );
-		$min_quantity = YeffoPrint_Sticker_Pricing::get_min_quantity();
+		$is_sheet     = 'sheet' === $sticker_type;
+		// Sheets: quantity is sheets, and there's no minimum (Jeff, 2026-11-30).
+		$min_quantity = $is_sheet ? 1 : YeffoPrint_Sticker_Pricing::get_min_quantity();
+		if ( $is_sheet && $quantity < 1 ) {
+			return new \WP_Error( 'yeffoprint_invalid_quantity', __( 'Please choose how many sheets.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
 		if ( $quantity < $min_quantity ) {
 			/* translators: %d: minimum stickers per design */
 			return new \WP_Error( 'yeffoprint_invalid_quantity', sprintf( __( 'Stickers start at %d per design.', 'yeffoprint-core' ), $min_quantity ), [ 'status' => 400 ] );
@@ -167,14 +172,23 @@ class YeffoPrint_Custom_Sticker_Controller {
 		// whatever WooCommerce's own product-record default is (effectively
 		// $0, since the anchor product's own price is a placeholder — see
 		// class-custom-sticker-product.php).
-		$pricing_check = YeffoPrint_Sticker_Pricing::calculate( $size_id, $custom_width_in, $custom_height_in, $material_id, $sticker_type, $shape, $quantity );
-		if ( is_wp_error( $pricing_check ) ) {
-			return $pricing_check;
-		}
-
 		$instructions = sanitize_textarea_field( (string) $request->get_param( 'instructions' ) );
 		$uploads      = $this->sanitize_upload_ids( $request->get_param( 'uploads' ) );
 		$design       = YeffoPrint_Sticker_Design::sanitize( $request->get_param( 'design' ) );
+
+		if ( $is_sheet ) {
+			$sheet_error = $this->check_sheet( $design );
+			if ( is_wp_error( $sheet_error ) ) {
+				return $sheet_error;
+			}
+			$pricing_check = YeffoPrint_Sticker_Pricing::calculate_sheet( $design['sheet']['key'], $material_id, $quantity, $quantity * $design['sheet']['per_sheet'] );
+		} else {
+			unset( $design['sheet'] );
+			$pricing_check = YeffoPrint_Sticker_Pricing::calculate( $size_id, $custom_width_in, $custom_height_in, $material_id, $sticker_type, $shape, $quantity );
+		}
+		if ( is_wp_error( $pricing_check ) ) {
+			return $pricing_check;
+		}
 
 		if ( ! $uploads ) {
 			return new \WP_Error( 'yeffoprint_missing_artwork', __( 'Please upload your print-ready artwork.', 'yeffoprint-core' ), [ 'status' => 400 ] );
@@ -258,6 +272,44 @@ class YeffoPrint_Custom_Sticker_Controller {
 			'cart_count'   => WC()->cart->get_cart_contents_count(),
 			'drawer_html'  => class_exists( 'YeffoPrint_Cart_Controller' ) ? YeffoPrint_Cart_Controller::drawer_html() : '',
 		] );
+	}
+
+	/**
+	 * A sticker sheet needs a known sheet size and designs that can fit
+	 * on it. Fills in the sheet's real width/height from Pricing.
+	 *
+	 * @return true|\WP_Error
+	 */
+	private function check_sheet( array &$design ) {
+		$sheet = $design['sheet'] ?? [];
+		if ( empty( $sheet['designs'] ) ) {
+			return new \WP_Error( 'yeffoprint_sheet_empty', __( 'Please add at least one design to your sheet.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		$size = YeffoPrint_Sticker_Pricing::find_sheet_size( (string) $sheet['key'] );
+		if ( ! $size ) {
+			return new \WP_Error( 'yeffoprint_invalid_sheet_size', __( 'Please choose a sheet size.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		$margin = YeffoPrint_Sticker_Pricing::SHEET_MARGIN_IN;
+		$inner_w = $size['width_in'] - 2 * $margin;
+		$inner_h = $size['height_in'] - 2 * $margin;
+		$area    = 0.0;
+		foreach ( $sheet['designs'] as $d ) {
+			$w = (float) $d['width_in'];
+			$h = (float) $d['height_in'];
+			if ( $w <= 0 || $h <= 0 || ( ( $w > $inner_w + 0.01 || $h > $inner_h + 0.01 ) && ( $h > $inner_w + 0.01 || $w > $inner_h + 0.01 ) ) ) {
+				return new \WP_Error( 'yeffoprint_sheet_too_small', __( 'One of your designs is too big for this sheet. Pick a smaller size or a bigger sheet.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			$area += $w * $h * (int) $d['count'];
+		}
+		// The designer packs them exactly; this only catches a tampered count.
+		if ( $area > $inner_w * $inner_h + 0.01 ) {
+			return new \WP_Error( 'yeffoprint_sheet_too_full', __( "Those stickers don't all fit on one sheet. Take a few off or pick a bigger sheet.", 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		$design['sheet']['key']       = $size['key'];
+		$design['sheet']['width_in']  = $size['width_in'];
+		$design['sheet']['height_in'] = $size['height_in'];
+
+		return true;
 	}
 
 	/** @return int[] */

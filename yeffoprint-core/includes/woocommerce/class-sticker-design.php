@@ -69,11 +69,78 @@ class YeffoPrint_Sticker_Design {
 		}
 
 		$preview_id = absint( $raw['preview_id'] ?? 0 );
-		if ( $preview_id && 'attachment' === get_post_type( $preview_id ) && wp_attachment_is_image( $preview_id ) ) {
+		if ( self::is_image_id( $preview_id ) ) {
 			$design['preview_id'] = $preview_id;
 		}
 
+		$sheet = self::sanitize_sheet( $raw['sheet'] ?? null, $clamp );
+		if ( $sheet ) {
+			$design['sheet'] = $sheet;
+		}
+
 		return $design;
+	}
+
+	/**
+	 * A mixed-design sticker sheet (designer idea C): which sheet size,
+	 * each design on it with how many copies, and the sheet layout
+	 * picture the designer drew. The sheet's own width/height come from
+	 * the Pricing settings (the controller fills them in), never the browser.
+	 *
+	 * @param mixed $raw
+	 */
+	private static function sanitize_sheet( $raw, callable $clamp ): array {
+		if ( ! is_array( $raw ) ) {
+			return [];
+		}
+		$designs = [];
+		$max     = class_exists( 'YeffoPrint_Sticker_Pricing' ) ? YeffoPrint_Sticker_Pricing::SHEET_MAX_DESIGNS : 12;
+		foreach ( array_slice( is_array( $raw['designs'] ?? null ) ? $raw['designs'] : [], 0, $max ) as $d ) {
+			if ( ! is_array( $d ) ) {
+				continue;
+			}
+			$count = (int) $clamp( $d['count'] ?? 0, 0, 400 );
+			if ( ! $count ) {
+				continue;
+			}
+			$uploads = array_values( array_filter( array_map( 'absint', array_slice( is_array( $d['uploads'] ?? null ) ? $d['uploads'] : [], 0, 3 ) ), static function ( $id ) {
+				return $id && 'attachment' === get_post_type( $id );
+			} ) );
+			$preview = absint( $d['preview_id'] ?? 0 );
+			$designs[] = [
+				'name'       => mb_substr( sanitize_text_field( (string) ( $d['name'] ?? '' ) ), 0, 80 ),
+				'count'      => $count,
+				'width_in'   => $clamp( $d['width_in'] ?? 0, 0, 18 ),
+				'height_in'  => $clamp( $d['height_in'] ?? 0, 0, 18 ),
+				'shape'      => class_exists( 'YeffoPrint_Sticker_Pricing' ) && array_key_exists( (string) ( $d['shape'] ?? '' ), YeffoPrint_Sticker_Pricing::SHAPES ) ? (string) $d['shape'] : 'custom',
+				'border_in'  => $clamp( $d['border_in'] ?? 0, 0, self::MAX_BORDER_IN ),
+				'text'       => mb_substr( sanitize_text_field( str_replace( "\n", ' / ', (string) ( $d['text'] ?? '' ) ) ), 0, 120 ),
+				'uploads'    => $uploads,
+				'preview_id' => self::is_image_id( $preview ) ? $preview : 0,
+			];
+		}
+		if ( ! $designs ) {
+			return [];
+		}
+		$layout = absint( $raw['layout_id'] ?? 0 );
+
+		return [
+			'key'       => sanitize_text_field( (string) ( $raw['key'] ?? '' ) ),
+			'width_in'  => 0.0,
+			'height_in' => 0.0,
+			'per_sheet' => array_sum( array_column( $designs, 'count' ) ),
+			'designs'   => $designs,
+			'layout_id' => self::is_image_id( $layout ) ? $layout : 0,
+		];
+	}
+
+	private static function is_image_id( int $id ): bool {
+		return $id && 'attachment' === get_post_type( $id ) && wp_attachment_is_image( $id );
+	}
+
+	/** Stickers on one sheet, or 0 when the design isn't a sheet. */
+	public static function per_sheet( array $design ): int {
+		return (int) ( $design['sheet']['per_sheet'] ?? 0 );
 	}
 
 	/** The Sticker Designer's text fonts (custom-sticker-form.js FONTS). */
@@ -124,6 +191,29 @@ class YeffoPrint_Sticker_Design {
 		}
 
 		$rows = [];
+		if ( ! empty( $design['sheet']['designs'] ) ) {
+			$sheet  = $design['sheet'];
+			$rows[] = [
+				'key'   => __( 'Sheet', 'yeffoprint-core' ),
+				/* translators: 1: sheet size, 2: stickers per sheet, 3: number of designs */
+				'value' => sprintf( __( '%1$s · %2$d stickers per sheet · %3$d designs', 'yeffoprint-core' ), self::size_label( (float) $sheet['width_in'], (float) $sheet['height_in'] ), (int) $sheet['per_sheet'], count( $sheet['designs'] ) ),
+			];
+			$shapes = class_exists( 'YeffoPrint_Sticker_Pricing' ) ? YeffoPrint_Sticker_Pricing::SHAPES : [];
+			foreach ( $sheet['designs'] as $i => $d ) {
+				$rows[] = [
+					/* translators: %d: design number on the sheet */
+					'key'   => sprintf( __( 'Sheet design %d', 'yeffoprint-core' ), $i + 1 ),
+					'value' => trim( ( '' !== $d['name'] ? $d['name'] . ' · ' : '' ) . '×' . (int) $d['count'] . ' · ' . self::size_label( (float) $d['width_in'], (float) $d['height_in'] ) . ' · ' . ( $shapes[ $d['shape'] ] ?? $d['shape'] ) . ' · ' . __( 'border', 'yeffoprint-core' ) . ' ' . self::inches_label( (float) $d['border_in'] ) . ( '' !== $d['text'] ? ' · “' . $d['text'] . '”' : '' ) ),
+				];
+			}
+			if ( $material_id && self::is_clear( $material_id ) ) {
+				$rows[] = [
+					'key'   => __( 'White under art', 'yeffoprint-core' ),
+					'value' => ! empty( $design['white_underlay'] ) ? __( 'Yes', 'yeffoprint-core' ) : __( 'No (see-through)', 'yeffoprint-core' ),
+				];
+			}
+			return $rows;
+		}
 		if ( ! empty( $design['width_in'] ) && ! empty( $design['height_in'] ) ) {
 			$rows[] = [ 'key' => __( 'Cut size', 'yeffoprint-core' ), 'value' => self::size_label( (float) $design['width_in'], (float) $design['height_in'] ) ];
 		}

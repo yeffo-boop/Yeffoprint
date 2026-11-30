@@ -160,10 +160,18 @@ class YeffoPrint_Cart_Pricing {
 				continue;
 			}
 
-			$total += (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 );
+			$total += self::sticker_count( $cart_item );
 		}
 
 		return $total;
+	}
+
+	/** Stickers on a sticker line: its quantity, or sheets × stickers per sheet for a sticker sheet. */
+	public static function sticker_count( array $cart_item ): int {
+		$quantity  = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 );
+		$per_sheet = YeffoPrint_Sticker_Design::per_sheet( (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] ?? [] ) );
+
+		return $per_sheet ? $quantity * $per_sheet : $quantity;
 	}
 
 	/**
@@ -233,6 +241,18 @@ class YeffoPrint_Cart_Pricing {
 	public static function calculate_sticker_for_cart_item( array $cart_item, ?int $tier_quantity = null ): ?array {
 		if ( empty( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ) ) {
 			return null;
+		}
+
+		// Sticker sheet: priced per sheet (YeffoPrint_Sticker_Pricing::calculate_sheet()).
+		$design = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] ?? [] );
+		if ( 'sheet' === ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_TYPE ] ?? '' ) && ! empty( $design['sheet']['key'] ) ) {
+			$breakdown = YeffoPrint_Sticker_Pricing::calculate_sheet(
+				(string) $design['sheet']['key'],
+				(int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 ),
+				(int) $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ],
+				$tier_quantity ?? self::combined_sticker_quantity()
+			);
+			return is_wp_error( $breakdown ) ? null : $breakdown;
 		}
 
 		$breakdown = YeffoPrint_Sticker_Pricing::calculate(
@@ -445,6 +465,11 @@ class YeffoPrint_Cart_Pricing {
 
 	/** Cart/checkout display rows for a Custom Stickers line item — same role as the labels-item branch above, just this flow's own fields. */
 	private function sticker_item_data( array $item_data, array $cart_item ): array {
+		$design = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] ?? [] );
+		if ( YeffoPrint_Sticker_Design::per_sheet( $design ) ) {
+			return $this->sticker_sheet_item_data( $item_data, $cart_item, $design );
+		}
+
 		$size_id        = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::SIZE_ID ] ?? 0 );
 		$is_custom_size = $size_id && (bool) get_post_meta( $size_id, YeffoPrint_Sticker_Size_Meta::IS_CUSTOM, true );
 
@@ -490,6 +515,30 @@ class YeffoPrint_Cart_Pricing {
 			$item_data[] = $row;
 		}
 
+		$sticker_request_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::CUSTOM_ORDER_ID ] ?? 0 );
+		if ( $sticker_request_id && get_post_meta( $sticker_request_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, true ) ) {
+			$item_data[] = [ 'key' => __( 'Proof before printing', 'yeffoprint-core' ), 'value' => __( 'Yes', 'yeffoprint-core' ) ];
+		}
+
+		return $item_data;
+	}
+
+	/** Cart rows for a mixed-design sticker sheet line. */
+	private function sticker_sheet_item_data( array $item_data, array $cart_item, array $design ): array {
+		$sheets  = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 );
+		$item_data[] = [ 'key' => __( 'Type', 'yeffoprint-core' ), 'value' => YeffoPrint_Sticker_Pricing::TYPES['sheet'] ];
+		$material = get_post( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 );
+		if ( $material ) {
+			$item_data[] = [ 'key' => __( 'Material', 'yeffoprint-core' ), 'value' => $material->post_title ];
+		}
+		$item_data[] = [
+			'key'   => __( 'Sheets', 'yeffoprint-core' ),
+			/* translators: 1: number of sheets, 2: total stickers */
+			'value' => sprintf( __( '%1$s (%2$s stickers)', 'yeffoprint-core' ), number_format_i18n( $sheets ), number_format_i18n( self::sticker_count( $cart_item ) ) ),
+		];
+		foreach ( YeffoPrint_Sticker_Design::display_rows( $design, '', (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 ) ) as $row ) {
+			$item_data[] = $row;
+		}
 		$sticker_request_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::CUSTOM_ORDER_ID ] ?? 0 );
 		if ( $sticker_request_id && get_post_meta( $sticker_request_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, true ) ) {
 			$item_data[] = [ 'key' => __( 'Proof before printing', 'yeffoprint-core' ), 'value' => __( 'Yes', 'yeffoprint-core' ) ];

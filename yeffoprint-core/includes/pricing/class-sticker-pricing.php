@@ -32,6 +32,23 @@ class YeffoPrint_Sticker_Pricing {
 	public const META_CUSTOM_BASE           = '_yp_sticker_custom_base_per_sticker';
 	public const META_CUSTOM_MIN_AREA       = '_yp_sticker_custom_min_area_sq_in';
 	public const META_MIN_QUANTITY          = '_yp_sticker_min_quantity';
+	public const META_SHEET_SIZES           = '_yp_sticker_sheet_sizes';
+	public const META_SHEET_MULTIPLIER      = '_yp_sticker_sheet_multiplier';
+
+	/*
+	 * Mixed-design sticker sheets (designer idea C, Jeff approved
+	 * 2026-11-30): priced per sheet, not per sticker. One sheet costs
+	 * what one custom sticker of the sheet's size would, × 1.25 for the
+	 * kiss-cutting and weeding: 4x6 $1.84, 5.5x8.5 $3.40, 8.5x11 $6.61.
+	 * Bulk tiers apply (counting every sticker on the sheets), the
+	 * material add-on is charged once per sheet, and there is no
+	 * minimum: one sheet is fine.
+	 */
+	private const DEFAULT_SHEET_SIZES      = [ [ 4.0, 6.0 ], [ 5.5, 8.5 ], [ 8.5, 11.0 ] ];
+	private const DEFAULT_SHEET_MULTIPLIER = 1.25;
+	public const SHEET_MARGIN_IN           = 0.25;
+	public const SHEET_GAP_IN              = 0.15;
+	public const SHEET_MAX_DESIGNS         = 12;
 
 	/**
 	 * Custom-size limits, in inches (Jeff, 2026-11-29): the roll is
@@ -118,6 +135,129 @@ class YeffoPrint_Sticker_Pricing {
 		return max( 1, (int) self::get_number_meta( self::META_MIN_QUANTITY, self::DEFAULT_MIN_QUANTITY ) );
 	}
 
+	public static function get_sheet_multiplier(): float {
+		return max( 0, self::get_number_meta( self::META_SHEET_MULTIPLIER, self::DEFAULT_SHEET_MULTIPLIER ) );
+	}
+
+	/** @return array<int, array{key:string, width_in:float, height_in:float, price:float}> Smallest first. */
+	public static function get_sheet_sizes(): array {
+		$rule_id = YeffoPrint_Pricing_Rule::get_active_rule_id();
+		$stored  = $rule_id ? get_post_meta( $rule_id, self::META_SHEET_SIZES, true ) : '';
+		$decoded = is_string( $stored ) && '' !== $stored ? json_decode( $stored, true ) : null;
+		$pairs   = is_array( $decoded ) && $decoded ? $decoded : self::DEFAULT_SHEET_SIZES;
+
+		$sizes = [];
+		foreach ( $pairs as $pair ) {
+			$w = (float) ( $pair[0] ?? 0 );
+			$h = (float) ( $pair[1] ?? 0 );
+			if ( $w <= 0 || $h <= 0 ) {
+				continue;
+			}
+			$sizes[] = [
+				'key'       => self::sheet_key( $w, $h ),
+				'width_in'  => $w,
+				'height_in' => $h,
+				'price'     => self::sheet_price( $w, $h ),
+			];
+		}
+		usort( $sizes, static function ( $a, $b ) {
+			return $a['width_in'] * $a['height_in'] <=> $b['width_in'] * $b['height_in'];
+		} );
+
+		return $sizes;
+	}
+
+	public static function sheet_key( float $width_in, float $height_in ): string {
+		return ( 0 + round( $width_in, 2 ) ) . 'x' . ( 0 + round( $height_in, 2 ) );
+	}
+
+	public static function find_sheet_size( string $key ): ?array {
+		foreach ( self::get_sheet_sizes() as $size ) {
+			if ( $size['key'] === $key ) {
+				return $size;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * One sheet's price before tiers and add-ons: a custom sticker the
+	 * size of the sheet (base + rate × area, to the cent) × the sheet
+	 * multiplier, to the cent. No smallest-area rule: sheets are big.
+	 */
+	public static function sheet_price( float $width_in, float $height_in ): float {
+		$one = round( self::get_custom_base() + self::get_custom_rate_per_sq_in() * $width_in * $height_in + 1e-9, 2 );
+		return round( $one * self::get_sheet_multiplier() + 1e-9, 2 );
+	}
+
+	/** Saves the sheet multiplier and sizes (admin app Pricing screen). @param array<int, array{0:float,1:float}> $sizes */
+	public static function save_sheet_settings( int $rule_id, float $multiplier, array $sizes ): void {
+		$clean = [];
+		foreach ( $sizes as $pair ) {
+			$w = round( (float) ( $pair[0] ?? $pair['width_in'] ?? 0 ), 2 );
+			$h = round( (float) ( $pair[1] ?? $pair['height_in'] ?? 0 ), 2 );
+			if ( $w >= 1 && $h >= 1 && max( $w, $h ) <= self::CUSTOM_MAX_LONG_IN && min( $w, $h ) <= self::CUSTOM_MAX_SHORT_IN ) {
+				$clean[ self::sheet_key( $w, $h ) ] = [ $w, $h ];
+			}
+		}
+		update_post_meta( $rule_id, self::META_SHEET_MULTIPLIER, max( 0, $multiplier ) );
+		update_post_meta( $rule_id, self::META_SHEET_SIZES, wp_json_encode( array_values( $clean ) ) );
+	}
+
+	/**
+	 * A sticker sheet line: $sheets sheets of the $sheet_key size.
+	 * Same breakdown shape as calculate(), so the cart, the order
+	 * snapshot and the admin app read it the same way.
+	 *
+	 * @param int $tier_quantity Stickers counted toward the bulk tiers (every sticker on every sheet).
+	 * @return array|\WP_Error
+	 */
+	public static function calculate_sheet( string $sheet_key, int $material_id, int $sheets, int $tier_quantity ) {
+		$size = self::find_sheet_size( $sheet_key );
+		if ( ! $size ) {
+			return new \WP_Error( 'yeffoprint_invalid_sheet_size', __( 'Please choose a sheet size.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+
+		$sheets              = max( 1, $sheets );
+		$base                = $size['price'];
+		$material_adjustment = self::material_adjustment( $material_id );
+		$type_adjustment     = self::get_type_adjustments()['sheet'] ?? 0.0;
+
+		$applied_tier      = null;
+		$discount_per_unit = 0.0;
+		foreach ( self::get_tiers() as $tier ) {
+			if ( $tier_quantity >= $tier['threshold'] ) {
+				$applied_tier = $tier;
+			}
+		}
+		if ( $applied_tier ) {
+			$discount_per_unit = 'percent' === $applied_tier['type']
+				? $base * ( $applied_tier['value'] / 100 )
+				// A "fixed resulting price" tier is a price per sticker, which
+				// has no meaning for a whole sheet, so only percent tiers
+				// discount sheets.
+				: 0.0;
+		}
+
+		$before = max( 0, $base + $material_adjustment + $type_adjustment );
+		$after  = max( 0, max( 0, $base - $discount_per_unit ) + $material_adjustment + $type_adjustment );
+
+		return [
+			'size_base_price'            => $base,
+			'material_adjustment'        => $material_adjustment,
+			'type_adjustment'            => $type_adjustment,
+			'shape_adjustment'           => 0.0,
+			'unit_price_before_discount' => round( $before, 4 ),
+			'discount_per_unit'          => round( $discount_per_unit, 4 ),
+			'applied_tier'               => $applied_tier,
+			'unit_price_after_discount'  => round( $after, 4 ),
+			'quantity'                   => $sheets,
+			'tier_quantity'              => $tier_quantity,
+			'total'                      => round( $after * $sheets, 2 ),
+			'sheet'                      => $size,
+		];
+	}
+
 	/** Everything the Sticker Designer needs to price a custom size client-side. */
 	public static function custom_size_settings(): array {
 		return [
@@ -128,6 +268,11 @@ class YeffoPrint_Sticker_Pricing {
 			'custom_min_side_in'      => self::CUSTOM_MIN_SIDE_IN,
 			'custom_max_short_in'     => self::CUSTOM_MAX_SHORT_IN,
 			'custom_max_long_in'      => self::CUSTOM_MAX_LONG_IN,
+			'sheet_multiplier'        => self::get_sheet_multiplier(),
+			'sheet_sizes'             => self::get_sheet_sizes(),
+			'sheet_margin_in'         => self::SHEET_MARGIN_IN,
+			'sheet_gap_in'            => self::SHEET_GAP_IN,
+			'sheet_max_designs'       => self::SHEET_MAX_DESIGNS,
 		];
 	}
 

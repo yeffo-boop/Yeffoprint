@@ -44,6 +44,14 @@ class YeffoPrint_Admin_Pricing_Controller {
 	}
 
 	public function get_rule(): \WP_REST_Response {
+		if ( isset( $sticker['sheet_multiplier'] ) ) {
+			YeffoPrint_Sticker_Pricing::save_sheet_settings(
+				$rule_id,
+				(float) $sticker['sheet_multiplier'],
+				is_array( $sticker['sheet_sizes'] ?? null ) ? $sticker['sheet_sizes'] : []
+			);
+		}
+
 		return rest_ensure_response( $this->rule_payload() );
 	}
 
