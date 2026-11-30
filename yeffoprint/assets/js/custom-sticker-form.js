@@ -1081,8 +1081,10 @@
 		} ).join( '' );
 		$( '[data-sd-sizes]' ).innerHTML = OPT.sizes.map( function ( sz ) {
 			var label = sz.is_custom ? 'Custom' : ( sz.width_in && sz.height_in && sz.width_in !== sz.height_in ? fmtIn( sz.width_in ) + ' × ' + fmtIn( sz.height_in ) : fmtIn( Math.max( sz.width_in, sz.height_in ) || 0 ) );
-			if ( ! sz.is_custom && ! sz.width_in ) { label = sz.name; }
 			var sub = sz.is_custom ? 'from ' + money( customPrice( 0, 0 ) ) : money( sz.price || 0 );
+			if ( ! sz.is_custom && ! sz.width_in ) { label = sz.name; }
+			// A size named in words ("Vial Box") shows its name, with the measurements under it.
+			else if ( ! sz.is_custom && /[a-z]{2,}/i.test( sz.name || '' ) ) { sub = label + ' · ' + sub; label = sz.name; }
 			return '<button type="button" class="yp-sd__chip" data-sd-size="' + sz.id + '" aria-pressed="false"><span class="yp-sd__chip-t">' + esc( label ) + '</span><span class="yp-sd__chip-s">' + esc( sub ) + '</span></button>';
 		} ).join( '' );
 		$( '[data-sd-materials]' ).innerHTML = OPT.materials.map( function ( m ) {
