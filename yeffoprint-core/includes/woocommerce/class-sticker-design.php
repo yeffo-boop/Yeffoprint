@@ -127,6 +127,73 @@ class YeffoPrint_Sticker_Design {
 		return $url ? (string) $url : '';
 	}
 
+	/**
+	 * The best picture of what to print for a Custom Stickers order line:
+	 * the designer's preview (with cut line) saved on the line, else the
+	 * one saved on its sticker request, else the customer's uploaded art
+	 * itself (an image, or a PDF WordPress made a thumbnail for). Lines
+	 * whose preview upload failed, or orders from before the designer,
+	 * showed only a "CS" placeholder in the admin app (direct report).
+	 * '' when the line isn't a sticker or nothing can be shown.
+	 */
+	public static function item_image_url( \WC_Order_Item $item, string $size = 'medium' ): string {
+		$url = self::preview_url( self::from_item( $item ), $size );
+		if ( $url ) {
+			return $url;
+		}
+
+		$custom_order_id = (int) $item->get_meta( '_yp_custom_order_id' );
+		if ( ! $custom_order_id || 'sticker' !== YeffoPrint_Custom_Order_Meta::get_order_type( $custom_order_id ) ) {
+			return '';
+		}
+
+		$design = json_decode( (string) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::STICKER_DESIGN, true ), true );
+		$url    = is_array( $design ) ? self::preview_url( $design, $size ) : '';
+		if ( $url ) {
+			return $url;
+		}
+
+		foreach ( (array) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::ARTWORK_UPLOADS, true ) as $upload_id ) {
+			$upload_id = (int) $upload_id;
+			if ( ! $upload_id ) {
+				continue;
+			}
+			$image = wp_get_attachment_image_url( $upload_id, $size );
+			if ( $image ) {
+				return (string) $image;
+			}
+			if ( wp_attachment_is_image( $upload_id ) ) {
+				$full = wp_get_attachment_url( $upload_id );
+				if ( $full ) {
+					return (string) $full;
+				}
+			}
+		}
+
+		return '';
+	}
+
+	/**
+	 * The customer's uploaded sticker files for an order line, to open or
+	 * download at full size from the production view.
+	 *
+	 * @return array<int, array{url:string, name:string}>
+	 */
+	public static function item_artwork_files( \WC_Order_Item $item ): array {
+		$custom_order_id = (int) $item->get_meta( '_yp_custom_order_id' );
+		if ( ! $custom_order_id || 'sticker' !== YeffoPrint_Custom_Order_Meta::get_order_type( $custom_order_id ) ) {
+			return [];
+		}
+		$files = [];
+		foreach ( (array) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::ARTWORK_UPLOADS, true ) as $upload_id ) {
+			$url = wp_get_attachment_url( (int) $upload_id );
+			if ( $url ) {
+				$files[] = [ 'url' => (string) $url, 'name' => wp_basename( $url ) ];
+			}
+		}
+		return $files;
+	}
+
 	/** The design array saved on an order line, or []. */
 	public static function from_item( \WC_Order_Item $item ): array {
 		$decoded = json_decode( (string) $item->get_meta( self::ITEM_META, true ), true );

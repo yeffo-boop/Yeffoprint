@@ -201,6 +201,11 @@ class YeffoPrint_Custom_Sticker_Controller {
 		if ( $design ) {
 			update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::STICKER_DESIGN, wp_json_encode( $design ) );
 		}
+		// "Send me a proof to approve before printing" (default off):
+		// without it the stickers skip the proof and print as uploaded.
+		if ( rest_sanitize_boolean( $request->get_param( 'proof_requested' ) ) ) {
+			update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, 1 );
+		}
 
 		// Same reasoning as the label flow's own access token — generated
 		// up front so the one link (grabbed from the admin screen and

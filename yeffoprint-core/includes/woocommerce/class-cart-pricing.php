@@ -490,6 +490,11 @@ class YeffoPrint_Cart_Pricing {
 			$item_data[] = $row;
 		}
 
+		$sticker_request_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::CUSTOM_ORDER_ID ] ?? 0 );
+		if ( $sticker_request_id && get_post_meta( $sticker_request_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, true ) ) {
+			$item_data[] = [ 'key' => __( 'Proof before printing', 'yeffoprint-core' ), 'value' => __( 'Yes', 'yeffoprint-core' ) ];
+		}
+
 		return $item_data;
 	}
 

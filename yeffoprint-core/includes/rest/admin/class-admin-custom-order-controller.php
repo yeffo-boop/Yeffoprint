@@ -250,6 +250,10 @@ class YeffoPrint_Admin_Custom_Order_Controller {
 				$post->ID,
 				$wc_order_id && function_exists( 'wc_get_order' ) ? ( wc_get_order( $wc_order_id ) ?: null ) : ( 'draft' === $post->post_status ? $this->open_order_for( $post->ID ) : null )
 			),
+			// No proof round: print-ready label uploads, reorders, and
+			// stickers whose customer didn't ask for a proof.
+			'skips_proof'         => YeffoPrint_Custom_Order_Meta::skips_proof( $post->ID ),
+			'proof_requested'     => (bool) $m( YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED ),
 			'design_fee'          => (float) $m( YeffoPrint_Custom_Order_Meta::DESIGN_FEE ),
 			'fee_skipped'         => YeffoPrint_Custom_Order_Meta::is_fee_skipped( $post->ID ),
 			'date'                => get_post_datetime( $post ) ? get_post_datetime( $post )->format( 'c' ) : null,

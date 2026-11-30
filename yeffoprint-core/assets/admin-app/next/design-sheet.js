@@ -377,11 +377,19 @@
 		}
 		return '<section class="ypn-ds__batch ypn-ds__other"><header class="ypn-ds__bh"><div class="ypn-ds__bt"><b>Other items on this order</b></div></header>' +
 			'<div class="ypn-ds__olist">' + items.map( function ( item ) {
-				return '<div class="ypn-ds__oi"><b>' + esc( item.name ) + '</b> <span>× ' + Number( item.quantity ).toLocaleString() + '</span>' +
+				var files = item.files || [];
+				return '<div class="ypn-ds__oi' + ( item.image_url ? ' has-img' : '' ) + '">' +
+					( item.image_url
+						? '<a class="ypn-ds__oimg" href="' + escAttr( files.length ? files[ 0 ].url : item.image_url ) + '" target="_blank" rel="noopener noreferrer" title="Open the customer’s file"><img src="' + escAttr( item.image_url ) + '" alt="" loading="lazy"></a>'
+						: '' ) +
+					'<div class="ypn-ds__obody"><b>' + esc( item.name ) + '</b> <span>× ' + Number( item.quantity ).toLocaleString() + '</span>' +
+					( files.length ? '<div class="ypn-ds__ofiles">' + files.map( function ( f ) {
+						return '<a href="' + escAttr( f.url ) + '" target="_blank" rel="noopener noreferrer" download>' + esc( f.name ) + '</a>';
+					} ).join( '' ) + '</div>' : '' ) +
 					( item.details.length ? '<dl>' + item.details.map( function ( d ) {
 						return '<dt>' + esc( d.label ) + '</dt><dd>' + copyable( d.value ) + '</dd>';
 					} ).join( '' ) + '</dl>' : '' ) +
-				'</div>';
+				'</div></div>';
 			} ).join( '' ) + '</div></section>';
 	}
 

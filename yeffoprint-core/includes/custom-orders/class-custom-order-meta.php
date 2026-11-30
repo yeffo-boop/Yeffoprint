@@ -72,6 +72,9 @@ class YeffoPrint_Custom_Order_Meta {
 	public const CUSTOM_HEIGHT_IN    = '_yp_custom_height_in';
 	/** Sticker orders from the Sticker Designer only — JSON of YeffoPrint_Sticker_Design::sanitize() (border, corners, background, cut size, preview_id). */
 	public const STICKER_DESIGN      = '_yp_sticker_design';
+
+	/** Sticker orders only: the customer ticked "Send me a proof to approve before printing" on /custom-stickers/. Without it, stickers print as uploaded. */
+	public const PROOF_REQUESTED     = '_yp_proof_requested';
 	/** Template orders only — the yp_template this shell wraps. */
 	public const TEMPLATE_ID         = '_yp_co_template_id';
 	/**
@@ -438,10 +441,18 @@ class YeffoPrint_Custom_Order_Meta {
 	 * with no proof round — direct request: a customer who uploads their
 	 * own print-ready file already supplied the final design. A reorder
 	 * prints an already-approved design with no changes, so it skips the
-	 * proof too.
+	 * proof too. Custom Stickers skip it unless the customer asked for
+	 * one (PROOF_REQUESTED).
 	 */
 	public static function skips_proof( int $custom_order_id ): bool {
-		return 'label' === self::get_order_type( $custom_order_id )
+		$type = self::get_order_type( $custom_order_id );
+		// Stickers are always the customer's own uploaded art, so they
+		// print as uploaded unless the customer asked for a proof on the
+		// sticker page (direct request, defaults to no proof).
+		if ( 'sticker' === $type ) {
+			return ! get_post_meta( $custom_order_id, self::PROOF_REQUESTED, true );
+		}
+		return 'label' === $type
 			&& ( (bool) get_post_meta( $custom_order_id, self::CUSTOMER_PROVIDED_DESIGN, true )
 				|| (bool) get_post_meta( $custom_order_id, self::SOURCE_CUSTOM_ORDER_ID, true ) );
 	}

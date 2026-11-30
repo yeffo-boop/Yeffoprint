@@ -42,6 +42,7 @@
 	var fileInput = document.getElementById( 'yp-sd-file' );
 	var submitButton = $( '[data-yp-cs-submit]' );
 	var instructionsEl = document.getElementById( 'yp-cs-instructions' );
+	var proofEl = document.getElementById( 'yp-sd-proof' );
 
 	/* ---------- options from the server ---------- */
 	var OPT = { sizes: [], materials: [], types: {}, shapes: {}, presets: [], pricing: {} };
@@ -837,6 +838,7 @@
 				custom_height_in: sz.is_custom && b ? Math.round( b.inH * 100 ) / 100 : 0,
 				quantity: qty(),
 				instructions: instructionsEl ? instructionsEl.value : '',
+				proof_requested: !! ( proofEl && proofEl.checked ),
 				uploads: [ uploadId ],
 				design: {
 					border_in: BORDERS[ S.border ],
@@ -859,6 +861,7 @@
 			if ( ! document.getElementById( 'yp-cart-drawer' ) ) { window.location.href = res.data.checkout_url; return; }
 			showNote( 'Added to your cart. Upload your next design above, or <a href="' + esc( res.data.checkout_url ) + '">go to checkout</a>.' );
 			if ( instructionsEl ) { instructionsEl.value = ''; }
+			if ( proofEl ) { proofEl.checked = false; }
 			document.dispatchEvent( new CustomEvent( 'yp:cart-updated', { detail: { count: res.data.cart_count, drawerHtml: res.data.drawer_html } } ) );
 		} ).catch( function ( err ) {
 			setBusy( false );

@@ -89,6 +89,9 @@
 .yp-sd__dot.is-busy { background: var(--sd-muted); }
 .yp-sd__inline-toggle { display: inline-flex; align-items: center; gap: 6px; margin: 4px 0 0; font-size: 13px; }
 .yp-sd__inline-toggle input { accent-color: var(--sd-magenta); margin: 0; }
+.yp-sd__proof { display: flex; align-items: flex-start; margin-top: 10px; line-height: 1.4; }
+.yp-sd__proof input { margin-top: 2px; flex: none; }
+.yp-sd__proof small { color: var(--sd-muted); }
 
 /* cut type cards */
 .yp-sd__cards { display: grid; grid-template-columns: repeat(auto-fit, minmax(0, 1fr)); grid-auto-flow: column; gap: 8px; }

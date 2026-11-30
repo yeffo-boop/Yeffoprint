@@ -1087,6 +1087,11 @@
 	   file for "Own print-ready design", inspiration files otherwise. */
 	function customerFilesHtml( c ) {
 		var files = c.label && c.label.uploads ? c.label.uploads : [];
+		if ( c.sticker ) {
+			// The customer's sticker art, led by the designer's preview (cut line drawn on).
+			files = ( c.sticker.preview_url ? [ { url: c.sticker.preview_url, name: 'Sticker preview (cut line).png' } ] : [] )
+				.concat( c.sticker.artwork_uploads || [] );
+		}
 		if ( ! files.length ) {
 			return '';
 		}
@@ -1205,7 +1210,8 @@
 		var latest = c.proofs && c.proofs.length ? c.proofs[ 0 ] : null;
 		var needs = 'design_in_progress' === c.status || 'proof_ready' === c.status;
 		// Own print-ready file or a reorder: the customer's design is final, no proof round.
-		var noProof = ! latest && !! c.design_choice && ( 'own_design' === c.design_choice.key || 'reorder' === c.design_choice.key );
+		// Stickers: only when the customer asked for one on the sticker page.
+		var noProof = ! latest && ( !! c.skips_proof || ( !! c.design_choice && ( 'own_design' === c.design_choice.key || 'reorder' === c.design_choice.key ) ) );
 		var note = c.change_request_notes && 'design_in_progress' === c.status
 			? '<div class="ypn-proof__changes"><b>Customer asked for changes</b>' + esc( c.change_request_notes ) + '</div>'
 			: '';
@@ -1223,9 +1229,10 @@
 			: '<p class="yp-field__hint">The proof can be sent once this order is paid.</p>';
 
 		if ( filesCard ) {
+			var fileCount = c.sticker ? ( c.sticker.artwork_uploads || [] ).length : c.label.uploads.length;
 			filesCard =
 				'<section class="ypn-card">' +
-					'<h3 class="ypn-card__title">' + esc( c.label.uploads_label ) + ' <span>' + c.label.uploads.length + ( 1 === c.label.uploads.length ? ' file' : ' files' ) + '</span></h3>' +
+					'<h3 class="ypn-card__title">' + esc( c.sticker ? 'Sticker artwork' : c.label.uploads_label ) + ' <span>' + fileCount + ( 1 === fileCount ? ' file' : ' files' ) + '</span></h3>' +
 					designChoiceHtml( c.design_choice ) +
 					filesCard +
 				'</section>';
@@ -1247,6 +1254,7 @@
 				'<h3 class="ypn-card__title">Proof <span><span class="ypn-pill ypn-pill--' + ( needs ? 'mag' : ( 'awaiting_approval' === c.status ? 'yel' : 'grn' ) ) + '">' + esc( c.status_label || 'Not paid yet' ) + '</span></span></h3>' +
 				'<p class="ypn-proof__title">' + esc( c.title ) + ( c.order_type_label ? ' · ' + esc( c.order_type_label ) : '' ) + '</p>' +
 				( filesCard ? '' : designChoiceHtml( c.design_choice ) ) +
+				( c.sticker && c.proof_requested ? '<p class="ypn-muted">The customer asked to approve a proof before printing.</p>' : '' ) +
 				note +
 				( latest
 					? '<p class="ypn-proof__latest">Last proof sent ' + esc( new Date( latest.date ).toLocaleDateString( undefined, { month: 'short', day: 'numeric' } ) ) +

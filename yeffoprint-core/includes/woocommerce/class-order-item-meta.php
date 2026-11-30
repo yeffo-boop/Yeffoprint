@@ -449,6 +449,12 @@ class YeffoPrint_Order_Item_Meta {
 				}
 			}
 		}
+
+		// Only shown when the customer asked for one; stickers otherwise print as uploaded.
+		$sticker_request_id = (int) ( $values[ YeffoPrint_Cart_Item_Keys::CUSTOM_ORDER_ID ] ?? 0 );
+		if ( $sticker_request_id && get_post_meta( $sticker_request_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, true ) ) {
+			$item->add_meta_data( __( 'Proof before printing', 'yeffoprint-core' ), __( 'Yes', 'yeffoprint-core' ), true );
+		}
 	}
 
 	/**

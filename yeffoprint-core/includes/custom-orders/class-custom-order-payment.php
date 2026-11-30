@@ -59,10 +59,13 @@ class YeffoPrint_Custom_Order_Payment {
 	 * already sent for them.
 	 */
 	public function backfill_skipped_proofs(): void {
-		if ( get_option( self::SKIPPED_PROOFS_BACKFILLED_OPTION ) ) {
+		// Second pass (version 2): Custom Stickers stopped needing a proof
+		// unless the customer asks for one, so paid sticker requests still
+		// waiting on a proof that was never sent move to Approved too.
+		if ( (int) get_option( self::SKIPPED_PROOFS_BACKFILLED_OPTION ) >= 2 ) {
 			return;
 		}
-		update_option( self::SKIPPED_PROOFS_BACKFILLED_OPTION, 1 );
+		update_option( self::SKIPPED_PROOFS_BACKFILLED_OPTION, 2 );
 
 		$ids = get_posts( [
 			'post_type'      => 'yp_custom_order',
@@ -73,10 +76,23 @@ class YeffoPrint_Custom_Order_Payment {
 		] );
 
 		foreach ( $ids as $custom_order_id ) {
+			if ( self::is_staff_sticker_shell( (int) $custom_order_id ) ) {
+				// Staff ticked "requires proof" in Create Order before PROOF_REQUESTED existed.
+				update_post_meta( (int) $custom_order_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, 1 );
+				continue;
+			}
 			if ( YeffoPrint_Custom_Order_Meta::skips_proof( (int) $custom_order_id ) && ! YeffoPrint_Proof_Meta::get_for_custom_order( (int) $custom_order_id ) ) {
 				update_post_meta( (int) $custom_order_id, YeffoPrint_Custom_Order_Meta::STATUS, 'approved' );
 			}
 		}
+	}
+
+	private static function is_staff_sticker_shell( int $custom_order_id ): bool {
+		if ( 'sticker' !== YeffoPrint_Custom_Order_Meta::get_order_type( $custom_order_id ) ) {
+			return false;
+		}
+		$wc_order = wc_get_order( (int) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::WC_ORDER_ID, true ) );
+		return $wc_order && $wc_order->get_meta( '_yp_manually_created' );
 	}
 
 	/**
