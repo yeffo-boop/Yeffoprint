@@ -84,7 +84,9 @@
 		type: 'die_cut', shape: 'custom', border: 3, radius: 16,
 		sizeId: 0, customLong: 4, materialId: 0, qty: 50, otherQty: 75, isOther: false,
 		view: 'close', cutline: true, dark: false, removeBg: true, underlay: true,
-		tilt: 0.35, hover: false
+		tilt: 0.35, hover: false,
+		// Text added in step 1 (designer idea B).
+		text: { lines: '', font: 'serif', color: '#14131A', style: 'straight', outline: false, place: 'below', size: 22 }
 	};
 	var art = null;     // { img, name, pxW, pxH, hadBg, vector, uploadId, uploading, error }
 	var built = null;   // geometry for the current options
@@ -222,20 +224,232 @@
 		return c;
 	}
 
+	/* ---------- text on the sticker (designer idea B) ---------- */
+	/*
+	 * Up to 3 lines of text, drawn into the art itself before the cut is
+	 * worked out, so the white border and cut line wrap around it. Fonts
+	 * are Google Fonts loaded the first time the panel opens. On Add to
+	 * Cart a full-size PNG of art + text is uploaded as the file to
+	 * print (the customer's own upload stays on the order too).
+	 */
+	var FONTS = {
+		serif: { t: 'Serif bold', family: 'Fraunces', weight: 800 },
+		clean: { t: 'Clean', family: 'Inter', weight: 800 },
+		script: { t: 'Script', family: 'Pacifico', weight: 400 },
+		block: { t: 'BLOCK', family: 'Anton', weight: 400 },
+		type: { t: 'Type', family: 'Courier Prime', weight: 700 }
+	};
+	var FONT_ORDER = [ 'serif', 'clean', 'script', 'block', 'type' ];
+	var FONT_CSS = 'https://fonts.googleapis.com/css2?family=Fraunces:opsz,wght@9..144,800&family=Inter:wght@800&family=Pacifico&family=Anton&family=Courier+Prime:wght@700&display=swap';
+	var TEXT_COLORS = [ [ '#14131A', 'Black' ], [ '#FFFFFF', 'White' ], [ '#EC008C', 'Magenta' ], [ '#00AEEF', 'Cyan' ], [ '#FFD400', 'Yellow' ], [ '#1F8F4E', 'Green' ], [ '#D7262E', 'Red' ], [ '#2B3FA8', 'Blue' ] ];
+	var TEXT_PLACES = [ [ 'below', 'Below art' ], [ 'above', 'Above art' ], [ 'over', 'On the art' ] ];
+	var fontsRequested = false;
+	var textTimer = null;
+
+	function textLines() {
+		return String( S.text.lines || '' ).split( '\n' ).map( function ( l ) { return l.trim(); } ).filter( Boolean ).slice( 0, 3 );
+	}
+	function hasText() { return textLines().length > 0; }
+	function fontSpec( px ) { var f = FONTS[ S.text.font ] || FONTS.serif; return f.weight + ' ' + Math.round( px ) + 'px "' + f.family + '", sans-serif'; }
+	function loadFonts() {
+		if ( fontsRequested ) { return; }
+		fontsRequested = true;
+		var link = document.createElement( 'link' );
+		link.rel = 'stylesheet';
+		link.href = FONT_CSS;
+		document.head.appendChild( link );
+		link.onload = function () {
+			if ( ! document.fonts || ! document.fonts.load ) { return; }
+			Promise.all( FONT_ORDER.map( function ( k ) { return document.fonts.load( FONTS[ k ].weight + ' 40px "' + FONTS[ k ].family + '"' ).catch( function () {} ); } ) )
+				.then( function () { if ( hasText() ) { rebuild(); } } );
+		};
+	}
+	function outlineColor() {
+		var c = S.text.color.replace( '#', '' ), r = parseInt( c.slice( 0, 2 ), 16 ), g = parseInt( c.slice( 2, 4 ), 16 ), b = parseInt( c.slice( 4, 6 ), 16 );
+		return ( r * 299 + g * 587 + b * 114 ) / 1000 < 60 ? '#FFFFFF' : '#14131A';
+	}
+
+	/** The text block alone, trimmed; U is the art's long side in px (sizes are relative to it). */
+	function textBlock( U, arch ) {
+		var lines = textLines(), px = U * S.text.size / 100, lineH = px * 1.18;
+		var ow = S.text.outline ? Math.max( 2, px * 0.14 ) : 0;
+		var m = mk( 10, 10 ).getContext( '2d' );
+		m.font = fontSpec( px );
+		var widths = lines.map( function ( l ) { return m.measureText( l ).width; } );
+		var maxW = Math.max.apply( null, widths );
+		var c, x;
+		function paint( fn ) {
+			x.font = fontSpec( px );
+			x.textAlign = 'center';
+			x.textBaseline = 'middle';
+			x.lineJoin = 'round';
+			if ( ow ) { x.strokeStyle = outlineColor(); x.lineWidth = ow * 2; fn( function ( t, X, Y ) { x.strokeText( t, X, Y ); } ); }
+			x.fillStyle = S.text.color;
+			fn( function ( t, X, Y ) { x.fillText( t, X, Y ); } );
+		}
+		if ( 'curved' === S.text.style ) {
+			var R = Math.max( maxW * 0.62, U * 0.5, px * 2.2 );
+			var size = Math.ceil( 2 * ( R + lineH * lines.length + ow + px ) );
+			c = mk( size, size ); x = c.getContext( '2d' );
+			var cx = size / 2, cy = size / 2;
+			paint( function ( draw ) {
+				lines.forEach( function ( line, i ) {
+					// Arch: lines stack outward over the top; smile: inward under the bottom.
+					var r = arch ? R + ( lines.length - 1 - i ) * lineH : R + i * lineH;
+					var chars = Array.from( line ), total = widths[ i ], a = arch ? -Math.PI / 2 - total / r / 2 : Math.PI / 2 + total / r / 2;
+					chars.forEach( function ( ch ) {
+						var cw = x.measureText( ch ).width, mid = arch ? a + cw / r / 2 : a - cw / r / 2;
+						x.save();
+						x.translate( cx + r * Math.cos( mid ), cy + r * Math.sin( mid ) );
+						x.rotate( arch ? mid + Math.PI / 2 : mid - Math.PI / 2 );
+						draw( ch, 0, 0 );
+						x.restore();
+						a = arch ? a + cw / r : a - cw / r;
+					} );
+				} );
+			} );
+		} else {
+			c = mk( maxW + ow * 2 + px, lineH * lines.length + ow * 2 + px ); x = c.getContext( '2d' );
+			paint( function ( draw ) {
+				lines.forEach( function ( line, i ) { draw( line, c.width / 2, ow + px / 2 + lineH * ( i + 0.5 ) ); } );
+			} );
+		}
+		var bb = bbox( c ), t = mk( bb.w, bb.h );
+		t.getContext( '2d' ).drawImage( c, -bb.x, -bb.y );
+		return t;
+	}
+
+	/**
+	 * Art (may be null) + text → { canvas, artBox, bridge }. bridge is
+	 * the gap between art and text, filled into the cut's silhouette so
+	 * a contour sticker stays one piece.
+	 */
+	function withText( artCanvas, U ) {
+		if ( ! hasText() ) { return null; }
+		var place = artCanvas ? S.text.place : 'over';
+		var tb = textBlock( U, 'above' === place || ( 'over' === place && ! artCanvas ) );
+		if ( ! artCanvas ) { return { canvas: tb, artBox: null, bridge: null }; }
+		var aw = artCanvas.width, ah = artCanvas.height, gap = Math.round( U * 0.035 );
+		var W = Math.max( aw, tb.width ), H, ax, ay, tx, ty;
+		if ( 'over' === place ) {
+			H = Math.max( ah, tb.height ); ax = ( W - aw ) / 2; ay = ( H - ah ) / 2; tx = ( W - tb.width ) / 2; ty = ( H - tb.height ) / 2;
+		} else if ( 'above' === place ) {
+			H = tb.height + gap + ah; tx = ( W - tb.width ) / 2; ty = 0; ax = ( W - aw ) / 2; ay = tb.height + gap;
+		} else {
+			H = ah + gap + tb.height; ax = ( W - aw ) / 2; ay = 0; tx = ( W - tb.width ) / 2; ty = ah + gap;
+		}
+		var c = mk( W, H ), x = c.getContext( '2d' );
+		x.drawImage( artCanvas, ax, ay );
+		x.drawImage( tb, tx, ty );
+		var bw = Math.min( aw, tb.width ) * 0.5, bridge = null;
+		if ( 'over' !== place ) {
+			bridge = 'above' === place ? { x: ( W - bw ) / 2, y: ty + tb.height * 0.5, w: bw, h: ay - ty - tb.height * 0.5 + ah * 0.3 } : { x: ( W - bw ) / 2, y: ah * 0.7, w: bw, h: ty - ah * 0.7 + tb.height * 0.5 };
+		}
+		return { canvas: c, artBox: { x: ax, y: ay, w: aw, h: ah }, bridge: bridge };
+	}
+
+	/** Full-size art + text to print (PNG), or null without text. */
+	function printBlob() {
+		return new Promise( function ( resolve ) {
+			if ( ! hasText() ) { resolve( null ); return; }
+			var src = null;
+			if ( art && art.img ) {
+				var nw = art.img.naturalWidth || art.pxW, nh = art.img.naturalHeight || art.pxH, k = Math.min( 1, 3000 / Math.max( nw, nh ) );
+				src = mk( nw * k, nh * k );
+				src.getContext( '2d' ).drawImage( art.img, 0, 0, src.width, src.height );
+				if ( art.hadBg && S.removeBg ) { knockOutBg( src ); }
+				if ( ! ( art.hadBg && ! S.removeBg ) ) { var bb = bbox( src ), t = mk( bb.w, bb.h ); t.getContext( '2d' ).drawImage( src, -bb.x, -bb.y ); src = t; }
+			}
+			var b = built, longIn = b ? Math.max( b.inW, b.inH ) : 3;
+			var U = src ? Math.max( src.width, src.height ) : Math.min( 3000, Math.max( 900, longIn * 300 ) * 0.75 );
+			var out = withText( src, U );
+			if ( ! out || ! out.canvas.toBlob ) { resolve( null ); return; }
+			out.canvas.toBlob( function ( blob ) { resolve( blob ); }, 'image/png' );
+		} );
+	}
+
+	function renderTextControls() {
+		var T = S.text;
+		$( '[data-sd-fonts]' ).innerHTML = FONT_ORDER.map( function ( k ) {
+			var f = FONTS[ k ];
+			return '<button type="button" class="yp-sd__tchip" data-sd-font="' + k + '" aria-pressed="' + ( k === T.font ) + '" style="font-family:\'' + f.family + '\',sans-serif;font-weight:' + f.weight + '">' + f.t + '</button>';
+		} ).join( '' );
+		$( '[data-sd-text-colors]' ).innerHTML = TEXT_COLORS.map( function ( c ) {
+			return '<button type="button" class="yp-sd__tdot" data-sd-tcolor="' + c[ 0 ] + '" aria-pressed="' + ( c[ 0 ] === T.color ) + '" aria-label="' + c[ 1 ] + '" title="' + c[ 1 ] + '" style="background:' + c[ 0 ] + '"></button>';
+		} ).join( '' );
+		$( '[data-sd-text-styles]' ).innerHTML =
+			'<button type="button" class="yp-sd__tchip" data-sd-tstyle="straight" aria-pressed="' + ( 'straight' === T.style ) + '">Straight</button>' +
+			'<button type="button" class="yp-sd__tchip" data-sd-tstyle="curved" aria-pressed="' + ( 'curved' === T.style ) + '">Curved &#8978;</button>' +
+			'<button type="button" class="yp-sd__tchip" data-sd-toutline aria-pressed="' + !! T.outline + '">Outline</button>';
+		$( '[data-sd-text-places]' ).innerHTML = TEXT_PLACES.map( function ( pl ) {
+			return '<button type="button" class="yp-sd__tchip" data-sd-tplace="' + pl[ 0 ] + '" aria-pressed="' + ( pl[ 0 ] === T.place ) + '"' + ( art ? '' : ' disabled' ) + '>' + pl[ 1 ] + '</button>';
+		} ).join( '' );
+		$( '[data-sd-text-size-val]' ).textContent = T.size + '%';
+	}
+	function textChanged( now ) {
+		clearTimeout( textTimer );
+		if ( now ) { rebuild(); } else { textTimer = setTimeout( rebuild, 140 ); }
+	}
+	function openTextPanel( open ) {
+		var panel = $( '[data-sd-text-panel]' ), toggle = $( '[data-sd-text-toggle]' );
+		panel.hidden = ! open;
+		toggle.hidden = open;
+		toggle.setAttribute( 'aria-expanded', String( open ) );
+		if ( open ) { loadFonts(); renderTextControls(); }
+	}
+	function bindText() {
+		var panel = $( '[data-sd-text-panel]' ), input = document.getElementById( 'yp-sd-text' ), sizeEl = document.getElementById( 'yp-sd-text-size' );
+		if ( ! panel ) { return; }
+		$( '[data-sd-text-toggle]' ).addEventListener( 'click', function () { openTextPanel( true ); input.focus(); } );
+		input.addEventListener( 'input', function () {
+			var lines = input.value.split( '\n' );
+			if ( lines.length > 3 ) { input.value = lines.slice( 0, 3 ).join( '\n' ); }
+			S.text.lines = input.value;
+			textChanged();
+		} );
+		sizeEl.addEventListener( 'input', function () { S.text.size = +sizeEl.value; renderTextControls(); textChanged(); } );
+		panel.addEventListener( 'click', function ( e ) {
+			var b = e.target.closest( 'button' );
+			if ( ! b || b.disabled ) { return; }
+			if ( b.hasAttribute( 'data-sd-font' ) ) { S.text.font = b.getAttribute( 'data-sd-font' ); }
+			else if ( b.hasAttribute( 'data-sd-tcolor' ) ) { S.text.color = b.getAttribute( 'data-sd-tcolor' ); }
+			else if ( b.hasAttribute( 'data-sd-tstyle' ) ) { S.text.style = b.getAttribute( 'data-sd-tstyle' ); }
+			else if ( b.hasAttribute( 'data-sd-toutline' ) ) { S.text.outline = ! S.text.outline; }
+			else if ( b.hasAttribute( 'data-sd-tplace' ) ) { S.text.place = b.getAttribute( 'data-sd-tplace' ); }
+			else if ( b.hasAttribute( 'data-sd-text-remove' ) ) { S.text.lines = ''; input.value = ''; openTextPanel( false ); textChanged( true ); return; }
+			else { return; }
+			renderTextControls();
+			textChanged( true );
+		} );
+	}
+
 	/* ---------- build the sticker's geometry ---------- */
 	var RES = 760; // working px for the sticker's longest side
 	function rebuild() {
-		if ( ! art || ! art.img ) { built = null; face = null; updateUI(); draw(); return; }
+		var hasArt = !! ( art && art.img );
+		if ( ! hasArt && ! hasText() ) { built = null; face = null; updateUI(); draw(); return; }
 		var box = sizeBox(), bIn = BORDERS[ S.border ];
-		var nw = art.img.naturalWidth || art.pxW, nh = art.img.naturalHeight || art.pxH;
-		var sc = Math.min( 1, 900 / Math.max( nw, nh ) );
-		var a0 = mk( nw * sc, nh * sc );
-		a0.getContext( '2d' ).drawImage( art.img, 0, 0, a0.width, a0.height );
-		var knocked = art.hadBg && S.removeBg;
-		if ( knocked ) { knockOutBg( a0 ); }
-		var bb = ( art.hadBg && ! knocked ) ? { x: 0, y: 0, w: a0.width, h: a0.height } : bbox( a0 );
-		var trimmed = mk( bb.w, bb.h );
-		trimmed.getContext( '2d' ).drawImage( a0, -bb.x, -bb.y );
+		var nw = 0, nh = 0, a0 = null, bb = null, trimmed = null;
+		if ( hasArt ) {
+			nw = art.img.naturalWidth || art.pxW; nh = art.img.naturalHeight || art.pxH;
+			var sc = Math.min( 1, 900 / Math.max( nw, nh ) );
+			a0 = mk( nw * sc, nh * sc );
+			a0.getContext( '2d' ).drawImage( art.img, 0, 0, a0.width, a0.height );
+			var knocked = art.hadBg && S.removeBg;
+			if ( knocked ) { knockOutBg( a0 ); }
+			bb = ( art.hadBg && ! knocked ) ? { x: 0, y: 0, w: a0.width, h: a0.height } : bbox( a0 );
+			trimmed = mk( bb.w, bb.h );
+			trimmed.getContext( '2d' ).drawImage( a0, -bb.x, -bb.y );
+		}
+		var artPxLong = hasArt ? Math.max( nw * bb.w / a0.width, nh * bb.h / a0.height ) : 0;
+		// Text joins the art here, so everything below (fit, border, cut) includes it.
+		var withT = withText( trimmed, trimmed ? Math.max( trimmed.width, trimmed.height ) : 600 ), artFrac = { w: 1, h: 1 }, bridge = null;
+		if ( withT ) {
+			if ( withT.artBox ) { artFrac = { w: withT.artBox.w / withT.canvas.width, h: withT.artBox.h / withT.canvas.height }; }
+			bridge = withT.bridge;
+			trimmed = withT.canvas;
+			bb = { x: 0, y: 0, w: trimmed.width, h: trimmed.height };
+		}
 		var ar = bb.w / bb.h, w, h, body, artRect;
 		var boxLong = Math.max( box[ 0 ], box[ 1 ] ), ppi = RES / boxLong;
 
@@ -247,7 +461,9 @@
 			var scaled = mk( aw, ah );
 			scaled.getContext( '2d' ).drawImage( trimmed, 0, 0, aw, ah );
 			var bpx = bIn * ppi, pad = Math.ceil( bpx + 6 );
-			var sil = dilate( silhouette( scaled ), bpx, pad );
+			var sil0 = silhouette( scaled );
+			if ( bridge ) { var k0 = aw / bb.w, sx0 = sil0.getContext( '2d' ); sx0.globalCompositeOperation = 'source-over'; sx0.fillStyle = '#000'; sx0.fillRect( bridge.x * k0, bridge.y * k0, bridge.w * k0, bridge.h * k0 ); }
+			var sil = dilate( sil0, bpx, pad );
 			solidify( sil, Math.max( 1.2, bpx * 0.25 ) );
 			var sb = bbox( sil );
 			body = mk( sb.w, sb.h );
@@ -300,8 +516,8 @@
 		built = {
 			w: w, h: h, ppi: ppi, body: body, art: artRect, ring: ring,
 			inW: w / ppi, inH: h / ppi,
-			artPxLong: Math.max( nw * bb.w / a0.width, nh * bb.h / a0.height ),
-			artInLong: Math.max( artRect.w, artRect.h ) / ppi
+			artPxLong: artPxLong,
+			artInLong: Math.max( artRect.w * artFrac.w, artRect.h * artFrac.h ) / ppi
 		};
 		face = null;
 		updateUI();
@@ -582,8 +798,8 @@
 		$( '[data-sd-custom-size]' ).hidden = ! ( sz && sz.is_custom );
 		$( '[data-sd-holo]' ).hidden = 'holographic' !== fin;
 		$( '[data-sd-underlay-row]' ).hidden = 'clear' !== fin;
-		$( '[data-sd-empty]' ).hidden = !! art;
-		$( '[data-sd-hint]' ).hidden = ! art || 'matte' === fin;
+		$( '[data-sd-empty]' ).hidden = !! art || hasText();
+		$( '[data-sd-hint]' ).hidden = ! built || 'matte' === fin;
 		stage.classList.toggle( 'is-clear', 'clear' === fin && 'close' === S.view && ! S.dark );
 		stage.classList.toggle( 'is-dark', S.dark && 'close' === S.view );
 
@@ -606,7 +822,7 @@
 		if ( art ) {
 			if ( art.error ) { html += chk( 'bad', '<b>Upload failed.</b> ' + esc( art.error ) ); }
 			else if ( art.uploading ) { html += chk( 'busy', '<b>Uploading your file…</b>' ); }
-			if ( b ) {
+			if ( b && art.img ) {
 				if ( art.isPdf ) { html += chk( 'ok', '<b>PDF file.</b> Our designer checks its print quality before printing.' ); }
 				else if ( art.vector ) { html += chk( 'ok', '<b>Vector file.</b> Sharp at any size.' ); }
 				else {
@@ -712,6 +928,7 @@
 			$( '[data-sd-file-sub]' ).textContent = ( 'svg' === kind ? 'SVG · vector' : ( 'pdf' === kind ? 'PDF · page 1' : w + ' × ' + h + ' px' ) ) + ( art.enhanced ? ' · enhanced' : '' ) + ( art.hadBg ? ' · white background' : ' · transparent background' );
 			var th = $( '[data-sd-thumb]' ); th.src = src; th.hidden = false;
 			$( '[data-sd-file-btn]' ).textContent = 'Replace';
+			if ( ! $( '[data-sd-text-panel]' ).hidden ) { renderTextControls(); }
 			rebuild();
 		};
 		img.onerror = function () { showLoadError( "We couldn't preview that file. You can still add it, and our designer will check it." ); };
@@ -858,15 +1075,22 @@
 
 	form.addEventListener( 'submit', function ( e ) {
 		e.preventDefault();
-		if ( ! art ) { showNote( 'Please upload your artwork first.', true ); return; }
+		if ( ! art && ! hasText() ) { showNote( 'Please upload your artwork or add some text first.', true ); return; }
 		var sz = size(), m = material();
 		if ( ! sz || ! m ) { showNote( 'Please pick a size and material.', true ); return; }
 		if ( customSizeProblem() ) { showNote( esc( customSizeProblem() ), true ); return; }
 		if ( qty() < minQty() ) { showNote( 'Stickers start at ' + minQty() + ' per design.', true ); return; }
 		setBusy( true, 'Adding…' );
-		var uploadId;
-		waitForUpload().then( function ( id ) {
+		var uploadId, printId = 0;
+		( art ? waitForUpload() : Promise.resolve( 0 ) ).then( function ( id ) {
 			uploadId = id;
+			// With text: the full-size art + text is the file we print.
+			return printBlob().then( function ( blob ) {
+				if ( ! blob ) { return 0; }
+				return postUpload( blob, 'sticker-print-art.png' ).catch( function () { if ( ! uploadId ) { throw new Error( 'Couldn’t save your sticker text. Please try again.' ); } return 0; } );
+			} );
+		} ).then( function ( id ) {
+			printId = id;
 			return previewBlob().then( function ( blob ) {
 				return blob ? postUpload( blob, 'sticker-preview.png' ).catch( function () { return 0; } ) : 0;
 			} );
@@ -883,16 +1107,17 @@
 				instructions: instructionsEl ? instructionsEl.value : '',
 				proof_requested: !! ( proofEl && proofEl.checked ),
 				// Enhanced: print the enhanced copy, keep the customer's original too.
-				uploads: art.enhanced && art.original && art.original.uploadId ? [ uploadId, art.original.uploadId ] : [ uploadId ],
+				uploads: [ printId, uploadId, art && art.enhanced && art.original ? art.original.uploadId : 0 ].filter( Boolean ),
 				design: {
 					border_in: BORDERS[ S.border ],
 					corner_pct: 'rounded_square' === S.shape ? S.radius : 0,
-					remove_bg: !! ( art.hadBg && S.removeBg ),
+					remove_bg: !! ( art && art.hadBg && S.removeBg ),
 					white_underlay: 'clear' === finish() ? !! S.underlay : false,
 					width_in: b ? Math.round( b.inW * 100 ) / 100 : 0,
 					height_in: b ? Math.round( b.inH * 100 ) / 100 : 0,
 					preview_id: previewId || 0,
-					enhanced: !! art.enhanced
+					enhanced: !! ( art && art.enhanced ),
+					text: hasText() ? { lines: textLines().join( '\n' ), font: S.text.font, color: S.text.color, style: S.text.style, outline: !! S.text.outline, place: art ? S.text.place : 'over', size: S.text.size } : null
 				}
 			};
 			return fetch( cfg.restUrl + 'custom-stickers', {
@@ -932,6 +1157,12 @@
 				if ( sd.corner_pct ) { S.radius = sd.corner_pct; document.getElementById( 'yp-sd-radius' ).value = sd.corner_pct; }
 				if ( false === sd.white_underlay ) { S.underlay = false; document.getElementById( 'yp-sd-underlay' ).checked = false; }
 				if ( d.instructions && instructionsEl ) { instructionsEl.value = d.instructions; }
+				if ( sd.text && sd.text.lines ) {
+					Object.keys( S.text ).forEach( function ( k ) { if ( null != sd.text[ k ] ) { S.text[ k ] = sd.text[ k ]; } } );
+					document.getElementById( 'yp-sd-text' ).value = S.text.lines;
+					document.getElementById( 'yp-sd-text-size' ).value = S.text.size;
+					openTextPanel( true );
+				}
 				var a = ( d.artwork || [] )[ 0 ];
 				if ( a && a.url ) {
 					var kind = /pdf/.test( a.mime || '' ) ? 'pdf' : ( /svg/.test( a.mime || '' ) ? 'svg' : 'raster' );
@@ -968,6 +1199,7 @@
 			S.otherQty = Math.max( S.otherQty, minQty() );
 			S.qty = OPT.presets.indexOf( 50 ) !== -1 ? 50 : OPT.presets[ Math.min( 2, OPT.presets.length - 1 ) ];
 			renderStatic();
+			bindText();
 			statusEl.hidden = true;
 			form.hidden = false;
 			sizeCanvas();

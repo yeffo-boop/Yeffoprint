@@ -53,6 +53,21 @@ class YeffoPrint_Sticker_Design {
 			'enhanced'       => ! empty( $raw['enhanced'] ),
 		];
 
+		// Text added in the designer; the printed art already includes it.
+		$text = is_array( $raw['text'] ?? null ) ? $raw['text'] : [];
+		$lines = trim( implode( "\n", array_slice( array_filter( array_map( 'trim', explode( "\n", sanitize_textarea_field( (string) ( $text['lines'] ?? '' ) ) ) ) ), 0, 3 ) ) );
+		if ( '' !== $lines ) {
+			$design['text'] = [
+				'lines'   => mb_substr( $lines, 0, 120 ),
+				'font'    => in_array( $text['font'] ?? '', array_keys( self::TEXT_FONTS ), true ) ? $text['font'] : 'serif',
+				'color'   => sanitize_hex_color( (string) ( $text['color'] ?? '' ) ) ?: '#14131A',
+				'style'   => 'curved' === ( $text['style'] ?? '' ) ? 'curved' : 'straight',
+				'outline' => ! empty( $text['outline'] ),
+				'place'   => in_array( $text['place'] ?? '', [ 'below', 'above', 'over' ], true ) ? $text['place'] : 'below',
+				'size'    => (int) $clamp( $text['size'] ?? 22, 8, 60 ),
+			];
+		}
+
 		$preview_id = absint( $raw['preview_id'] ?? 0 );
 		if ( $preview_id && 'attachment' === get_post_type( $preview_id ) && wp_attachment_is_image( $preview_id ) ) {
 			$design['preview_id'] = $preview_id;
@@ -60,6 +75,15 @@ class YeffoPrint_Sticker_Design {
 
 		return $design;
 	}
+
+	/** The Sticker Designer's text fonts (custom-sticker-form.js FONTS). */
+	public const TEXT_FONTS = [
+		'serif'  => 'Serif bold (Fraunces)',
+		'clean'  => 'Clean (Inter)',
+		'script' => 'Script (Pacifico)',
+		'block'  => 'Block (Anton)',
+		'type'   => 'Type (Courier Prime)',
+	];
 
 	/** "1/8″" for the common steps, else "0.15″". */
 	public static function inches_label( float $inches ): string {
@@ -106,6 +130,13 @@ class YeffoPrint_Sticker_Design {
 		$rows[] = [ 'key' => __( 'Border', 'yeffoprint-core' ), 'value' => self::inches_label( (float) $design['border_in'] ) ];
 		if ( 'rounded_square' === $shape ) {
 			$rows[] = [ 'key' => __( 'Corners', 'yeffoprint-core' ), 'value' => (int) $design['corner_pct'] . '%' ];
+		}
+		if ( ! empty( $design['text']['lines'] ) ) {
+			$t      = $design['text'];
+			$rows[] = [
+				'key'   => __( 'Text', 'yeffoprint-core' ),
+				'value' => '“' . str_replace( "\n", ' / ', $t['lines'] ) . '” · ' . ( self::TEXT_FONTS[ $t['font'] ] ?? $t['font'] ) . ' · ' . $t['color'] . ( 'curved' === $t['style'] ? ' · curved' : '' ) . ( $t['outline'] ? ' · outline' : '' ),
+			];
 		}
 		if ( ! empty( $design['enhanced'] ) ) {
 			$rows[] = [ 'key' => __( 'Artwork', 'yeffoprint-core' ), 'value' => __( 'Enhanced for print (original also attached)', 'yeffoprint-core' ) ];
