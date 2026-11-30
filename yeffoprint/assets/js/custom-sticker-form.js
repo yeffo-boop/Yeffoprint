@@ -87,6 +87,7 @@
 		tilt: 0.35, hover: false,
 		// Sticker sheets (designer idea C): sheet size, auto-fill, the edited design's count.
 		sheet: { key: '', auto: true, curCount: 0 },
+		bottleColor: '#1f8f84',
 		// The other quantity set: sheets while stickers are shown, and back.
 		altQ: { qty: 10, otherQty: 15, isOther: false },
 		// Text added in step 1 (designer idea B).
@@ -876,8 +877,78 @@
 		cv.height = Math.max( 1, Math.round( r.height * dpr() ) );
 	}
 
+	/* ---------- "On bottle" in 3D (vial-3d.js, same as the label Vial View) ---------- */
+	/*
+	 * A real-looking insulated water bottle the customer can turn by
+	 * dragging, with the finished sticker (border, finish) on it at true
+	 * size. Falls back to the flat drawing without WebGL.
+	 */
+	var BOTTLE_COLORS = [ [ '#1f8f84', 'Teal' ], [ '#232427', 'Black' ], [ '#efeee9', 'White' ], [ '#d9c6a5', 'Sand' ], [ '#e7a8bb', 'Pink' ], [ '#2f4f8f', 'Navy' ] ];
+	var bottle3d = null, bottleHost = null, bottleFed = null, bottleFailed = false;
+	function bottle3dOk() { return ! bottleFailed && !! cfg.threeUrl && !! window.YPVial3D && window.YPVial3D.supported(); }
+	function bottle3dOn() { return !! ( bottleHost && ! bottleHost.hidden ); }
+	function showBottle3d( on ) {
+		var colors = $( '[data-sd-bottle-colors]' );
+		if ( colors ) { colors.hidden = ! on; }
+		stage.classList.toggle( 'is-3d', !! on );
+		if ( ! on ) {
+			if ( bottleHost ) { bottleHost.hidden = true; }
+			return;
+		}
+		if ( ! bottleHost ) {
+			bottleHost = document.createElement( 'div' );
+			bottleHost.className = 'yp-vial3d yp-sd__bottle3d';
+			bottleHost.innerHTML = '<span class="yp-vial3d__loading">Loading 3D bottle…</span><span class="yp-vial3d__hint" aria-hidden="true">⟲ Drag to turn</span>';
+			stage.appendChild( bottleHost );
+			bottleFed = null;
+			bottle3d = window.YPVial3D.mount( bottleHost, { threeUrl: cfg.threeUrl, container: 'bottle', finish: finish(), tint: S.bottleColor } );
+			var mounted = bottle3d;
+			bottle3d.ready.catch( function () {
+				if ( mounted !== bottle3d ) { return; }
+				bottleFailed = true;
+				if ( bottleHost && bottleHost.parentNode ) { bottleHost.parentNode.removeChild( bottleHost ); }
+				bottleHost = null;
+				bottle3d = null;
+				showBottle3d( false );
+				draw();
+			} );
+		}
+		bottleHost.hidden = false;
+		feedBottle();
+	}
+	function feedBottle() {
+		if ( ! bottle3d || ! built ) { return; }
+		if ( ! face ) { composeFace(); }
+		if ( ! bottleFed || bottleFed.b !== built ) { bottle3d.setContainer( 'bottle', { w: built.inW * 25.4, h: built.inH * 25.4 } ); }
+		if ( ! bottleFed || bottleFed.f !== face || bottleFed.fin !== finish() ) {
+			// The finished sticker as printed: art, border and the vinyl's own look (holo, prism...).
+			var tex = mk( built.w, built.h ), saved = S.tilt;
+			S.tilt = 0.5;
+			drawSticker( tex.getContext( '2d' ), 0, 0, 1, { shadow: 0.0001, noSheen: true } );
+			S.tilt = saved;
+			bottle3d.setFinish( finish() );
+			bottle3d.setLabel( tex );
+		}
+		bottleFed = { b: built, f: face, fin: finish() };
+	}
+	function renderBottleColors() {
+		var el = $( '[data-sd-bottle-colors]' );
+		if ( ! el ) { return; }
+		el.innerHTML = BOTTLE_COLORS.map( function ( c ) {
+			return '<button type="button" data-sd-bottle-color="' + c[ 0 ] + '" aria-pressed="' + ( c[ 0 ] === S.bottleColor ) + '" aria-label="' + c[ 1 ] + ' bottle" title="' + c[ 1 ] + '" style="background:' + c[ 0 ] + '"></button>';
+		} ).join( '' );
+	}
+
 	function draw() {
 		var x = ctx, Wc = cv.width, Hc = cv.height;
+		var want3d = 'bottle' === S.view && !! built && bottle3dOk();
+		showBottle3d( want3d );
+		if ( want3d ) {
+			x.setTransform( 1, 0, 0, 1, 0, 0 );
+			x.clearRect( 0, 0, Wc, Hc );
+			$( '[data-sd-legend-size]' ).textContent = 'Sticker: ' + fmtIn( built.inW ) + ' × ' + fmtIn( built.inH ) + ' on a 24 oz bottle, actual size';
+			return;
+		}
 		x.setTransform( 1, 0, 0, 1, 0, 0 );
 		x.clearRect( 0, 0, Wc, Hc );
 		var legend = $( '[data-sd-legend-size]' );
@@ -1039,7 +1110,7 @@
 		$( '[data-sd-holo]' ).hidden = 'holographic' !== fin;
 		$( '[data-sd-underlay-row]' ).hidden = 'clear' !== fin;
 		$( '[data-sd-empty]' ).hidden = !! art || hasText() || ( isSheet() && sheetDesigns.length > 0 );
-		$( '[data-sd-hint]' ).hidden = ! built || 'matte' === fin || ( isSheet() && 'close' === S.view );
+		$( '[data-sd-hint]' ).hidden = ! built || 'matte' === fin || ( isSheet() && 'close' === S.view ) || ( 'bottle' === S.view && bottle3dOk() );
 		root.classList.toggle( 'is-sheet', isSheet() );
 		stage.classList.toggle( 'is-clear', 'clear' === fin && 'close' === S.view && ! S.dark );
 		stage.classList.toggle( 'is-dark', S.dark && 'close' === S.view );
@@ -1299,7 +1370,7 @@
 	if ( ! reduce ) {
 		var t0 = performance.now(), last = 0;
 		( function tick( t ) {
-			if ( ! S.hover && built && visible && 'matte' !== finish() && ! ( isSheet() && 'close' === S.view ) && t - last > 40 ) { last = t; S.tilt = 0.5 + 0.35 * Math.sin( ( t - t0 ) / 2600 ); draw(); }
+			if ( ! S.hover && built && visible && 'matte' !== finish() && ! ( isSheet() && 'close' === S.view ) && ! bottle3dOn() && t - last > 40 ) { last = t; S.tilt = 0.5 + 0.35 * Math.sin( ( t - t0 ) / 2600 ); draw(); }
 			requestAnimationFrame( tick );
 		} )( t0 );
 	}
@@ -1536,6 +1607,17 @@
 			renderStatic();
 			bindText();
 			bindSheet();
+			renderBottleColors();
+			var bc = $( '[data-sd-bottle-colors]' );
+			if ( bc ) {
+				bc.addEventListener( 'click', function ( e ) {
+					var b = e.target.closest( '[data-sd-bottle-color]' );
+					if ( ! b ) { return; }
+					S.bottleColor = b.getAttribute( 'data-sd-bottle-color' );
+					renderBottleColors();
+					if ( bottle3d ) { bottle3d.setTint( S.bottleColor ); }
+				} );
+			}
 			statusEl.hidden = true;
 			form.hidden = false;
 			sizeCanvas();

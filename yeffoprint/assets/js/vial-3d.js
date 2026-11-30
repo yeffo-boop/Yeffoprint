@@ -50,7 +50,11 @@
 		// 15 mL nasal spray bottle with a white metered pump.
 		nasal: { kind: 'nasal', R: 11.5, bodyTop: 40, shoulder: 6, neckR: 6.8, H: 50, label: { w: 60, h: 30 } },
 		// Reusable peptide pen, 16 mm across.
-		pen: { kind: 'pen', R: 8, label: { w: 51, h: 45 } }
+		pen: { kind: 'pen', R: 8, label: { w: 51, h: 45 } },
+		// 24 oz insulated stainless water bottle (Sticker Designer "On
+		// bottle"): 73 mm across, 26 cm tall with its loop cap. The sticker
+		// is a die-cut decal, not a wrap-around label.
+		bottle: { kind: 'bottle', R: 36.5, H: 228, tint: 0x1f8f84, decal: true, start: 0, label: { w: 76, h: 76 } }
 	};
 
 	function containerFor( size ) {
@@ -226,6 +230,8 @@
 		var pendingContainer = { key: options.container || 'vial10', labelMm: options.labelMm || null };
 
 		api.setLabel = function ( source ) { pendingLabel = source; };
+		var pendingTint = options.tint || null;
+		api.setTint = function ( hex ) { pendingTint = hex; };
 		api.setFinish = function ( f ) { pendingFinish = f; };
 		api.setContainer = function ( key, mm ) { pendingContainer = { key: key, labelMm: mm }; };
 		api.destroy = function () { destroyed = true; };
@@ -296,6 +302,7 @@
 			var labelMaterial = new THREE.MeshPhysicalMaterial( { map: labelTexture, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08 } );
 			var labelBackMaterial = new THREE.MeshBasicMaterial( { color: 0xd9d5cd, side: THREE.BackSide } ); // white label backing seen through the glass
 			var labelReady = false;
+			var bottleTintInit = pendingTint;
 
 			var current = null;
 			var disposables = [];
@@ -374,12 +381,16 @@
 
 			/* --- Label sleeve --- */
 
-			function addLabel( radius, centerY, mm ) {
+			function addLabel( radius, centerY, mm, decal ) {
 				var theta = Math.min( Math.PI * 2 - 0.0001, mm.w / radius );
 				var geo = track( new THREE.CylinderGeometry( radius, radius, mm.h, 160, 1, true, -theta / 2, theta ) );
-				var front = mesh( geo, labelMaterial, { noShadow: false } );
+				var front = mesh( geo, labelMaterial, { noShadow: !! decal } );
 				front.position.y = centerY;
 				front.visible = labelReady;
+				if ( decal ) {
+					front.renderOrder = 1;
+					return [ front ];
+				}
 				var back = mesh( geo, labelBackMaterial, { noShadow: true } );
 				back.position.y = centerY;
 				back.visible = labelReady;
@@ -500,6 +511,59 @@
 				return { height: holderStart + 44.3, width: R * 2, horizontal: false };
 			}
 
+			/* --- Insulated water bottle with a die-cut sticker on it --- */
+
+			var bottleTint = bottleTintInit;
+			var bottleCoat = null;
+
+			function buildBottle( c, mm ) {
+				var R = c.R, H = c.H;
+				var shoulderY = H - 40, neckR = 27.5, neckY = H - 14;
+				// Powder-coated steel: soft satin sheen with a fine texture.
+				bottleCoat = track( new THREE.MeshPhysicalMaterial( { color: bottleTint || c.tint, roughness: 0.62, metalness: 0.05, clearcoat: 0.35, clearcoatRoughness: 0.55, sheen: 0.3, sheenRoughness: 0.8, sheenColor: 0xffffff, envMapIntensity: 0.9 } ) );
+				bottleCoat.roughnessMap = grainTexture( THREE );
+				var steel = track( new THREE.MeshPhysicalMaterial( { color: 0xe3e5e8, metalness: 1, roughness: 0.22, envMapIntensity: 1.2 } ) );
+				var black = track( new THREE.MeshPhysicalMaterial( { color: 0x202124, roughness: 0.48, clearcoat: 0.25, clearcoatRoughness: 0.4 } ) );
+
+				// Body: rounded foot, straight wall, a gentle shoulder into the neck.
+				var body = [ [ 0, 0.4 ], [ R - 6, 0 ], [ R - 2.2, 0.6 ] ]
+					.concat( curve( [ R - 2.2, 0.6 ], [ R, 1.2 ], [ R, 5 ], 8 ) )
+					.concat( [ [ R, shoulderY ] ] )
+					.concat( curve( [ R, shoulderY ], [ R, shoulderY + 20 ], [ neckR + 2, neckY - 3 ], 18 ) )
+					.concat( [ [ neckR + 2, neckY ] ] );
+				mesh( lathe( body, 128 ), bottleCoat, { receive: true } );
+				// Bare steel lip the cap screws onto.
+				mesh( lathe( [ [ neckR + 2, neckY ], [ neckR + 0.6, neckY + 0.5 ], [ neckR + 0.6, H - 1 ], [ neckR - 0.5, H ], [ neckR - 3, H ] ], 96 ), steel );
+
+				// Cap: ribbed grip skirt, flat top, and a carry loop.
+				var capR = neckR + 1.4, capH = 22;
+				var skirt = track( new THREE.CylinderGeometry( capR, capR + 0.4, capH, 240, 6, false ) );
+				var pos = skirt.attributes.position;
+				for ( var i = 0; i < pos.count; i++ ) {
+					var x = pos.getX( i ), z = pos.getZ( i ), r = Math.sqrt( x * x + z * z );
+					if ( r > capR - 1 ) {
+						var a = Math.atan2( z, x ), k = 1 + 0.012 * ( Math.sin( a * 48 ) > 0 ? 1 : 0 );
+						pos.setX( i, x * k );
+						pos.setZ( i, z * k );
+					}
+				}
+				skirt.computeVertexNormals();
+				var capMesh = mesh( skirt, black );
+				capMesh.position.y = H + capH / 2;
+				mesh( lathe( [ [ 0, H + capH + 2.2 ], [ capR - 4, H + capH + 2 ], [ capR - 0.6, H + capH + 0.6 ], [ capR, H + capH - 0.2 ] ], 96 ), black );
+				var loop = mesh( track( new THREE.TorusGeometry( 12.5, 3.6, 24, 64, Math.PI ) ), black );
+				loop.position.y = H + capH + 1.5;
+				[ -12.5, 12.5 ].forEach( function ( xOff ) {
+					var foot = mesh( track( new THREE.CylinderGeometry( 4.6, 5.4, 4, 32 ) ), black );
+					foot.position.set( xOff, H + capH + 2.5, 0 );
+				} );
+
+				var h = Math.min( mm.h, shoulderY - 12 );
+				var centerY = Math.max( 8 + h / 2, Math.min( shoulderY * 0.56, shoulderY - 6 - h / 2 ) );
+				addLabel( R + 0.12, centerY, { w: mm.w, h: h }, true );
+				return { height: H + capH + 18, width: R * 2, horizontal: false };
+			}
+
 			function applyContainer( spec ) {
 				var c = CONTAINERS[ spec.key ] || CONTAINERS.vial10;
 				var mm = spec.labelMm && spec.labelMm.w && spec.labelMm.h ? spec.labelMm : c.label;
@@ -507,7 +571,9 @@
 				spinner.rotation.set( 0, 0, 0 );
 				holder.rotation.set( 0, 0, 0 );
 				holder.position.set( 0, 0, 0 );
-				var info = 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) );
+				decalMode = !! c.decal;
+				var info = 'bottle' === c.kind ? buildBottle( c, mm ) : ( 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) ) );
+				applyFinish( lastFinish );
 				current = { key: spec.key, info: info };
 
 				var span, extent;
@@ -528,7 +594,7 @@
 				}
 				frame( extent, info.horizontal );
 				// Start turned so the start of the label (the compound name) faces the camera.
-				spin.angle = -0.35;
+				spin.angle = null != c.start ? c.start : -0.35;
 				spin.velocity = 0;
 				dirty = true;
 			}
@@ -578,7 +644,11 @@
 				dirty = true;
 			}
 
+			var decalMode = false;
+			var lastFinish = 'glossy';
+
 			function applyFinish( finish ) {
+				lastFinish = finish;
 				var m = labelMaterial;
 				m.metalness = 0;
 				m.roughness = 0.4;
@@ -603,6 +673,13 @@
 					m.transparent = true;
 					m.opacity = 0.93;
 				}
+				// A die-cut sticker: only its own shape shows, edges crisp.
+				m.alphaTest = decalMode ? ( 'clear' === finish ? 0.01 : 0.5 ) : 0;
+				// A sticker on a bottle sits in the open, not behind glass: a
+				// little self-light keeps its printed colors true.
+				m.emissive.set( decalMode ? 0xffffff : 0x000000 );
+				m.emissiveMap = decalMode ? labelTexture : null;
+				m.emissiveIntensity = decalMode ? 0.32 : 1;
 				m.needsUpdate = true;
 				dirty = true;
 			}
@@ -710,6 +787,14 @@
 			}
 
 			api.setLabel = function ( source ) { pendingLabel = source; kick(); };
+			api.setTint = function ( hex ) {
+				bottleTint = hex;
+				if ( bottleCoat ) {
+					bottleCoat.color.set( hex );
+					dirty = true;
+					kick();
+				}
+			};
 			api.setFinish = function ( f ) { pendingFinish = f; kick(); };
 			api.setContainer = function ( key, mm ) {
 				if ( current && current.key === key && ! mm ) {
@@ -760,6 +845,23 @@
 		x.fillRect( 0, 0, 16, 512 );
 		var t = new THREE.CanvasTexture( c );
 		t.colorSpace = THREE.SRGBColorSpace;
+		return t;
+	}
+
+	/** Fine speckle for the powder coat's roughness. */
+	function grainTexture( THREE ) {
+		var c = document.createElement( 'canvas' );
+		c.width = c.height = 256;
+		var x = c.getContext( '2d' ), img = x.createImageData( 256, 256 );
+		for ( var i = 0; i < img.data.length; i += 4 ) {
+			var v = 150 + Math.random() * 70;
+			img.data[ i ] = img.data[ i + 1 ] = img.data[ i + 2 ] = v;
+			img.data[ i + 3 ] = 255;
+		}
+		x.putImageData( img, 0, 0 );
+		var t = new THREE.CanvasTexture( c );
+		t.wrapS = t.wrapT = THREE.RepeatWrapping;
+		t.repeat.set( 6, 12 );
 		return t;
 	}
 
