@@ -858,3 +858,37 @@ a.yp-bs-card:hover {
 		border-radius: 20px;
 	}
 }
+
+/* ---------- Photos (assets/images/showcase/photo-*.webp) ----------
+ * Full scene photos fill their box edge to edge instead of floating a
+ * cut-out render on the studio backdrop. */
+.yp-bs-photo {
+	padding: 0 !important;
+	overflow: hidden;
+	background: #1d1c22;
+}
+
+.yp-bs-photo > img {
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+}
+
+.yp-bs-hero__visual.yp-bs-photo {
+	background: none;
+	border-radius: 22px;
+	box-shadow: 0 30px 60px -30px rgba(0, 0, 0, 0.7);
+}
+
+.yp-bs-hero__visual.yp-bs-photo > img {
+	margin: 0;
+	height: auto;
+	aspect-ratio: 3 / 2;
+}
+
+.yp-bs-mat__shot.yp-bs-photo {
+	height: auto;
+	aspect-ratio: 1;
+	border-radius: 12px;
+}

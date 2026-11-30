@@ -7,9 +7,8 @@
  *
  * Homepage top: a dark hero with the three things we make (labels,
  * stickers, websites) as equal cards, then "one brand, everywhere" and a
- * row of real examples. Images are 3D renders of real label templates and
- * stickers (assets/images/showcase/); the website shot is the Velora demo
- * store. Starting prices are read live.
+ * row of real examples. Photos are assets/images/showcase/photo-*.webp.
+ * Starting prices are read live.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -20,13 +19,6 @@ $yp_web_from     = function_exists( 'yeffoprint_web_design_from_price' ) ? yeffo
 $yp_bottle_each  = function_exists( 'yeffoprint_sticker_showcase_each' ) ? yeffoprint_sticker_showcase_each( '2x2', 'glossy', true ) : 0.0;
 $yp_img          = 'yeffoprint_showcase_img';
 $yp_money        = 'yeffoprint_showcase_money';
-$yp_vials        = static function ( array $names, string $alt ) use ( $yp_img ): string {
-	$out = '<span class="yp-bs-vials" role="img" aria-label="' . esc_attr( $alt ) . '">';
-	foreach ( $names as $i => $name ) {
-		$out .= $yp_img( 'vial-' . $name, '', 1 === $i ? 'is-front' : '' );
-	}
-	return $out . '</span>';
-};
 ?>
 <!-- wp:html -->
 <div class="yp-bs">
@@ -41,7 +33,7 @@ $yp_vials        = static function ( array $names, string $alt ) use ( $yp_img )
 
 		<div class="yp-bs-doors">
 			<a class="yp-bs-door" href="<?php echo esc_url( home_url( '/shop-labels/' ) ); ?>">
-				<span class="yp-bs-door__vis yp-bs-dstudio"><?php echo $yp_vials( [ 'research', 'rainbow', 'deep-blue' ], 'Three peptide vials wearing YeffoDesign label templates' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+				<span class="yp-bs-door__vis yp-bs-photo"><?php echo $yp_img( 'photo-vials', 'Three BPC-157 vials wearing Labs, Apothecary Noir and Spectrum label templates', '', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 				<span class="yp-bs-door__body">
 					<span class="yp-bs-door__kicker yp-bs-door__kicker--cyan">Labels</span>
 					<span class="yp-bs-door__title">Product labels</span>
@@ -53,7 +45,7 @@ $yp_vials        = static function ( array $names, string $alt ) use ( $yp_img )
 				</span>
 			</a>
 			<a class="yp-bs-door" href="<?php echo esc_url( home_url( '/stickers/' ) ); ?>">
-				<span class="yp-bs-door__vis yp-bs-dstudio"><?php echo $yp_img( 'laptop-bomb', 'Laptop lid covered in custom die-cut stickers', 'yp-bs-door__img', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+				<span class="yp-bs-door__vis yp-bs-photo"><?php echo $yp_img( 'photo-laptop-stickers', 'Laptop lid with holographic and glossy die-cut stickers', '', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 				<span class="yp-bs-door__body">
 					<span class="yp-bs-door__kicker yp-bs-door__kicker--mag">Stickers · New designer</span>
 					<span class="yp-bs-door__title">Custom stickers</span>
@@ -65,7 +57,7 @@ $yp_vials        = static function ( array $names, string $alt ) use ( $yp_img )
 				</span>
 			</a>
 			<a class="yp-bs-door" href="<?php echo esc_url( home_url( '/web-design/' ) ); ?>">
-				<span class="yp-bs-door__vis yp-bs-dstudio"><?php echo $yp_img( 'laptop-web', 'Laptop showing the Velora research store we designed and built', 'yp-bs-door__img', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+				<span class="yp-bs-door__vis yp-bs-photo"><?php echo $yp_img( 'photo-laptop-store', 'Laptop showing an online store for handmade candles and stickers', '', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 				<span class="yp-bs-door__body">
 					<span class="yp-bs-door__kicker yp-bs-door__kicker--yel">Web design</span>
 					<span class="yp-bs-door__title">Online stores</span>
@@ -89,17 +81,7 @@ $yp_vials        = static function ( array $names, string $alt ) use ( $yp_img )
 			<ul class="yp-bs-ticks"><li>Same logo files</li><li>Same colors</li><li>One team to call</li></ul>
 			<div class="yp-bs-ctas"><a class="yp-bs-btn yp-bs-btn--mag" href="<?php echo esc_url( home_url( '/contact/' ) ); ?>">Start your brand <span aria-hidden="true">→</span></a></div>
 		</div>
-		<div class="yp-bs-combo yp-bs-studio" role="img" aria-label="A store on a laptop, a labeled vial and a shipping box with the same brand sticker">
-			<span class="yp-bs-combo__in">
-				<?php
-				// phpcs:disable WordPress.Security.EscapeOutput.OutputNotEscaped
-				echo $yp_img( 'laptop-web', '', 'yp-bs-combo__web' );
-				echo $yp_img( 'box-brand', '', 'yp-bs-combo__box' );
-				echo $yp_img( 'vial-rainbow', '', 'yp-bs-combo__vial' );
-				// phpcs:enable
-				?>
-			</span>
-		</div>
+		<div class="yp-bs-combo yp-bs-photo"><?php echo $yp_img( 'photo-one-brand', 'One sun logo on a store website, a candle jar label and a shipping box sticker' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></div>
 	</div>
 </section>
 
@@ -111,15 +93,15 @@ $yp_vials        = static function ( array $names, string $alt ) use ( $yp_img )
 		</header>
 		<div class="yp-bs-row3">
 			<a class="yp-bs-card yp-bs-mini" href="<?php echo esc_url( home_url( '/shop-labels/' ) ); ?>">
-				<span class="yp-bs-mini__vis yp-bs-studio"><?php echo $yp_vials( [ 'molecular', 'scientific', 'apothecary' ], 'Molecular, Scientific and Apothecary label templates on vials' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+				<span class="yp-bs-mini__vis yp-bs-photo"><?php echo $yp_img( 'photo-vials', 'Three peptide vials with YeffoDesign label templates' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 				<span class="yp-bs-mini__body"><b>Label templates</b><small>Peptide &amp; Vial, Cosmetics, Skincare<?php echo $yp_label_from > 0 ? esc_html( ' · from ' . $yp_money( $yp_label_from ) . '/label' ) : ''; ?></small></span>
 			</a>
 			<a class="yp-bs-card yp-bs-mini" href="<?php echo esc_url( yeffoprint_sticker_designer_url( [ 'type' => 'die_cut', 'shape' => 'custom', 'size' => '2x2', 'finish' => 'glossy', 'view' => 'bottle' ] ) ); ?>">
-				<span class="yp-bs-mini__vis yp-bs-studio"><?php echo $yp_img( 'bottle', 'Water bottle with die-cut stickers', 'yp-bs-mini__tall' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+				<span class="yp-bs-mini__vis yp-bs-photo"><?php echo $yp_img( 'photo-bottle', 'Green water bottle with a mountain die-cut sticker' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 				<span class="yp-bs-mini__body"><b>Water bottle stickers</b><small>2×2" die-cut<?php echo $yp_bottle_each > 0 ? esc_html( ' · ' . $yp_money( $yp_bottle_each ) . ' each' ) : ''; ?></small></span>
 			</a>
 			<a class="yp-bs-card yp-bs-mini" href="https://demo.yeffodesign.com/" target="_blank" rel="noopener">
-				<span class="yp-bs-mini__vis yp-bs-studio"><?php echo $yp_img( 'laptop-web', 'The Velora demo store on a laptop', 'yp-bs-mini__wide' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+				<span class="yp-bs-mini__vis yp-bs-photo"><?php echo $yp_img( 'photo-laptop-store', 'Online store on a laptop' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 				<span class="yp-bs-mini__body"><b>Velora demo store</b><small>A real store we designed and built. Take a look around.</small></span>
 			</a>
 		</div>

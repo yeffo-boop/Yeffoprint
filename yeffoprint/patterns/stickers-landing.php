@@ -31,12 +31,12 @@ $yp_finish_list = $yp_names ? implode( ', ', $yp_names ) . ' and ' . $yp_last : 
 
 // Example uses: render, heading, line, size key, finish, shape (custom = contour cut), designer view.
 $yp_uses = [
-	[ 'laptop', 'Laptops', 'Holographic die-cuts that catch the light.', '3x3', 'holographic', 'custom', 'laptop', 'Laptop lid covered in custom die-cut stickers' ],
-	[ 'bottle', 'Water bottles', 'Waterproof vinyl that handles everyday knocks and spills.', '2x2', 'glossy', 'custom', 'bottle', 'Insulated water bottle with die-cut stickers' ],
-	[ 'box', 'Packaging &amp; mailers', 'Box seals and thank-you notes that make unboxing feel special.', '2x2', 'glossy', 'circle', '', 'Kraft mailer box with a seal and thank-you stickers' ],
-	[ 'tub', 'Bags &amp; products', 'Your logo on kraft pouches, tins and tubs.', '3x3', 'matte', 'circle', '', 'Metal tin with a round logo sticker' ],
-	[ 'jar', 'Jars &amp; candles', 'Clear stickers that look printed right on the glass.', '3x3', 'clear', 'rounded_square', '', 'Amber candle jar with a clear sticker' ],
-	[ 'match', 'Match your labels', 'Already order labels? Add stickers in the same brand.', '3x3', 'glossy', 'rounded_square', '', 'Peptide vial label and the same design as a sticker on a shipping box' ],
+	[ 'photo-laptop-stickers', 'Laptops', 'Holographic die-cuts that catch the light.', '3x3', 'holographic', 'custom', 'laptop', 'Laptop lid with holographic mountain, mushroom, flower and coffee cup stickers' ],
+	[ 'photo-bottle', 'Water bottles', 'Waterproof vinyl that handles everyday knocks and spills.', '2x2', 'glossy', 'custom', 'bottle', 'Green insulated water bottle with a mountain die-cut sticker' ],
+	[ 'photo-mailer', 'Packaging &amp; mailers', 'Box seals and thank-you notes that make unboxing feel special.', '2x2', 'glossy', 'circle', '', 'Kraft mailer box sealed with a round sun logo sticker, with a thank-you card' ],
+	[ 'photo-bags', 'Bags &amp; products', 'Your logo on kraft pouches, tins and tubs.', '3x3', 'matte', 'circle', '', 'Kraft pouch and metal tin with round sun logo stickers' ],
+	[ 'photo-jar', 'Jars &amp; candles', 'Clear stickers that look printed right on the glass.', '3x3', 'clear', 'rounded_square', '', 'Amber candle jar with a clear pine branch sticker' ],
+	[ 'photo-match', 'Match your labels', 'Already order labels? Add stickers in the same brand.', '3x3', 'glossy', 'rounded_square', '', 'Peptide vial label and a matching sticker on its box' ],
 ];
 $yp_shape_lb = [ 'custom' => 'die-cut', 'circle' => 'circle', 'rounded_square' => 'rounded', 'square' => 'square', 'oval' => 'oval' ];
 $yp_mat_note = [
@@ -67,8 +67,8 @@ $yp_mat_tone = [ 'holographic' => ' yp-bs-mat--dark', 'prism' => ' yp-bs-mat--da
 				<li>Proof optional</li>
 			</ul>
 		</div>
-		<div class="yp-bs-hero__visual">
-			<?php echo yeffoprint_showcase_img( 'laptop-bomb', 'Laptop lid covered in custom stickers: holographic, glossy, matte and a peptide label sticker', '', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+		<div class="yp-bs-hero__visual yp-bs-photo">
+			<?php echo yeffoprint_showcase_img( 'photo-laptop-stickers', 'Laptop lid with holographic and glossy die-cut stickers on a desk', '', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 		</div>
 	</div>
 </section>
@@ -97,15 +97,7 @@ $yp_mat_tone = [ 'holographic' => ' yp-bs-mat--dark', 'prism' => ' yp-bs-mat--da
 				] ) );
 				?>
 				<a class="yp-bs-card yp-bs-use" href="<?php echo esc_url( $url ); ?>">
-					<span class="yp-bs-use__vis yp-bs-studio">
-						<?php
-						if ( 'match' === $img ) {
-							echo '<span class="yp-bs-stack">' . yeffoprint_showcase_img( 'box-brand', $alt, 'yp-bs-stack__back' ) . yeffoprint_showcase_img( 'vial-rainbow', '', 'yp-bs-stack__front' ) . '</span>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-						} else {
-							echo yeffoprint_showcase_img( $img, $alt, 'yp-bs-use__img yp-bs-use__img--' . $img ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-						}
-						?>
-					</span>
+					<span class="yp-bs-use__vis yp-bs-photo"><?php echo yeffoprint_showcase_img( $img, $alt ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 					<span class="yp-bs-use__body">
 						<span class="yp-bs-use__title"><?php echo wp_kses_post( $title ); ?></span>
 						<span class="yp-bs-use__line"><?php echo esc_html( $line ); ?></span>
@@ -131,7 +123,7 @@ $yp_mat_tone = [ 'holographic' => ' yp-bs-mat--dark', 'prism' => ' yp-bs-mat--da
 		<div class="yp-bs-mats" style="--yp-bs-cols: <?php echo (int) max( 1, count( $yp_st['finishes'] ) ); ?>">
 			<?php foreach ( $yp_st['finishes'] as $finish => $mat ) : ?>
 				<a class="yp-bs-mat<?php echo esc_attr( $yp_mat_tone[ $finish ] ?? '' ); ?>" href="<?php echo esc_url( yeffoprint_sticker_designer_url( [ 'finish' => $finish ] ) ); ?>">
-					<span class="yp-bs-mat__shot"><?php echo yeffoprint_showcase_img( 'mat-' . $finish, $mat['name'] . ' sticker on a water bottle' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
+					<span class="yp-bs-mat__shot yp-bs-photo"><?php echo yeffoprint_showcase_img( 'photo-finish-' . $finish, $mat['name'] . ' sun and mountain sticker on a water bottle' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?></span>
 					<strong><?php echo esc_html( $mat['name'] ); ?></strong>
 					<small><?php echo esc_html( $yp_mat_note[ $finish ] . ' · ' . ( $mat['add'] > 0 ? '+' . $yp_money( $mat['add'] ) : 'included' ) ); ?></small>
 				</a>
@@ -191,8 +183,8 @@ $yp_mat_tone = [ 'holographic' => ' yp-bs-mat--dark', 'prism' => ' yp-bs-mat--da
 					<a class="yp-bs-btn yp-bs-btn--ghost-light" href="<?php echo esc_url( yeffoprint_sticker_designer_url( [ 'type' => 'sheet' ] ) ); ?>">Sticker sheets</a>
 				</div>
 			</div>
-			<div class="yp-bs-band__art">
-				<?php echo yeffoprint_showcase_img( 'laptop-brand', 'Silver laptop with brand logo stickers made from label designs' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
+			<div class="yp-bs-band__art yp-bs-photo">
+				<?php echo yeffoprint_showcase_img( 'photo-sheets', 'Two sticker sheets of Pacific Northwest designs, one sticker being peeled off' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
 			</div>
 		</div>
 	</div>

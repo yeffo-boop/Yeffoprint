@@ -23,12 +23,10 @@ defined( 'ABSPATH' ) || exit;
 					<a class="yp-bs-btn yp-bs-btn--ghost-light" href="<?php echo esc_url( home_url( '/how-it-works/' ) ); ?>">How it works</a>
 				</div>
 			</div>
-			<div class="yp-bs-band__art yp-bs-dstudio">
+			<div class="yp-bs-band__art yp-bs-photo">
 				<?php
 				if ( function_exists( 'yeffoprint_showcase_img' ) ) {
-					echo '<span class="yp-bs-vials" role="img" aria-label="' . esc_attr__( 'Noir, Rainbow and Molecular label templates on vials', 'yeffoprint' ) . '">'
-						. yeffoprint_showcase_img( 'vial-noir', '' ) . yeffoprint_showcase_img( 'vial-rainbow', '', 'is-front' ) . yeffoprint_showcase_img( 'vial-molecular', '' ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
-						. '</span>';
+					echo yeffoprint_showcase_img( 'photo-vials', __( 'Three peptide vials with YeffoDesign label templates', 'yeffoprint' ) ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped
 				}
 				?>
 			</div>
