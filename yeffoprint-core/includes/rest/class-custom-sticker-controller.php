@@ -88,6 +88,8 @@ class YeffoPrint_Custom_Sticker_Controller {
 			'materials'        => array_map( $material_format, YeffoPrint_Commerce_Record_Meta::get_materials_for( 'sticker' ) ),
 			'sticker_types'    => YeffoPrint_Sticker_Pricing::TYPES,
 			'shapes'           => YeffoPrint_Sticker_Pricing::SHAPES,
+			// "Enhance my art" for blurry uploads (YeffoPrint_Art_Enhancer).
+			'enhance'          => class_exists( 'YeffoPrint_Art_Enhancer' ) && YeffoPrint_Art_Enhancer::is_enabled(),
 			'quantity_presets' => function_exists( 'yeffoprint_core_quantity_presets' ) ? yeffoprint_core_quantity_presets() : [],
 			// Same numbers YeffoPrint_Sticker_Pricing::calculate() uses, so
 			// the designer can show a price on every quantity button

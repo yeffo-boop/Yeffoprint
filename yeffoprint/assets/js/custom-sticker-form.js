@@ -611,9 +611,14 @@
 				else if ( art.vector ) { html += chk( 'ok', '<b>Vector file.</b> Sharp at any size.' ); }
 				else {
 					var dpi = Math.round( b.artPxLong / b.artInLong );
+					var canEnhance = OPT.enhance && ! art.enhanced && ! art.enhancing && Math.max( art.pxW, art.pxH ) <= 1500;
+					var enhanceRow = canEnhance ? '<br><span class="yp-sd__enhance-row"><button type="button" class="yp-sd__enhance" data-sd-enhance>✨ Enhance my art</button><span>Redraws it sharper at full size, free.</span></span>' : '';
 					if ( dpi >= 300 ) { html += chk( 'ok', '<b>' + dpi + ' DPI at this size.</b> Prints sharp.' ); }
-					else if ( dpi >= 150 ) { html += chk( 'warn', '<b>' + dpi + ' DPI at this size.</b> OK, may look a little soft up close.' ); }
-					else { html += chk( 'bad', '<b>' + dpi + ' DPI at this size.</b> Will print blurry. Upload a larger file or pick a smaller size.' ); }
+					else if ( dpi >= 150 ) { html += chk( 'warn', '<b>' + dpi + ' DPI at this size.</b> OK, may look a little soft up close.' + enhanceRow ); }
+					else { html += chk( 'bad', '<b>' + dpi + ' DPI at this size: this will print blurry.</b> ' + ( canEnhance ? 'Your file is ' + Math.max( art.pxW, art.pxH ) + ' px; a ' + fmtIn( b.artInLong ) + ' sticker needs about ' + Math.ceil( b.artInLong * 300 ) + ' px to look sharp.' : 'Upload a larger file or pick a smaller size.' ) + enhanceRow ); }
+					if ( art.enhancing ) { html += chk( 'busy', '<b>Enhancing your art…</b> This takes about 10 to 30 seconds.' ); }
+					if ( art.enhanceError ) { html += chk( 'warn', esc( art.enhanceError ) ); }
+					if ( art.enhanced ) { html += chk( 'ok', '<b>Enhanced to ' + art.pxW + ' × ' + art.pxH + ' px.</b> We print the enhanced copy and keep your original on the order. <button type="button" class="yp-sd__linkbtn" data-sd-enhance-undo>Undo</button>' ); }
 				}
 			}
 			if ( ! art.img ) {
@@ -626,6 +631,10 @@
 		$( '[data-sd-checks]' ).innerHTML = html;
 		var rm = $( '[data-sd-rmbg]' );
 		if ( rm ) { rm.addEventListener( 'change', function () { S.removeBg = rm.checked; rebuild(); } ); }
+		var en = $( '[data-sd-enhance]' );
+		if ( en ) { en.addEventListener( 'click', enhanceArt ); }
+		var undo = $( '[data-sd-enhance-undo]' );
+		if ( undo ) { undo.addEventListener( 'click', undoEnhance ); }
 
 		renderQty();
 		renderSummary();
@@ -691,15 +700,16 @@
 		var corners = [ 0, ( W - 1 ) * 4, ( ( H - 1 ) * W ) * 4, ( ( H - 1 ) * W + W - 1 ) * 4 ];
 		return corners.filter( function ( i ) { return d[ i + 3 ] > 200 && d[ i ] > 235 && d[ i + 1 ] > 235 && d[ i + 2 ] > 235; } ).length >= 3;
 	}
-	function showArt( src, name, kind, uploadId ) {
+	function showArt( src, name, kind, uploadId, extra ) {
 		var img = new Image();
 		img.onload = function () {
 			var w = img.naturalWidth || 1000, h = img.naturalHeight || 1000;
 			var prev = art || {};
-			art = { img: img, name: name, pxW: w, pxH: h, hadBg: cornerIsOpaque( img ), vector: 'svg' === kind, isPdf: 'pdf' === kind, uploadId: uploadId || prev.uploadId || 0, uploading: !! prev.uploading && ! uploadId, error: prev.error || null };
+			art = { img: img, src: src, kind: kind, name: name, pxW: w, pxH: h, hadBg: cornerIsOpaque( img ), vector: 'svg' === kind, isPdf: 'pdf' === kind, uploadId: uploadId || prev.uploadId || 0, uploading: !! prev.uploading && ! uploadId, error: prev.error || null };
+			if ( extra ) { Object.keys( extra ).forEach( function ( k ) { art[ k ] = extra[ k ]; } ); }
 			S.removeBg = true;
 			$( '[data-sd-file-name]' ).textContent = name;
-			$( '[data-sd-file-sub]' ).textContent = ( 'svg' === kind ? 'SVG · vector' : ( 'pdf' === kind ? 'PDF · page 1' : w + ' × ' + h + ' px' ) ) + ( art.hadBg ? ' · white background' : ' · transparent background' );
+			$( '[data-sd-file-sub]' ).textContent = ( 'svg' === kind ? 'SVG · vector' : ( 'pdf' === kind ? 'PDF · page 1' : w + ' × ' + h + ' px' ) ) + ( art.enhanced ? ' · enhanced' : '' ) + ( art.hadBg ? ' · white background' : ' · transparent background' );
 			var th = $( '[data-sd-thumb]' ); th.src = src; th.hidden = false;
 			$( '[data-sd-file-btn]' ).textContent = 'Replace';
 			rebuild();
@@ -707,6 +717,39 @@
 		img.onerror = function () { showLoadError( "We couldn't preview that file. You can still add it, and our designer will check it." ); };
 		img.src = src;
 	}
+	/*
+	 * "Enhance my art" (designer idea A): a blurry raster upload is
+	 * redrawn at print size on the server (YeffoPrint_Art_Enhancer,
+	 * shown only when it's set up). The enhanced copy is printed; the
+	 * original goes on the order too, and Undo brings it back.
+	 */
+	function enhanceArt() {
+		var b = built;
+		if ( ! art || ! b || art.enhancing ) { return; }
+		var mine = art;
+		art.enhancing = true; art.enhanceError = null; updateUI();
+		waitForUpload().then( function ( id ) {
+			return fetch( cfg.restUrl + 'custom-stickers/enhance', {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
+				body: JSON.stringify( { upload_id: id, target_px: Math.ceil( b.artInLong * 300 ) } )
+			} ).then( function ( r ) { return r.json().then( function ( d ) { return { ok: r.ok, data: d }; } ); } );
+		} ).then( function ( res ) {
+			if ( art !== mine ) { return; } // Replaced meanwhile.
+			if ( ! res.ok || ! res.data || ! res.data.url ) { throw new Error( ( res.data && res.data.message ) || 'We couldn’t enhance this file right now.' ); }
+			var original = { src: mine.src, name: mine.name, kind: mine.kind, uploadId: mine.uploadId };
+			showArt( res.data.url, mine.name, 'raster', res.data.id, { enhanced: true, original: original } );
+		} ).catch( function ( e ) {
+			if ( art !== mine ) { return; }
+			art.enhancing = false; art.enhanceError = ( e && e.message ) || 'We couldn’t enhance this file right now.'; updateUI();
+		} );
+	}
+	function undoEnhance() {
+		if ( ! art || ! art.original ) { return; }
+		var o = art.original;
+		showArt( o.src, o.name, o.kind, o.uploadId );
+	}
+
 	function showLoadError( msg ) {
 		if ( art ) { art.previewError = msg; }
 		$( '[data-sd-file-sub]' ).textContent = 'No preview';
@@ -839,7 +882,8 @@
 				quantity: qty(),
 				instructions: instructionsEl ? instructionsEl.value : '',
 				proof_requested: !! ( proofEl && proofEl.checked ),
-				uploads: [ uploadId ],
+				// Enhanced: print the enhanced copy, keep the customer's original too.
+				uploads: art.enhanced && art.original && art.original.uploadId ? [ uploadId, art.original.uploadId ] : [ uploadId ],
 				design: {
 					border_in: BORDERS[ S.border ],
 					corner_pct: 'rounded_square' === S.shape ? S.radius : 0,
@@ -847,7 +891,8 @@
 					white_underlay: 'clear' === finish() ? !! S.underlay : false,
 					width_in: b ? Math.round( b.inW * 100 ) / 100 : 0,
 					height_in: b ? Math.round( b.inH * 100 ) / 100 : 0,
-					preview_id: previewId || 0
+					preview_id: previewId || 0,
+					enhanced: !! art.enhanced
 				}
 			};
 			return fetch( cfg.restUrl + 'custom-stickers', {
@@ -912,6 +957,7 @@
 			OPT.shapes = d.shapes || {};
 			OPT.presets = ( d.quantity_presets && d.quantity_presets.length ? d.quantity_presets : [ 10, 25, 50, 100 ] ).slice( 0, 7 );
 			OPT.pricing = d.pricing || {};
+			OPT.enhance = !! d.enhance;
 			if ( ! OPT.types[ S.type ] ) { S.type = Object.keys( OPT.types )[ 0 ]; }
 			if ( ! OPT.shapes[ S.shape ] ) { S.shape = Object.keys( OPT.shapes )[ 0 ]; }
 			var mid = OPT.sizes.filter( function ( s ) { return ! s.is_custom; } );

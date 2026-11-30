@@ -195,3 +195,10 @@
 	.yp-sd__toggle { font-size: 12px; gap: 4px; }
 	.yp-sd__toggle--dark, .yp-sd__hint { display: none !important; }
 }
+
+/* "Enhance my art" (custom-sticker-form.js, YeffoPrint_Art_Enhancer). */
+.yp-sd__enhance-row { display: inline-flex; flex-wrap: wrap; align-items: center; gap: 4px 10px; margin-top: 8px; }
+.yp-sd__enhance-row span { font-size: 0.85em; color: #6b6862; }
+.yp-sd__enhance { padding: 7px 14px; border: 0; border-radius: 999px; background: #EC008C; color: #fff; font: inherit; font-weight: 700; font-size: 0.9em; cursor: pointer; }
+.yp-sd__enhance:hover { background: #C2007A; }
+.yp-sd__linkbtn { padding: 0; border: 0; background: none; color: #0078A4; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
