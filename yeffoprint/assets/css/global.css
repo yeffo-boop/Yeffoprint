@@ -360,10 +360,30 @@ main.wp-block-group {
    "YeffoHealth" (Tracker, Calculator). Desktop only — inside the mobile
    overlay the core block already lists the sub-items expanded, and the
    overlay rules further down style them. */
-.yp-header__nav .yp-header__shop > .wp-block-navigation__submenu-icon,
-.yp-header__nav .yp-header__tools > .wp-block-navigation__submenu-icon {
+/* Desktop dropdown items (any top-level item with a submenu): the hover
+   pill sits on the whole item so it covers the label AND its arrow.
+   It used to sit on the link only, with the arrow pulled under the
+   link's padding (negative margin), so the pill painted over the
+   arrow, and Stickers (no pull) had a gap before its arrow. */
+.yp-header__nav .wp-block-navigation__responsive-container:not(.is-menu-open) .wp-block-navigation__container > .has-child {
+	border-radius: var(--wp--custom--radius--control);
+	padding-right: 0.6rem;
+	transition: background-color 150ms ease;
+}
+
+.yp-header__nav .wp-block-navigation__responsive-container:not(.is-menu-open) .wp-block-navigation__container > .has-child > a.wp-block-navigation-item__content {
+	padding-right: 0.3rem;
+	background: transparent;
+}
+
+.yp-header__nav .wp-block-navigation__responsive-container:not(.is-menu-open) .wp-block-navigation__container > .has-child:hover,
+.yp-header__nav .wp-block-navigation__responsive-container:not(.is-menu-open) .wp-block-navigation__container > .has-child:focus-within {
+	background: var(--wp--preset--color--light-gray);
+}
+
+.yp-header__nav .wp-block-navigation__container > .has-child > .wp-block-navigation__submenu-icon {
 	color: var(--wp--preset--color--charcoal);
-	margin-left: -0.45rem;
+	margin-left: 0;
 }
 
 .yp-header__nav .wp-block-navigation__responsive-container:not(.is-menu-open) .wp-block-navigation__submenu-container {
