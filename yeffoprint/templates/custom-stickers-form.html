@@ -49,6 +49,27 @@
 					</label>
 					<input type="file" id="yp-sd-file" accept=".pdf,.svg,.png,.jpg,.jpeg,application/pdf,image/svg+xml,image/png,image/jpeg" hidden />
 					<div class="yp-sd__checks" data-sd-checks></div>
+					<div class="yp-sd__text">
+						<button type="button" class="yp-sd__btn-ghost yp-sd__text-toggle" data-sd-text-toggle aria-expanded="false" aria-controls="yp-sd-text-panel">+ Add text</button>
+						<div class="yp-sd__text-panel" id="yp-sd-text-panel" data-sd-text-panel hidden>
+							<label class="yp-sd__sub" for="yp-sd-text">Text <span class="yp-sd__sub-note">up to 3 lines</span></label>
+							<textarea id="yp-sd-text" rows="2" maxlength="90" placeholder="Your text" autocomplete="off"></textarea>
+							<div class="yp-sd__sub">Font</div>
+							<div class="yp-sd__chips" role="group" aria-label="Font" data-sd-fonts></div>
+							<div class="yp-sd__sub">Color</div>
+							<div class="yp-sd__tdots" role="group" aria-label="Text color" data-sd-text-colors></div>
+							<div class="yp-sd__sub">Style</div>
+							<div class="yp-sd__chips" role="group" aria-label="Text style" data-sd-text-styles></div>
+							<div class="yp-sd__sub">Where</div>
+							<div class="yp-sd__chips" role="group" aria-label="Text position" data-sd-text-places></div>
+							<div class="yp-sd__slider">
+								<label class="yp-sd__sub" for="yp-sd-text-size">Size</label>
+								<input type="range" id="yp-sd-text-size" min="8" max="60" step="1" value="22" />
+								<span class="yp-sd__slider-val" data-sd-text-size-val></span>
+							</div>
+							<p class="yp-sd__text-note">The border and cut line wrap around your text too. <button type="button" class="yp-sd__linkbtn" data-sd-text-remove>Remove text</button></p>
+						</div>
+					</div>
 				</div>
 
 				<div class="yp-sd__step">
