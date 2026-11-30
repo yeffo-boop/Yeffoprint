@@ -356,8 +356,10 @@ main.wp-block-group {
 	color: var(--wp--preset--color--near-black) !important;
 }
 
-/* "Shop" dropdown (Shop Labels, Custom Stickers, 3D Prints) and
-   "YeffoHealth" (Tracker, Calculator). Desktop only — inside the mobile
+/* Dropdowns: "Labels" (Label Templates, Custom Labels, How It Works),
+   "Stickers" (Sticker Ideas, Sticker Designer) and "YeffoHealth"
+   (Tracker, Calculator); Jeff picked this layout (option B,
+   mockups/navbar/) on 2026-11-30. Desktop only — inside the mobile
    overlay the core block already lists the sub-items expanded, and the
    overlay rules further down style them. */
 /* Desktop dropdown items (any top-level item with a submenu): the hover
@@ -520,10 +522,9 @@ main.wp-block-group {
 	color: #a9a7a2;
 }
 
-/* Tighter link padding on smaller laptops. With Shop Labels, Custom
-   Stickers and 3D Prints grouped under the one "Shop" menu (and the
-   calculator and tracker under "YeffoHealth") below, the
-   nav is six items, which fits on one row comfortably from here down
+/* Tighter link padding on smaller laptops. With labels and stickers
+   each in their own menu (and the calculator and tracker under
+   "YeffoHealth"), the nav is six items, which fits on one row comfortably from here down
    to the mobile menu. Starts below 1440px (was 1280px) since the
    bigger header logo takes the room the roomier links had. */
 @media (max-width: 1439px) {
