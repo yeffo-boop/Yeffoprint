@@ -606,6 +606,17 @@
 	transition: border-style 150ms ease, background-color 150ms ease;
 }
 
+.yp-variants-actions {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: flex-end;
+	gap: 0.5rem;
+}
+
+.yp-add-variant-btn[hidden] {
+	display: none;
+}
+
 .yp-add-variant-btn:hover {
 	border-style: solid;
 	background: var(--wp--preset--color--light-gray);

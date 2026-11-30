@@ -1459,6 +1459,14 @@
 	}
 
 	function variantSummaryLabel( variant ) {
+		// The first typed text (the compound, usually) tells labels apart
+		// in a long pasted batch; a corner pick is only the fallback.
+		var textField = schema.field_schema.filter( function ( field ) {
+			return ( 'text' === field.type || 'textarea' === field.type ) && String( variant.values[ field.id ] || '' ).trim();
+		} )[ 0 ];
+		if ( textField ) {
+			return ' — "' + variant.values[ textField.id ] + '"';
+		}
 		var firstField = schema.field_schema.filter( function ( field ) { return 'color_choice' !== field.type; } )[ 0 ];
 		if ( ! firstField ) {
 			return '';
@@ -1508,6 +1516,63 @@
 		switchActiveVariant( state.variants.length - 1 );
 		renderSummary();
 	} );
+
+	/*
+	 * "Paste a list" (designer idea E): rows copied from a spreadsheet
+	 * become batch labels. The dialog lives in the plugin
+	 * (label-paste-list.js, shared with the admin's Create Order); it
+	 * hands back { quantity, values } rows for the text fields, and
+	 * everything else (colors, corners, any detail not in the list) is
+	 * copied from the label being edited.
+	 */
+	var pasteListButton = root.querySelector( '[data-yp-paste-list]' );
+
+	function pasteableFields() {
+		return schema.field_schema.filter( function ( field ) {
+			return 'text' === field.type || 'textarea' === field.type || 'qr_code' === field.type;
+		} );
+	}
+
+	function variantIsBlank( variant ) {
+		return pasteableFields().every( function ( field ) {
+			return ! String( variant.values[ field.id ] || '' ).trim() || variant.values[ field.id ] === ( field.default || '' );
+		} );
+	}
+
+	function applyPastedRows( rows, mode ) {
+		var base = Object.assign( {}, activeVariant().values );
+		var added = rows.map( function ( row ) {
+			return {
+				id: nextVariantId++,
+				quantity: row.quantity,
+				values: Object.assign( {}, base, row.values )
+			};
+		} );
+		var start = 0;
+		if ( 'replace' === mode ) {
+			state.variants = added;
+		} else {
+			start = state.variants.length;
+			state.variants = state.variants.concat( added );
+		}
+		switchActiveVariant( start );
+		renderSummary();
+		variantCardsEl.scrollIntoView( { behavior: 'smooth', block: 'nearest' } );
+	}
+
+	if ( pasteListButton && window.YPPasteList ) {
+		pasteListButton.hidden = false;
+		pasteListButton.addEventListener( 'click', function () {
+			var typed = state.variants.filter( function ( variant ) { return ! variantIsBlank( variant ); } ).length;
+			window.YPPasteList.open( {
+				fields: pasteableFields(),
+				defaultQuantity: activeVariant().quantity,
+				existingCount: typed,
+				check: window.YPLabelProofing && window.YPLabelProofing.check,
+				onApply: applyPastedRows
+			} );
+		} );
+	}
 
 	/* ---------- Preview (Label View / Vial View) ---------- */
 

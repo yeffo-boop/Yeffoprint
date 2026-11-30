@@ -1221,6 +1221,7 @@
 					'<tbody data-yp-template-variants>' + ( state.draft.templateVariants || [ null ] ).map( function ( variant ) { return templateVariantRowHtml( variant, data.field_schema ); } ).join( '' ) + '</tbody>' +
 				'</table>' +
 				'<button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-add-template-row>+ Add another label</button>' +
+				( window.YPPasteList ? ' <button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-paste-template-rows>Paste a list</button>' : '' ) +
 				'<div class="yp-field"><label for="yp-mo-template-instructions">Instructions</label><textarea id="yp-mo-template-instructions" rows="2"></textarea></div>';
 
 			el.querySelector( '[data-yp-change-template]' ).addEventListener( 'click', function () {
@@ -1247,6 +1248,42 @@
 				bindTemplateVariantListeners();
 				refreshTemplatePricePreview();
 			} );
+
+			// "Paste a list" (shared with the storefront, label-paste-list.js):
+			// rows copied from a customer's spreadsheet or email become label
+			// rows. Fields not in the list are copied from the last row.
+			var pasteButton = el.querySelector( '[data-yp-paste-template-rows]' );
+			if ( pasteButton ) {
+				pasteButton.addEventListener( 'click', function () {
+					var rows = readTemplateVariants( tbody, data.field_schema );
+					var isBlank = function ( row ) {
+						return data.field_schema.every( function ( field ) {
+							return ( 'text' !== field.type && 'textarea' !== field.type && 'qr_code' !== field.type ) || ! String( row.values[ field.id ] || '' ).trim();
+						} );
+					};
+					var last = rows[ rows.length - 1 ];
+					window.YPPasteList.open( {
+						fields: data.field_schema,
+						defaultQuantity: last && last.quantity ? last.quantity : 100,
+						existingCount: rows.filter( function ( row ) { return ! isBlank( row ); } ).length,
+						check: window.YPLabelProofing && window.YPLabelProofing.check,
+						onApply: function ( pasted, mode ) {
+							var base = last ? last.values : {};
+							var html = pasted.map( function ( row ) {
+								return templateVariantRowHtml( { quantity: row.quantity, values: Object.assign( {}, base, row.values ) }, data.field_schema );
+							} ).join( '' );
+							if ( 'replace' === mode ) {
+								tbody.innerHTML = html;
+							} else {
+								tbody.insertAdjacentHTML( 'beforeend', html );
+							}
+							wireRemoveButtons( tbody, refreshTemplatePricePreview );
+							bindTemplateVariantListeners();
+							refreshTemplatePricePreview();
+						}
+					} );
+				} );
+			}
 
 			bindTemplateVariantListeners();
 		}
