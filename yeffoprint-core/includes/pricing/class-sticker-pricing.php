@@ -29,6 +29,19 @@ class YeffoPrint_Sticker_Pricing {
 	public const META_TYPE_ADJUSTMENTS      = '_yp_sticker_type_adjustments';
 	public const META_SHAPE_ADJUSTMENTS     = '_yp_sticker_shape_adjustments';
 	public const META_TIERS                 = '_yp_sticker_bulk_discount_tiers';
+	public const META_CUSTOM_BASE           = '_yp_sticker_custom_base_per_sticker';
+	public const META_CUSTOM_MIN_AREA       = '_yp_sticker_custom_min_area_sq_in';
+	public const META_MIN_QUANTITY          = '_yp_sticker_min_quantity';
+
+	/**
+	 * Custom-size limits, in inches (Jeff, 2026-11-29): the roll is
+	 * about 20" wide and the printer needs an inch each side, so the
+	 * short side tops out at 18". The long side runs along the roll;
+	 * 48" is a practical cap, not a printer limit.
+	 */
+	public const CUSTOM_MIN_SIDE_IN   = 0.5;
+	public const CUSTOM_MAX_SHORT_IN  = 18.0;
+	public const CUSTOM_MAX_LONG_IN   = 48.0;
 
 	public const TYPES = [
 		'sheet'    => 'Sticker Sheet',
@@ -46,7 +59,21 @@ class YeffoPrint_Sticker_Pricing {
 		'oval'           => 'Oval',
 	];
 
-	private const DEFAULT_CUSTOM_RATE_PER_SQ_IN = 0.75;
+	/*
+	 * Custom size = base + rate × max(width × height, min area), the
+	 * fixed-plus-area shape the big sticker shops use. $0.15 + $0.055
+	 * reproduces the 2" ($0.37) and 3" ($0.65) presets exactly; billing
+	 * at least 4 sq in keeps tiny stickers from undercutting vial labels
+	 * ($0.35). Research doc 2026-11-30, Jeff approved 2026-11-29.
+	 */
+	private const DEFAULT_CUSTOM_BASE           = 0.15;
+	private const DEFAULT_CUSTOM_RATE_PER_SQ_IN = 0.055;
+	private const DEFAULT_CUSTOM_MIN_AREA       = 4.0;
+	private const DEFAULT_MIN_QUANTITY          = 10;
+	// The first version's default rate. It was never right for stickers
+	// (a 3" × 3" came to $6.75) and no custom size was ever published,
+	// so a stored 0.75 from before the base fee existed is read as unset.
+	private const OLD_DEFAULT_RATE = 0.75;
 
 	/** @return array<string,float> Keyed by TYPES, always fully populated even if never saved. */
 	public static function get_type_adjustments(): array {
@@ -67,8 +94,84 @@ class YeffoPrint_Sticker_Pricing {
 	public static function get_custom_rate_per_sq_in(): float {
 		$rule_id = YeffoPrint_Pricing_Rule::get_active_rule_id();
 		$value   = $rule_id ? get_post_meta( $rule_id, self::META_CUSTOM_RATE_PER_SQ_IN, true ) : '';
+		$base    = $rule_id ? get_post_meta( $rule_id, self::META_CUSTOM_BASE, true ) : '';
 
-		return '' === $value ? self::DEFAULT_CUSTOM_RATE_PER_SQ_IN : (float) $value;
+		if ( '' === $value || ( '' === $base && abs( (float) $value - self::OLD_DEFAULT_RATE ) < 0.0001 ) ) {
+			return self::DEFAULT_CUSTOM_RATE_PER_SQ_IN;
+		}
+
+		return (float) $value;
+	}
+
+	/** Fixed part of a custom-size sticker's price, per sticker. */
+	public static function get_custom_base(): float {
+		return self::get_number_meta( self::META_CUSTOM_BASE, self::DEFAULT_CUSTOM_BASE );
+	}
+
+	/** Smallest area a custom size is billed at, in sq in (4 = 2" × 2"). */
+	public static function get_custom_min_area(): float {
+		return self::get_number_meta( self::META_CUSTOM_MIN_AREA, self::DEFAULT_CUSTOM_MIN_AREA );
+	}
+
+	/** Fewest stickers per design a customer can order. */
+	public static function get_min_quantity(): int {
+		return max( 1, (int) self::get_number_meta( self::META_MIN_QUANTITY, self::DEFAULT_MIN_QUANTITY ) );
+	}
+
+	/** Everything the Sticker Designer needs to price a custom size client-side. */
+	public static function custom_size_settings(): array {
+		return [
+			'custom_base_per_sticker' => self::get_custom_base(),
+			'custom_rate_per_sq_in'   => self::get_custom_rate_per_sq_in(),
+			'custom_min_area_sq_in'   => self::get_custom_min_area(),
+			'min_quantity'            => self::get_min_quantity(),
+			'custom_min_side_in'      => self::CUSTOM_MIN_SIDE_IN,
+			'custom_max_short_in'     => self::CUSTOM_MAX_SHORT_IN,
+			'custom_max_long_in'      => self::CUSTOM_MAX_LONG_IN,
+		];
+	}
+
+	/**
+	 * The custom-size base price per sticker, before tiers and add-ons,
+	 * rounded to the cent (half up — 0.645 is $0.65, not float's $0.64).
+	 */
+	public static function custom_size_price( float $width_in, float $height_in ): float {
+		$area = max( $width_in * $height_in, self::get_custom_min_area() );
+		$raw  = self::get_custom_base() + self::get_custom_rate_per_sq_in() * $area;
+
+		return round( $raw + 1e-9, 2 );
+	}
+
+	/** @return true|\WP_Error */
+	public static function validate_custom_dimensions( float $width_in, float $height_in ) {
+		$short = min( $width_in, $height_in );
+		$long  = max( $width_in, $height_in );
+
+		if ( $short < self::CUSTOM_MIN_SIDE_IN ) {
+			/* translators: %s: smallest side in inches */
+			return new \WP_Error( 'yeffoprint_custom_size_too_small', sprintf( __( 'Custom stickers need to be at least %s" on each side.', 'yeffoprint-core' ), self::CUSTOM_MIN_SIDE_IN ), [ 'status' => 400 ] );
+		}
+		if ( $short > self::CUSTOM_MAX_SHORT_IN + 0.005 || $long > self::CUSTOM_MAX_LONG_IN + 0.005 ) {
+			/* translators: 1: max short side, 2: max long side, in inches */
+			return new \WP_Error( 'yeffoprint_custom_size_too_big', sprintf( __( 'Custom stickers can be up to %1$s" on the short side and %2$s" on the long side.', 'yeffoprint-core' ), self::CUSTOM_MAX_SHORT_IN, self::CUSTOM_MAX_LONG_IN ), [ 'status' => 400 ] );
+		}
+
+		return true;
+	}
+
+	/** Saves the custom-size and minimum settings (admin app Pricing screen). */
+	public static function save_custom_size_settings( int $rule_id, float $base, float $rate, float $min_area, int $min_quantity ): void {
+		update_post_meta( $rule_id, self::META_CUSTOM_BASE, max( 0, $base ) );
+		update_post_meta( $rule_id, self::META_CUSTOM_RATE_PER_SQ_IN, max( 0, $rate ) );
+		update_post_meta( $rule_id, self::META_CUSTOM_MIN_AREA, max( 0, $min_area ) );
+		update_post_meta( $rule_id, self::META_MIN_QUANTITY, max( 1, $min_quantity ) );
+	}
+
+	private static function get_number_meta( string $key, float $default ): float {
+		$rule_id = YeffoPrint_Pricing_Rule::get_active_rule_id();
+		$value   = $rule_id ? get_post_meta( $rule_id, $key, true ) : '';
+
+		return '' === $value ? $default : (float) $value;
 	}
 
 	/** @return array<int, array{threshold:int, type:string, value:float}> */
@@ -185,7 +288,12 @@ class YeffoPrint_Sticker_Pricing {
 			return new \WP_Error( 'yeffoprint_invalid_custom_dimensions', __( 'Please enter a width and height for a custom-size sticker.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
-		return self::get_custom_rate_per_sq_in() * $custom_width_in * $custom_height_in;
+		$valid = self::validate_custom_dimensions( $custom_width_in, $custom_height_in );
+		if ( is_wp_error( $valid ) ) {
+			return $valid;
+		}
+
+		return self::custom_size_price( $custom_width_in, $custom_height_in );
 	}
 
 	private static function material_adjustment( int $material_id ): float {

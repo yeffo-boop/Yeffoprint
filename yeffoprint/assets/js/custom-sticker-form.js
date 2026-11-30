@@ -105,7 +105,7 @@
 	function sizeBox() {
 		var sz = size();
 		if ( ! sz ) { return [ 3, 3 ]; }
-		if ( sz.is_custom ) { var L = Math.max( 0.5, Math.min( 24, +S.customLong || 1 ) ); return [ L, L ]; }
+		if ( sz.is_custom ) { var L = Math.max( P( 'custom_min_side_in', 0.5 ), Math.min( P( 'custom_max_long_in', 48 ), +S.customLong || 1 ) ); return [ L, L ]; }
 		return [ sz.width_in || 3, sz.height_in || sz.width_in || 3 ];
 	}
 
@@ -115,9 +115,26 @@
 		if ( ! sz ) { return 0; }
 		if ( sz.is_custom ) {
 			var w = built ? built.inW : sizeBox()[ 0 ], h = built ? built.inH : sizeBox()[ 1 ];
-			return ( OPT.pricing.custom_rate_per_sq_in || 0 ) * w * h;
+			return customPrice( w, h );
 		}
 		return sz.price || 0;
+	}
+	function P( key, fallback ) { var v = OPT.pricing && OPT.pricing[ key ]; return null == v ? fallback : +v; }
+	function minQty() { return Math.max( 1, P( 'min_quantity', 1 ) ); }
+	/** base + rate × max(area, min area), rounded half up to the cent — same as YeffoPrint_Sticker_Pricing::custom_size_price(). */
+	function customPrice( w, h ) {
+		var area = Math.max( w * h, P( 'custom_min_area_sq_in', 0 ) );
+		return Math.round( ( P( 'custom_base_per_sticker', 0 ) + P( 'custom_rate_per_sq_in', 0 ) * area ) * 100 + 1e-6 ) / 100;
+	}
+	/** Why this custom size can't be printed, or ''. Mirrors validate_custom_dimensions(). */
+	function customSizeProblem() {
+		var sz = size(), b = built;
+		if ( ! sz || ! sz.is_custom || ! b ) { return ''; }
+		var shortSide = Math.min( b.inW, b.inH ), longSide = Math.max( b.inW, b.inH );
+		var maxShort = P( 'custom_max_short_in', 18 ), maxLong = P( 'custom_max_long_in', 48 ), minSide = P( 'custom_min_side_in', 0.5 );
+		if ( shortSide > maxShort + 0.005 || longSide > maxLong + 0.005 ) { return 'Custom stickers can be up to ' + maxShort + '″ on the short side and ' + maxLong + '″ on the long side.'; }
+		if ( shortSide < minSide ) { return 'Custom stickers need to be at least ' + minSide + '″ on each side.'; }
+		return '';
 	}
 	function unitPrice( q ) {
 		var base = sizeBase(), m = material(), p = OPT.pricing;
@@ -466,8 +483,26 @@
 			gb.addColorStop( 0, '#0d5c56' ); gb.addColorStop( 0.3, '#1d8a80' ); gb.addColorStop( 0.55, '#25a194' ); gb.addColorStop( 1, '#0b4a45' );
 			x.save(); x.shadowColor = 'rgba(0,0,0,.25)'; x.shadowBlur = 20 * D; x.fillStyle = gb; rr( x, BX, BY, BW, BH, 0.6 * s4 ); x.fill(); x.restore();
 			x.fillStyle = '#2a2b2f'; rr( x, BX + BW * 0.2, BY - 0.9 * s4, BW * 0.6, 1.0 * s4, 0.2 * s4 ); x.fill();
-			var s5 = s4 / b.ppi, X5 = BX + ( BW - b.w * s5 ) / 2, Y5 = BY + BH * 0.38 - b.h * s5 / 2;
-			drawSticker( x, X5, Y5, s5, { shadow: 0.15, under: function () { x.save(); x.beginPath(); x.rect( X5, Y5, b.w * s5, b.h * s5 ); x.clip(); x.fillStyle = gb; x.fillRect( X5, Y5, b.w * s5, b.h * s5 ); x.restore(); } } );
+			// The sticker wraps the bottle: draw it flat, then lay it on the
+			// cylinder one pixel column at a time. Arc length u from the
+			// front sits at angle u / R, seen at x = R·sin(u / R), so it
+			// squeezes toward the edges and anything past the sides goes
+			// round the back, out of view.
+			var s5 = s4 / b.ppi, SW5 = b.w * s5, SH5 = b.h * s5, pad5 = Math.ceil( 30 * s5 + 4 * D );
+			var off = mk( SW5 + 2 * pad5, SH5 + 2 * pad5 ), ox5 = off.getContext( '2d' );
+			drawSticker( ox5, pad5, pad5, s5, { shadow: 0.15, under: function () { ox5.save(); ox5.beginPath(); ox5.rect( pad5, pad5, SW5, SH5 ); ox5.clip(); ox5.fillStyle = '#1f8f84'; ox5.fillRect( pad5, pad5, SW5, SH5 ); ox5.restore(); } } );
+			var R5 = BW / 2, CX5 = BX + BW / 2, Y5 = BY + BH * 0.38 - SH5 / 2 - pad5, half = Math.PI / 2;
+			var wrapX = function ( u ) { return CX5 + R5 * Math.sin( Math.max( -half, Math.min( half, u / R5 ) ) ); };
+			x.save();
+			rr( x, BX, BY, BW, BH, 0.6 * s4 ); x.clip();
+			for ( var col = 0; col < off.width; col++ ) {
+				var u0 = col - off.width / 2, u1 = u0 + 1;
+				if ( u1 / R5 <= -half || u0 / R5 >= half ) { continue; }
+				var x0 = wrapX( u0 ), x1 = wrapX( u1 );
+				if ( x1 - x0 < 0.02 ) { continue; }
+				x.drawImage( off, col, 0, 1, off.height, x0, Y5, x1 - x0 + 0.4, off.height );
+			}
+			x.restore();
 			var hl = x.createLinearGradient( BX, 0, BX + BW, 0 );
 			hl.addColorStop( 0, 'rgba(0,0,0,.25)' ); hl.addColorStop( 0.25, 'rgba(255,255,255,.12)' ); hl.addColorStop( 0.32, 'rgba(255,255,255,0)' ); hl.addColorStop( 0.85, 'rgba(0,0,0,0)' ); hl.addColorStop( 1, 'rgba(0,0,0,.3)' );
 			x.fillStyle = hl; rr( x, BX, BY, BW, BH, 0.6 * s4 ); x.fill();
@@ -510,7 +545,7 @@
 		$( '[data-sd-sizes]' ).innerHTML = OPT.sizes.map( function ( sz ) {
 			var label = sz.is_custom ? 'Custom' : ( sz.width_in && sz.height_in && sz.width_in !== sz.height_in ? fmtIn( sz.width_in ) + ' × ' + fmtIn( sz.height_in ) : fmtIn( Math.max( sz.width_in, sz.height_in ) || 0 ) );
 			if ( ! sz.is_custom && ! sz.width_in ) { label = sz.name; }
-			var sub = sz.is_custom ? 'any size' : money( sz.price || 0 );
+			var sub = sz.is_custom ? 'from ' + money( customPrice( 0, 0 ) ) : money( sz.price || 0 );
 			return '<button type="button" class="yp-sd__chip" data-sd-size="' + sz.id + '" aria-pressed="false"><span class="yp-sd__chip-t">' + esc( label ) + '</span><span class="yp-sd__chip-s">' + esc( sub ) + '</span></button>';
 		} ).join( '' );
 		$( '[data-sd-materials]' ).innerHTML = OPT.materials.map( function ( m ) {
@@ -553,7 +588,8 @@
 			oval: 'Your art is centered in an oval.'
 		};
 		$( '[data-sd-cut-hint]' ).textContent = hints[ S.shape ] || '';
-		$( '[data-sd-size-out]' ).innerHTML = b ? 'Your sticker: <b>' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH ) + '</b>' + ( 'kiss_cut' === S.type ? ' on a ' + fmtIn( b.inW + 0.36 ) + ' × ' + fmtIn( b.inH + 0.36 ) + ' backing' : '' ) : 'Upload your art to see its exact size.';
+		var sizeProblem = customSizeProblem();
+		$( '[data-sd-size-out]' ).innerHTML = sizeProblem ? '<span class="yp-sd__size-err">' + esc( sizeProblem ) + '</span>' : b ? 'Your sticker: <b>' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH ) + '</b>' + ( 'kiss_cut' === S.type ? ' on a ' + fmtIn( b.inW + 0.36 ) + ' × ' + fmtIn( b.inH + 0.36 ) + ' backing' : '' ) : 'Upload your art to see its exact size.';
 
 		// Artwork checks
 		var html = '';
@@ -588,17 +624,17 @@
 
 	function renderQty() {
 		var el = $( '[data-sd-qty]' ), h = '';
-		OPT.presets.forEach( function ( q ) {
+		OPT.presets.filter( function ( q ) { return q >= minQty(); } ).forEach( function ( q ) {
 			var p = unitPrice( q );
 			h += '<button type="button" class="yp-sd__q" data-sd-q="' + q + '" aria-pressed="' + ( ! S.isOther && S.qty === q ) + '"><span class="yp-sd__q-n">' + q + '</span><span class="yp-sd__q-p">' + money3( p.unit ) + ' ea</span>' + ( p.tier && p.pct ? '<span class="yp-sd__q-save">save ' + p.pct + '%</span>' : '' ) + '</button>';
 		} );
 		var po = unitPrice( S.otherQty );
-		h += '<div class="yp-sd__q" aria-pressed="' + S.isOther + '"><input type="number" min="1" id="yp-cs-quantity-input" value="' + S.otherQty + '" aria-label="Other quantity"><span class="yp-sd__q-p">' + money3( po.unit ) + ' ea</span></div>';
+		h += '<div class="yp-sd__q" aria-pressed="' + S.isOther + '"><input type="number" min="' + minQty() + '" inputmode="numeric" id="yp-cs-quantity-input" value="' + S.otherQty + '" aria-label="Other quantity"><span class="yp-sd__q-p">' + money3( po.unit ) + ' ea</span></div>';
 		el.innerHTML = h;
 		$$( '[data-sd-q]' ).forEach( function ( b ) { b.addEventListener( 'click', function () { S.qty = +b.getAttribute( 'data-sd-q' ); S.isOther = false; renderQty(); renderSummary(); } ); } );
 		var oq = document.getElementById( 'yp-cs-quantity-input' );
 		oq.addEventListener( 'focus', function () { if ( ! S.isOther ) { S.isOther = true; el.lastChild.setAttribute( 'aria-pressed', 'true' ); $$( '[data-sd-q]' ).forEach( function ( b ) { b.setAttribute( 'aria-pressed', 'false' ); } ); renderSummary(); } } );
-		oq.addEventListener( 'input', function () { S.otherQty = Math.max( 1, parseInt( oq.value, 10 ) || 1 ); S.isOther = true; renderSummary(); } );
+		oq.addEventListener( 'input', function () { S.otherQty = Math.max( minQty(), parseInt( oq.value, 10 ) || 0 ); S.isOther = true; renderSummary(); } );
 		oq.addEventListener( 'change', function () { renderQty(); } );
 	}
 
@@ -772,6 +808,8 @@
 		if ( ! art ) { showNote( 'Please upload your artwork first.', true ); return; }
 		var sz = size(), m = material();
 		if ( ! sz || ! m ) { showNote( 'Please pick a size and material.', true ); return; }
+		if ( customSizeProblem() ) { showNote( esc( customSizeProblem() ), true ); return; }
+		if ( qty() < minQty() ) { showNote( 'Stickers start at ' + minQty() + ' per design.', true ); return; }
 		setBusy( true, 'Adding…' );
 		var uploadId;
 		waitForUpload().then( function ( id ) {
@@ -830,7 +868,7 @@
 				if ( d.shape && OPT.shapes[ d.shape ] ) { S.shape = d.shape; }
 				if ( d.size_id && OPT.sizes.some( function ( s ) { return s.id === d.size_id; } ) ) { S.sizeId = d.size_id; }
 				if ( d.material_id && OPT.materials.some( function ( m ) { return m.id === d.material_id && false !== m.in_stock; } ) ) { S.materialId = d.material_id; }
-				if ( d.quantity ) { var q = parseInt( d.quantity, 10 ); if ( OPT.presets.indexOf( q ) !== -1 ) { S.qty = q; S.isOther = false; } else { S.otherQty = q; S.isOther = true; } }
+				if ( d.quantity ) { var q = parseInt( d.quantity, 10 ); if ( OPT.presets.indexOf( q ) !== -1 ) { S.qty = q; S.isOther = false; } else { S.otherQty = Math.max( q, minQty() ); S.isOther = true; } }
 				if ( d.custom_width_in ) { S.customLong = Math.max( d.custom_width_in, d.custom_height_in || 0 ); document.getElementById( 'yp-sd-custom' ).value = S.customLong; }
 				var sd = d.sticker_design || {};
 				if ( sd.border_in != null ) { var bi = BORDERS.reduce( function ( best, v, i ) { return Math.abs( v - sd.border_in ) < Math.abs( BORDERS[ best ] - sd.border_in ) ? i : best; }, 0 ); S.border = bi; document.getElementById( 'yp-sd-border' ).value = bi; }
@@ -867,6 +905,9 @@
 			var mid = OPT.sizes.filter( function ( s ) { return ! s.is_custom; } );
 			S.sizeId = ( mid[ Math.min( 1, mid.length - 1 ) ] || OPT.sizes[ 0 ] || {} ).id || 0;
 			S.materialId = ( OPT.materials.filter( function ( m ) { return false !== m.in_stock; } )[ 0 ] || {} ).id || 0;
+			OPT.presets = OPT.presets.filter( function ( q ) { return q >= minQty(); } );
+			if ( ! OPT.presets.length ) { OPT.presets = [ minQty() ]; }
+			S.otherQty = Math.max( S.otherQty, minQty() );
 			S.qty = OPT.presets.indexOf( 50 ) !== -1 ? 50 : OPT.presets[ Math.min( 2, OPT.presets.length - 1 ) ];
 			renderStatic();
 			statusEl.hidden = true;

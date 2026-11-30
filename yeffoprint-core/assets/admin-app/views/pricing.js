@@ -119,8 +119,13 @@
 
 				'<div class="yp-panel">' +
 					'<div class="yp-panel__head"><h2>Sticker Pricing</h2></div>' +
-					'<div class="yp-field"><label for="yp-sticker-rate">Custom size rate ($ per sq. inch)</label><input type="number" step="0.01" min="0" id="yp-sticker-rate" value="' + YP.escapeAttr( schema.sticker.custom_rate_per_sq_in ) + '" /></div>' +
-					'<p class="yp-panel__hint">Used only for the Sticker Size marked “Custom size” — price = this rate &times; width &times; height. Every other tier uses its own fixed price (Sticker Sizes screen).</p>' +
+					'<div class="yp-form__row">' +
+						'<div class="yp-field"><label for="yp-sticker-base">Custom size base ($ per sticker)</label><input type="number" step="0.01" min="0" id="yp-sticker-base" value="' + YP.escapeAttr( schema.sticker.custom_base_per_sticker ) + '" /></div>' +
+						'<div class="yp-field"><label for="yp-sticker-rate">Custom size rate ($ per sq. inch)</label><input type="number" step="0.001" min="0" id="yp-sticker-rate" value="' + YP.escapeAttr( schema.sticker.custom_rate_per_sq_in ) + '" /></div>' +
+						'<div class="yp-field"><label for="yp-sticker-min-area">Smallest billed area (sq. in)</label><input type="number" step="0.25" min="0" id="yp-sticker-min-area" value="' + YP.escapeAttr( schema.sticker.custom_min_area_sq_in ) + '" /></div>' +
+						'<div class="yp-field"><label for="yp-sticker-min-qty">Minimum stickers per design</label><input type="number" step="1" min="1" id="yp-sticker-min-qty" value="' + YP.escapeAttr( schema.sticker.min_quantity ) + '" /></div>' +
+					'</div>' +
+					'<p class="yp-panel__hint">Custom size price = base + rate &times; width &times; height, never billed below the smallest area (4 sq. in = 2″ &times; 2″). Custom sizes go up to ' + YP.escapeHtml( String( schema.sticker.custom_max_short_in ) ) + '″ on the short side and ' + YP.escapeHtml( String( schema.sticker.custom_max_long_in ) ) + '″ on the long side. Preset sizes use their own fixed price (Sticker Sizes screen).</p>' +
 					'<p><strong>Sticker type adjustment ($, added to size price)</strong></p>' +
 					'<div class="yp-form__row" data-yp-type-adjustments>' + adjustmentFieldsHtml( 'yp-sticker-type', schema.sticker.type_adjustments, schema.sticker.types ) + '</div>' +
 					'<p><strong>Shape adjustment ($, added to size price)</strong></p>' +
@@ -173,7 +178,10 @@
 				custom_design_fee: parseFloat( viewEl.querySelector( '#yp-design-fee' ).value ) || 0,
 				tiers: readTierRows( refs.labelTierBody ),
 				sticker: {
+					custom_base_per_sticker: parseFloat( viewEl.querySelector( '#yp-sticker-base' ).value ) || 0,
 					custom_rate_per_sq_in: parseFloat( viewEl.querySelector( '#yp-sticker-rate' ).value ) || 0,
+					custom_min_area_sq_in: parseFloat( viewEl.querySelector( '#yp-sticker-min-area' ).value ) || 0,
+					min_quantity: parseInt( viewEl.querySelector( '#yp-sticker-min-qty' ).value, 10 ) || 1,
 					type_adjustments: readAdjustments( refs.typeAdjustmentsEl ),
 					shape_adjustments: readAdjustments( refs.shapeAdjustmentsEl ),
 					tiers: readTierRows( refs.stickerTierBody )

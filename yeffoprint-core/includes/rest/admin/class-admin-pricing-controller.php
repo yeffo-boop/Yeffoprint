@@ -78,6 +78,16 @@ class YeffoPrint_Admin_Pricing_Controller {
 			is_array( $sticker['tiers'] ?? null ) ? $sticker['tiers'] : []
 		);
 
+		if ( isset( $sticker['custom_base_per_sticker'] ) ) {
+			YeffoPrint_Sticker_Pricing::save_custom_size_settings(
+				$rule_id,
+				(float) $sticker['custom_base_per_sticker'],
+				(float) ( $sticker['custom_rate_per_sq_in'] ?? 0 ),
+				(float) ( $sticker['custom_min_area_sq_in'] ?? 0 ),
+				(int) ( $sticker['min_quantity'] ?? 1 )
+			);
+		}
+
 		return rest_ensure_response( $this->rule_payload() );
 	}
 
@@ -94,14 +104,13 @@ class YeffoPrint_Admin_Pricing_Controller {
 			'tiers'             => YeffoPrint_Pricing_Rule::get_tiers(),
 			'tier_types'        => YeffoPrint_Pricing_Rule::TIER_TYPES,
 			'rule_version'      => YeffoPrint_Pricing_Rule::get_version(),
-			'sticker'           => [
-				'custom_rate_per_sq_in' => YeffoPrint_Sticker_Pricing::get_custom_rate_per_sq_in(),
+			'sticker'           => array_merge( YeffoPrint_Sticker_Pricing::custom_size_settings(), [
 				'type_adjustments'      => YeffoPrint_Sticker_Pricing::get_type_adjustments(),
 				'shape_adjustments'     => YeffoPrint_Sticker_Pricing::get_shape_adjustments(),
 				'tiers'                 => YeffoPrint_Sticker_Pricing::get_tiers(),
 				'types'                 => YeffoPrint_Sticker_Pricing::TYPES,
 				'shapes'                => YeffoPrint_Sticker_Pricing::SHAPES,
-			],
+			] ),
 		];
 	}
 }
