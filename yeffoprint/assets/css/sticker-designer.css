@@ -202,7 +202,6 @@
 .yp-sd__enhance { padding: 7px 14px; border: 0; border-radius: 999px; background: #EC008C; color: #fff; font: inherit; font-weight: 700; font-size: 0.9em; cursor: pointer; }
 .yp-sd__enhance:hover { background: #C2007A; }
 .yp-sd__linkbtn { padding: 0; border: 0; background: none; color: #0078A4; font: inherit; font-weight: 600; text-decoration: underline; cursor: pointer; }
-<<<<<<< HEAD
 
 /* Text on the sticker (custom-sticker-form.js, designer idea B). */
 .yp-sd__text { margin-top: 12px; }
@@ -219,5 +218,3 @@
 .yp-sd__tdot { width: 28px; height: 28px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, 0.18); padding: 0; cursor: pointer; }
 .yp-sd__tdot[aria-pressed="true"] { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
 .yp-sd__text-note { margin: 2px 0 0; font-size: 12.5px; color: var(--sd-muted); }
-=======
->>>>>>> 01ac8b5ff6db44bb763b85cc149d3cadc574900a

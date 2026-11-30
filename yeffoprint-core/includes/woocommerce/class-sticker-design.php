@@ -131,7 +131,6 @@ class YeffoPrint_Sticker_Design {
 		if ( 'rounded_square' === $shape ) {
 			$rows[] = [ 'key' => __( 'Corners', 'yeffoprint-core' ), 'value' => (int) $design['corner_pct'] . '%' ];
 		}
-<<<<<<< HEAD
 		if ( ! empty( $design['text']['lines'] ) ) {
 			$t      = $design['text'];
 			$rows[] = [
@@ -139,8 +138,6 @@ class YeffoPrint_Sticker_Design {
 				'value' => '“' . str_replace( "\n", ' / ', $t['lines'] ) . '” · ' . ( self::TEXT_FONTS[ $t['font'] ] ?? $t['font'] ) . ' · ' . $t['color'] . ( 'curved' === $t['style'] ? ' · curved' : '' ) . ( $t['outline'] ? ' · outline' : '' ),
 			];
 		}
-=======
->>>>>>> 01ac8b5ff6db44bb763b85cc149d3cadc574900a
 		if ( ! empty( $design['enhanced'] ) ) {
 			$rows[] = [ 'key' => __( 'Artwork', 'yeffoprint-core' ), 'value' => __( 'Enhanced for print (original also attached)', 'yeffoprint-core' ) ];
 		}
