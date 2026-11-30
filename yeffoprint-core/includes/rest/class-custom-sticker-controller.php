@@ -93,12 +93,11 @@ class YeffoPrint_Custom_Sticker_Controller {
 			// the designer can show a price on every quantity button
 			// without a request per button. The cart still prices
 			// server-side; this is display only.
-			'pricing'          => [
-				'type_adjustments'      => YeffoPrint_Sticker_Pricing::get_type_adjustments(),
-				'shape_adjustments'     => YeffoPrint_Sticker_Pricing::get_shape_adjustments(),
-				'custom_rate_per_sq_in' => YeffoPrint_Sticker_Pricing::get_custom_rate_per_sq_in(),
-				'tiers'                 => YeffoPrint_Sticker_Pricing::get_tiers(),
-			],
+			'pricing'          => array_merge( [
+				'type_adjustments'  => YeffoPrint_Sticker_Pricing::get_type_adjustments(),
+				'shape_adjustments' => YeffoPrint_Sticker_Pricing::get_shape_adjustments(),
+				'tiers'             => YeffoPrint_Sticker_Pricing::get_tiers(),
+			], YeffoPrint_Sticker_Pricing::custom_size_settings() ),
 		] );
 	}
 
@@ -149,9 +148,11 @@ class YeffoPrint_Custom_Sticker_Controller {
 			return new \WP_Error( 'yeffoprint_invalid_shape', __( 'Please choose a valid shape.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
-		$quantity = absint( $request->get_param( 'quantity' ) );
-		if ( $quantity < 1 ) {
-			return new \WP_Error( 'yeffoprint_invalid_quantity', __( 'Quantity must be at least 1.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		$quantity     = absint( $request->get_param( 'quantity' ) );
+		$min_quantity = YeffoPrint_Sticker_Pricing::get_min_quantity();
+		if ( $quantity < $min_quantity ) {
+			/* translators: %d: minimum stickers per design */
+			return new \WP_Error( 'yeffoprint_invalid_quantity', sprintf( __( 'Stickers start at %d per design.', 'yeffoprint-core' ), $min_quantity ), [ 'status' => 400 ] );
 		}
 
 		$custom_width_in  = (float) $request->get_param( 'custom_width_in' );

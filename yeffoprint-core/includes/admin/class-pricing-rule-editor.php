@@ -151,14 +151,14 @@ class YeffoPrint_Pricing_Rule_Editor {
 	}
 
 	public function render_sticker_box( \WP_Post $post ): void {
-		$rate = get_post_meta( $post->ID, YeffoPrint_Sticker_Pricing::META_CUSTOM_RATE_PER_SQ_IN, true );
+		$rate = YeffoPrint_Sticker_Pricing::get_custom_rate_per_sq_in();
 		$type_adjustments  = YeffoPrint_Sticker_Pricing::get_type_adjustments();
 		$shape_adjustments = YeffoPrint_Sticker_Pricing::get_shape_adjustments();
 		?>
 		<p>
 			<label for="yp-sticker-custom-rate"><?php esc_html_e( 'Custom size rate ($ per sq. inch)', 'yeffoprint-core' ); ?></label><br />
-			<input type="number" step="0.01" min="0" id="yp-sticker-custom-rate" name="yp_sticker_custom_rate_per_sq_in" value="<?php echo esc_attr( $rate !== '' ? $rate : '0.75' ); ?>" class="widefat" />
-			<p class="description"><?php esc_html_e( 'Used only for the Sticker Size marked "Custom size" — price = this rate × the width × height the customer enters. Every other size tier uses its own fixed price instead (Sticker Sizes screen).', 'yeffoprint-core' ); ?></p>
+			<input type="number" step="0.001" min="0" id="yp-sticker-custom-rate" name="yp_sticker_custom_rate_per_sq_in" value="<?php echo esc_attr( $rate ); ?>" class="widefat" />
+			<p class="description"><?php esc_html_e( 'Used only for the Sticker Size marked "Custom size". The base fee, minimum billed area and minimum quantity are set on the admin app Pricing screen.', 'yeffoprint-core' ); ?></p>
 		</p>
 		<hr />
 		<p><strong><?php esc_html_e( 'Sticker type adjustment ($, added to size price)', 'yeffoprint-core' ); ?></strong></p>
