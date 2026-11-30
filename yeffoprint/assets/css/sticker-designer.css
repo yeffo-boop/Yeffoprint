@@ -241,3 +241,12 @@
 .yp-sd__fit:empty { display: none; }
 .yp-sd__fit.is-bad { color: #A3161D; background: #FBE7E8; }
 .yp-sd.is-sheet [data-sd-sizes] .yp-sd__chip-s { display: none; }
+
+/* "On bottle" in 3D (vial-3d.js): turned by dragging, bottle color dots. */
+.yp-sd__stage.is-3d { background: linear-gradient(#eeebe5, #c9c4ba); }
+.yp-sd__bottle3d { z-index: 1; }
+.yp-sd__bottle-colors { position: absolute; top: 12px; left: 12px; z-index: 2; display: flex; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(255, 255, 255, .9); box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.yp-sd__bottle-colors[hidden] { display: none; }
+.yp-sd__bottle-colors button { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .18); padding: 0; cursor: pointer; }
+.yp-sd__bottle-colors button[aria-pressed="true"] { box-shadow: 0 0 0 2px #fff, 0 0 0 4px var(--sd-ink); }
+@media (max-width: 900px) { .yp-sd__bottle-colors { flex-direction: column; top: 10px; left: 10px; gap: 5px; padding: 5px; } .yp-sd__bottle-colors button { width: 20px; height: 20px; } }

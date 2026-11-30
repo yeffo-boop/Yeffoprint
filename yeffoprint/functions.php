@@ -538,10 +538,21 @@ add_action( 'wp_enqueue_scripts', function () {
 			yeffoprint_asset_version( 'assets/css/sticker-designer.css' )
 		);
 
+		// "On bottle" in 3D uses the label Vial View's renderer (three.js loads only when that view opens).
+		if ( ! wp_script_is( 'yeffoprint-vial-3d', 'registered' ) ) {
+			wp_register_script(
+				'yeffoprint-vial-3d',
+				get_theme_file_uri( 'assets/js/vial-3d.js' ),
+				[],
+				yeffoprint_asset_version( 'assets/js/vial-3d.js' ),
+				[ 'strategy' => 'defer' ]
+			);
+		}
+
 		wp_enqueue_script(
 			'yeffoprint-custom-sticker-form',
 			get_theme_file_uri( 'assets/js/custom-sticker-form.js' ),
-			[],
+			[ 'yeffoprint-vial-3d' ],
 			yeffoprint_asset_version( 'assets/js/custom-sticker-form.js' ),
 			[ 'strategy' => 'defer' ]
 		);
@@ -557,6 +568,7 @@ add_action( 'wp_enqueue_scripts', function () {
 			'nonce'    => wp_create_nonce( 'wp_rest' ),
 			// Same shard pattern the label preview's prism finish uses.
 			'prismUrl' => esc_url_raw( get_theme_file_uri( 'assets/images/prism-shards.svg' ) ),
+			'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
 		] );
 	}
 
