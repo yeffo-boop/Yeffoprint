@@ -1487,3 +1487,86 @@ body.yp-has-sticky-bar .yp-chat-widget {
 		transition: none;
 	}
 }
+
+/* Vial View in 3D (assets/js/vial-3d.js): the live label on a real-looking
+   vial, pen or nasal bottle, turned by dragging. */
+.yp-configurator__stage.is-3d {
+	background: linear-gradient(#eeebe5, #c9c4ba);
+}
+
+.yp-vial3d {
+	position: absolute;
+	inset: 0;
+	touch-action: pan-y;
+	cursor: grab;
+}
+
+.yp-vial3d.is-dragging {
+	cursor: grabbing;
+}
+
+.yp-vial3d__canvas {
+	display: block;
+	width: 100%;
+	height: 100%;
+	opacity: 0;
+	transition: opacity 0.35s ease;
+}
+
+.yp-vial3d.is-ready .yp-vial3d__canvas {
+	opacity: 1;
+}
+
+.yp-vial3d__loading {
+	position: absolute;
+	inset: 0;
+	display: grid;
+	place-items: center;
+	font-size: 0.875rem;
+	color: rgba(0, 0, 0, 0.5);
+}
+
+.yp-vial3d.is-ready .yp-vial3d__loading {
+	display: none;
+}
+
+.yp-vial3d__hint {
+	position: absolute;
+	left: 50%;
+	bottom: 12px;
+	transform: translateX(-50%);
+	padding: 5px 12px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.92);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+	font-size: 0.8125rem;
+	color: #4a4855;
+	pointer-events: none;
+	opacity: 0;
+	transition: opacity 0.3s ease;
+}
+
+.yp-vial3d.is-ready .yp-vial3d__hint {
+	opacity: 1;
+}
+
+.yp-vial3d.has-turned .yp-vial3d__hint {
+	opacity: 0;
+}
+
+/* The hidden live label the vial is textured from: laid out (so text
+   fits like Label View) but off screen. */
+.yp-vial3d__source {
+	position: fixed;
+	left: -10000px;
+	top: 0;
+	width: 1200px;
+	pointer-events: none;
+	opacity: 0;
+}
+
+.yp-vial3d__source svg {
+	display: block;
+	width: 100%;
+	height: auto !important;
+}

@@ -1,0 +1,809 @@
+/**
+ * "On vial" preview: the customer's live label wrapped around a real-looking
+ * container (3 mL / 10 mL peptide vial, nasal spray bottle or pen) in 3D,
+ * turned by dragging. Direct request (2026-11-30): the vial must look like a
+ * real peptide vial, not drawn shapes, so it's modelled to scale in mm:
+ * clear glass with real refraction, a rubber stopper in the neck, a crimped
+ * aluminium seal with a flip-off cap and a freeze-dried peptide cake.
+ *
+ * three.js (assets/vendor/three) is loaded only when this view opens.
+ *
+ *   var v = YPVial3D.mount( el, { threeUrl, container: 'vial3', labelMm: { w: 45, h: 21 }, finish: 'glossy' } );
+ *   v.setLabel( canvasOrImage );  v.setFinish( 'holographic' );  v.setContainer( 'vial10', { w: 60, h: 30 } );
+ *   v.destroy();
+ *
+ * YPVial3D.containerFor( size ) picks the container for a configurator Size.
+ * YPVial3D.svgToCanvas( svgEl, widthPx ) turns the live SVG label into a
+ * texture canvas (with its web fonts embedded so the text matches).
+ */
+( function () {
+	'use strict';
+
+	var threePromise = null;
+
+	function loadThree( url ) {
+		if ( ! threePromise ) {
+			threePromise = import( url ).catch( function ( error ) {
+				threePromise = null;
+				throw error;
+			} );
+		}
+		return threePromise;
+	}
+
+	function webglOk() {
+		try {
+			var c = document.createElement( 'canvas' );
+			return !! ( window.WebGLRenderingContext && ( c.getContext( 'webgl2' ) || c.getContext( 'webgl' ) ) );
+		} catch ( e ) {
+			return false;
+		}
+	}
+
+	/* ---------- Containers, in millimetres ---------- */
+
+	var CONTAINERS = {
+		// 3 mL serum vial: 17 mm across, 38 mm tall, 13 mm crimp.
+		vial3: { kind: 'vial', R: 8.5, bodyTop: 25.5, shoulder: 4.5, neckR: 5.4, lipR: 6.6, H: 36, capColor: 0x1d2440, powder: 3.2, label: { w: 45, h: 21 } },
+		// 10 mL serum vial: 24 mm across, 50 mm tall, 20 mm crimp.
+		vial10: { kind: 'vial', R: 12, bodyTop: 36, shoulder: 6, neckR: 8.2, lipR: 10, H: 50.5, capColor: 0x1d2440, powder: 4.2, label: { w: 60, h: 30 } },
+		// 15 mL nasal spray bottle with a white metered pump.
+		nasal: { kind: 'nasal', R: 11.5, bodyTop: 40, shoulder: 6, neckR: 6.8, H: 50, label: { w: 60, h: 30 } },
+		// Reusable peptide pen, 16 mm across.
+		pen: { kind: 'pen', R: 8, label: { w: 51, h: 45 } }
+	};
+
+	function containerFor( size ) {
+		if ( ! size ) {
+			return 'vial10';
+		}
+		var key = ( ( size.slug || '' ) + ' ' + ( size.name || '' ) ).toLowerCase();
+		if ( /pen/.test( key ) ) {
+			return 'pen';
+		}
+		if ( /nasal|spray/.test( key ) ) {
+			return 'nasal';
+		}
+		if ( /(^|\D)(1|2|3|5)\s*ml/.test( key ) ) {
+			return 'vial3';
+		}
+		if ( /10\s*ml|20\s*ml|30\s*ml/.test( key ) ) {
+			return 'vial10';
+		}
+		// Unnamed sizes: pick by how wide the label is.
+		return ( size.print_width_mm && size.print_width_mm <= 50 ) ? 'vial3' : 'vial10';
+	}
+
+	/* ---------- SVG label -> canvas, fonts embedded ---------- */
+
+	var fontCssCache = {};
+
+	function toDataUrl( url ) {
+		return fetch( url ).then( function ( r ) { return r.blob(); } ).then( function ( blob ) {
+			return new Promise( function ( resolve ) {
+				var reader = new FileReader();
+				reader.onload = function () { resolve( reader.result ); };
+				reader.onerror = function () { resolve( url ); };
+				reader.readAsDataURL( blob );
+			} );
+		} );
+	}
+
+	/** @font-face rules for the families the label uses, with the font files inlined (an SVG drawn as an image can't load them itself). */
+	function fontCss( families ) {
+		var key = families.sort().join( '|' );
+		if ( fontCssCache[ key ] ) {
+			return fontCssCache[ key ];
+		}
+		var sources = [];
+		Array.prototype.forEach.call( document.styleSheets, function ( sheet ) {
+			var rules = null;
+			try {
+				rules = sheet.cssRules;
+			} catch ( e ) {
+				// Cross-origin (Google Fonts): fetched as text below.
+				if ( sheet.href && /fonts\.googleapis\.com/.test( sheet.href ) ) {
+					sources.push( fetch( sheet.href ).then( function ( r ) { return r.text(); } ).catch( function () { return ''; } ) );
+				}
+				return;
+			}
+			var css = '';
+			Array.prototype.forEach.call( rules || [], function ( rule ) {
+				if ( window.CSSFontFaceRule && rule instanceof window.CSSFontFaceRule ) {
+					// Resolve relative font URLs against the stylesheet.
+					css += rule.cssText.replace( /url\((['"]?)([^'")]+)\1\)/g, function ( m, q, u ) {
+						try {
+							return 'url("' + new URL( u, sheet.href || location.href ).href + '")';
+						} catch ( err ) {
+							return m;
+						}
+					} ) + '\n';
+				}
+			} );
+			sources.push( Promise.resolve( css ) );
+		} );
+
+		fontCssCache[ key ] = Promise.all( sources ).then( function ( parts ) {
+			var wanted = families.map( function ( f ) { return f.replace( /['"]/g, '' ).trim().toLowerCase(); } );
+			var faces = parts.join( '\n' ).match( /@font-face\s*{[^}]*}/g ) || [];
+			faces = faces.filter( function ( face ) {
+				var m = face.match( /font-family:\s*['"]?([^;'"]+)/i );
+				return m && wanted.indexOf( m[ 1 ].trim().toLowerCase() ) !== -1;
+			} ).filter( function ( face ) {
+				// Latin subsets only: the label is English, and it keeps this small.
+				var range = face.match( /unicode-range:\s*([^;]+)/i );
+				return ! range || /U\+0000-00FF/i.test( range[ 1 ] );
+			} );
+			return Promise.all( faces.map( function ( face ) {
+				var m = face.match( /url\((['"]?)([^'")]+)\1\)/ );
+				if ( ! m || /^data:/.test( m[ 2 ] ) ) {
+					return face;
+				}
+				return toDataUrl( m[ 2 ] ).then( function ( data ) {
+					return face.replace( m[ 0 ], 'url("' + data + '")' );
+				} ).catch( function () { return ''; } );
+			} ) ).then( function ( list ) { return list.join( '\n' ); } );
+		} ).catch( function () { return ''; } );
+
+		return fontCssCache[ key ];
+	}
+
+	function svgToCanvas( svgEl, widthPx ) {
+		var clone = svgEl.cloneNode( true );
+		var families = {};
+		// Bake the live sizes/fonts the fitter set on each text node.
+		var live = svgEl.querySelectorAll( 'text, tspan' );
+		var copies = clone.querySelectorAll( 'text, tspan' );
+		Array.prototype.forEach.call( live, function ( el, i ) {
+			var cs = window.getComputedStyle( el );
+			var copy = copies[ i ];
+			if ( ! copy ) {
+				return;
+			}
+			copy.style.fontSize = cs.fontSize;
+			copy.style.fontFamily = cs.fontFamily;
+			copy.style.fontWeight = cs.fontWeight;
+			copy.style.fontStyle = cs.fontStyle;
+			copy.style.letterSpacing = cs.letterSpacing;
+			copy.style.visibility = cs.visibility;
+			cs.fontFamily.split( ',' ).forEach( function ( f ) {
+				f = f.replace( /['"]/g, '' ).trim();
+				if ( f && ! /^(serif|sans-serif|monospace|system-ui|cursive)$/i.test( f ) ) {
+					families[ f ] = 1;
+				}
+			} );
+		} );
+		// Highlight boxes and other on-screen helpers stay off the vial.
+		Array.prototype.forEach.call( clone.querySelectorAll( '.is-highlighted' ), function ( el ) { el.classList.remove( 'is-highlighted' ); } );
+		clone.setAttribute( 'xmlns', 'http://www.w3.org/2000/svg' );
+
+		var vb = ( svgEl.getAttribute( 'viewBox' ) || '' ).split( /[\s,]+/ ).map( Number );
+		var ratio = vb.length === 4 && vb[ 2 ] && vb[ 3 ] ? vb[ 3 ] / vb[ 2 ] : 0.5;
+		var w = widthPx, h = Math.round( widthPx * ratio );
+		clone.setAttribute( 'width', w );
+		clone.setAttribute( 'height', h );
+
+		return fontCss( Object.keys( families ) ).then( function ( css ) {
+			if ( css ) {
+				var style = document.createElementNS( 'http://www.w3.org/2000/svg', 'style' );
+				style.textContent = css;
+				clone.insertBefore( style, clone.firstChild );
+			}
+			var markup = new XMLSerializer().serializeToString( clone );
+			return new Promise( function ( resolve, reject ) {
+				var img = new Image();
+				img.onload = function () {
+					var c = document.createElement( 'canvas' );
+					c.width = w;
+					c.height = h;
+					c.getContext( '2d' ).drawImage( img, 0, 0, w, h );
+					resolve( c );
+				};
+				img.onerror = reject;
+				img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent( markup );
+			} );
+		} );
+	}
+
+	/* ---------- Scene ---------- */
+
+	function mount( el, options ) {
+		var api = {
+			ready: null,
+			setLabel: function () {},
+			setFinish: function () {},
+			setContainer: function () {},
+			destroy: function () {}
+		};
+		if ( ! webglOk() ) {
+			api.ready = Promise.reject( new Error( 'webgl' ) );
+			return api;
+		}
+
+		var destroyed = false;
+		var pendingLabel = null;
+		var pendingFinish = options.finish || 'glossy';
+		var pendingContainer = { key: options.container || 'vial10', labelMm: options.labelMm || null };
+
+		api.setLabel = function ( source ) { pendingLabel = source; };
+		api.setFinish = function ( f ) { pendingFinish = f; };
+		api.setContainer = function ( key, mm ) { pendingContainer = { key: key, labelMm: mm }; };
+		api.destroy = function () { destroyed = true; };
+
+		api.ready = loadThree( options.threeUrl ).then( function ( THREE ) {
+			if ( destroyed ) {
+				return;
+			}
+			build( THREE );
+		} );
+		return api;
+
+		function build( THREE ) {
+			var canvas = document.createElement( 'canvas' );
+			canvas.className = 'yp-vial3d__canvas';
+			el.appendChild( canvas );
+
+			var renderer = new THREE.WebGLRenderer( { canvas: canvas, antialias: true, alpha: false, preserveDrawingBuffer: !! options.preserveDrawingBuffer } );
+			renderer.setPixelRatio( Math.min( window.devicePixelRatio || 1, 2 ) );
+			renderer.toneMapping = THREE.ACESFilmicToneMapping;
+			renderer.toneMappingExposure = 1.05;
+			renderer.outputColorSpace = THREE.SRGBColorSpace;
+			renderer.shadowMap.enabled = true;
+			renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+
+			var scene = new THREE.Scene();
+			scene.background = backgroundTexture( THREE );
+
+			// Studio lighting baked into an environment map: big soft
+			// boxes left/right/top give glass and aluminium their highlights.
+			var pmrem = new THREE.PMREMGenerator( renderer );
+			var envScene = studio( THREE );
+			var envTarget = pmrem.fromScene( envScene, 0.035 );
+			scene.environment = envTarget.texture;
+
+			var key = new THREE.DirectionalLight( 0xffffff, 1.6 );
+			key.position.set( -30, 140, 60 );
+			key.castShadow = true;
+			key.shadow.mapSize.set( 1024, 1024 );
+			key.shadow.camera.left = -60; key.shadow.camera.right = 60; key.shadow.camera.top = 60; key.shadow.camera.bottom = -60;
+			key.shadow.radius = 6;
+			key.shadow.bias = -0.0005;
+			scene.add( key );
+			var fill = new THREE.DirectionalLight( 0xdfe8ff, 0.5 );
+			fill.position.set( 60, 30, 40 );
+			scene.add( fill );
+
+			// Floor that only shows the shadow and a soft contact shade.
+			var floor = new THREE.Mesh( new THREE.PlaneGeometry( 400, 400 ), new THREE.ShadowMaterial( { opacity: 0.1 } ) );
+			floor.rotation.x = -Math.PI / 2;
+			floor.receiveShadow = true;
+			scene.add( floor );
+			var contact = new THREE.Mesh( new THREE.PlaneGeometry( 1, 1 ), new THREE.MeshBasicMaterial( { map: radialTexture( THREE ), transparent: true, depthWrite: false } ) );
+			contact.rotation.x = -Math.PI / 2;
+			contact.position.y = 0.02;
+			scene.add( contact );
+
+			var camera = new THREE.PerspectiveCamera( 24, 1, 1, 2000 );
+
+			var holder = new THREE.Group(); // positions/tilts the object
+			var spinner = new THREE.Group(); // turns around the object's own axis
+			holder.add( spinner );
+			scene.add( holder );
+
+			var labelTexture = new THREE.Texture();
+			labelTexture.colorSpace = THREE.SRGBColorSpace;
+			labelTexture.anisotropy = Math.min( 8, renderer.capabilities.getMaxAnisotropy() );
+			var labelMaterial = new THREE.MeshPhysicalMaterial( { map: labelTexture, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08 } );
+			var labelBackMaterial = new THREE.MeshBasicMaterial( { color: 0xd9d5cd, side: THREE.BackSide } ); // white label backing seen through the glass
+			var labelReady = false;
+
+			var current = null;
+			var disposables = [];
+
+			function track( thing ) {
+				disposables.push( thing );
+				return thing;
+			}
+
+			function clearObject() {
+				while ( spinner.children.length ) {
+					spinner.remove( spinner.children[ 0 ] );
+				}
+				disposables.forEach( function ( d ) { d.dispose(); } );
+				disposables = [];
+			}
+
+			/* --- Materials --- */
+
+			// Clear glass drawn as a thin transparent shell with studio
+			// reflections. (Physical transmission rendered milky on many
+			// phones and costs an extra render pass, so it isn't used.)
+			function glass() {
+				return track( new THREE.MeshPhysicalMaterial( {
+					color: 0xffffff,
+					metalness: 0,
+					roughness: 0.02,
+					transparent: true,
+					opacity: 0.16,
+					specularIntensity: 1,
+					envMapIntensity: 1.6,
+					clearcoat: 1,
+					clearcoatRoughness: 0.02,
+					depthWrite: false,
+					side: THREE.DoubleSide
+				} ) );
+			}
+
+			// The dark edge real glass shows against a studio backdrop.
+			var rimMaterial = new THREE.ShaderMaterial( {
+				transparent: true,
+				depthWrite: false,
+				uniforms: { strength: { value: 0.5 } },
+				vertexShader: 'varying vec3 vN; varying vec3 vV; void main(){ vec4 mv = modelViewMatrix * vec4(position,1.0); vN = normalize(normalMatrix * normal); vV = normalize(-mv.xyz); gl_Position = projectionMatrix * mv; }',
+				fragmentShader: 'uniform float strength; varying vec3 vN; varying vec3 vV; void main(){ float f = 1.0 - abs(dot(normalize(vN), normalize(vV))); gl_FragColor = vec4(0.16,0.17,0.19, pow(f, 2.6) * strength); }'
+			} );
+
+			function glassMesh( geometry ) {
+				var m = mesh( geometry, glass(), { noShadow: true } );
+				var rim = new THREE.Mesh( geometry, rimMaterial );
+				rim.renderOrder = 2;
+				spinner.add( rim );
+				return m;
+			}
+
+			function lathe( points, segments ) {
+				return track( new THREE.LatheGeometry( points.map( function ( p ) { return new THREE.Vector2( p[ 0 ], p[ 1 ] ); } ), segments || 96 ) );
+			}
+
+			function curve( from, ctrl, to, steps ) {
+				var out = [];
+				for ( var i = 1; i <= steps; i++ ) {
+					var t = i / steps, u = 1 - t;
+					out.push( [ u * u * from[ 0 ] + 2 * u * t * ctrl[ 0 ] + t * t * to[ 0 ], u * u * from[ 1 ] + 2 * u * t * ctrl[ 1 ] + t * t * to[ 1 ] ] );
+				}
+				return out;
+			}
+
+			function mesh( geometry, material, opts ) {
+				var m = new THREE.Mesh( geometry, material );
+				m.castShadow = ! ( opts && opts.noShadow );
+				m.receiveShadow = !! ( opts && opts.receive );
+				spinner.add( m );
+				return m;
+			}
+
+			/* --- Label sleeve --- */
+
+			function addLabel( radius, centerY, mm ) {
+				var theta = Math.min( Math.PI * 2 - 0.0001, mm.w / radius );
+				var geo = track( new THREE.CylinderGeometry( radius, radius, mm.h, 160, 1, true, -theta / 2, theta ) );
+				var front = mesh( geo, labelMaterial, { noShadow: false } );
+				front.position.y = centerY;
+				front.visible = labelReady;
+				var back = mesh( geo, labelBackMaterial, { noShadow: true } );
+				back.position.y = centerY;
+				back.visible = labelReady;
+				return [ front, back ];
+			}
+
+			/* --- Vial --- */
+
+			function buildVial( c, mm ) {
+				var R = c.R, wall = 1.0, top = c.bodyTop, sh = c.shoulder, nR = c.neckR, lR = c.lipR, H = c.H;
+				var neckTop = H - 3.2;
+				var outer = [ [ 0, 0 ], [ R - 1.4, 0 ], [ R - 0.45, 0.25 ], [ R - 0.08, 0.9 ], [ R, 1.8 ], [ R, top ] ]
+					.concat( curve( [ R, top ], [ R, top + sh * 0.95 ], [ nR, top + sh ], 14 ) )
+					.concat( [ [ nR, neckTop - 0.6 ] ] )
+					.concat( curve( [ nR, neckTop - 0.6 ], [ lR, neckTop - 0.4 ], [ lR, neckTop + 0.5 ], 6 ) )
+					.concat( [ [ lR, H - 0.4 ], [ lR - 0.4, H ], [ nR - wall, H ] ] );
+				var inner = [ [ nR - wall, H ], [ nR - wall, top + sh - 0.3 ] ]
+					.concat( curve( [ nR - wall, top + sh - 0.3 ], [ R - wall, top + sh * 0.9 - 0.4 ], [ R - wall, top - 0.6 ], 14 ) )
+					.concat( [ [ R - wall, 2.6 ], [ R - wall - 0.8, 1.9 ], [ 0, 1.7 ] ] );
+				glassMesh( lathe( outer.concat( inner ) ) );
+
+				// Freeze-dried peptide: a white cake with a slightly uneven top.
+				if ( c.powder ) {
+					var cake = track( new THREE.CylinderGeometry( R - wall - 0.15, R - wall - 0.15, c.powder, 72, 6 ) );
+					var pos = cake.attributes.position;
+					for ( var i = 0; i < pos.count; i++ ) {
+						var y = pos.getY( i );
+						if ( y > c.powder / 2 - 0.01 ) {
+							var x = pos.getX( i ), z = pos.getZ( i );
+							var r = Math.sqrt( x * x + z * z ) / ( R - wall );
+							pos.setY( i, y + 0.35 * Math.sin( x * 1.7 ) * Math.cos( z * 1.3 ) - 0.5 * r * r + ( Math.random() - 0.5 ) * 0.18 );
+						}
+					}
+					cake.computeVertexNormals();
+					var cakeMesh = mesh( cake, track( new THREE.MeshStandardMaterial( { color: 0xf7f5f0, roughness: 1 } ) ), { receive: true } );
+					cakeMesh.position.y = 1.75 + c.powder / 2;
+				}
+
+				// Grey rubber stopper seated in the neck.
+				var stopper = mesh( track( new THREE.CylinderGeometry( nR - wall - 0.05, nR - wall - 0.25, 6, 48 ) ), track( new THREE.MeshStandardMaterial( { color: 0x7d838c, roughness: 0.85 } ) ) );
+				stopper.position.y = H - 2.6;
+
+				// Crimped aluminium seal: wraps the lip and rolls under it.
+				var crimpR = lR + 0.35;
+				var crimpBottom = neckTop - 0.9;
+				var alu = track( new THREE.MeshPhysicalMaterial( { color: 0xd9dce0, metalness: 1, roughness: 0.28, clearcoat: 0.3 } ) );
+				mesh( lathe( [ [ nR + 0.15, crimpBottom - 0.2 ], [ lR - 0.2, crimpBottom - 0.35 ], [ crimpR, crimpBottom + 0.3 ], [ crimpR, H + 0.25 ], [ crimpR - 0.35, H + 0.55 ], [ lR * 0.55, H + 0.55 ] ], 96 ), alu );
+
+				// Flip-off plastic cap.
+				var capR = crimpR + 0.25;
+				var capH = R > 10 ? 3.4 : 2.7;
+				var cap = track( new THREE.MeshPhysicalMaterial( { color: c.capColor, roughness: 0.38, clearcoat: 0.6, clearcoatRoughness: 0.25 } ) );
+				var capPts = [ [ 0, H + 0.55 ], [ capR - 0.5, H + 0.55 ], [ capR, H + 1 ], [ capR, H + 0.55 + capH - 0.6 ], [ capR - 0.6, H + 0.55 + capH ], [ 0, H + 0.55 + capH ] ];
+				mesh( lathe( capPts, 96 ), cap );
+
+				var labelY = 2.2 + ( top - 2.2 ) / 2 + 0.4;
+				addLabel( R + 0.06, Math.min( labelY, top - mm.h / 2 + 1.5 ), mm );
+				return { height: H + 0.55 + capH, width: R * 2, horizontal: false };
+			}
+
+			/* --- Nasal spray --- */
+
+			function buildNasal( c, mm ) {
+				var R = c.R, wall = 1.1, top = c.bodyTop, sh = c.shoulder, nR = c.neckR, H = c.H;
+				var outer = [ [ 0, 0 ], [ R - 1.6, 0 ], [ R - 0.5, 0.3 ], [ R, 1.9 ], [ R, top ] ]
+					.concat( curve( [ R, top ], [ R, top + sh ], [ nR, top + sh ], 14 ) )
+					.concat( [ [ nR, H ], [ nR - wall, H ], [ nR - wall, top + sh - 0.3 ] ] )
+					.concat( curve( [ nR - wall, top + sh - 0.3 ], [ R - wall, top + sh - 0.4 ], [ R - wall, top - 0.6 ], 14 ) )
+					.concat( [ [ R - wall, 2.6 ], [ 0, 1.8 ] ] );
+				glassMesh( lathe( outer ) );
+
+				// Liquid about three-quarters full.
+				var liquidTop = top * 0.78;
+				var liquid = track( new THREE.MeshPhysicalMaterial( { color: 0xd8e9f2, transparent: true, opacity: 0.28, roughness: 0.05, envMapIntensity: 0.6, depthWrite: false } ) );
+				var liq = mesh( lathe( [ [ 0, 1.9 ], [ R - wall - 0.9, 1.95 ], [ R - wall - 0.08, 2.8 ], [ R - wall - 0.08, liquidTop ], [ 0, liquidTop ] ] ), liquid, { noShadow: true } );
+				liq.renderOrder = -1;
+
+				var white = track( new THREE.MeshPhysicalMaterial( { color: 0xf6f6f4, roughness: 0.35, clearcoat: 0.5 } ) );
+				// Dip tube.
+				var tube = mesh( track( new THREE.CylinderGeometry( 0.7, 0.7, H - 3, 16 ) ), track( new THREE.MeshPhysicalMaterial( { color: 0xffffff, transparent: true, opacity: 0.45, roughness: 0.2, depthWrite: false } ) ), { noShadow: true } );
+				tube.position.y = ( H - 3 ) / 2 + 2.2;
+				// Pump: collar, finger flange, nozzle.
+				mesh( lathe( [ [ nR + 0.3, H - 6 ], [ nR + 1.6, H - 5.8 ], [ nR + 1.6, H + 1.5 ], [ 4.2, H + 2 ] ], 72 ), white );
+				var flangeY = H + 2;
+				mesh( lathe( [ [ 4, flangeY ], [ R - 0.5, flangeY + 0.3 ], [ R, flangeY + 1.2 ], [ R - 0.4, flangeY + 2.4 ], [ 4.4, flangeY + 2.6 ] ], 96 ), white );
+				var noseBase = flangeY + 2.6;
+				mesh( lathe( [ [ 4.4, noseBase ], [ 4.6, noseBase + 2 ], [ 3.6, noseBase + 13 ], [ 2.5, noseBase + 19 ], [ 1.6, noseBase + 21 ], [ 0.6, noseBase + 21.4 ], [ 0, noseBase + 21.4 ] ], 72 ), white );
+
+				addLabel( R + 0.06, 2.4 + ( top - 2.4 ) / 2, mm );
+				return { height: noseBase + 21.4, width: R * 2, horizontal: false };
+			}
+
+			/* --- Pen, standing: its label's width wraps around it, so the text reads across --- */
+
+			function buildPen( c, mm ) {
+				var R = c.R;
+				var knob = track( new THREE.MeshPhysicalMaterial( { color: 0x9ea3a9, metalness: 0.9, roughness: 0.32 } ) );
+				var body = track( new THREE.MeshPhysicalMaterial( { color: 0xeeeeec, roughness: 0.55, clearcoat: 0.2 } ) );
+				var ribs = [];
+				for ( var i = 0; i <= 18; i++ ) {
+					ribs.push( [ R - 1.4 + ( i % 2 ? 0.35 : 0 ), i * 0.8 ] );
+				}
+				mesh( lathe( [ [ 0, 0 ], [ R - 2.6, 0 ], [ R - 1.4, 0.6 ] ].concat( ribs ).concat( [ [ R - 0.8, 15 ] ] ), 72 ), knob );
+				var bodyLen = 66;
+				mesh( lathe( [ [ R - 0.8, 15 ], [ R, 15.6 ], [ R, 15 + bodyLen ], [ R - 0.5, 15.4 + bodyLen ] ], 96 ), body );
+				// Dose window: a dark inset near the knob end, opposite the label seam.
+				var windowMesh = mesh( track( new THREE.CylinderGeometry( R + 0.02, R + 0.02, 8, 24, 1, true, Math.PI - 0.32, 0.64 ) ), track( new THREE.MeshPhysicalMaterial( { color: 0x23272e, roughness: 0.15, clearcoat: 1 } ) ), { noShadow: true } );
+				windowMesh.position.y = 21;
+				// Clear cartridge holder with the cartridge inside.
+				var holderStart = 15.4 + bodyLen;
+				glassMesh( lathe( [ [ R - 0.5, holderStart ], [ R - 0.6, holderStart + 34 ], [ R - 2.4, holderStart + 38 ], [ 2.6, holderStart + 40 ], [ 2.6, holderStart + 44 ], [ 1.5, holderStart + 44.3 ] ], 72 ) );
+				var cart = mesh( track( new THREE.CylinderGeometry( R - 2, R - 2, 30, 48 ) ), track( new THREE.MeshPhysicalMaterial( { color: 0xeee8d6, transparent: true, opacity: 0.3, roughness: 0.04, clearcoat: 1, depthWrite: false } ) ), { noShadow: true } );
+				cart.position.y = holderStart + 18;
+				var plunger = mesh( track( new THREE.CylinderGeometry( R - 2.05, R - 2.05, 4, 48 ) ), track( new THREE.MeshStandardMaterial( { color: 0x3b3f46, roughness: 0.7 } ) ) );
+				plunger.position.y = holderStart + 5;
+
+				addLabel( R + 0.06, 15.6 + bodyLen - mm.h / 2 - 6, mm );
+				return { height: holderStart + 44.3, width: R * 2, horizontal: false };
+			}
+
+			function applyContainer( spec ) {
+				var c = CONTAINERS[ spec.key ] || CONTAINERS.vial10;
+				var mm = spec.labelMm && spec.labelMm.w && spec.labelMm.h ? spec.labelMm : c.label;
+				clearObject();
+				spinner.rotation.set( 0, 0, 0 );
+				holder.rotation.set( 0, 0, 0 );
+				holder.position.set( 0, 0, 0 );
+				var info = 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) );
+				current = { key: spec.key, info: info };
+
+				var span, extent;
+				if ( info.horizontal ) {
+					// Lay it down, label toward the camera, slight angle.
+					holder.rotation.z = Math.PI / 2;
+					holder.rotation.y = -0.22;
+					holder.position.set( info.height / 2 * Math.cos( 0.22 ), info.width / 2, info.height / 2 * Math.sin( 0.22 ) );
+					span = info.height * 1.02;
+					extent = { w: info.height, h: info.width };
+					contact.scale.set( info.height * 1.2, info.width * 2.6, 1 );
+					contact.position.set( 0, 0.02, 0 );
+				} else {
+					span = info.height;
+					extent = { w: info.width, h: info.height };
+					contact.scale.set( info.width * 2.4, info.width * 2.4, 1 );
+					contact.position.set( 0, 0.02, 0 );
+				}
+				frame( extent, info.horizontal );
+				// Start turned so the start of the label (the compound name) faces the camera.
+				spin.angle = -0.35;
+				spin.velocity = 0;
+				dirty = true;
+			}
+
+			var view = { w: 1, h: 1 };
+
+			function frame( extent, horizontal ) {
+				var aspect = view.w / view.h;
+				var vFov = camera.fov * Math.PI / 180;
+				var needH = extent.h * 1.28;
+				var needW = extent.w * 1.28;
+				var dist = Math.max( needH / 2 / Math.tan( vFov / 2 ), needW / 2 / Math.tan( vFov / 2 ) / aspect );
+				var targetY = horizontal ? extent.h * 0.55 : extent.h * 0.48;
+				camera.position.set( 0, targetY + dist * 0.16, dist );
+				camera.lookAt( 0, targetY, 0 );
+				camera.aspect = aspect;
+				camera.updateProjectionMatrix();
+			}
+
+			function resize() {
+				var rect = el.getBoundingClientRect();
+				var w = Math.max( 1, Math.round( rect.width ) ), h = Math.max( 1, Math.round( rect.height ) );
+				if ( w === view.w && h === view.h ) {
+					return;
+				}
+				view.w = w;
+				view.h = h;
+				renderer.setSize( w, h, false );
+				if ( current ) {
+					var info = current.info;
+					frame( info.horizontal ? { w: info.height, h: info.width } : { w: info.width, h: info.height }, info.horizontal );
+				}
+				dirty = true;
+			}
+
+			/* --- Label texture --- */
+
+			function applyLabel( source ) {
+				labelTexture.image = source;
+				labelTexture.needsUpdate = true;
+				labelReady = true;
+				spinner.children.forEach( function ( child ) {
+					if ( child.material === labelMaterial || child.material === labelBackMaterial ) {
+						child.visible = true;
+					}
+				} );
+				dirty = true;
+			}
+
+			function applyFinish( finish ) {
+				var m = labelMaterial;
+				m.metalness = 0;
+				m.roughness = 0.4;
+				m.clearcoat = 1;
+				m.clearcoatRoughness = 0.08;
+				m.iridescence = 0;
+				m.transparent = false;
+				m.opacity = 1;
+				if ( 'matte' === finish ) {
+					m.roughness = 0.9;
+					m.clearcoat = 0;
+				} else if ( 'metallic' === finish ) {
+					m.metalness = 0.65;
+					m.roughness = 0.3;
+				} else if ( 'holographic' === finish || 'prism' === finish ) {
+					m.metalness = 0.55;
+					m.roughness = 0.22;
+					m.iridescence = 1;
+					m.iridescenceIOR = 1.6;
+					m.iridescenceThicknessRange = 'prism' === finish ? [ 200, 600 ] : [ 300, 900 ];
+				} else if ( 'clear' === finish ) {
+					m.transparent = true;
+					m.opacity = 0.93;
+				}
+				m.needsUpdate = true;
+				dirty = true;
+			}
+
+			/* --- Turning --- */
+
+			var spin = { angle: 0, velocity: 0, dragging: false, lastX: 0, lastT: 0, idle: 0 };
+			var dirty = true;
+			var reduced = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+
+			function onDown( e ) {
+				spin.dragging = true;
+				spin.lastX = e.clientX;
+				spin.lastT = performance.now();
+				spin.velocity = 0;
+				el.classList.add( 'is-dragging' );
+				el.classList.add( 'has-turned' );
+				try { canvas.setPointerCapture( e.pointerId ); } catch ( err ) {}
+			}
+			function onMove( e ) {
+				if ( ! spin.dragging ) {
+					return;
+				}
+				var now = performance.now();
+				var dx = e.clientX - spin.lastX;
+				var delta = dx / Math.max( 200, view.w ) * Math.PI * 1.6;
+				spin.angle += delta;
+				spin.velocity = delta / Math.max( 8, now - spin.lastT ) * 16;
+				spin.lastX = e.clientX;
+				spin.lastT = now;
+				dirty = true;
+				kick();
+			}
+			function onUp() {
+				spin.dragging = false;
+				spin.idle = performance.now();
+				el.classList.remove( 'is-dragging' );
+				kick();
+			}
+			canvas.addEventListener( 'pointerdown', onDown );
+			canvas.addEventListener( 'pointermove', onMove );
+			canvas.addEventListener( 'pointerup', onUp );
+			canvas.addEventListener( 'pointercancel', onUp );
+
+			var raf = 0;
+			var visible = true;
+
+			function kick() {
+				if ( ! raf && ! destroyed ) {
+					raf = requestAnimationFrame( tick );
+				}
+			}
+
+			function tick() {
+				raf = 0;
+				if ( destroyed ) {
+					return;
+				}
+				if ( pendingContainer ) {
+					applyContainer( pendingContainer );
+					pendingContainer = null;
+				}
+				if ( pendingFinish ) {
+					applyFinish( pendingFinish );
+					pendingFinish = null;
+				}
+				if ( pendingLabel ) {
+					applyLabel( pendingLabel );
+					pendingLabel = null;
+				}
+				resize();
+
+				var moving = false;
+				if ( ! spin.dragging && Math.abs( spin.velocity ) > 0.0004 ) {
+					spin.angle += spin.velocity;
+					spin.velocity *= 0.94;
+					moving = true;
+				}
+				var axisAngle = spin.angle;
+				if ( current ) {
+					spinner.rotation.y = axisAngle;
+				}
+				if ( dirty || moving ) {
+					renderer.render( scene, camera );
+					dirty = false;
+				}
+				if ( ( moving || spin.dragging ) && visible ) {
+					raf = requestAnimationFrame( tick );
+				}
+			}
+
+			var ro = window.ResizeObserver ? new ResizeObserver( function () { dirty = true; kick(); } ) : null;
+			if ( ro ) {
+				ro.observe( el );
+			}
+			var io = window.IntersectionObserver ? new IntersectionObserver( function ( entries ) {
+				visible = !! ( entries[ 0 ] && entries[ 0 ].isIntersecting );
+				if ( visible ) {
+					dirty = true;
+					kick();
+				}
+			} ) : null;
+			if ( io ) {
+				io.observe( el );
+			}
+
+			api.setLabel = function ( source ) { pendingLabel = source; kick(); };
+			api.setFinish = function ( f ) { pendingFinish = f; kick(); };
+			api.setContainer = function ( key, mm ) {
+				if ( current && current.key === key && ! mm ) {
+					return;
+				}
+				pendingContainer = { key: key, labelMm: mm };
+				kick();
+			};
+			api.destroy = function () {
+				destroyed = true;
+				if ( raf ) {
+					cancelAnimationFrame( raf );
+				}
+				if ( ro ) { ro.disconnect(); }
+				if ( io ) { io.disconnect(); }
+				clearObject();
+				labelTexture.dispose();
+				labelMaterial.dispose();
+				labelBackMaterial.dispose();
+				rimMaterial.dispose();
+				envTarget.dispose();
+				pmrem.dispose();
+				renderer.dispose();
+				if ( canvas.parentNode ) {
+					canvas.parentNode.removeChild( canvas );
+				}
+			};
+			api.render = function () { dirty = true; tick(); };
+			api.renderer = renderer;
+
+			el.classList.add( 'is-ready' );
+			kick();
+		}
+	}
+
+	/* ---------- Backdrop + environment ---------- */
+
+	function backgroundTexture( THREE ) {
+		var c = document.createElement( 'canvas' );
+		c.width = 16;
+		c.height = 512;
+		var x = c.getContext( '2d' );
+		var g = x.createLinearGradient( 0, 0, 0, 512 );
+		g.addColorStop( 0, '#eeebe5' );
+		g.addColorStop( 0.6, '#dcd8d0' );
+		g.addColorStop( 1, '#c9c4ba' );
+		x.fillStyle = g;
+		x.fillRect( 0, 0, 16, 512 );
+		var t = new THREE.CanvasTexture( c );
+		t.colorSpace = THREE.SRGBColorSpace;
+		return t;
+	}
+
+	function radialTexture( THREE ) {
+		var c = document.createElement( 'canvas' );
+		c.width = c.height = 128;
+		var x = c.getContext( '2d' );
+		var g = x.createRadialGradient( 64, 64, 0, 64, 64, 64 );
+		g.addColorStop( 0, 'rgba(0,0,0,0.32)' );
+		g.addColorStop( 0.35, 'rgba(0,0,0,0.12)' );
+		g.addColorStop( 1, 'rgba(0,0,0,0)' );
+		x.fillStyle = g;
+		x.fillRect( 0, 0, 128, 128 );
+		return new THREE.CanvasTexture( c );
+	}
+
+	/** A photo-studio room: warm grey walls with large soft boxes, used only to light/reflect. */
+	function studio( THREE ) {
+		var scene = new THREE.Scene();
+		var room = new THREE.Mesh( new THREE.BoxGeometry( 20, 12, 20 ), new THREE.MeshBasicMaterial( { color: 0x2c2a28, side: THREE.BackSide } ) );
+		room.position.y = 4;
+		scene.add( room );
+		function box( w, h, x, y, z, ry, intensity ) {
+			var m = new THREE.Mesh( new THREE.PlaneGeometry( w, h ), new THREE.MeshBasicMaterial( { color: new THREE.Color( intensity, intensity, intensity ), side: THREE.DoubleSide } ) );
+			m.position.set( x, y, z );
+			m.lookAt( 0, 2, 0 );
+			if ( ry ) {
+				m.rotateZ( ry );
+			}
+			scene.add( m );
+		}
+		box( 3, 9, -8.5, 4, 2, 0, 5 ); // tall strip left
+		box( 3, 9, 8.5, 4, -1, 0, 3.2 ); // tall strip right
+		box( 10, 6, 0, 9.5, 0, 0, 3 ); // overhead
+		box( 6, 4, 0, 3, 9.5, 0, 1.4 ); // soft front fill (behind camera)
+		box( 18, 1.2, 0, -1.6, -9.5, 0, 0.6 ); // floor bounce at the back
+		return scene;
+	}
+
+	window.YPVial3D = {
+		mount: mount,
+		containerFor: containerFor,
+		svgToCanvas: svgToCanvas,
+		supported: webglOk,
+		CONTAINERS: CONTAINERS
+	};
+} )();

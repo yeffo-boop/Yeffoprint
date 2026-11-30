@@ -91,6 +91,12 @@
 	// the live label in Label View when the Template has an SVG file.
 	var svgLabel = null;
 	var svgQrTimer = null;
+	// Vial View in 3D (vial-3d.js): the live label wrapped on a real-looking
+	// vial / pen / nasal bottle. vial3d is the mounted scene, vialSource the
+	// hidden live SVG label it's textured from.
+	var vial3d = null;
+	var vialSource = null;
+	var vialTextureTimer = null;
 	var state = {
 		view: 'label',
 		sizeId: null,
@@ -293,6 +299,7 @@
 		renderQuantityControl();
 		renderVariantCards();
 		renderStage();
+		renameVialTab();
 		renderSummary();
 		mountProofConfirm();
 
@@ -454,6 +461,7 @@
 				applyStageShape();
 				renderSizeCaption();
 				renderDoseTip();
+				syncVial3d();
 				renderSummary();
 			} );
 		} );
@@ -504,10 +512,12 @@
 			widthInput.addEventListener( 'input', function () {
 				state.customWidthIn = widthInput.value;
 				customSizeEl.classList.remove( 'is-invalid' );
+				syncVial3d();
 			} );
 			heightInput.addEventListener( 'input', function () {
 				state.customHeightIn = heightInput.value;
 				customSizeEl.classList.remove( 'is-invalid' );
+				syncVial3d();
 			} );
 		}
 
@@ -566,6 +576,7 @@
 				if ( usesSvg() ) {
 					applyStageFinish();
 				}
+				syncVial3d();
 				renderSummary();
 			} );
 		} );
@@ -1709,16 +1720,176 @@
 		return mini;
 	}
 
+	/* ---------- Vial View in 3D ---------- */
+
+	function uses3dVial() {
+		return !! ( window.YPVial3D && window.YPVial3D.supported() && yeffoprintConfigurator.threeUrl );
+	}
+
+	/** The picked Size's label in mm (a Custom size uses the typed inches). */
+	function vialLabelMm() {
+		var size = selectedSize();
+		if ( size && size.print_width_mm && size.print_height_mm ) {
+			return { w: size.print_width_mm, h: size.print_height_mm };
+		}
+		var w = parseFloat( state.customWidthIn ), h = parseFloat( state.customHeightIn );
+		return w > 0 && h > 0 ? { w: w * 25.4, h: h * 25.4 } : null;
+	}
+
+	var VIAL_TAB_NAMES = { pen: 'On pen', nasal: 'On bottle' };
+
+	/** "Vial View" says pen/bottle when the picked Size is for one. */
+	function renameVialTab() {
+		if ( ! window.YPVial3D ) {
+			return;
+		}
+		var kind = window.YPVial3D.containerFor( selectedSize() );
+		viewTabs.forEach( function ( tab ) {
+			if ( 'vial' === tab.getAttribute( 'data-yp-view' ) ) {
+				if ( ! tab.hasAttribute( 'data-yp-default-text' ) ) {
+					tab.setAttribute( 'data-yp-default-text', tab.textContent );
+				}
+				tab.textContent = VIAL_TAB_NAMES[ kind ] || 'On vial';
+			}
+		} );
+	}
+
+	function teardownVial3d() {
+		window.clearTimeout( vialTextureTimer );
+		if ( vial3d ) {
+			vial3d.destroy();
+			vial3d = null;
+		}
+		if ( vialSource && vialSource.host && vialSource.host.parentNode ) {
+			vialSource.host.parentNode.removeChild( vialSource.host );
+		}
+		vialSource = null;
+	}
+
+	function currentFinish() {
+		var material = selectedMaterial();
+		return material && material.swatch_finish ? material.swatch_finish : 'glossy';
+	}
+
+	function renderVial3dStage() {
+		stageEl.setAttribute( 'data-view', 'vial' );
+		stageEl.classList.add( 'is-3d' );
+		overflowWarningEl.hidden = true;
+		if ( livePreviewNoteEl ) {
+			livePreviewNoteEl.hidden = true;
+		}
+		stageEl.innerHTML =
+			'<div class="yp-vial3d" data-yp-vial3d>' +
+				'<span class="yp-vial3d__loading">Loading 3D preview…</span>' +
+				'<span class="yp-vial3d__hint" aria-hidden="true">⟲ Drag to turn</span>' +
+			'</div>';
+		var host = stageEl.querySelector( '[data-yp-vial3d]' );
+
+		vial3d = window.YPVial3D.mount( host, {
+			threeUrl: yeffoprintConfigurator.threeUrl,
+			container: window.YPVial3D.containerFor( selectedSize() ),
+			labelMm: vialLabelMm(),
+			finish: currentFinish()
+		} );
+		var mounted = vial3d;
+		vial3d.ready.catch( function () {
+			// No WebGL or the 3D file didn't load: the old vial photo.
+			if ( mounted === vial3d ) {
+				teardownVial3d();
+				stageEl.classList.remove( 'is-3d' );
+				stageEl.innerHTML = schema.vial_mockup_url ? '<img class="yp-stage__background" src="' + escapeHtml( schema.vial_mockup_url ) + '" alt="" />' : '';
+			}
+		} );
+
+		if ( usesSvg() ) {
+			// A hidden copy of the live label, kept in step by the same
+			// calls Label View uses, then drawn onto the vial.
+			var offscreen = document.createElement( 'div' );
+			offscreen.className = 'yp-vial3d__source';
+			offscreen.setAttribute( 'aria-hidden', 'true' );
+			offscreen.style.aspectRatio = schema.svg.width + ' / ' + schema.svg.height;
+			document.body.appendChild( offscreen );
+			var live = window.YPLabelSvg.mount( offscreen, schema.svg, {
+				colors: svgColors(),
+				values: activeVariant().values,
+				placeholders: svgPlaceholders(),
+				font: schema.preview_font || '',
+				qrUrl: function ( text ) {
+					return yeffoprintConfigurator.restUrl + 'qr?format=png&text=' + encodeURIComponent( text );
+				}
+			} );
+			if ( ! live ) {
+				offscreen.parentNode.removeChild( offscreen );
+				return;
+			}
+			vialSource = { host: offscreen, label: live };
+			svgLabel = {
+				svg: live.svg,
+				setColors: function ( c ) { live.setColors( c ); queueVialTexture(); },
+				setValues: function ( v ) { live.setValues( v ); queueVialTexture(); },
+				highlight: function () {},
+				refit: function () { live.refit(); queueVialTexture(); }
+			};
+			if ( document.fonts && document.fonts.ready ) {
+				document.fonts.ready.then( function () { live.refit(); queueVialTexture(); } );
+			}
+			queueVialTexture( 0 );
+		} else if ( schema.artwork_url ) {
+			var img = new Image();
+			img.onload = function () {
+				if ( mounted === vial3d ) {
+					vial3d.setLabel( img );
+				}
+			};
+			img.src = schema.artwork_url;
+		}
+	}
+
+	/** Redraws the vial's label texture shortly after the last change (typing stays smooth). */
+	function queueVialTexture( delay ) {
+		if ( ! vial3d || ! vialSource ) {
+			return;
+		}
+		window.clearTimeout( vialTextureTimer );
+		var mounted = vial3d;
+		vialTextureTimer = window.setTimeout( function () {
+			if ( mounted !== vial3d || ! vialSource ) {
+				return;
+			}
+			window.YPVial3D.svgToCanvas( vialSource.label.svg, 2048 ).then( function ( canvas ) {
+				if ( mounted === vial3d ) {
+					vial3d.setLabel( canvas );
+				}
+			} ).catch( function () {} );
+		}, undefined === delay ? 160 : delay );
+	}
+
+	/** Size/material changed while the vial is showing. */
+	function syncVial3d() {
+		renameVialTab();
+		if ( ! vial3d ) {
+			return;
+		}
+		vial3d.setContainer( window.YPVial3D.containerFor( selectedSize() ), vialLabelMm() );
+		vial3d.setFinish( currentFinish() );
+	}
+
 	function renderStage() {
 		svgLabel = null;
+		teardownVial3d();
 		var miniBar = document.querySelector( '[data-yp-mini-preview]' );
 		if ( miniBar && 'label' !== state.view ) {
 			miniBar.classList.remove( 'is-visible' );
 		}
 		stageEl.classList.remove( 'is-svg' );
+		stageEl.classList.remove( 'is-3d' );
 		stageEl.style.aspectRatio = '';
 		if ( usesSvg() && 'label' === state.view ) {
 			renderSvgStage();
+			return;
+		}
+		if ( 'vial' === state.view && uses3dVial() ) {
+			renderVial3dStage();
 			return;
 		}
 
