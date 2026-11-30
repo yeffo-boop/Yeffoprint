@@ -230,6 +230,9 @@ class YeffoPrint_Order_Design_Sheet {
 				'name'     => $item->get_name(),
 				'quantity' => $count ? (int) $count['quantity'] : (int) $item->get_quantity(),
 				'details'  => $details,
+				// Custom Stickers: the sticker itself, so it's clear what to make.
+				'image_url' => YeffoPrint_Sticker_Design::item_image_url( $item, 'medium' ),
+				'files'     => YeffoPrint_Sticker_Design::item_artwork_files( $item ),
 			];
 		}
 

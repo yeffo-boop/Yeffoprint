@@ -3510,8 +3510,47 @@ body.yp-next .ypn-note-add textarea {
 	border-bottom: 0;
 }
 
-.ypn-ds__oi > span {
+.ypn-ds__oi > span,
+.ypn-ds__obody > span {
 	color: var(--ypn-mute);
+}
+
+/* Custom Stickers: the customer's sticker beside its details. */
+.ypn-ds__oi.has-img {
+	display: grid;
+	grid-template-columns: 96px minmax(0, 1fr);
+	gap: 12px;
+	align-items: start;
+}
+
+.ypn-ds__oimg {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	aspect-ratio: 1;
+	padding: 6px;
+	border: 1px solid #ece9e2;
+	border-radius: 10px;
+	background: repeating-conic-gradient(#f4f2ed 0% 25%, #fff 0% 50%) 50% / 14px 14px;
+}
+
+.ypn-ds__oimg img {
+	max-width: 100%;
+	max-height: 100%;
+	object-fit: contain;
+}
+
+.ypn-ds__ofiles {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 12px;
+	margin-top: 4px;
+	font-size: 13px;
+}
+
+.ypn-ds__ofiles a {
+	color: var(--ypn-mag, #ec008c);
+	overflow-wrap: anywhere;
 }
 
 .ypn-ds__oi dl {

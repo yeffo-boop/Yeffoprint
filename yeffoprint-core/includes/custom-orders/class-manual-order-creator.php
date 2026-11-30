@@ -891,6 +891,9 @@ class YeffoPrint_Manual_Order_Creator {
 			update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::CUSTOM_WIDTH_IN, $group['custom_width_in'] );
 			update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::CUSTOM_HEIGHT_IN, $group['custom_height_in'] );
 			update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::INSTRUCTIONS, $group['instructions'] );
+			// A sticker shell exists only when staff ticked "requires
+			// proof", so keep the proof round (stickers skip it otherwise).
+			update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, 1 );
 			// Optional here unlike the customer-facing form's hard
 			// requirement — staff placing a phone/email order often
 			// haven't received the artwork file yet and shouldn't be
