@@ -54,7 +54,10 @@
 		// 24 oz insulated stainless water bottle (Sticker Designer "On
 		// bottle"): 73 mm across, 26 cm tall with its loop cap. The sticker
 		// is a die-cut decal, not a wrap-around label.
-		bottle: { kind: 'bottle', R: 36.5, H: 228, tint: 0x1f8f84, decal: true, start: 0, label: { w: 76, h: 76 } }
+		bottle: { kind: 'bottle', R: 36.5, H: 228, tint: 0x1f8f84, decal: true, start: 0, label: { w: 76, h: 76 } },
+		// 13-inch aluminium laptop, open, seen from behind so the lid (and
+		// the sticker on it) faces you: 304 x 212 mm lid, 11 mm base.
+		laptop: { kind: 'laptop', W: 304, D: 215, lidH: 212, tint: 0x7d8087, decal: true, start: 0.32, label: { w: 76, h: 76 } }
 	};
 
 	function containerFor( size ) {
@@ -278,9 +281,14 @@
 			var fill = new THREE.DirectionalLight( 0xdfe8ff, 0.5 );
 			fill.position.set( 60, 30, 40 );
 			scene.add( fill );
+			// Low front light, only used for the laptop: the back of its lid
+			// leans toward you and faces down, away from the key light.
+			var front = new THREE.DirectionalLight( 0xffffff, 0 );
+			front.position.set( 20, 40, 160 );
+			scene.add( front );
 
 			// Floor that only shows the shadow and a soft contact shade.
-			var floor = new THREE.Mesh( new THREE.PlaneGeometry( 400, 400 ), new THREE.ShadowMaterial( { opacity: 0.1 } ) );
+			var floor = new THREE.Mesh( new THREE.PlaneGeometry( 1200, 1200 ), new THREE.ShadowMaterial( { opacity: 0.1 } ) );
 			floor.rotation.x = -Math.PI / 2;
 			floor.receiveShadow = true;
 			scene.add( floor );
@@ -514,14 +522,14 @@
 			/* --- Insulated water bottle with a die-cut sticker on it --- */
 
 			var bottleTint = bottleTintInit;
-			var bottleCoat = null;
+			var tintCoat = null;
 
 			function buildBottle( c, mm ) {
 				var R = c.R, H = c.H;
 				var shoulderY = H - 40, neckR = 27.5, neckY = H - 14;
 				// Powder-coated steel: soft satin sheen with a fine texture.
-				bottleCoat = track( new THREE.MeshPhysicalMaterial( { color: bottleTint || c.tint, roughness: 0.62, metalness: 0.05, clearcoat: 0.35, clearcoatRoughness: 0.55, sheen: 0.3, sheenRoughness: 0.8, sheenColor: 0xffffff, envMapIntensity: 0.9 } ) );
-				bottleCoat.roughnessMap = grainTexture( THREE );
+				tintCoat = track( new THREE.MeshPhysicalMaterial( { color: bottleTint || c.tint, roughness: 0.62, metalness: 0.05, clearcoat: 0.35, clearcoatRoughness: 0.55, sheen: 0.3, sheenRoughness: 0.8, sheenColor: 0xffffff, envMapIntensity: 0.9 } ) );
+				tintCoat.roughnessMap = grainTexture( THREE );
 				var steel = track( new THREE.MeshPhysicalMaterial( { color: 0xe3e5e8, metalness: 1, roughness: 0.22, envMapIntensity: 1.2 } ) );
 				var black = track( new THREE.MeshPhysicalMaterial( { color: 0x202124, roughness: 0.48, clearcoat: 0.25, clearcoatRoughness: 0.4 } ) );
 
@@ -531,7 +539,7 @@
 					.concat( [ [ R, shoulderY ] ] )
 					.concat( curve( [ R, shoulderY ], [ R, shoulderY + 20 ], [ neckR + 2, neckY - 3 ], 18 ) )
 					.concat( [ [ neckR + 2, neckY ] ] );
-				mesh( lathe( body, 128 ), bottleCoat, { receive: true } );
+				mesh( lathe( body, 128 ), tintCoat, { receive: true } );
 				// Bare steel lip the cap screws onto.
 				mesh( lathe( [ [ neckR + 2, neckY ], [ neckR + 0.6, neckY + 0.5 ], [ neckR + 0.6, H - 1 ], [ neckR - 0.5, H ], [ neckR - 3, H ] ], 96 ), steel );
 
@@ -561,7 +569,149 @@
 				var h = Math.min( mm.h, shoulderY - 12 );
 				var centerY = Math.max( 8 + h / 2, Math.min( shoulderY * 0.56, shoulderY - 6 - h / 2 ) );
 				addLabel( R + 0.12, centerY, { w: mm.w, h: h }, true );
-				return { height: H + capH + 18, width: R * 2, horizontal: false };
+				return { height: H + capH + 18, width: R * 2, horizontal: false, shadow: 150 };
+			}
+
+			/* --- Open laptop, lid toward you, sticker on the lid --- */
+
+			function roundedSlab( w, h, depth, r, bevel ) {
+				var sh = new THREE.Shape();
+				sh.moveTo( -w / 2 + r, 0 );
+				sh.lineTo( w / 2 - r, 0 );
+				sh.quadraticCurveTo( w / 2, 0, w / 2, r );
+				sh.lineTo( w / 2, h - r );
+				sh.quadraticCurveTo( w / 2, h, w / 2 - r, h );
+				sh.lineTo( -w / 2 + r, h );
+				sh.quadraticCurveTo( -w / 2, h, -w / 2, h - r );
+				sh.lineTo( -w / 2, r );
+				sh.quadraticCurveTo( -w / 2, 0, -w / 2 + r, 0 );
+				var g = new THREE.ExtrudeGeometry( sh, { depth: depth - 2 * bevel, bevelEnabled: true, bevelThickness: bevel, bevelSize: bevel, bevelSegments: 4, curveSegments: 16 } );
+				g.translate( 0, 0, bevel );
+				return track( g );
+			}
+
+			function keyboardTexture() {
+				var c = document.createElement( 'canvas' );
+				c.width = 1216;
+				c.height = 860;
+				var x = c.getContext( '2d' );
+				x.fillStyle = '#9a9da3';
+				x.fillRect( 0, 0, c.width, c.height );
+				// Speaker grilles, keys, trackpad.
+				x.fillStyle = 'rgba(0,0,0,.25)';
+				for ( var gy = 40; gy < 380; gy += 9 ) {
+					for ( var gx = 0; gx < 6; gx++ ) {
+						x.beginPath(); x.arc( 40 + gx * 9, gy, 2, 0, Math.PI * 2 ); x.fill();
+						x.beginPath(); x.arc( c.width - 40 - gx * 9, gy, 2, 0, Math.PI * 2 ); x.fill();
+					}
+				}
+				var kx0 = 120, ky0 = 30, kw = 976, rows = [ 14, 14, 13, 12, 12 ], rowH = 66;
+				x.fillStyle = '#17181b';
+				x.fillRect( kx0 - 8, ky0 - 8, kw + 16, rowH * 6 + 10 );
+				x.fillStyle = '#2a2c30';
+				x.fillRect( kx0, ky0, kw, 34 );
+				rows.forEach( function ( n, r ) {
+					var y = ky0 + 44 + r * rowH, kWidth = ( kw - ( n - 1 ) * 8 ) / n;
+					for ( var k = 0; k < n; k++ ) {
+						if ( 4 === r && k > 2 && k < 8 ) {
+							if ( 3 === k ) { x.fillStyle = '#2a2c30'; x.fillRect( kx0 + k * ( kWidth + 8 ), y, kWidth * 5 + 32, rowH - 10 ); }
+							continue;
+						}
+						x.fillStyle = '#2a2c30';
+						x.fillRect( kx0 + k * ( kWidth + 8 ), y, kWidth, rowH - 10 );
+					}
+				} );
+				x.fillStyle = '#8d9096';
+				x.strokeStyle = 'rgba(0,0,0,.18)';
+				x.lineWidth = 3;
+				x.beginPath();
+				if ( x.roundRect ) { x.roundRect( 358, 470, 500, 330, 18 ); } else { x.rect( 358, 470, 500, 330 ); }
+				x.fill(); x.stroke();
+				var t = new THREE.CanvasTexture( c );
+				t.colorSpace = THREE.SRGBColorSpace;
+				t.anisotropy = 4;
+				return track( t );
+			}
+
+			function screenTexture() {
+				var c = document.createElement( 'canvas' );
+				c.width = 600;
+				c.height = 400;
+				var x = c.getContext( '2d' );
+				x.fillStyle = '#0b0c0f';
+				x.fillRect( 0, 0, 600, 400 );
+				var g = x.createLinearGradient( 0, 18, 600, 382 );
+				g.addColorStop( 0, '#1c3f6e' ); g.addColorStop( 0.5, '#4b2a6b' ); g.addColorStop( 1, '#d0577c' );
+				x.fillStyle = g;
+				x.fillRect( 18, 18, 564, 364 );
+				var t = new THREE.CanvasTexture( c );
+				t.colorSpace = THREE.SRGBColorSpace;
+				return track( t );
+			}
+
+			function buildLaptop( c, mm ) {
+				var W = c.W, D = c.D, baseT = 11, lidT = 4.6, lidH = c.lidH, open = 0.3;
+				// Anodized aluminium: a satin metal that keeps its own color (a
+				// full mirror metal reflects the dark studio and reads as black).
+				tintCoat = track( new THREE.MeshPhysicalMaterial( { color: bottleTint || c.tint, metalness: 0.12, roughness: 0.5, clearcoat: 0.2, clearcoatRoughness: 0.3, sheen: 0.2, sheenColor: 0xffffff, envMapIntensity: 1.3 } ) );
+				tintCoat.roughnessMap = grainTexture( THREE );
+
+				// Base: lies flat, hinge edge at z = 0, front edge away from you.
+				var base = new THREE.Mesh( roundedSlab( W, D, baseT, 9, 1.6 ), tintCoat );
+				base.rotation.x = -Math.PI / 2;
+				base.castShadow = true;
+				base.receiveShadow = true;
+				spinner.add( base );
+				var deck = new THREE.Mesh( track( new THREE.PlaneGeometry( W - 8, D - 8 ) ), track( new THREE.MeshPhysicalMaterial( { map: keyboardTexture(), roughness: 0.5, metalness: 0.4 } ) ) );
+				deck.rotation.x = -Math.PI / 2;
+				deck.position.set( 0, baseT + 0.05, -D / 2 );
+				deck.receiveShadow = true;
+				spinner.add( deck );
+				var feet = track( new THREE.MeshStandardMaterial( { color: 0x1b1c1f, roughness: 0.9 } ) );
+				[ [ -W / 2 + 22, -18 ], [ W / 2 - 22, -18 ], [ -W / 2 + 22, -D + 18 ], [ W / 2 - 22, -D + 18 ] ].forEach( function ( p ) {
+					var f = new THREE.Mesh( track( new THREE.CylinderGeometry( 5, 5, 1.2, 24 ) ), feet );
+					f.position.set( p[ 0 ], 0.6, p[ 1 ] );
+					spinner.add( f );
+				} );
+				base.position.y = 1.2;
+				deck.position.y += 1.2;
+
+				// Hinge.
+				var hinge = new THREE.Mesh( track( new THREE.CylinderGeometry( 3.6, 3.6, W - 70, 32 ) ), track( new THREE.MeshPhysicalMaterial( { color: 0x2b2d31, metalness: 0.6, roughness: 0.4 } ) ) );
+				hinge.rotation.z = Math.PI / 2;
+				hinge.position.set( 0, baseT + 1.2, 1.5 );
+				spinner.add( hinge );
+
+				// Lid on a pivot at the hinge, leaning back toward you.
+				var pivot = new THREE.Group();
+				pivot.position.set( 0, baseT + 1.2, 2.5 );
+				pivot.rotation.x = open;
+				spinner.add( pivot );
+				var lid = new THREE.Mesh( roundedSlab( W, lidH, lidT, 9, 1.4 ), tintCoat );
+				lid.position.z = -lidT;
+				lid.castShadow = true;
+				pivot.add( lid );
+				// Screen and bezel on the inside.
+				var screen = new THREE.Mesh( track( new THREE.PlaneGeometry( W - 10, lidH - 10 ) ), track( new THREE.MeshPhysicalMaterial( { map: screenTexture(), roughness: 0.08, clearcoat: 1, metalness: 0 } ) ) );
+				screen.rotation.y = Math.PI;
+				screen.position.set( 0, lidH / 2, -lidT - 0.05 );
+				pivot.add( screen );
+
+				// The sticker, upper right of the lid's back, the way most people place one.
+				var w = Math.min( mm.w, W - 20 ), h = Math.min( mm.h, lidH - 20 );
+				var sticker = new THREE.Mesh( track( new THREE.PlaneGeometry( w, h ) ), labelMaterial );
+				var cx = Math.max( -W / 2 + 10 + w / 2, Math.min( W / 2 - 10 - w / 2, W * 0.14 ) );
+				var cy = Math.max( 10 + h / 2, Math.min( lidH - 10 - h / 2, lidH * 0.64 ) );
+				sticker.position.set( cx, cy, 0.25 );
+				sticker.renderOrder = 1;
+				sticker.visible = labelReady;
+				pivot.add( sticker );
+
+				// Turn around the middle of the laptop, not the hinge.
+				var shiftZ = D / 2 - 20;
+				spinner.children.forEach( function ( ch ) { ch.position.z += shiftZ; } );
+				var lidTop = baseT + 1.2 + lidH * Math.cos( open );
+				return { height: lidTop, width: W * 1.25, horizontal: false, contact: { w: W * 1.15, d: D * 1.2, z: -D / 2 + 10 + shiftZ }, shadow: 240 };
 			}
 
 			function applyContainer( spec ) {
@@ -572,9 +722,14 @@
 				holder.rotation.set( 0, 0, 0 );
 				holder.position.set( 0, 0, 0 );
 				decalMode = !! c.decal;
-				var info = 'bottle' === c.kind ? buildBottle( c, mm ) : ( 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) ) );
+				var info = 'laptop' === c.kind ? buildLaptop( c, mm ) : 'bottle' === c.kind ? buildBottle( c, mm ) : ( 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) ) );
 				applyFinish( lastFinish );
+				front.intensity = 'laptop' === c.kind ? 1.5 : 0;
 				current = { key: spec.key, info: info };
+				var sr = info.shadow || 60;
+				key.shadow.camera.left = -sr; key.shadow.camera.right = sr; key.shadow.camera.top = sr; key.shadow.camera.bottom = -sr;
+				key.shadow.camera.far = Math.max( 500, sr * 4 );
+				key.shadow.camera.updateProjectionMatrix();
 
 				var span, extent;
 				if ( info.horizontal ) {
@@ -591,6 +746,10 @@
 					extent = { w: info.width, h: info.height };
 					contact.scale.set( info.width * 2.4, info.width * 2.4, 1 );
 					contact.position.set( 0, 0.02, 0 );
+					if ( info.contact ) {
+						contact.scale.set( info.contact.w, info.contact.d, 1 );
+						contact.position.set( 0, 0.02, info.contact.z );
+					}
 				}
 				frame( extent, info.horizontal );
 				// Start turned so the start of the label (the compound name) faces the camera.
@@ -636,7 +795,7 @@
 				labelTexture.image = source;
 				labelTexture.needsUpdate = true;
 				labelReady = true;
-				spinner.children.forEach( function ( child ) {
+				spinner.traverse( function ( child ) {
 					if ( child.material === labelMaterial || child.material === labelBackMaterial ) {
 						child.visible = true;
 					}
@@ -789,8 +948,8 @@
 			api.setLabel = function ( source ) { pendingLabel = source; kick(); };
 			api.setTint = function ( hex ) {
 				bottleTint = hex;
-				if ( bottleCoat ) {
-					bottleCoat.color.set( hex );
+				if ( tintCoat ) {
+					tintCoat.color.set( hex );
 					dirty = true;
 					kick();
 				}
