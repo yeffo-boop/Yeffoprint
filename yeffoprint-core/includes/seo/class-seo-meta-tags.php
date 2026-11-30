@@ -293,7 +293,7 @@ class YeffoPrint_Seo_Meta_Tags {
 			'url'    => YEFFOPRINT_CORE_URL . self::DEFAULT_SHARE_IMAGE . '?ver=' . self::share_image_version(),
 			'width'  => self::DEFAULT_SHARE_IMAGE_WIDTH,
 			'height' => self::DEFAULT_SHARE_IMAGE_HEIGHT,
-			'alt'    => get_bloginfo( 'name' ) . ' — custom labels, stickers, 3D prints and web design',
+			'alt'    => get_bloginfo( 'name' ) . ' — product labels, custom stickers, online stores, 3D prints and YeffoHealth',
 		];
 	}
 
