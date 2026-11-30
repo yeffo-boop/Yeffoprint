@@ -85,6 +85,12 @@ class YeffoPrint_Cart_Pricing {
 		// gets set on a sticker item (class-custom-sticker-
 		// controller.php), so its presence is what tells the two
 		// apart.
+		// Thank-you / packaging sticker pack: a flat price per pack
+		// (class-sticker-packs.php), checked before the sticker formula.
+		if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ) ) {
+			return YeffoPrint_Sticker_Packs::unit_price_for_cart_item( $cart_item );
+		}
+
 		if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_TYPE ] ) ) {
 			$breakdown = self::calculate_sticker_for_cart_item( $cart_item, $sticker_tier_quantity );
 			return null !== $breakdown ? (float) $breakdown['unit_price_after_discount'] : null;
@@ -157,6 +163,11 @@ class YeffoPrint_Cart_Pricing {
 			}
 
 			if ( empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_TYPE ] ) ) {
+				continue;
+			}
+
+			// Sticker packs are already priced per pack; they don't count toward custom sticker tiers.
+			if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ) ) {
 				continue;
 			}
 
@@ -465,6 +476,16 @@ class YeffoPrint_Cart_Pricing {
 
 	/** Cart/checkout display rows for a Custom Stickers line item — same role as the labels-item branch above, just this flow's own fields. */
 	private function sticker_item_data( array $item_data, array $cart_item ): array {
+		$pack = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ?? [] );
+		if ( $pack ) {
+			$rows     = YeffoPrint_Sticker_Packs::display_rows( $pack );
+			$material = get_post( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 );
+			if ( $material ) {
+				array_splice( $rows, 1, 0, [ [ 'key' => __( 'Material', 'yeffoprint-core' ), 'value' => $material->post_title ] ] );
+			}
+			return array_merge( $item_data, $rows );
+		}
+
 		$design = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] ?? [] );
 		if ( YeffoPrint_Sticker_Design::per_sheet( $design ) ) {
 			return $this->sticker_sheet_item_data( $item_data, $cart_item, $design );

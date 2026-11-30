@@ -65,6 +65,9 @@ class YeffoPrint_Cart_Item_Keys {
 	/** Custom Stickers from the Sticker Designer: border, corners, background, preview (YeffoPrint_Sticker_Design::sanitize()). */
 	public const STICKER_DESIGN   = 'yp_sticker_design';
 
+	/** Thank-you / packaging sticker pack: { design, pack, personal, line, handle, qr_url, logo_id } (class-sticker-packs.php). Priced per pack, not per sticker. */
+	public const STICKER_PACK     = 'yp_sticker_pack';
+
 	/** Holographic material only: 'yes' or 'no' to a thin unprinted holo border (class-holographic-vinyl.php). */
 	public const HOLO_BORDER = 'yp_holo_border';
 
