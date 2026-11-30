@@ -169,6 +169,11 @@
 			"postTypes": [ "page" ]
 		},
 		{
+			"name": "stickers",
+			"title": "Stickers Showcase",
+			"postTypes": [ "page" ]
+		},
+		{
 			"name": "peptide-calculator",
 			"title": "Peptide & Hormone Calculator",
 			"postTypes": [ "page" ]
