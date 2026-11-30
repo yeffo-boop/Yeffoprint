@@ -1421,3 +1421,181 @@ function yeffoprint_render_rating_jump( string $for ): string {
 		esc_html( $count )
 	);
 }
+
+/* ---------------------------------------------------------------------
+ * Homepage + /stickers/ showcase (patterns home-*.php, stickers-landing.php)
+ * ------------------------------------------------------------------ */
+
+/**
+ * Page CSS for the homepage and the sticker landing page. Both use the
+ * same product renders (assets/images/showcase/) and building blocks.
+ */
+function yeffoprint_enqueue_brand_showcase() {
+	$is_stickers = is_page() && in_array( get_page_template_slug(), [ 'stickers', 'stickers.html' ], true );
+	if ( ! is_front_page() && ! $is_stickers ) {
+		return;
+	}
+	wp_enqueue_style(
+		'yeffoprint-brand-showcase',
+		get_theme_file_uri( 'assets/css/brand-showcase.css' ),
+		[ 'yeffoprint-global' ],
+		yeffoprint_asset_version( 'assets/css/brand-showcase.css' )
+	);
+}
+add_action( 'wp_enqueue_scripts', 'yeffoprint_enqueue_brand_showcase', 20 );
+
+/**
+ * A product render from assets/images/showcase/ (3D renders of real
+ * label designs and stickers on vials, laptops, bottles and boxes).
+ */
+function yeffoprint_showcase_img( string $name, string $alt, string $class = '', bool $eager = false ): string {
+	$file = 'assets/images/showcase/' . $name . '.webp';
+	$path = get_theme_file_path( $file );
+	$size = @getimagesize( $path ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged
+	return sprintf(
+		'<img src="%1$s" alt="%2$s"%3$s%4$s loading="%5$s" decoding="async">',
+		esc_url( get_theme_file_uri( $file ) . '?ver=' . ( file_exists( $path ) ? filemtime( $path ) : '1' ) ),
+		esc_attr( $alt ),
+		$class ? ' class="' . esc_attr( $class ) . '"' : '',
+		$size ? sprintf( ' width="%d" height="%d"', (int) $size[0], (int) $size[1] ) : '',
+		$eager ? 'eager' : 'lazy'
+	);
+}
+
+/** "$0.37" from a float. */
+function yeffoprint_showcase_money( float $amount ): string {
+	return '$' . number_format_i18n( $amount, 2 );
+}
+
+/**
+ * Live sticker prices for the showcase pages, read from the same settings
+ * the Sticker Designer uses (admin Pricing), with today's values as a
+ * fallback if the plugin is off.
+ *
+ * @return array{sizes: array<string,float>, finishes: array<string,array{name:string,add:float}>, contour: float, tiers: array<int,float>, sheets: array<int,array{key:string,price:float}>, min_qty: int, max_short: float, max_designs: int}
+ */
+function yeffoprint_sticker_showcase_data(): array {
+	static $data = null;
+	if ( null !== $data ) {
+		return $data;
+	}
+	$data = [
+		'sizes'       => [ '2x2' => 0.37, '3x3' => 0.65, '5x5' => 1.53 ],
+		'finishes'    => [
+			'glossy'      => [ 'name' => 'White Glossy', 'add' => 0.0 ],
+			'matte'       => [ 'name' => 'White Matte', 'add' => 0.0 ],
+			'holographic' => [ 'name' => 'Holographic', 'add' => 0.03 ],
+			'prism'       => [ 'name' => 'Prism', 'add' => 0.03 ],
+			'clear'       => [ 'name' => 'Clear', 'add' => 0.02 ],
+		],
+		'contour'     => 0.03,
+		'tiers'       => [ 100 => 5.0, 250 => 10.0, 500 => 15.0, 1000 => 20.0 ],
+		'sheets'      => [ [ 'key' => '4x6', 'price' => 1.84 ], [ 'key' => '5.5x8.5', 'price' => 3.40 ], [ 'key' => '8.5x11', 'price' => 6.61 ] ],
+		'min_qty'     => 10,
+		'max_short'   => 18.0,
+		'max_designs' => 12,
+	];
+	if ( ! class_exists( 'YeffoPrint_Sticker_Pricing' ) || ! class_exists( 'YeffoPrint_Sticker_Size_Meta' ) ) {
+		return $data;
+	}
+
+	$sizes = [];
+	foreach ( get_posts( [ 'post_type' => 'yp_sticker_size', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => 'menu_order title', 'order' => 'ASC' ] ) as $post ) {
+		if ( get_post_meta( $post->ID, YeffoPrint_Sticker_Size_Meta::IS_CUSTOM, true ) ) {
+			continue;
+		}
+		$price = (float) get_post_meta( $post->ID, YeffoPrint_Sticker_Size_Meta::PRICE, true );
+		if ( $price > 0 ) {
+			$sizes[ strtolower( trim( $post->post_title ) ) ] = $price;
+		}
+	}
+	if ( $sizes ) {
+		$data['sizes'] = $sizes;
+	}
+
+	if ( class_exists( 'YeffoPrint_Commerce_Record_Meta' ) ) {
+		$finishes = [];
+		foreach ( YeffoPrint_Commerce_Record_Meta::get_materials_for( 'sticker' ) as $material ) {
+			if ( ! get_post_meta( $material->ID, YeffoPrint_Commerce_Record_Meta::IN_STOCK, true ) ) {
+				continue;
+			}
+			$finish = YeffoPrint_Commerce_Record_Meta::swatch_finish( $material );
+			if ( isset( $data['finishes'][ $finish ] ) && ! isset( $finishes[ $finish ] ) ) {
+				$finishes[ $finish ] = [
+					'name' => $material->post_title,
+					'add'  => (float) get_post_meta( $material->ID, YeffoPrint_Commerce_Record_Meta::PRICE_ADJUSTMENT, true ),
+				];
+			}
+		}
+		if ( $finishes ) {
+			// Keep the page's order (glossy, matte, holographic, prism, clear).
+			$data['finishes'] = array_intersect_key( array_replace( $data['finishes'], $finishes ), $finishes );
+		}
+	}
+
+	$shapes          = YeffoPrint_Sticker_Pricing::get_shape_adjustments();
+	$data['contour'] = (float) ( $shapes['custom'] ?? $data['contour'] );
+
+	$tiers = [];
+	foreach ( (array) YeffoPrint_Sticker_Pricing::get_tiers() as $tier ) {
+		if ( 'percent' === ( $tier['type'] ?? '' ) && ! empty( $tier['threshold'] ) ) {
+			$tiers[ (int) $tier['threshold'] ] = (float) $tier['value'];
+		}
+	}
+	ksort( $tiers );
+	$data['tiers'] = $tiers;
+
+	$settings = YeffoPrint_Sticker_Pricing::custom_size_settings();
+	$sheets   = [];
+	foreach ( (array) ( $settings['sheet_sizes'] ?? [] ) as $sheet ) {
+		if ( ! empty( $sheet['key'] ) && ! empty( $sheet['price'] ) ) {
+			$sheets[] = [ 'key' => (string) $sheet['key'], 'price' => (float) $sheet['price'] ];
+		}
+	}
+	if ( $sheets ) {
+		$data['sheets'] = $sheets;
+	}
+	$data['min_qty']     = (int) ( $settings['min_quantity'] ?? $data['min_qty'] );
+	$data['max_short']   = (float) ( $settings['custom_max_short_in'] ?? $data['max_short'] );
+	$data['max_designs'] = (int) ( $settings['sheet_max_designs'] ?? $data['max_designs'] );
+
+	return $data;
+}
+
+/** Price of one sticker before volume discounts, or 0 when that size isn't sold. */
+function yeffoprint_sticker_showcase_each( string $size, string $finish, bool $contour ): float {
+	$d = yeffoprint_sticker_showcase_data();
+	if ( ! isset( $d['sizes'][ $size ] ) ) {
+		return 0.0;
+	}
+	return $d['sizes'][ $size ] + ( $d['finishes'][ $finish ]['add'] ?? 0.0 ) + ( $contour ? $d['contour'] : 0.0 );
+}
+
+/** Lowest per-sticker price (smallest preset size, plain finish). */
+function yeffoprint_sticker_showcase_from(): float {
+	$d = yeffoprint_sticker_showcase_data();
+	return $d['sizes'] ? (float) min( $d['sizes'] ) : 0.0;
+}
+
+/** A Sticker Designer link that opens with these options already picked. */
+function yeffoprint_sticker_designer_url( array $preset = [] ): string {
+	return add_query_arg( array_map( 'rawurlencode', $preset ), home_url( '/custom-stickers/' ) );
+}
+
+/** Lowest web design package price, from the published packages (0 if none). */
+function yeffoprint_web_design_from_price(): float {
+	if ( ! class_exists( 'YeffoPrint_Web_Design_Package_Meta' ) ) {
+		return 0.0;
+	}
+	$low = 0.0;
+	foreach ( YeffoPrint_Web_Design_Package_Meta::get_published() as $post ) {
+		$checkout = (float) get_post_meta( $post->ID, YeffoPrint_Web_Design_Package_Meta::CHECKOUT_PRICE, true );
+		if ( $checkout <= 0 ) {
+			$checkout = (float) preg_replace( '/[^0-9.]/', '', (string) get_post_meta( $post->ID, YeffoPrint_Web_Design_Package_Meta::PRICE, true ) );
+		}
+		if ( $checkout > 0 && ( ! $low || $checkout < $low ) ) {
+			$low = $checkout;
+		}
+	}
+	return $low;
+}

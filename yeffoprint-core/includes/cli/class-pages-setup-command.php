@@ -58,6 +58,15 @@ class YeffoPrint_Pages_Setup_Command {
 			'custom-stickers-form.html'
 		);
 
+		// Sticker showcase (patterns/stickers-landing.php): examples on
+		// laptops, bottles and boxes, each opening the designer above.
+		$this->create_page(
+			'stickers',
+			__( 'Stickers', 'yeffoprint-core' ),
+			'',
+			'stickers.html'
+		);
+
 		// No FSE template — the Label Designer moved into Custom Design as
 		// a choice (blocks/label-designer-choice), so this page only
 		// exists to 301 to /custom-design/ (functions.php's own

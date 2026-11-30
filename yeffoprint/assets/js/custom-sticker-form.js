@@ -1106,6 +1106,31 @@
 		S.type = t;
 	}
 
+	/**
+	 * Starting setup from the link, e.g. the /stickers/ page's "Make one
+	 * like this": ?type=die_cut&shape=custom&size=2x2&finish=glossy&view=bottle.
+	 * Anything unknown or out of stock is ignored and the default stays.
+	 */
+	function applyUrlPreset() {
+		var qp = new URLSearchParams( window.location.search );
+		var t = qp.get( 'type' ), sh = qp.get( 'shape' ), sz = ( qp.get( 'size' ) || '' ).toLowerCase().replace( /\s/g, '' ), fin = qp.get( 'finish' ), v = qp.get( 'view' );
+		if ( t && OPT.types[ t ] ) { setType( t ); }
+		if ( sh && OPT.shapes[ sh ] ) { S.shape = sh; }
+		if ( sz ) {
+			var hit = OPT.sizes.filter( function ( s ) {
+				if ( s.is_custom ) { return false; }
+				var n = String( s.name || '' ).toLowerCase().replace( /[\s"″]/g, '' ).replace( /×/g, 'x' );
+				return n === sz || ( s.width_in + 'x' + s.height_in ) === sz;
+			} )[ 0 ];
+			if ( hit ) { S.sizeId = hit.id; }
+		}
+		if ( fin ) {
+			var m = OPT.materials.filter( function ( x ) { return x.finish === fin && false !== x.in_stock; } )[ 0 ];
+			if ( m ) { S.materialId = m.id; }
+		}
+		if ( 'close' === v || 'laptop' === v || 'bottle' === v ) { S.view = v; }
+	}
+
 	var SHAPE_NAMES = { custom: 'Contour', circle: 'Circle', square: 'Square', rounded_square: 'Rounded', oval: 'Oval' };
 
 	function updateUI() {
@@ -1616,6 +1641,7 @@
 			if ( ! OPT.presets.length ) { OPT.presets = [ minQty() ]; }
 			S.otherQty = Math.max( S.otherQty, minQty() );
 			S.qty = OPT.presets.indexOf( 50 ) !== -1 ? 50 : OPT.presets[ Math.min( 2, OPT.presets.length - 1 ) ];
+			applyUrlPreset();
 			renderStatic();
 			bindText();
 			bindSheet();
