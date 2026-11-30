@@ -303,7 +303,8 @@ class YeffoPrint_Admin_App {
 					? [ 'yeffoprint-admin-app', 'yeffoprint-admin-app-field-schema-editor', 'yeffoprint-label-svg' ]
 					: ( 'label-fields' === $view
 						? [ 'yeffoprint-admin-app', 'yeffoprint-admin-app-field-schema-editor' ]
-						: [ 'yeffoprint-admin-app' ] ),
+						// Create Order's "Paste a list" for template labels.
+						: ( 'manual-order' === $view ? [ 'yeffoprint-admin-app', 'yeffoprint-label-paste-list' ] : [ 'yeffoprint-admin-app' ] ) ),
 				yeffoprint_core_asset_version( 'assets/admin-app/views/' . $view . '.js' ),
 				[ 'strategy' => 'defer' ]
 			);

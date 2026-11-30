@@ -155,7 +155,10 @@ if ( $seo ) {
 			<div class="yp-configurator__section" data-yp-section="variants">
 				<div class="yp-variants-header">
 					<h2><?php esc_html_e( 'Batch', 'yeffoprint' ); ?></h2>
-					<button type="button" class="yp-add-variant-btn" data-yp-add-variant>+ <?php esc_html_e( 'Add another label', 'yeffoprint' ); ?></button>
+					<span class="yp-variants-actions">
+						<button type="button" class="yp-add-variant-btn" data-yp-paste-list hidden><?php esc_html_e( 'Paste a list', 'yeffoprint' ); ?></button>
+						<button type="button" class="yp-add-variant-btn" data-yp-add-variant>+ <?php esc_html_e( 'Add another label', 'yeffoprint' ); ?></button>
+					</span>
 				</div>
 				<p class="yp-variants-blurb"><?php esc_html_e( "Add another label to split this batch's quantity across different text — same design, size, and material, one combined order that still qualifies for bulk pricing.", 'yeffoprint' ); ?></p>
 				<div class="yp-variant-cards" data-yp-variant-cards></div>

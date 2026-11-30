@@ -80,13 +80,23 @@ class YeffoPrint_Label_Svg {
 		add_action( 'init', [ $this, 'register_script' ] );
 	}
 
-	/** Shared renderer, used by the product page (theme) and the admin app. */
+	/** Shared label scripts, used by the product page (theme) and the admin app. */
 	public function register_script(): void {
 		wp_register_script(
 			'yeffoprint-label-svg',
 			YEFFOPRINT_CORE_URL . 'assets/frontend/label-svg.js',
 			[],
 			yeffoprint_core_asset_version( 'assets/frontend/label-svg.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+
+		// "Paste a list" of labels from a spreadsheet: the Template page's
+		// configurator (theme) and the admin app's Create Order screen.
+		wp_register_script(
+			'yeffoprint-label-paste-list',
+			YEFFOPRINT_CORE_URL . 'assets/frontend/label-paste-list.js',
+			[],
+			yeffoprint_core_asset_version( 'assets/frontend/label-paste-list.js' ),
 			[ 'strategy' => 'defer' ]
 		);
 	}
