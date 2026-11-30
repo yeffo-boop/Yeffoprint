@@ -38,7 +38,15 @@ class YeffoPrint_Admin_Menu {
 	 * (yeffoprint_core_get_template_seo_data()) instead.
 	 */
 	const SITE_META_DESCRIPTION_OPTION  = 'yeffoprint_site_meta_description';
-	const SITE_META_DESCRIPTION_DEFAULT = 'Custom vinyl labels for peptide and research-chemical vials — order a ready-made design or build your own with a live online configurator, plus custom sticker printing and web design for peptide resellers.';
+	const SITE_META_DESCRIPTION_DEFAULT = 'Custom labels, stickers, 3D prints and web design. Design your own online or pick a ready-made template, printed and shipped from Oregon.';
+
+	/**
+	 * The original peptide-only default. Saving Settings writes the
+	 * description option even when it was never edited, so the live site
+	 * holds this exact text; YeffoPrint_Seo_Meta_Tags swaps it for the
+	 * new default once. Anything Jeff typed himself is left alone.
+	 */
+	const SITE_META_DESCRIPTION_LEGACY_DEFAULT = 'Custom vinyl labels for peptide and research-chemical vials — order a ready-made design or build your own with a live online configurator, plus custom sticker printing and web design for peptide resellers.';
 
 	/**
 	 * Also read by YeffoPrint_Rewards (includes/rewards/class-rewards.php)
