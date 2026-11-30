@@ -55,6 +55,9 @@
 		// bottle"): 73 mm across, 26 cm tall with its loop cap. The sticker
 		// is a die-cut decal, not a wrap-around label.
 		bottle: { kind: 'bottle', R: 36.5, H: 228, tint: 0x1f8f84, decal: true, start: 0, label: { w: 76, h: 76 } },
+		// Matte black single 3 mL vial carton (tuck ends), about 26 x 26 x
+		// 64 mm, with the Vial Box sticker on its front face.
+		box: { kind: 'box', W: 26, D: 26, H: 64, tint: 0x16171a, decal: true, start: 0.42, label: { w: 22.2, h: 57.2 } },
 		// 13-inch aluminium laptop, open, seen from behind so the lid (and
 		// the sticker on it) faces you: 304 x 212 mm lid, 11 mm base.
 		laptop: { kind: 'laptop', W: 304, D: 215, lidH: 212, tint: 0x7d8087, decal: true, start: 0.32, label: { w: 76, h: 76 } }
@@ -63,6 +66,9 @@
 	function containerFor( size ) {
 		if ( ! size ) {
 			return 'vial10';
+		}
+		if ( 'box' === size.layout ) {
+			return 'box';
 		}
 		var key = ( ( size.slug || '' ) + ' ' + ( size.name || '' ) ).toLowerCase();
 		if ( /pen/.test( key ) ) {
@@ -572,6 +578,28 @@
 				return { height: H + capH + 18, width: R * 2, horizontal: false, shadow: 150 };
 			}
 
+			/* --- Single vial carton, sticker on the front face --- */
+
+			function buildBox( c, mm ) {
+				var W = c.W, D = c.D, H = c.H;
+				var board = track( new THREE.MeshPhysicalMaterial( { color: c.tint, roughness: 0.82, metalness: 0, sheen: 0.25, sheenRoughness: 0.9, sheenColor: 0x9aa0aa } ) );
+				board.roughnessMap = grainTexture( THREE );
+				var carton = mesh( track( new THREE.BoxGeometry( W, H, D ) ), board, { receive: true } );
+				carton.position.y = H / 2;
+				// Tuck flap seams near the top and bottom of the front.
+				var seam = track( new THREE.MeshBasicMaterial( { color: 0x050506 } ) );
+				[ H - 2.2, 2.2 ].forEach( function ( y ) {
+					var line = mesh( track( new THREE.PlaneGeometry( W - 0.4, 0.25 ) ), seam, { noShadow: true } );
+					line.position.set( 0, y, D / 2 + 0.03 );
+				} );
+				var w = Math.min( mm.w, W - 1 ), h = Math.min( mm.h, H - 4 );
+				var sticker = mesh( track( new THREE.PlaneGeometry( w, h ) ), labelMaterial, { noShadow: true } );
+				sticker.position.set( 0, H / 2, D / 2 + 0.08 );
+				sticker.renderOrder = 1;
+				sticker.visible = labelReady;
+				return { height: H + 4, width: W * 2.1, horizontal: false, shadow: 70 };
+			}
+
 			/* --- Open laptop, lid toward you, sticker on the lid --- */
 
 			function roundedSlab( w, h, depth, r, bevel ) {
@@ -722,9 +750,9 @@
 				holder.rotation.set( 0, 0, 0 );
 				holder.position.set( 0, 0, 0 );
 				decalMode = !! c.decal;
-				var info = 'laptop' === c.kind ? buildLaptop( c, mm ) : 'bottle' === c.kind ? buildBottle( c, mm ) : ( 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) ) );
+				var info = 'box' === c.kind ? buildBox( c, mm ) : 'laptop' === c.kind ? buildLaptop( c, mm ) : 'bottle' === c.kind ? buildBottle( c, mm ) : ( 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) ) );
 				applyFinish( lastFinish );
-				front.intensity = 'laptop' === c.kind ? 1.5 : 0;
+				front.intensity = 'laptop' === c.kind ? 1.5 : ( 'box' === c.kind ? 1.1 : 0 );
 				current = { key: spec.key, info: info };
 				var sr = info.shadow || 60;
 				key.shadow.camera.left = -sr; key.shadow.camera.right = sr; key.shadow.camera.top = sr; key.shadow.camera.bottom = -sr;

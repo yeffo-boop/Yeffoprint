@@ -44,6 +44,21 @@ class YeffoPrint_Label_Svg {
 	/** Saved color sets: [ { name, colors: { part: '#HEX' } } ]. */
 	public const COLORWAYS = '_yp_label_svg_colorways';
 
+	/**
+	 * Second, tall copy of the same design for single-vial boxes
+	 * (0.875" x 2.25"). Drawn instead of the main file when the
+	 * customer picks a Size whose layout is 'box'
+	 * (YeffoPrint_Commerce_Record_Meta::LAYOUT). Same part names, so
+	 * the colors and colorways carry over.
+	 */
+	public const META_BOX = '_yp_label_svg_box';
+
+	/** Variant => meta key. '' is the normal label file. */
+	public const VARIANTS = [
+		''    => self::META,
+		'box' => self::META_BOX,
+	];
+
 	public const MAX_BYTES = 1572864; // 1.5 MB.
 
 	public const MAX_COLORWAYS = 8;
@@ -104,28 +119,32 @@ class YeffoPrint_Label_Svg {
 	/* ---------- Stored data ---------- */
 
 	/** @return array{markup:string,parts:array,slots:array,qr:bool,width:float,height:float}|null */
-	public static function get( int $template_id ): ?array {
-		$data = get_post_meta( $template_id, self::META, true );
+	public static function get( int $template_id, string $variant = '' ): ?array {
+		$data = get_post_meta( $template_id, self::meta_key( $variant ), true );
 		return is_array( $data ) && ! empty( $data['markup'] ) ? $data : null;
 	}
 
-	public static function has( int $template_id ): bool {
-		return null !== self::get( $template_id );
+	public static function has( int $template_id, string $variant = '' ): bool {
+		return null !== self::get( $template_id, $variant );
 	}
 
-	public static function remove( int $template_id ): void {
-		delete_post_meta( $template_id, self::META );
+	public static function remove( int $template_id, string $variant = '' ): void {
+		delete_post_meta( $template_id, self::meta_key( $variant ) );
 	}
 
 	/** @return true|\WP_Error */
-	public static function save( int $template_id, string $raw ) {
+	public static function save( int $template_id, string $raw, string $variant = '' ) {
 		$result = self::analyze( $raw );
 		if ( is_wp_error( $result ) ) {
 			return $result;
 		}
 		unset( $result['warnings'] );
-		update_post_meta( $template_id, self::META, wp_slash( $result ) );
+		update_post_meta( $template_id, self::meta_key( $variant ), wp_slash( $result ) );
 		return true;
+	}
+
+	private static function meta_key( string $variant ): string {
+		return self::VARIANTS[ $variant ] ?? self::META;
 	}
 
 	public static function get_colorways( int $template_id ): array {
@@ -167,8 +186,8 @@ class YeffoPrint_Label_Svg {
 	 * Everything configurator.js needs to draw the label: the file,
 	 * which Label Field each {slot} fills, and the saved colorways.
 	 */
-	public static function customer_payload( int $template_id, array $field_schema ): ?array {
-		$svg = self::get( $template_id );
+	public static function customer_payload( int $template_id, array $field_schema, string $variant = '' ): ?array {
+		$svg = self::get( $template_id, $variant );
 		if ( ! $svg ) {
 			return null;
 		}
@@ -199,6 +218,43 @@ class YeffoPrint_Label_Svg {
 			'slot_fields' => (object) $slot_fields,
 			'colorways'   => $colorways,
 		];
+	}
+
+	/**
+	 * A stand-alone copy of the file with one label's text and colors
+	 * filled in, for small server-side previews (the cart drawer's Vial
+	 * Box offer). No fit-to-box shrinking; fine at thumbnail size.
+	 */
+	public static function filled_markup( int $template_id, array $values, string $variant = '' ): ?string {
+		$field_schema = YeffoPrint_Field_Schema::get_with_colors( $template_id );
+		$payload      = self::customer_payload( $template_id, $field_schema, $variant );
+		if ( ! $payload ) {
+			return null;
+		}
+
+		$slot_fields = (array) $payload['slot_fields'];
+		$markup      = preg_replace_callback( '/data-yp-slot="([^"]*)">[^<]*</', static function ( $m ) use ( $slot_fields, $values ) {
+			$template = html_entity_decode( $m[1], ENT_QUOTES | ENT_XML1, 'UTF-8' );
+			$text     = preg_replace_callback( '/\{([a-z0-9_-]+)\}/i', static function ( $slot ) use ( $slot_fields, $values ) {
+				$field = $slot_fields[ $slot[1] ] ?? '';
+				$value = $field ? ( $values[ $field ] ?? '' ) : '';
+				return is_scalar( $value ) ? (string) $value : '';
+			}, $template );
+			return 'data-yp-slot="' . $m[1] . '">' . htmlspecialchars( trim( $text ), ENT_QUOTES | ENT_XML1, 'UTF-8' ) . '<';
+		}, $payload['markup'] );
+
+		$vars = '';
+		foreach ( $payload['parts'] as $part ) {
+			$hex = sanitize_hex_color( (string) ( $values[ $part['field_id'] ] ?? '' ) );
+			if ( $hex ) {
+				$vars .= '--yp-' . $part['key'] . ':' . $hex . ';';
+			}
+		}
+		if ( '' !== $vars ) {
+			$markup = preg_replace( '/^<svg\b/', '<svg style="' . esc_attr( $vars ) . '"', (string) $markup, 1 );
+		}
+
+		return (string) $markup;
 	}
 
 	/** Which Label Fields id a {slot} fills: exact id, then the alias list, then an id starting with it. */

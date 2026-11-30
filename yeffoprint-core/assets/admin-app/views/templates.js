@@ -127,6 +127,10 @@
 	 */
 	function createSvgEditor( config ) {
 		var container = config.container;
+		// config.box: the tall single-vial box copy (sent as svg_box). Same
+		// part names as the label file, so it uses the label's colorways
+		// and has no colorway editor of its own.
+		var isBox = !! config.box;
 		var state = {
 			data: config.svg || null,          // Analysis (parts, slots, markup…) of the file shown.
 			upload: null,                     // Raw text of a newly picked file, sent on Save.
@@ -164,9 +168,10 @@
 			var data = state.data;
 			var slotFields = data && data.slot_fields ? data.slot_fields : {};
 
-			container.innerHTML =
-				'<p class="yp-field__hint">Upload the label as an SVG and the product page draws it live: customers recolor its named parts and their text drops into its {slots}. ' +
-					'Name color layers <code>bg</code>, <code>text</code>, <code>accent</code>, <code>stripe-1</code>… (or <code>color-anything</code>); type <code>{compound}</code>, <code>{strength}</code>, <code>{batch}</code>, <code>{exp}</code> where customer text goes; an optional rectangle named <code>box-compound</code> is the space that text shrinks to fit; a rectangle named <code>qr</code> holds the QR code. Without a file, the artwork image above is used as before.</p>' +
+			container.innerHTML = ( isBox
+				? '<p class="yp-field__hint">Optional tall version of this design for the Vial Box sticker (0.875&Prime; &times; 2.25&Prime;). Use the same part names and {slots} as the label file. With a file here, sizes set to “Vial box” show on this template’s product page and preview with it; without one they’re hidden.</p>'
+				: '<p class="yp-field__hint">Upload the label as an SVG and the product page draws it live: customers recolor its named parts and their text drops into its {slots}. ' +
+					'Name color layers <code>bg</code>, <code>text</code>, <code>accent</code>, <code>stripe-1</code>… (or <code>color-anything</code>); type <code>{compound}</code>, <code>{strength}</code>, <code>{batch}</code>, <code>{exp}</code> where customer text goes; an optional rectangle named <code>box-compound</code> is the space that text shrinks to fit; a rectangle named <code>qr</code> holds the QR code. Without a file, the artwork image above is used as before.</p>' ) +
 				'<div class="yp-svg-editor__buttons">' +
 					'<label class="wp-block-button__link is-style-outline yp-svg-editor__pick">' + ( data ? 'Replace SVG' : 'Choose SVG file' ) + '<input type="file" accept=".svg,image/svg+xml" data-yp-svg-file hidden /></label>' +
 					( data ? '<button type="button" class="yp-row-action" data-yp-svg-remove>Remove SVG</button>' : '' ) +
@@ -192,7 +197,7 @@
 								( data.qr ? '<p class="yp-field__hint">QR code spot found.</p>' : '' ) +
 							'</div>' +
 						'</div>' +
-						'<h3 class="yp-svg-editor__subhead">Colorways</h3>' +
+						( isBox ? '' : '<h3 class="yp-svg-editor__subhead">Colorways</h3>' +
 						'<p class="yp-field__hint">Ready-made color sets customers can tap. The first one isn’t applied automatically; the file’s own colors are the starting point.</p>' +
 						'<div class="yp-svg-editor__ways">' + state.colorways.map( function ( way, index ) {
 							return '<div class="yp-svg-way" data-way="' + index + '">' +
@@ -207,7 +212,7 @@
 								'</div>' +
 							'</div>';
 						} ).join( '' ) + '</div>' +
-						( state.colorways.length < 8 ? '<button type="button" class="wp-block-button__link is-style-outline" data-way-add>Add colorway</button>' : '' )
+						( state.colorways.length < 8 ? '<button type="button" class="wp-block-button__link is-style-outline" data-way-add>Add colorway</button>' : '' ) )
 					: '' );
 
 			var fileInput = container.querySelector( '[data-yp-svg-file]' );
@@ -286,11 +291,12 @@
 			hasSvg: function () { return !! state.data; },
 			/** Fields for the gap endpoint: `svg` only when it changed. */
 			getPayload: function () {
-				var out = { svg_colorways: state.colorways };
+				var key = isBox ? 'svg_box' : 'svg';
+				var out = isBox ? {} : { svg_colorways: state.colorways };
 				if ( state.upload ) {
-					out.svg = state.upload;
+					out[ key ] = state.upload;
 				} else if ( state.removed ) {
-					out.svg = null;
+					out[ key ] = null;
 				}
 				return out;
 			}
@@ -988,6 +994,10 @@
 								'<div class="yp-panel__head"><h2>Label file (SVG)</h2></div>' +
 								'<div data-yp-svg-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
 							'</div>' +
+							'<div class="yp-panel">' +
+								'<div class="yp-panel__head"><h2>Vial Box file (SVG)</h2></div>' +
+								'<div data-yp-svg-box-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
+							'</div>' +
 							'<div class="yp-field"><label>Vial mockup image</label>' +
 								'<p class="yp-field__hint">Square (e.g. 800&times;800px) for Vial View and the gallery card hover-swap.</p>' +
 								'<div class="yp-media-field">' +
@@ -1051,6 +1061,7 @@
 			var fieldSchemaEditor = null;
 			var colorChoicesEditor = null;
 			var svgEditor = null;
+			var svgBoxEditor = null;
 			var pendingPreviewUrl = featuredMediaUrl;
 
 			YP.bindMediaPicker( {
@@ -1191,6 +1202,11 @@
 						onChange: showSvgMode
 					} );
 					showSvgMode( svgEditor.hasSvg() );
+					svgBoxEditor = createSvgEditor( {
+						container: drawer.querySelector( '[data-yp-svg-box-container]' ),
+						svg: results2[ 0 ].svg_box || null,
+						box: true
+					} );
 
 					saveButtonEl.disabled = false;
 				} );
@@ -1223,7 +1239,7 @@
 
 			drawer.querySelector( '[data-yp-form]' ).addEventListener( 'submit', function ( event ) {
 				event.preventDefault();
-				save( template, drawer, function () { return fieldSchemaEditor.getFields(); }, function () { return colorChoicesEditor ? colorChoicesEditor.getChoices() : null; }, function () { return svgEditor ? svgEditor.getPayload() : {}; } );
+				save( template, drawer, function () { return fieldSchemaEditor.getFields(); }, function () { return colorChoicesEditor ? colorChoicesEditor.getChoices() : null; }, function () { return Object.assign( {}, svgEditor ? svgEditor.getPayload() : {}, svgBoxEditor ? svgBoxEditor.getPayload() : {} ); } );
 			} );
 		}
 

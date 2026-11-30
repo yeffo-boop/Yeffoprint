@@ -20,7 +20,8 @@
 		widthMm: '_yp_print_width_mm',
 		heightMm: '_yp_print_height_mm',
 		fitNote: '_yp_fit_note',
-		shape: '_yp_size_shape'
+		shape: '_yp_size_shape',
+		layout: '_yp_size_layout'
 	};
 
 	function isCircle( size ) {
@@ -201,6 +202,11 @@
 								'</div>' +
 							'</div>' +
 							'<p class="yp-field__hint" data-yp-shape-hint>' + ( circle ? 'Round sticker, e.g. for vial lids. Previews show the label as a circle.' : 'Standard rectangular label.' ) + '</p>' +
+							'<div class="yp-field"><label for="yp-size-layout">Used for</label><select id="yp-size-layout" name="layout">' +
+								'<option value=""' + ( 'box' === meta[ META.layout ] ? '' : ' selected' ) + '>Vial or bottle label</option>' +
+								'<option value="box"' + ( 'box' === meta[ META.layout ] ? ' selected' : '' ) + '>Single vial box sticker</option>' +
+							'</select></div>' +
+							'<p class="yp-field__hint">Box sizes use each template’s Vial Box file and only show on templates that have one.</p>' +
 							'<div class="yp-form__row">' +
 								'<div class="yp-field"><label for="yp-size-width" data-yp-width-label>' + ( circle ? 'Diameter (mm)' : 'Print width (mm)' ) + '</label><input type="number" step="0.1" min="0" id="yp-size-width" name="width" value="' + ( meta[ META.widthMm ] || '' ) + '" /></div>' +
 								'<div class="yp-field" data-yp-height-field' + ( circle ? ' hidden' : '' ) + '><label for="yp-size-height">Print height (mm)</label><input type="number" step="0.1" min="0" id="yp-size-height" name="height" value="' + ( meta[ META.heightMm ] || '' ) + '" /></div>' +
@@ -267,6 +273,7 @@
 			body.meta[ META.heightMm ] = 'circle' === shape ? body.meta[ META.widthMm ] : parseFloat( form.height.value ) || 0;
 			body.meta[ META.priceAdjustment ] = parseFloat( form.price_adjustment.value ) || 0;
 			body.meta[ META.fitNote ] = form.fit_note.value.trim();
+			body.meta[ META.layout ] = 'box' === form.layout.value ? 'box' : '';
 			if ( ! existing ) {
 				body.menu_order = allSizes.length; // New sizes land at the end of the list, not menu_order 0 (see move()'s docblock above).
 			}

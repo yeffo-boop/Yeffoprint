@@ -261,6 +261,39 @@
 		// immediately, not just after the next add/open.
 		refreshDrawer();
 
+		// "Boxing these up?" offer (class-cart-controller.php): adds the
+		// matching Vial Box stickers for that label line.
+		if ( body ) {
+			body.addEventListener( 'click', function ( event ) {
+				var button = event.target.closest( '[data-yp-box-offer-add]' );
+				if ( ! button ) {
+					return;
+				}
+				button.disabled = true;
+				button.textContent = 'Adding…';
+				var headers = { 'Content-Type': 'application/json' };
+				if ( yeffoprintCart.nonce ) {
+					headers[ 'X-WP-Nonce' ] = yeffoprintCart.nonce;
+				}
+				fetch( yeffoprintCart.restUrl + 'cart/add-box', {
+					method: 'POST',
+					headers: headers,
+					body: JSON.stringify( { key: button.getAttribute( 'data-yp-box-offer-add' ) } )
+				} )
+					.then( function ( response ) {
+						return response.ok ? response.json() : Promise.reject( new Error( 'add-box-failed' ) );
+					} )
+					.then( function ( data ) {
+						setCount( data.cart_count );
+						setDrawerHtml( data.drawer_html );
+					} )
+					.catch( function () {
+						button.disabled = false;
+						button.textContent = 'Try again';
+					} );
+			} );
+		}
+
 		document.addEventListener( 'yp:cart-updated', function ( event ) {
 			var detail = event.detail || {};
 			setCount( detail.count );
