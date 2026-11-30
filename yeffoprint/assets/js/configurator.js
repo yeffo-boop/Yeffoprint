@@ -728,6 +728,8 @@
 					? '<div class="yp-field__tooltip" id="yp-field-tooltip-' + field.id + '" hidden><p>' + escapeHtml( field.admin_description ) + '</p></div>'
 					: '' ) +
 				control.replace( '<textarea', '<textarea id="yp-field-' + field.id + '"' ).replace( '<input', '<input id="yp-field-' + field.id + '"' ) +
+				autofillToggleHtml( field ) +
+				autofillPanelHtml( field ) +
 			'</div>'
 		);
 	}
@@ -771,6 +773,7 @@
 			input.addEventListener( 'input', function () {
 				var fieldId = input.getAttribute( 'data-field-id' );
 				activeVariant().values[ fieldId ] = input.value;
+				autofillTyped( fieldId, input.value );
 				updateCounter( fieldId );
 				syncColorGroup( fieldId );
 				updateStageField( fieldId );
@@ -799,7 +802,306 @@
 		} );
 
 		attachCompoundCheck();
+		bindAutofill();
 		syncFieldValuesToActiveVariant();
+	}
+
+	/* ---------- Batch numbers + expiration dates, filled for you ---------- */
+
+	/*
+	 * Designer idea F (direct request): beside Batch Number and
+	 * Expiration Date, "Fill for me" sets a rule once and every batch
+	 * label gets its value: the same on all, counting up (per label
+	 * design, or per printed label as a range like "A-001 to A-020"),
+	 * or an expiration N months from today. The rule writes plain
+	 * values into each label, so cart, order and production are
+	 * unchanged; it re-runs whenever labels are added, removed,
+	 * pasted or change quantity.
+	 */
+	var autofill = {
+		batch: { mode: 'each', value: '', start: 'A-001', step: 1, per: 'design' },
+		exp: { mode: 'each', value: '', months: 24, format: 'MM/YYYY' }
+	};
+	var AUTOFILL_MODES = {
+		batch: [ [ 'each', 'Type each' ], [ 'same', 'Same on all' ], [ 'count', 'Count up' ] ],
+		exp: [ [ 'each', 'Type each' ], [ 'same', 'Same on all' ], [ 'months', 'From today' ] ]
+	};
+	var EXP_FORMATS = [ 'MM/YYYY', 'MM/YY', 'Mon YYYY', 'MM/DD/YYYY', 'YYYY-MM-DD' ];
+	var MONTH_NAMES = [ 'Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec' ];
+
+	/** 'batch' / 'exp' for the shared field set's Batch Number and Expiration Date. */
+	function autofillKind( field ) {
+		if ( ! field || 'text' !== field.type ) {
+			return '';
+		}
+		if ( /batch|lot/i.test( field.label ) ) {
+			return 'batch';
+		}
+		return /exp/i.test( field.label ) ? 'exp' : '';
+	}
+
+	function autofillField( kind ) {
+		return schema.field_schema.filter( function ( field ) { return autofillKind( field ) === kind; } )[ 0 ] || null;
+	}
+
+	function pad( n, width ) {
+		var s = String( n );
+		while ( s.length < width ) {
+			s = '0' + s;
+		}
+		return s;
+	}
+
+	/** "A-001" → { prefix: 'A-', number: 1, width: 3, suffix: '' }, or null without a number. */
+	function splitBatch( start ) {
+		var m = /^(.*?)(\d+)(\D*)$/.exec( String( start || '' ).trim() );
+		return m ? { prefix: m[ 1 ], number: parseInt( m[ 2 ], 10 ), width: m[ 2 ].length, suffix: m[ 3 ] } : null;
+	}
+
+	function batchAt( parts, n ) {
+		return parts.prefix + pad( n, parts.width ) + parts.suffix;
+	}
+
+	function expirationDate( months, format ) {
+		var now = new Date();
+		var d = new Date( now.getFullYear(), now.getMonth() + months, 1 );
+		var lastDay = new Date( d.getFullYear(), d.getMonth() + 1, 0 ).getDate();
+		d.setDate( Math.min( now.getDate(), lastDay ) );
+		var mm = pad( d.getMonth() + 1, 2 );
+		var dd = pad( d.getDate(), 2 );
+		var yyyy = String( d.getFullYear() );
+		switch ( format ) {
+			case 'MM/YY': return mm + '/' + yyyy.slice( 2 );
+			case 'Mon YYYY': return MONTH_NAMES[ d.getMonth() ] + ' ' + yyyy;
+			case 'MM/DD/YYYY': return mm + '/' + dd + '/' + yyyy;
+			case 'YYYY-MM-DD': return yyyy + '-' + mm + '-' + dd;
+			default: return mm + '/' + yyyy;
+		}
+	}
+
+	/** Writes each rule's values into every batch label. */
+	function applyAutofill() {
+		var batchField = autofillField( 'batch' );
+		var expField = autofillField( 'exp' );
+		var rule = autofill.batch;
+
+		if ( batchField && 'same' === rule.mode ) {
+			state.variants.forEach( function ( v ) { v.values[ batchField.id ] = rule.value; } );
+		} else if ( batchField && 'count' === rule.mode ) {
+			var parts = splitBatch( rule.start );
+			var step = Math.max( 1, parseInt( rule.step, 10 ) || 1 );
+			if ( parts ) {
+				var n = parts.number;
+				state.variants.forEach( function ( v ) {
+					if ( 'printed' === rule.per && v.quantity > 1 ) {
+						var last = n + ( v.quantity - 1 ) * step;
+						v.values[ batchField.id ] = batchAt( parts, n ) + ' to ' + batchAt( parts, last );
+						n = last + step;
+					} else {
+						v.values[ batchField.id ] = batchAt( parts, n );
+						n += step;
+					}
+				} );
+			}
+		}
+
+		rule = autofill.exp;
+		if ( expField && 'same' === rule.mode ) {
+			state.variants.forEach( function ( v ) { v.values[ expField.id ] = rule.value; } );
+		} else if ( expField && 'months' === rule.mode ) {
+			var date = expirationDate( rule.months, rule.format );
+			state.variants.forEach( function ( v ) { v.values[ expField.id ] = date; } );
+		}
+
+		[ batchField, expField ].forEach( function ( field ) {
+			if ( ! field || 'each' === autofill[ autofillKind( field ) ].mode ) {
+				return;
+			}
+			var input = fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' );
+			if ( input && input.value !== ( activeVariant().values[ field.id ] || '' ) && document.activeElement !== input ) {
+				input.value = activeVariant().values[ field.id ] || '';
+				updateCounter( field.id );
+				updateStageField( field.id );
+			}
+		} );
+		syncAutofillUi();
+	}
+
+	/** "Same on all": typing on any label sets it for every label. */
+	function autofillTyped( fieldId, value ) {
+		var kind = autofillKind( schema.field_schema.filter( function ( f ) { return f.id === fieldId; } )[ 0 ] );
+		if ( kind && 'same' === autofill[ kind ].mode ) {
+			autofill[ kind ].value = value;
+			applyAutofill();
+		}
+	}
+
+	/** The live preview shows one printed label: the first number of a per-label range. */
+	function stageValues( variant ) {
+		var values = ( variant || activeVariant() ).values;
+		var batchField = autofillField( 'batch' );
+		if ( ! batchField || 'count' !== autofill.batch.mode || 'printed' !== autofill.batch.per ) {
+			return values;
+		}
+		var m = /^(.+?) to .+$/.exec( values[ batchField.id ] || '' );
+		if ( ! m ) {
+			return values;
+		}
+		var copy = Object.assign( {}, values );
+		copy[ batchField.id ] = m[ 1 ];
+		return copy;
+	}
+
+	function autofillToggleHtml( field ) {
+		var kind = autofillKind( field );
+		return kind
+			? '<button type="button" class="yp-autofill__toggle" data-autofill-toggle="' + kind + '" aria-expanded="false" aria-controls="yp-autofill-' + kind + '">Fill for me</button>'
+			: '';
+	}
+
+	function autofillPanelHtml( field ) {
+		var kind = autofillKind( field );
+		return kind ? '<div class="yp-autofill" id="yp-autofill-' + kind + '" data-autofill="' + kind + '" hidden></div><p class="yp-autofill__status" data-autofill-status="' + kind + '" hidden></p>' : '';
+	}
+
+	function autofillPanelInner( kind ) {
+		var rule = autofill[ kind ];
+		var html = '<div class="yp-autofill__seg" role="radiogroup" aria-label="How to fill it">' +
+			AUTOFILL_MODES[ kind ].map( function ( mode ) {
+				var on = mode[ 0 ] === rule.mode;
+				return '<button type="button" role="radio" aria-checked="' + on + '" class="' + ( on ? 'is-on' : '' ) + '" data-autofill-mode="' + mode[ 0 ] + '">' + mode[ 1 ] + '</button>';
+			} ).join( '' ) + '</div>';
+
+		if ( 'batch' === kind && 'count' === rule.mode ) {
+			html += '<div class="yp-autofill__grid">' +
+				'<label>Starts at<input type="text" maxlength="30" data-autofill-input="start" value="' + escapeHtml( rule.start ) + '" /></label>' +
+				'<label>Goes up by<input type="number" min="1" step="1" inputmode="numeric" data-autofill-input="step" value="' + escapeHtml( rule.step ) + '" /></label>' +
+				'<label>Counts per<select data-autofill-input="per">' +
+					'<option value="design"' + ( 'design' === rule.per ? ' selected' : '' ) + '>Label design</option>' +
+					'<option value="printed"' + ( 'printed' === rule.per ? ' selected' : '' ) + '>Printed label</option>' +
+				'</select></label></div>';
+		} else if ( 'exp' === kind && 'months' === rule.mode ) {
+			html += '<div class="yp-autofill__grid yp-autofill__grid--2">' +
+				'<label>Expires after<select data-autofill-input="months">' +
+					[ 6, 12, 18, 24, 30, 36, 48, 60 ].map( function ( m ) {
+						return '<option value="' + m + '"' + ( m === rule.months ? ' selected' : '' ) + '>' + m + ' months</option>';
+					} ).join( '' ) +
+				'</select></label>' +
+				'<label>Shown as<select data-autofill-input="format">' +
+					EXP_FORMATS.map( function ( f ) {
+						return '<option value="' + f + '"' + ( f === rule.format ? ' selected' : '' ) + '>' + escapeHtml( expirationDate( rule.months, f ) ) + '</option>';
+					} ).join( '' ) +
+				'</select></label></div>';
+		}
+		return html;
+	}
+
+	/** One line under the field saying what the rule does. */
+	function autofillStatusText( kind ) {
+		var rule = autofill[ kind ];
+		var count = state.variants.length;
+		if ( 'same' === rule.mode ) {
+			return count > 1 ? 'Type it once: all ' + count + ' labels get the same ' + ( 'batch' === kind ? 'batch number' : 'date' ) + '.' : 'Every label you add gets the same ' + ( 'batch' === kind ? 'batch number' : 'date' ) + '.';
+		}
+		if ( 'months' === rule.mode ) {
+			return rule.months + ' months from today on every label.';
+		}
+		if ( 'count' === rule.mode ) {
+			var parts = splitBatch( rule.start );
+			if ( ! parts ) {
+				return 'Starts at needs a number in it, like A-001.';
+			}
+			var batchField = autofillField( 'batch' );
+			var first = state.variants[ 0 ].values[ batchField.id ];
+			var last = state.variants[ count - 1 ].values[ batchField.id ];
+			if ( 'printed' === rule.per ) {
+				return 'Every printed label gets its own number: ' + String( first ).split( ' to ' )[ 0 ] + ' to ' + String( last ).split( ' to ' ).pop() + '. The preview shows the first one.';
+			}
+			return count > 1 ? 'One number per label design: ' + first + ' to ' + last + '.' : 'Each label design you add gets the next number.';
+		}
+		return '';
+	}
+
+	function syncAutofillUi() {
+		[ 'batch', 'exp' ].forEach( function ( kind ) {
+			var field = autofillField( kind );
+			if ( ! field ) {
+				return;
+			}
+			var rule = autofill[ kind ];
+			var input = fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' );
+			var toggle = fieldInputsEl.querySelector( '[data-autofill-toggle="' + kind + '"]' );
+			var status = fieldInputsEl.querySelector( '[data-autofill-status="' + kind + '"]' );
+			var locked = 'count' === rule.mode || 'months' === rule.mode;
+			if ( input ) {
+				input.readOnly = locked;
+				input.classList.toggle( 'is-autofilled', 'each' !== rule.mode );
+			}
+			if ( toggle ) {
+				toggle.textContent = 'each' === rule.mode ? 'Fill for me' : 'Filled for you';
+				toggle.classList.toggle( 'is-on', 'each' !== rule.mode );
+			}
+			if ( status ) {
+				var text = 'each' === rule.mode ? '' : autofillStatusText( kind );
+				status.textContent = text;
+				status.hidden = ! text;
+			}
+		} );
+	}
+
+	function bindAutofill() {
+		fieldInputsEl.querySelectorAll( '[data-autofill-toggle]' ).forEach( function ( toggle ) {
+			var kind = toggle.getAttribute( 'data-autofill-toggle' );
+			var panel = fieldInputsEl.querySelector( '[data-autofill="' + kind + '"]' );
+
+			function draw() {
+				panel.innerHTML = autofillPanelInner( kind );
+			}
+
+			toggle.addEventListener( 'click', function () {
+				var open = panel.hidden;
+				panel.hidden = ! open;
+				toggle.setAttribute( 'aria-expanded', open ? 'true' : 'false' );
+				if ( open ) {
+					draw();
+				}
+			} );
+
+			panel.addEventListener( 'click', function ( event ) {
+				var modeButton = event.target.closest( '[data-autofill-mode]' );
+				if ( ! modeButton ) {
+					return;
+				}
+				var rule = autofill[ kind ];
+				rule.mode = modeButton.getAttribute( 'data-autofill-mode' );
+				if ( 'same' === rule.mode ) {
+					// Start from what's on the label being edited.
+					rule.value = activeVariant().values[ autofillField( kind ).id ] || '';
+				}
+				draw();
+				applyAutofill();
+				renderVariantCards();
+				renderSummary();
+			} );
+
+			function onRuleInput( event ) {
+				var input = event.target.closest( '[data-autofill-input]' );
+				if ( ! input ) {
+					return;
+				}
+				var key = input.getAttribute( 'data-autofill-input' );
+				var rule = autofill[ kind ];
+				rule[ key ] = 'months' === key || 'step' === key ? Math.max( 1, parseInt( input.value, 10 ) || 1 ) : input.value;
+				if ( 'months' === key ) {
+					draw(); // Format examples follow the new date.
+				}
+				applyAutofill();
+				renderVariantCards();
+			}
+			panel.addEventListener( 'input', onRuleInput );
+			panel.addEventListener( 'change', onRuleInput );
+		} );
+		syncAutofillUi();
 	}
 
 	/* ---------- Proofing (assets/js/label-proofing.js) ---------- */
@@ -907,6 +1209,7 @@
 		if ( compoundCheck ) {
 			compoundCheck.refresh();
 		}
+		syncAutofillUi();
 	}
 
 
@@ -1246,7 +1549,7 @@
 			var way = colorways[ parseInt( button.getAttribute( 'data-colorway' ), 10 ) ];
 			var label = window.YPLabelSvg.mount( button.querySelector( '[data-colorway-art]' ), schema.svg, {
 				colors: Object.assign( {}, window.YPLabelSvg.defaults( schema.field_schema ), way.colors ),
-				values: activeVariant().values,
+				values: stageValues(),
 				placeholders: svgPlaceholders(),
 				font: schema.preview_font || ''
 			} );
@@ -1377,7 +1680,7 @@
 	/** Colorway tiles show the customer's own text too. */
 	function refreshColorwayText() {
 		svgColorwayLabels.forEach( function ( label ) {
-			label.setValues( activeVariant().values );
+			label.setValues( stageValues() );
 		} );
 	}
 
@@ -1425,6 +1728,7 @@
 	}
 
 	function renderVariantCards() {
+		applyAutofill();
 		variantCardsEl.innerHTML = state.variants.map( function ( variant, index ) {
 			return (
 				'<div class="yp-variant-card' + ( index === state.activeVariantIndex ? ' is-active' : '' ) + '">' +
@@ -1661,7 +1965,7 @@
 
 		var mountOptions = {
 			colors: svgColors(),
-			values: activeVariant().values,
+			values: stageValues(),
 			placeholders: svgPlaceholders(),
 			font: schema.preview_font || '',
 			qrUrl: function ( text ) {
@@ -1876,7 +2180,7 @@
 			document.body.appendChild( offscreen );
 			var live = window.YPLabelSvg.mount( offscreen, schema.svg, {
 				colors: svgColors(),
-				values: activeVariant().values,
+				values: stageValues(),
 				placeholders: svgPlaceholders(),
 				font: schema.preview_font || '',
 				qrUrl: function ( text ) {
@@ -2052,7 +2356,7 @@
 				// inheriting the theme's default rather than setting an
 				// empty font-family.
 				el.style.fontFamily = schema.preview_font ? '"' + schema.preview_font + '", sans-serif' : '';
-				el.textContent = variant.values[ field.id ] || '';
+				el.textContent = stageValues( variant )[ field.id ] || '';
 			}
 
 			stageEl.appendChild( el );
@@ -2090,11 +2394,11 @@
 				// Don't fetch a QR image per keystroke.
 				svgQrTimer = window.setTimeout( function () {
 					if ( svgLabel ) {
-						svgLabel.setValues( activeVariant().values );
+						svgLabel.setValues( stageValues() );
 					}
 				}, 400 );
 			} else {
-				svgLabel.setValues( activeVariant().values );
+				svgLabel.setValues( stageValues() );
 				refreshColorwayText();
 			}
 			return;
@@ -2120,7 +2424,7 @@
 		}
 
 		var stageRect = stageEl.getBoundingClientRect();
-		el.textContent = activeVariant().values[ fieldId ] || '';
+		el.textContent = stageValues()[ fieldId ] || '';
 		var overflowing = fitText( el, field, stageRect.width, stageRect.height );
 
 		var anyOverflow = overflowing || Array.prototype.some.call(
