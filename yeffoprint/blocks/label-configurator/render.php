@@ -163,6 +163,7 @@ if ( $seo ) {
 				<p class="yp-variants-blurb"><?php esc_html_e( "Add another label to split this batch's quantity across different text — same design, size, and material, one combined order that still qualifies for bulk pricing.", 'yeffoprint' ); ?></p>
 				<div class="yp-variant-cards" data-yp-variant-cards></div>
 			</div>
+			<div class="yp-box-match" data-yp-box-match hidden></div>
 			<div class="yp-configurator__summary" aria-live="polite" aria-atomic="true" data-yp-summary></div>
 			<p class="yp-configurator__desktop-cta">
 				<button type="button" class="wp-block-button__link is-style-accent" data-yp-add-to-cart><?php esc_html_e( 'Add to Cart', 'yeffoprint' ); ?></button>

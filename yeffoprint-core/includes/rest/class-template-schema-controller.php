@@ -68,6 +68,15 @@ class YeffoPrint_Template_Schema_Controller {
 		}
 
 		$field_schema = YeffoPrint_Field_Schema::get_with_colors( $template->ID );
+		$svg_box      = YeffoPrint_Label_Svg::customer_payload( $template->ID, $field_schema, 'box' );
+		$sizes        = $this->records( YeffoPrint_Template_Meta::COMPATIBLE_SIZES, $template->ID, [ $this, 'format_size' ] );
+		if ( ! $svg_box ) {
+			// A box size without its box layout would print the vial
+			// design squeezed onto the box, so it isn't offered.
+			$sizes = array_values( array_filter( $sizes, static function ( array $size ): bool {
+				return 'box' !== $size['layout'];
+			} ) );
+		}
 
 		return rest_ensure_response( [
 			'id'                    => $template->ID,
@@ -95,11 +104,15 @@ class YeffoPrint_Template_Schema_Controller {
 			// SVG template (class-label-svg.php): when set, Label View draws
 			// this file live instead of text over the artwork image.
 			'svg'                   => YeffoPrint_Label_Svg::customer_payload( $template->ID, $field_schema ),
+			// Tall single-vial box copy of the same design, drawn when a
+			// Size with layout 'box' is picked (null when there is none,
+			// and then box sizes are left out of 'sizes' below).
+			'svg_box'               => $svg_box,
 			// Product Type slugs (e.g. "peptide-vial-labels") —
 			// configurator.js shows its reconstitution/dose tip only on
 			// peptide templates, not on the cosmetics/skincare ones.
 			'product_types'         => $this->product_type_slugs( $template->ID ),
-			'sizes'                 => $this->records( YeffoPrint_Template_Meta::COMPATIBLE_SIZES, $template->ID, [ $this, 'format_size' ] ),
+			'sizes'                 => $sizes,
 			'materials'             => $this->records( YeffoPrint_Template_Meta::COMPATIBLE_MATERIALS, $template->ID, [ $this, 'format_material' ] ),
 		] );
 	}
@@ -165,6 +178,8 @@ class YeffoPrint_Template_Schema_Controller {
 			'fit_note'         => (string) get_post_meta( $size->ID, YeffoPrint_Commerce_Record_Meta::FIT_NOTE, true ),
 			// 'circle' draws the size card and the label preview round.
 			'shape'            => YeffoPrint_Commerce_Record_Meta::size_shape( $size->ID ),
+			// 'box' = single-vial box sticker (draws svg_box).
+			'layout'           => YeffoPrint_Commerce_Record_Meta::size_layout( $size->ID ),
 		];
 	}
 

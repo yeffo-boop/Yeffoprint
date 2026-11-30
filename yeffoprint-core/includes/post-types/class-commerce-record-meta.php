@@ -138,6 +138,25 @@ class YeffoPrint_Commerce_Record_Meta {
 		return isset( self::SHAPES[ $shape ] ) ? $shape : 'rectangle';
 	}
 
+	/**
+	 * Size only — what the size is printed for. '' (the default) is a
+	 * normal vial/bottle label. 'box' is the sticker for the outside of
+	 * a single-vial box: product pages draw the template's tall box
+	 * file (YeffoPrint_Label_Svg::META_BOX) for it, and only offer it on
+	 * templates that have one.
+	 */
+	public const LAYOUT = '_yp_size_layout';
+
+	public const LAYOUTS = [
+		''    => 'Label',
+		'box' => 'Vial box',
+	];
+
+	public static function size_layout( int $size_id ): string {
+		$layout = (string) get_post_meta( $size_id, self::LAYOUT, true );
+		return isset( self::LAYOUTS[ $layout ] ) ? $layout : '';
+	}
+
 	public function __construct() {
 		add_action( 'init', [ $this, 'register_meta' ] );
 	}
@@ -223,6 +242,19 @@ class YeffoPrint_Commerce_Record_Meta {
 				'schema' => [
 					'type' => 'string',
 					'enum' => array_keys( self::SHAPES ),
+				],
+			],
+			'auth_callback' => [ $this, 'can_edit' ],
+		] );
+
+		register_post_meta( 'yp_size', self::LAYOUT, [
+			'type'          => 'string',
+			'single'        => true,
+			'default'       => '',
+			'show_in_rest'  => [
+				'schema' => [
+					'type' => 'string',
+					'enum' => array_keys( self::LAYOUTS ),
 				],
 			],
 			'auth_callback' => [ $this, 'can_edit' ],

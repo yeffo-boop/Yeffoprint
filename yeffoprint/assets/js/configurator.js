@@ -456,8 +456,13 @@
 
 		sizeOptionsEl.querySelectorAll( '[data-option-id]' ).forEach( function ( button ) {
 			button.addEventListener( 'click', function () {
+				var svgBefore = usesSvg() ? activeSvg() : null;
 				state.sizeId = parseInt( button.getAttribute( 'data-option-id' ), 10 );
 				updateSelectedPill( sizeOptionsEl, state.sizeId );
+				if ( svgBefore && svgBefore !== activeSvg() ) {
+					// Switched between the label and the Vial Box layout.
+					renderStage();
+				}
 				applyStageShape();
 				renderSizeCaption();
 				renderDoseTip();
@@ -1417,6 +1422,7 @@
 			if ( svgLabel ) {
 				svgLabel.setColors( svgColors() );
 			}
+			syncBoxMatchArt();
 			return;
 		}
 
@@ -1926,6 +1932,12 @@
 		return !! ( schema && schema.svg && schema.svg.markup && window.YPLabelSvg );
 	}
 
+	/** The SVG to draw: the tall box copy when a Vial Box size is picked. */
+	function activeSvg() {
+		var size = selectedSize();
+		return size && 'box' === size.layout && schema.svg_box && schema.svg_box.markup ? schema.svg_box : schema.svg;
+	}
+
 	/** Each part's current pick on the active label, as { part: hex }. */
 	function svgColors() {
 		var colors = {};
@@ -1956,7 +1968,14 @@
 		stageEl.innerHTML = '<div class="yp-stage__svg" data-yp-stage-svg></div>';
 		stageEl.setAttribute( 'data-view', 'label' );
 		stageEl.classList.add( 'is-svg' );
-		stageEl.style.aspectRatio = schema.svg.width && schema.svg.height ? schema.svg.width + ' / ' + schema.svg.height : '';
+		var svgData = activeSvg();
+		stageEl.style.aspectRatio = svgData.width && svgData.height ? svgData.width + ' / ' + svgData.height : '';
+		// A tall Vial Box sticker would otherwise fill the column and run
+		// far down the page.
+		if ( svgData.height > svgData.width * 1.6 ) {
+			stageEl.classList.add( 'is-tall' );
+			stageEl.style.aspectRatio = '1 / 1';
+		}
 		applyStageShape();
 		if ( livePreviewNoteEl ) {
 			livePreviewNoteEl.hidden = true;
@@ -1972,7 +1991,7 @@
 				return yeffoprintConfigurator.restUrl + 'qr?format=png&text=' + encodeURIComponent( text );
 			}
 		};
-		var main = window.YPLabelSvg.mount( stageEl.querySelector( '[data-yp-stage-svg]' ), schema.svg, mountOptions );
+		var main = window.YPLabelSvg.mount( stageEl.querySelector( '[data-yp-stage-svg]' ), svgData, mountOptions );
 		if ( ! main ) {
 			return;
 		}
@@ -1991,6 +2010,7 @@
 		};
 		refreshColorwayText();
 		applyStageFinish();
+		syncBoxMatchArt();
 	}
 
 	/* ---------- Material finish on the SVG label preview ---------- */
@@ -2070,8 +2090,10 @@
 			document.body.appendChild( bar );
 		}
 		var art = bar.querySelector( '[data-yp-mini-art]' );
-		art.style.aspectRatio = schema.svg.width + ' / ' + schema.svg.height;
-		var mini = window.YPLabelSvg.mount( art, schema.svg, options );
+		var svgData = activeSvg();
+		art.style.aspectRatio = svgData.width + ' / ' + svgData.height;
+		bar.classList.toggle( 'is-tall', svgData.height > svgData.width * 1.6 );
+		var mini = window.YPLabelSvg.mount( art, svgData, options );
 
 		if ( window.IntersectionObserver ) {
 			if ( miniObserver ) {
@@ -2105,7 +2127,7 @@
 		return w > 0 && h > 0 ? { w: w * 25.4, h: h * 25.4 } : null;
 	}
 
-	var VIAL_TAB_NAMES = { pen: 'On pen', nasal: 'On bottle' };
+	var VIAL_TAB_NAMES = { pen: 'On pen', nasal: 'On bottle', box: 'On box' };
 
 	/** "Vial View" says pen/bottle when the picked Size is for one. */
 	function renameVialTab() {
@@ -2176,9 +2198,10 @@
 			var offscreen = document.createElement( 'div' );
 			offscreen.className = 'yp-vial3d__source';
 			offscreen.setAttribute( 'aria-hidden', 'true' );
-			offscreen.style.aspectRatio = schema.svg.width + ' / ' + schema.svg.height;
+			var liveSvg = activeSvg();
+			offscreen.style.aspectRatio = liveSvg.width + ' / ' + liveSvg.height;
 			document.body.appendChild( offscreen );
-			var live = window.YPLabelSvg.mount( offscreen, schema.svg, {
+			var live = window.YPLabelSvg.mount( offscreen, liveSvg, {
 				colors: svgColors(),
 				values: stageValues(),
 				placeholders: svgPlaceholders(),
@@ -2252,6 +2275,7 @@
 		}
 		stageEl.classList.remove( 'is-svg' );
 		stageEl.classList.remove( 'is-3d' );
+		stageEl.classList.remove( 'is-tall' );
 		stageEl.style.aspectRatio = '';
 		if ( usesSvg() && 'label' === state.view ) {
 			renderSvgStage();
@@ -2400,6 +2424,7 @@
 			} else {
 				svgLabel.setValues( stageValues() );
 				refreshColorwayText();
+				syncBoxMatchArt();
 			}
 			return;
 		}
@@ -2586,7 +2611,115 @@
 		return ( amount > 0 ? '+' : '' ) + formatCurrency( amount );
 	}
 
+	/* ---------- "Match your boxes" (Vial Box cross-sell) ---------- */
+
+	var boxMatch = { on: false, mode: 'match', qty: 0, label: null, built: false };
+
+	function boxSize() {
+		return ( schema.sizes || [] ).filter( function ( s ) { return 'box' === s.layout; } )[ 0 ] || null;
+	}
+
+	/** Offered on label sizes of templates that have a Vial Box layout. */
+	function boxMatchAvailable() {
+		var size = selectedSize();
+		return !! ( usesSvg() && schema.svg_box && schema.svg_box.markup && boxSize() && size && 'box' !== size.layout && ! state.editKey );
+	}
+
+	function boxMatchQuantity() {
+		if ( ! boxMatch.on || ! boxMatchAvailable() ) {
+			return 0;
+		}
+		return 'match' === boxMatch.mode ? totalQuantity() : Math.max( 0, parseInt( boxMatch.qty, 10 ) || 0 );
+	}
+
+	function syncBoxMatchArt() {
+		if ( boxMatch.label ) {
+			boxMatch.label.setColors( svgColors() );
+			boxMatch.label.setValues( stageValues() );
+		}
+	}
+
+	function renderBoxMatch() {
+		var el = document.querySelector( '[data-yp-box-match]' );
+		if ( ! el ) {
+			return;
+		}
+		if ( ! boxMatchAvailable() ) {
+			el.hidden = true;
+			return;
+		}
+		el.hidden = false;
+
+		if ( ! boxMatch.built ) {
+			boxMatch.built = true;
+			var title = escapeHtml( schema.title || 'this' );
+			el.innerHTML =
+				'<div class="yp-box-match__art" aria-hidden="true"><div data-yp-box-match-art></div></div>' +
+				'<div class="yp-box-match__body" data-off>' +
+					'<label class="yp-box-match__head"><input type="checkbox" role="switch" class="yp-box-match__switch" data-yp-box-match-switch /><strong>Add matching vial box stickers</strong></label>' +
+					'<p class="yp-box-match__text">Same ' + title + ' design with your text, sized for single 3 mL vial boxes (0.88&Prime; &times; 2.25&Prime;). Printed with your labels, shipped together.</p>' +
+					'<div class="yp-box-match__qty">' +
+						'<button type="button" data-yp-box-mode="match" aria-pressed="true"></button>' +
+						'<button type="button" data-yp-box-mode="other" aria-pressed="false">Other</button>' +
+						'<input type="number" min="1" step="1" inputmode="numeric" aria-label="Box stickers" data-yp-box-qty hidden />' +
+					'</div>' +
+					'<div class="yp-box-match__price" data-yp-box-price></div>' +
+				'</div>';
+
+			var art = el.querySelector( '[data-yp-box-match-art]' );
+			boxMatch.label = window.YPLabelSvg.mount( art, schema.svg_box, {
+				colors: svgColors(),
+				values: stageValues(),
+				placeholders: svgPlaceholders(),
+				font: schema.preview_font || ''
+			} );
+
+			el.querySelector( '[data-yp-box-match-switch]' ).addEventListener( 'change', function ( event ) {
+				boxMatch.on = event.target.checked;
+				renderBoxMatch();
+			} );
+			el.querySelectorAll( '[data-yp-box-mode]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					boxMatch.mode = button.getAttribute( 'data-yp-box-mode' );
+					if ( 'other' === boxMatch.mode && ! boxMatch.qty ) {
+						boxMatch.qty = totalQuantity();
+					}
+					renderBoxMatch();
+					if ( 'other' === boxMatch.mode ) {
+						el.querySelector( '[data-yp-box-qty]' ).focus();
+					}
+				} );
+			} );
+			el.querySelector( '[data-yp-box-qty]' ).addEventListener( 'input', function ( event ) {
+				boxMatch.qty = parseInt( event.target.value, 10 ) || 0;
+				renderBoxMatch();
+			} );
+		}
+
+		var body = el.querySelector( '.yp-box-match__body' );
+		if ( boxMatch.on ) {
+			body.removeAttribute( 'data-off' );
+		} else {
+			body.setAttribute( 'data-off', '' );
+		}
+		el.querySelector( '[data-yp-box-mode="match"]' ).textContent = 'Match labels (' + totalQuantity() + ')';
+		el.querySelectorAll( '[data-yp-box-mode]' ).forEach( function ( button ) {
+			button.setAttribute( 'aria-pressed', button.getAttribute( 'data-yp-box-mode' ) === boxMatch.mode ? 'true' : 'false' );
+		} );
+		var qtyInput = el.querySelector( '[data-yp-box-qty]' );
+		qtyInput.hidden = 'other' !== boxMatch.mode;
+		if ( document.activeElement !== qtyInput ) {
+			qtyInput.value = boxMatch.qty || '';
+		}
+
+		var qty = boxMatchQuantity();
+		var unit = schema.base_unit_price + unitAdjustments().material + ( boxSize().price_adjustment || 0 );
+		el.querySelector( '[data-yp-box-price]' ).textContent = qty ? '+' + formatCurrency( unit * qty ) + ' (' + qty + ' × ' + formatCurrency( unit ) + ')' : '';
+		syncBoxMatchArt();
+	}
+
 	function renderSummary() {
+		renderBoxMatch();
 		renderEstimatedSummary();
 		renderBulkPricingTable();
 		window.clearTimeout( pricingDebounceTimer );
@@ -2836,6 +2969,10 @@
 
 		if ( state.editKey ) {
 			payload.edit_key = state.editKey;
+		}
+
+		if ( boxMatchQuantity() > 0 ) {
+			payload.box_quantity = boxMatchQuantity();
 		}
 
 		fetch( yeffoprintConfigurator.restUrl + 'cart/add', {

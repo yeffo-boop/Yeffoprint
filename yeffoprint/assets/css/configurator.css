@@ -1366,6 +1366,15 @@ body.yp-has-sticky-bar .yp-chat-widget {
 	background: var(--wp--preset--color--white);
 }
 
+/* Tall Vial Box sticker: a square stage with the sticker standing in the
+   middle, instead of a stage as tall as the sticker. */
+.yp-configurator__stage.is-tall .yp-stage__svg {
+	left: 50%;
+	right: auto;
+	width: 34%;
+	transform: translate(-50%, -50%);
+}
+
 /* Centered at 92% of the stage width; the SVG sets its own height from
    its viewBox. (Percentage padding and height:100% inside an
    aspect-ratio box both cut the label off in Safari.) The wrapper hugs
@@ -1589,6 +1598,11 @@ body.yp-has-sticky-bar .yp-chat-widget {
 	.yp-mini-preview__art {
 		max-width: 260px;
 		margin: 0 auto;
+	}
+
+	/* Vial Box sticker: tall, so kept narrow enough to stay short. */
+	.yp-mini-preview.is-tall .yp-mini-preview__art {
+		max-width: 62px;
 	}
 }
 

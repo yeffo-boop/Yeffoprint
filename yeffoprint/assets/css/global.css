@@ -1706,3 +1706,212 @@ fieldset {
 .yp-holo-note--checkout {
 	margin: 1rem 0;
 }
+
+/* ---------- Cart drawer: "Boxing these up?" Vial Box offer ---------- */
+
+.yp-box-offer {
+	display: grid;
+	grid-template-columns: 64px 1fr;
+	gap: 0.6rem 0.9rem;
+	margin-top: 1rem;
+	padding: 0.9rem;
+	border: 1.5px solid rgba(236, 0, 140, 0.28);
+	border-radius: 14px;
+	background: linear-gradient(135deg, #fff 0%, #fdf2f8 100%);
+}
+
+.yp-box-offer__box {
+	width: 64px;
+	height: 92px;
+	border-radius: 8px;
+	background: #16171a;
+	box-shadow: inset -8px 0 0 rgba(255, 255, 255, 0.05);
+	overflow: hidden;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+}
+
+.yp-box-offer__box img {
+	height: 90%;
+	width: auto;
+	max-width: 86%;
+	object-fit: contain;
+}
+
+.yp-box-offer__body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-box-offer__eyebrow {
+	font-family: var(--wp--preset--font-family--mono, monospace);
+	font-size: 0.72rem;
+	letter-spacing: 0.12em;
+	text-transform: uppercase;
+	color: var(--wp--preset--color--magenta-deep);
+}
+
+.yp-box-offer__body strong {
+	color: var(--wp--preset--color--near-black);
+	font-size: 0.95rem;
+}
+
+.yp-box-offer__foot {
+	grid-column: 1 / -1;
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.75rem;
+}
+
+.yp-box-offer__math {
+	font-family: var(--wp--preset--font-family--mono, monospace);
+	font-size: 0.85rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-box-offer__add {
+	border: 0;
+	border-radius: 999px;
+	padding: 0.5rem 1.1rem;
+	background: var(--wp--preset--color--magenta);
+	color: #fff;
+	font-weight: 700;
+	cursor: pointer;
+}
+
+.yp-box-offer__add:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+/* ---------- Product page: "Match your boxes" switch ---------- */
+
+.yp-box-match {
+	display: grid;
+	grid-template-columns: 96px 1fr;
+	gap: 1rem;
+	padding: 1rem;
+	border: 1.5px solid var(--wp--preset--color--near-black);
+	border-radius: 16px;
+	background: #fff;
+	margin-bottom: 1rem;
+}
+
+.yp-box-match[hidden] {
+	display: none;
+}
+
+.yp-box-match__art {
+	width: 96px;
+	align-self: start;
+	padding: 8px 10px;
+	border-radius: 10px;
+	background: #16171a;
+	box-shadow: inset -10px 0 0 rgba(255, 255, 255, 0.05);
+}
+
+.yp-box-match__art > div {
+	aspect-ratio: 350 / 900;
+}
+
+.yp-box-match__head {
+	display: flex;
+	align-items: center;
+	gap: 0.75rem;
+	cursor: pointer;
+}
+
+.yp-box-match__head strong {
+	font-size: 1.05rem;
+	line-height: 1.25;
+}
+
+.yp-box-match__switch {
+	appearance: none;
+	flex-shrink: 0;
+	width: 46px;
+	height: 26px;
+	margin: 0;
+	border-radius: 999px;
+	background: #cfd2d8;
+	position: relative;
+	cursor: pointer;
+	transition: background 0.2s;
+}
+
+.yp-box-match__switch::after {
+	content: "";
+	position: absolute;
+	top: 3px;
+	left: 3px;
+	width: 20px;
+	height: 20px;
+	border-radius: 50%;
+	background: #fff;
+	transition: transform 0.2s;
+}
+
+.yp-box-match__switch:checked {
+	background: var(--wp--preset--color--magenta);
+}
+
+.yp-box-match__switch:checked::after {
+	transform: translateX(20px);
+}
+
+.yp-box-match__switch:focus-visible {
+	outline: 2px solid var(--wp--preset--color--cyan);
+	outline-offset: 2px;
+}
+
+.yp-box-match__text {
+	margin: 0.4rem 0 0;
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-box-match__qty {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+	margin-top: 0.75rem;
+}
+
+.yp-box-match__qty button {
+	border: 1.5px solid var(--wp--preset--color--light-gray);
+	border-radius: 999px;
+	background: #fff;
+	padding: 0.4rem 0.9rem;
+	cursor: pointer;
+	font: inherit;
+	font-size: 0.9rem;
+}
+
+.yp-box-match__qty button[aria-pressed="true"] {
+	background: var(--wp--preset--color--near-black);
+	border-color: var(--wp--preset--color--near-black);
+	color: #fff;
+}
+
+.yp-box-match__qty input {
+	width: 5.5rem;
+}
+
+.yp-box-match__price {
+	margin-top: 0.5rem;
+	text-align: right;
+	font-family: var(--wp--preset--font-family--mono, monospace);
+	font-size: 0.9rem;
+	font-weight: 600;
+}
+
+.yp-box-match__body[data-off] .yp-box-match__qty,
+.yp-box-match__body[data-off] .yp-box-match__price {
+	display: none;
+}

@@ -27,6 +27,20 @@ class YeffoPrint_Cart_Controller {
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'guest_or_nonced_write' ],
 		] );
 
+		// Cart drawer "Boxing these up?" offer: adds matching Vial Box
+		// stickers for a label line already in the cart.
+		register_rest_route( self::NAMESPACE, '/cart/add-box', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'add_box' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'guest_or_nonced_write' ],
+		] );
+
+		register_rest_route( self::NAMESPACE, '/cart/box-preview/(?P<key>[a-zA-Z0-9]+)', [
+			'methods'             => \WP_REST_Server::READABLE,
+			'callback'            => [ $this, 'box_preview' ],
+			'permission_callback' => '__return_true',
+		] );
+
 		register_rest_route( self::NAMESPACE, '/cart/drawer', [
 			'methods'             => \WP_REST_Server::READABLE,
 			'callback'            => [ $this, 'drawer' ],
@@ -211,15 +225,141 @@ class YeffoPrint_Cart_Controller {
 			return new \WP_Error( 'yeffoprint_add_to_cart_failed', $message, [ 'status' => 400 ] );
 		}
 
+		// "Match your boxes" switch on the product page: the same labels
+		// again in the Vial Box size, as their own cart line.
+		$box_quantity = absint( $request->get_param( 'box_quantity' ) );
+		$box_key      = '';
+		if ( $box_quantity > 0 && ! $edit_key ) {
+			$box_key = self::add_box_copy( $template_id, $material_id, $variants, $box_quantity, $holo_border );
+		}
+
 		$this->recalculate();
 
 		return rest_ensure_response( [
 			'success'       => true,
 			'cart_item_key' => $cart_item_key,
+			'box_item_key'  => $box_key,
 			'cart_count'    => WC()->cart->get_cart_contents_count(),
 			'cart_total'    => wp_strip_all_tags( WC()->cart->get_cart_total() ),
 			'drawer_html'   => self::drawer_html(),
 		] );
+	}
+
+	public function add_box( \WP_REST_Request $request ) {
+		$this->ensure_cart_loaded();
+
+		if ( ! function_exists( 'WC' ) || ! WC()->cart ) {
+			return new \WP_Error( 'yeffoprint_cart_unavailable', __( 'The cart is not available right now.', 'yeffoprint-core' ), [ 'status' => 503 ] );
+		}
+
+		$item = WC()->cart->get_cart_item( (string) $request->get_param( 'key' ) );
+		if ( ! $item || empty( $item[ YeffoPrint_Cart_Item_Keys::TEMPLATE_ID ] ) || empty( $item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ) ) {
+			return new \WP_Error( 'yeffoprint_cart_item_not_found', __( 'That cart item was not found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+
+		$key = self::add_box_copy(
+			(int) $item[ YeffoPrint_Cart_Item_Keys::TEMPLATE_ID ],
+			(int) ( $item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 ),
+			(array) $item[ YeffoPrint_Cart_Item_Keys::VARIANTS ],
+			(int) $item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ],
+			(string) ( $item[ YeffoPrint_Cart_Item_Keys::HOLO_BORDER ] ?? '' )
+		);
+		if ( ! $key ) {
+			return new \WP_Error( 'yeffoprint_add_to_cart_failed', __( 'Could not add box stickers for this design.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+
+		$this->recalculate();
+
+		return rest_ensure_response( [
+			'success'     => true,
+			'cart_count'  => WC()->cart->get_cart_contents_count(),
+			'drawer_html' => self::drawer_html(),
+		] );
+	}
+
+	/** The offer's picture: that cart line's first label, drawn on the Vial Box layout. */
+	public function box_preview( \WP_REST_Request $request ) {
+		$this->ensure_cart_loaded();
+		$item = function_exists( 'WC' ) && WC()->cart ? WC()->cart->get_cart_item( (string) $request->get_param( 'key' ) ) : null;
+		if ( ! $item || empty( $item[ YeffoPrint_Cart_Item_Keys::TEMPLATE_ID ] ) ) {
+			return new \WP_Error( 'yeffoprint_cart_item_not_found', __( 'That cart item was not found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+		$values = (array) ( ( (array) $item[ YeffoPrint_Cart_Item_Keys::VARIANTS ] )[0]['values'] ?? [] );
+		$svg    = YeffoPrint_Label_Svg::filled_markup( (int) $item[ YeffoPrint_Cart_Item_Keys::TEMPLATE_ID ], $values, 'box' );
+		if ( ! $svg ) {
+			return new \WP_Error( 'yeffoprint_no_box_layout', __( 'No box layout for this design.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+
+		header( 'Content-Type: image/svg+xml; charset=utf-8' );
+		header( 'Cache-Control: private, max-age=300' );
+		header( 'X-Content-Type-Options: nosniff' );
+		echo $svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sanitized by YeffoPrint_Label_Svg::analyze() on save; text is escaped above.
+		exit;
+	}
+
+	/**
+	 * The template's Vial Box size (layout 'box'), when it's offered on
+	 * that template and the template has its box file. 0 otherwise.
+	 */
+	public static function box_size_for( int $template_id ): int {
+		if ( ! YeffoPrint_Label_Svg::has( $template_id, 'box' ) ) {
+			return 0;
+		}
+		foreach ( array_map( 'absint', (array) get_post_meta( $template_id, YeffoPrint_Template_Meta::COMPATIBLE_SIZES, true ) ) as $size_id ) {
+			if ( 'publish' === get_post_status( $size_id ) && 'box' === YeffoPrint_Commerce_Record_Meta::size_layout( $size_id ) ) {
+				return $size_id;
+			}
+		}
+		return 0;
+	}
+
+	/** Same quantities split over the batch rows, scaled to $total (each row keeps at least 1). */
+	private static function scale_variants( array $variants, int $total ): array {
+		$current = array_sum( array_map( static function ( $v ) { return (int) ( $v['quantity'] ?? 0 ); }, $variants ) );
+		if ( ! $variants || $current <= 0 || $current === $total ) {
+			return $variants;
+		}
+		$total = max( $total, count( $variants ) );
+		$left  = $total;
+		$last  = count( $variants ) - 1;
+		foreach ( $variants as $i => &$variant ) {
+			$qty = $i === $last ? $left : max( 1, (int) round( $total * (int) $variant['quantity'] / $current ) );
+			$qty = min( $qty, $left - ( $last - $i ) );
+			$variant['quantity'] = $qty;
+			$left -= $qty;
+		}
+		unset( $variant );
+		return $variants;
+	}
+
+	/** Adds the Vial Box copy of a label batch. Returns its cart key, or ''. */
+	private static function add_box_copy( int $template_id, int $material_id, array $variants, int $quantity, string $holo_border ): string {
+		$size_id    = self::box_size_for( $template_id );
+		$product_id = YeffoPrint_Linked_Product::get_linked_product_id( $template_id );
+		if ( ! $size_id || ! $product_id || ! $variants ) {
+			return '';
+		}
+
+		$variants = self::scale_variants( array_values( $variants ), min( 10000, $quantity ) );
+		$total    = array_sum( array_column( $variants, 'quantity' ) );
+		$data     = [
+			YeffoPrint_Cart_Item_Keys::TEMPLATE_ID => $template_id,
+			YeffoPrint_Cart_Item_Keys::SIZE_ID     => $size_id,
+			YeffoPrint_Cart_Item_Keys::MATERIAL_ID => $material_id,
+			YeffoPrint_Cart_Item_Keys::VARIANTS    => $variants,
+			YeffoPrint_Cart_Item_Keys::TOTAL_QTY   => $total,
+			'yp_unique_add'                        => uniqid( '', true ),
+		];
+		if ( '' !== $holo_border ) {
+			$data[ YeffoPrint_Cart_Item_Keys::HOLO_BORDER ] = $holo_border;
+		}
+
+		YeffoPrint_Cart_Pricing::allow_next_add( true );
+		$key = WC()->cart->add_to_cart( $product_id, $total, 0, [], $data );
+		YeffoPrint_Cart_Pricing::allow_next_add( false );
+		wc_clear_notices();
+
+		return $key ? (string) $key : '';
 	}
 
 	public function drawer() {
@@ -272,6 +412,7 @@ class YeffoPrint_Cart_Controller {
 
 			self::render_drawer_item( $cart_item_key, $cart_item );
 		}
+		self::render_box_offer();
 		?>
 		<p class="yp-cart-drawer__total">
 			<?php esc_html_e( 'Subtotal', 'yeffoprint-core' ); ?>
@@ -344,6 +485,82 @@ class YeffoPrint_Cart_Controller {
 			</div>
 		</div>
 		<?php
+	}
+
+	/**
+	 * "Boxing these up?" (direct request: cross-sell Vial Box stickers
+	 * with labels). Offered once, for the first label line whose
+	 * template has a Vial Box layout and has no box line in the cart yet.
+	 */
+	private static function render_box_offer(): void {
+		$boxed  = [];
+		$labels = [];
+		foreach ( WC()->cart->get_cart() as $key => $item ) {
+			$template_id = (int) ( $item[ YeffoPrint_Cart_Item_Keys::TEMPLATE_ID ] ?? 0 );
+			if ( ! $template_id || empty( $item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ) || ! empty( $item[ YeffoPrint_Cart_Item_Keys::STICKER_TYPE ] ) ) {
+				continue;
+			}
+			if ( 'box' === YeffoPrint_Commerce_Record_Meta::size_layout( (int) ( $item[ YeffoPrint_Cart_Item_Keys::SIZE_ID ] ?? 0 ) ) ) {
+				$boxed[ $template_id ] = true;
+			} else {
+				$labels[ $key ] = $item;
+			}
+		}
+
+		foreach ( $labels as $key => $item ) {
+			$template_id = (int) $item[ YeffoPrint_Cart_Item_Keys::TEMPLATE_ID ];
+			$size_id     = isset( $boxed[ $template_id ] ) ? 0 : self::box_size_for( $template_id );
+			if ( ! $size_id ) {
+				continue;
+			}
+
+			$qty      = (int) $item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ];
+			$material = (int) ( $item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 );
+			$unit     = YeffoPrint_Pricing_Rule::get_base_unit_price()
+				+ (float) get_post_meta( $size_id, YeffoPrint_Commerce_Record_Meta::PRICE_ADJUSTMENT, true )
+				+ ( $material ? (float) get_post_meta( $material, YeffoPrint_Commerce_Record_Meta::PRICE_ADJUSTMENT, true ) : 0 );
+			$first    = (array) ( ( (array) $item[ YeffoPrint_Cart_Item_Keys::VARIANTS ] )[0]['values'] ?? [] );
+			$schema   = YeffoPrint_Field_Schema::get( $template_id );
+			$text     = implode( ' · ', array_filter( array_map( static function ( $slot ) use ( $schema, $first ) {
+				$field = YeffoPrint_Label_Svg::resolve_slot( $slot, $schema );
+				return $field && is_scalar( $first[ $field ] ?? null ) ? trim( (string) $first[ $field ] ) : '';
+			}, [ 'compound', 'strength' ] ) ) );
+			// The nonce keeps a signed-in shopper's own cart (REST ignores
+			// the login cookie without one).
+			$thumb    = add_query_arg( '_wpnonce', wp_create_nonce( 'wp_rest' ), rest_url( self::NAMESPACE . '/cart/box-preview/' . $key ) );
+			$title    = get_the_title( $template_id );
+			?>
+			<div class="yp-box-offer" data-yp-box-offer>
+				<div class="yp-box-offer__box" aria-hidden="true">
+					<?php if ( $thumb ) : ?>
+						<img src="<?php echo esc_url( $thumb ); ?>" alt="" />
+					<?php endif; ?>
+				</div>
+				<div class="yp-box-offer__body">
+					<span class="yp-box-offer__eyebrow"><?php esc_html_e( 'Boxing these up?', 'yeffoprint-core' ); ?></span>
+					<strong>
+						<?php
+						/* translators: %s: template name */
+						printf( esc_html__( 'Matching %s box stickers', 'yeffoprint-core' ), esc_html( $title ) );
+						?>
+					</strong>
+					<span>
+						<?php
+						echo esc_html( '' !== $text
+							/* translators: %s: the customer's label text */
+							? sprintf( __( 'Your %s design, sized for single vial boxes. Prints with your labels.', 'yeffoprint-core' ), $text )
+							: __( 'Same design, sized for single vial boxes. Prints with your labels.', 'yeffoprint-core' ) );
+						?>
+					</span>
+				</div>
+				<div class="yp-box-offer__foot">
+					<span class="yp-box-offer__math"><?php echo esc_html( sprintf( '%d × %s = %s', $qty, wp_strip_all_tags( wc_price( $unit ) ), wp_strip_all_tags( wc_price( $unit * $qty ) ) ) ); ?></span>
+					<button type="button" class="yp-box-offer__add" data-yp-box-offer-add="<?php echo esc_attr( $key ); ?>">+ <?php esc_html_e( 'Add', 'yeffoprint-core' ); ?></button>
+				</div>
+			</div>
+			<?php
+			return;
+		}
 	}
 
 	/** A 3D print line: photo, name, size, one "Part: Color" line per color choice, any lid text/image, quantity and price. */

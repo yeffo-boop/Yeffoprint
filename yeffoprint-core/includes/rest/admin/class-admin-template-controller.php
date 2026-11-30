@@ -131,6 +131,17 @@ class YeffoPrint_Admin_Template_Controller {
 				YeffoPrint_Label_Svg::remove( $post_id );
 			}
 		}
+		// Tall vial-box copy, same rules.
+		if ( array_key_exists( 'svg_box', $params ) ) {
+			if ( is_string( $params['svg_box'] ) && '' !== trim( $params['svg_box'] ) ) {
+				$saved = YeffoPrint_Label_Svg::save( $post_id, $params['svg_box'], 'box' );
+				if ( is_wp_error( $saved ) ) {
+					return $saved;
+				}
+			} else {
+				YeffoPrint_Label_Svg::remove( $post_id, 'box' );
+			}
+		}
 		if ( array_key_exists( 'svg_colorways', $params ) ) {
 			YeffoPrint_Label_Svg::update_colorways( $post_id, $params['svg_colorways'] );
 		}
@@ -168,12 +179,13 @@ class YeffoPrint_Admin_Template_Controller {
 			}, YeffoPrint_Label_Color_Meta::get_choices( $post_id ) ),
 			// The stored (already cleaned) file, or null.
 			'svg'                  => $this->svg_payload( $post_id ),
+			'svg_box'              => $this->svg_payload( $post_id, 'box' ),
 			'svg_colorways'        => YeffoPrint_Label_Svg::get_colorways( $post_id ),
 		];
 	}
 
-	private function svg_payload( int $post_id ): ?array {
-		$svg = YeffoPrint_Label_Svg::get( $post_id );
+	private function svg_payload( int $post_id, string $variant = '' ): ?array {
+		$svg = YeffoPrint_Label_Svg::get( $post_id, $variant );
 		if ( ! $svg ) {
 			return null;
 		}
