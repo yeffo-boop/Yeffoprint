@@ -390,6 +390,20 @@
 					'<div class="yp-field"><label for="yp-set-usda-key">USDA API key</label><input type="password" autocomplete="off" id="yp-set-usda-key" value="' + YP.escapeAttr( settings.usda_api_key || '' ) + '" placeholder="40-character key from the signup email" /></div>' +
 				'</div>' +
 
+				// Sticker Designer "Enhance my art" (YeffoPrint_Art_Enhancer).
+				( function ( ae ) {
+					return '<div class="yp-panel" id="sticker-enhance">' +
+						'<div class="yp-panel__head"><h2>Sticker art Enhance</h2></div>' +
+						'<p class="yp-panel__hint">When a customer uploads art too small to print sharp, the Sticker Designer offers <strong>Enhance my art</strong>: an AI upscaler (Real-ESRGAN on Replicate) redraws it at print size. Each run costs about half a cent. Create a token at <a href="https://replicate.com/account/api-tokens" target="_blank" rel="noopener">replicate.com › API tokens</a>, add a few dollars of credit, and paste it here. Leave it blank to keep the button hidden.</p>' +
+						'<div class="yp-form__row">' +
+							'<div class="yp-field"><label for="yp-set-replicate-token">Replicate API token</label><input type="password" id="yp-set-replicate-token" value="" autocomplete="new-password" placeholder="' + ( ae.token_set ? 'Saved. Paste a new one to replace it' : 'r8_...' ) + '" /></div>' +
+							'<div class="yp-field"><label for="yp-set-enhance-cap">Most enhances per day</label><input type="number" min="0" step="1" id="yp-set-enhance-cap" value="' + YP.escapeAttr( ae.daily_cap != null ? ae.daily_cap : 100 ) + '" /></div>' +
+						'</div>' +
+						( ae.token_set ? '<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-set-replicate-clear" /><label for="yp-set-replicate-clear">Remove the saved token (turns Enhance off)</label></div>' : '' ) +
+						'<p class="yp-panel__hint">Enhance is <strong>' + ( ae.token_set ? 'on' : 'off' ) + '</strong>.' + ( ae.token_set ? ' Used ' + ( ae.used_today || 0 ) + ' time' + ( 1 === ae.used_today ? '' : 's' ) + ' today.' : '' ) + '</p>' +
+					'</div>';
+				} )( settings.art_enhance || {} ) +
+
 				// Direct request: anti-spam on sign-up and the public forms (YeffoPrint_Spam_Guard).
 				spamPanelHtml( settings.spam || {} ) +
 
@@ -610,6 +624,9 @@
 				dashboard_due_date_days: parseInt( viewEl.querySelector( '#yp-set-due-date' ).value, 10 ) || 7,
 				maintenance_webhook_secret: viewEl.querySelector( '#yp-set-maint-secret' ).value,
 				usda_api_key: viewEl.querySelector( '#yp-set-usda-key' ).value,
+				replicate_token: viewEl.querySelector( '#yp-set-replicate-token' ).value.trim(),
+				replicate_token_clear: !! ( viewEl.querySelector( '#yp-set-replicate-clear' ) && viewEl.querySelector( '#yp-set-replicate-clear' ).checked ),
+				art_enhance_daily_cap: parseInt( viewEl.querySelector( '#yp-set-enhance-cap' ).value, 10 ) || 0,
 				turnstile_site_key: viewEl.querySelector( '#yp-set-turnstile-site' ).value.trim(),
 				turnstile_secret_key: viewEl.querySelector( '#yp-set-turnstile-secret' ).value.trim(),
 				email_orders_enabled: viewEl.querySelector( '#yp-set-eo-enabled' ).checked,

@@ -49,6 +49,8 @@ class YeffoPrint_Sticker_Design {
 			'width_in'       => $clamp( $raw['width_in'] ?? 0, 0, 24 ),
 			'height_in'      => $clamp( $raw['height_in'] ?? 0, 0, 24 ),
 			'preview_id'     => 0,
+			// Printed from the Enhance copy; the customer's original is the second upload.
+			'enhanced'       => ! empty( $raw['enhanced'] ),
 		];
 
 		$preview_id = absint( $raw['preview_id'] ?? 0 );
@@ -104,6 +106,9 @@ class YeffoPrint_Sticker_Design {
 		$rows[] = [ 'key' => __( 'Border', 'yeffoprint-core' ), 'value' => self::inches_label( (float) $design['border_in'] ) ];
 		if ( 'rounded_square' === $shape ) {
 			$rows[] = [ 'key' => __( 'Corners', 'yeffoprint-core' ), 'value' => (int) $design['corner_pct'] . '%' ];
+		}
+		if ( ! empty( $design['enhanced'] ) ) {
+			$rows[] = [ 'key' => __( 'Artwork', 'yeffoprint-core' ), 'value' => __( 'Enhanced for print (original also attached)', 'yeffoprint-core' ) ];
 		}
 		if ( ! empty( $design['remove_bg'] ) ) {
 			$rows[] = [ 'key' => __( 'Background', 'yeffoprint-core' ), 'value' => __( 'White background removed', 'yeffoprint-core' ) ];
