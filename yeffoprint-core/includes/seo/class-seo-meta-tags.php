@@ -49,6 +49,20 @@ class YeffoPrint_Seo_Meta_Tags {
 	public function __construct() {
 		remove_action( 'wp_head', 'rel_canonical' );
 		add_action( 'wp_head', [ $this, 'render' ], 1 );
+		add_action( 'init', [ __CLASS__, 'replace_legacy_site_description' ] );
+	}
+
+	/**
+	 * One-time swap of the old peptide-only site description for the
+	 * broader default (labels, stickers, 3D prints, web design). Only
+	 * touches the option when it still holds the untouched old default.
+	 */
+	public static function replace_legacy_site_description(): void {
+		$stored = get_option( YeffoPrint_Admin_Menu::SITE_META_DESCRIPTION_OPTION, null );
+
+		if ( YeffoPrint_Admin_Menu::SITE_META_DESCRIPTION_LEGACY_DEFAULT === $stored ) {
+			update_option( YeffoPrint_Admin_Menu::SITE_META_DESCRIPTION_OPTION, YeffoPrint_Admin_Menu::SITE_META_DESCRIPTION_DEFAULT );
+		}
 	}
 
 	public function render(): void {
@@ -274,11 +288,19 @@ class YeffoPrint_Seo_Meta_Tags {
 	/** @return array{url:string,width:int,height:int,alt:string} */
 	private static function default_share_image(): array {
 		return [
-			'url'    => YEFFOPRINT_CORE_URL . self::DEFAULT_SHARE_IMAGE . '?ver=' . YEFFOPRINT_CORE_VERSION,
+			// Versioned by the file's own mtime so a new card gets a new URL
+			// (Telegram, Discord and Facebook cache images by URL).
+			'url'    => YEFFOPRINT_CORE_URL . self::DEFAULT_SHARE_IMAGE . '?ver=' . self::share_image_version(),
 			'width'  => self::DEFAULT_SHARE_IMAGE_WIDTH,
 			'height' => self::DEFAULT_SHARE_IMAGE_HEIGHT,
-			'alt'    => get_bloginfo( 'name' ) . ' — custom labels for peptide vials',
+			'alt'    => get_bloginfo( 'name' ) . ' — product labels, custom stickers, online stores, 3D prints and YeffoHealth',
 		];
+	}
+
+	private static function share_image_version(): string {
+		$mtime = @filemtime( YEFFOPRINT_CORE_PATH . self::DEFAULT_SHARE_IMAGE );
+
+		return $mtime ? (string) $mtime : YEFFOPRINT_CORE_VERSION;
 	}
 
 	/**
@@ -291,7 +313,7 @@ class YeffoPrint_Seo_Meta_Tags {
 		$name    = get_bloginfo( 'name' );
 		$tagline = trim( (string) get_bloginfo( 'description' ) );
 
-		return $name . ' — ' . ( $tagline ?: 'Custom Labels for Peptide Vials' );
+		return $name . ' — ' . ( $tagline ?: 'Custom Labels, Stickers, 3D Prints & Web Design' );
 	}
 
 	private static function truncate( string $text ): string {
