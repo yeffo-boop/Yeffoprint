@@ -473,6 +473,10 @@ class YeffoPrint_Cart_Controller {
 			/* translators: %s: sticker pack design name */
 			$title = sprintf( __( '%s Stickers', 'yeffoprint-core' ), YeffoPrint_Sticker_Packs::DESIGNS[ $pack['design'] ]['name'] );
 		}
+		$food = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::FOOD_LABEL ] ?? [] );
+		if ( $food ) {
+			$title = YeffoPrint_Food_Labels::title( $food );
+		}
 		$edit_url = $template_id ? add_query_arg( 'edit', $cart_item_key, get_permalink( $template_id ) ) : '';
 		?>
 		<div class="yp-cart-drawer__item">

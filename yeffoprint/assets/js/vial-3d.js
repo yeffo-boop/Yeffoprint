@@ -76,7 +76,16 @@
 		// 4 oz white cosmetic jar with a black screw cap, sticker on the cap.
 		cosmetic: { kind: 'cosmetic', R: 34, H: 40, top: true, decal: true, start: 0, label: { w: 63.5, h: 63.5 } },
 		// Glass pantry canister with a bamboo lid, filled with flour.
-		canister: { kind: 'canister', R: 52, H: 150, decal: true, start: 0, label: { w: 76.2, h: 38.1 } }
+		canister: { kind: 'canister', R: 52, H: 150, decal: true, start: 0, label: { w: 76.2, h: 38.1 } },
+		// Food labels (/food-labels/): a jam jar with a 6 x 2" wrap label
+		// and an optional lid sticker (extra 'lid'), a kraft stand-up pouch
+		// with an optional back label (extra 'back'), and a kraft bakery box
+		// with a top label and an optional date seal (extra 'seal').
+		foodJar: { kind: 'mason', R: 38, H: 118, fill: 'jam', lidExtra: true, elev: 0.36, decal: true, start: 0, label: { w: 152.4, h: 50.8 } },
+		pouch: { kind: 'pouch', W: 140, H: 215, decal: true, start: -0.22, label: { w: 88.9, h: 114.3 } },
+		bakeryBox: { kind: 'bakerybox', W: 170, D: 170, Hb: 70, decal: true, start: -0.45, label: { w: 101.6, h: 63.5 } },
+		// A date seal on its own, on the front of the same box.
+		bakerySeal: { kind: 'bakerybox', W: 170, D: 170, Hb: 70, sealOnly: true, decal: true, start: -0.3, label: { w: 44.5, h: 44.5 } }
 	};
 
 	function containerFor( size ) {
@@ -259,6 +268,9 @@
 		api.setTint = function ( hex ) { pendingTint = hex; };
 		api.setFinish = function ( f ) { pendingFinish = f; };
 		api.setContainer = function ( key, mm ) { pendingContainer = { key: key, labelMm: mm }; };
+		// A second sticker on the same object (a jar's lid, a pouch's back, a box's seal): setExtra( name, canvas or null ).
+		var pendingExtras = {};
+		api.setExtra = function ( name, source ) { pendingExtras[ name ] = source || false; };
 		api.destroy = function () { destroyed = true; };
 
 		api.ready = loadThree( options.threeUrl ).then( function ( THREE ) {
@@ -336,6 +348,43 @@
 
 			var current = null;
 			var disposables = [];
+
+			/* Extra stickers: one texture per name, kept across container changes. */
+			var extraTextures = {};
+			function extraTexture( name ) {
+				if ( ! extraTextures[ name ] ) {
+					var t = new THREE.Texture();
+					t.colorSpace = THREE.SRGBColorSpace;
+					t.anisotropy = Math.min( 8, renderer.capabilities.getMaxAnisotropy() );
+					extraTextures[ name ] = t;
+				}
+				return extraTextures[ name ];
+			}
+			function extraMesh( geometry, name ) {
+				var t = extraTexture( name );
+				var m = track( new THREE.MeshPhysicalMaterial( { map: t, roughness: 0.4, clearcoat: 1, clearcoatRoughness: 0.08, alphaTest: 0.5, emissive: 0xffffff, emissiveMap: t, emissiveIntensity: 0.3 } ) );
+				var x = mesh( geometry, m, { noShadow: true } );
+				x.renderOrder = 1;
+				x.userData.extra = name;
+				x.visible = !! t.image;
+				return x;
+			}
+			function applyExtra( name, source ) {
+				var t = extraTexture( name );
+				if ( source && t.image && t.image.width && ( t.image.width !== source.width || t.image.height !== source.height ) ) {
+					t.dispose();
+				}
+				t.image = source || null;
+				if ( source ) {
+					t.needsUpdate = true;
+				}
+				spinner.traverse( function ( child ) {
+					if ( child.userData && child.userData.extra === name ) {
+						child.visible = !! source;
+					}
+				} );
+				dirty = true;
+			}
 
 			function track( thing ) {
 				disposables.push( thing );
@@ -733,7 +782,148 @@
 				}
 				var h = Math.min( mm.h, shoulderY - 10 );
 				addLabel( R + 0.12, Math.max( 8 + h / 2, shoulderY * 0.5 ), { w: mm.w, h: h }, true );
-				return { height: bandTop + 0.5, width: R * 2, horizontal: false, shadow: 100, elev: 0.2 };
+				if ( c.lidExtra ) {
+					var lidSticker = extraMesh( track( new THREE.CircleGeometry( 31.75, 128 ) ), 'lid' );
+					lidSticker.rotation.x = -Math.PI / 2;
+					lidSticker.position.y = bandTop - 0.18;
+				}
+				return { height: bandTop + 0.5, width: R * 2, horizontal: false, shadow: 100, elev: c.elev || 0.2 };
+			}
+
+			/* --- Food packaging: kraft stand-up pouch and bakery box --- */
+
+			function kraftCanvas( w, h, base ) {
+				var cv = document.createElement( 'canvas' );
+				cv.width = w;
+				cv.height = h;
+				var g = cv.getContext( '2d' );
+				g.fillStyle = base;
+				g.fillRect( 0, 0, w, h );
+				var n = Math.round( w * h / 18 );
+				for ( var i = 0; i < n; i++ ) {
+					g.fillStyle = Math.random() > 0.5 ? 'rgba(255,240,220,' + ( Math.random() * 0.1 ) + ')' : 'rgba(80,50,20,' + ( Math.random() * 0.12 ) + ')';
+					g.fillRect( Math.random() * w, Math.random() * h, 1 + Math.random() * 3, 1 + Math.random() * 1.5 );
+				}
+				return { canvas: cv, g: g };
+			}
+
+			function canvasTexture( cv ) {
+				var t = track( new THREE.CanvasTexture( cv ) );
+				t.colorSpace = THREE.SRGBColorSpace;
+				t.anisotropy = 4;
+				return t;
+			}
+
+			/** Kraft paper with the pouch's heat-sealed top, zipper line and bottom gusset fold. */
+			function pouchTexture() {
+				var k = kraftCanvas( 1024, 1536, '#c4986a' ), g = k.g, top = 1536 * 0.1;
+				g.fillStyle = 'rgba(90,60,30,.10)';
+				g.fillRect( 0, 0, 1024, top );
+				g.strokeStyle = 'rgba(70,45,20,.18)';
+				g.lineWidth = 2;
+				for ( var x = 6; x < 1024; x += 9 ) {
+					g.beginPath(); g.moveTo( x, 8 ); g.lineTo( x, top - 8 ); g.stroke();
+				}
+				var zy = 1536 * 0.165;
+				g.fillStyle = 'rgba(70,45,20,.35)';
+				g.fillRect( 0, zy, 1024, 5 );
+				g.fillStyle = 'rgba(255,240,220,.25)';
+				g.fillRect( 0, zy + 5, 1024, 3 );
+				g.fillStyle = 'rgba(70,45,20,.22)';
+				g.fillRect( 0, 1536 - 70, 1024, 70 );
+				return canvasTexture( k.canvas );
+			}
+
+			/** How far the pouch bulges out at (u across -1..1, v up 0..1): full at the gusset, flat at the sealed top. */
+			function pouchDepth( u, v, b0 ) {
+				var s = Math.min( 1, Math.max( 0, ( v - 0.5 ) / 0.38 ) );
+				s = s * s * ( 3 - 2 * s );
+				var depth = b0 * ( 1 - s ) + 4 * ( 1 - s ) * Math.sin( Math.PI * Math.min( 1, v / 0.9 ) );
+				return depth * Math.sqrt( Math.max( 0, 1 - u * u ) );
+			}
+
+			/** A patch of the pouch's front (side 1) or back (side -1) surface, lifted `off` mm. */
+			function pouchSurface( W, H, b0, u0, u1, v0, v1, side, off, nu, nv ) {
+				var pos = [], uv = [], idx = [];
+				for ( var j = 0; j <= nv; j++ ) {
+					for ( var i = 0; i <= nu; i++ ) {
+						var u = u0 + ( u1 - u0 ) * i / nu, v = v0 + ( v1 - v0 ) * j / nv;
+						var x = u * W / 2 * ( 1 + 0.03 * Math.max( 0, 0.4 - v ) );
+						pos.push( side > 0 ? x : -x, v * H, side * ( pouchDepth( u, v, b0 ) + off ) );
+						uv.push( i / nu, j / nv );
+					}
+				}
+				for ( var b = 0; b < nv; b++ ) {
+					for ( var a = 0; a < nu; a++ ) {
+						var p = b * ( nu + 1 ) + a, q = p + nu + 1;
+						idx.push( p, p + 1, q + 1, p, q + 1, q );
+					}
+				}
+				var geo = new THREE.BufferGeometry();
+				geo.setAttribute( 'position', new THREE.Float32BufferAttribute( pos, 3 ) );
+				geo.setAttribute( 'uv', new THREE.Float32BufferAttribute( uv, 2 ) );
+				geo.setIndex( idx );
+				geo.computeVertexNormals();
+				return track( geo );
+			}
+
+			function buildPouch( c, mm ) {
+				var W = c.W, H = c.H, b0 = 30;
+				var kraft = track( new THREE.MeshPhysicalMaterial( { map: pouchTexture(), roughness: 0.85, sheen: 0.3, sheenColor: 0xfff1dd, side: THREE.DoubleSide } ) );
+				mesh( pouchSurface( W, H, b0, -1, 1, 0, 1, 1, 0, 80, 120 ), kraft, { receive: true } );
+				mesh( pouchSurface( W, H, b0, -1, 1, 0, 1, -1, 0, 80, 120 ), kraft, { receive: true } );
+				var bottom = mesh( track( new THREE.CircleGeometry( 1, 64 ) ), kraft );
+				bottom.rotation.x = Math.PI / 2;
+				bottom.scale.set( W / 2, b0, 1 );
+				bottom.position.y = 0.3;
+				var hu = Math.min( 0.92, mm.w / W ), v0 = 0.2, v1 = Math.min( 0.82, v0 + mm.h / H );
+				var front = mesh( pouchSurface( W, H, b0, -hu, hu, v0, v1, 1, 0.45, 60, 60 ), labelMaterial, { noShadow: true } );
+				front.renderOrder = 1;
+				front.visible = labelReady;
+				extraMesh( pouchSurface( W, H, b0, -hu, hu, v0, v1, -1, 0.45, 60, 60 ), 'back' );
+				return { height: H, width: W * 1.05, horizontal: false, shadow: 160, contact: { w: W * 1.5, d: 90, z: 0 } };
+			}
+
+			function buildBakeryBox( c, mm ) {
+				var W = c.W, D = c.D, Hb = c.Hb;
+				var k = kraftCanvas( 1024, 1024, '#c89d6c' );
+				for ( var j = 0; j < 40; j++ ) {
+					k.g.fillStyle = 'rgba(110,70,35,.05)';
+					k.g.fillRect( 0, Math.random() * 1024, 1024, 2 + Math.random() * 10 );
+				}
+				var kraft = track( new THREE.MeshPhysicalMaterial( { map: canvasTexture( k.canvas ), roughness: 0.9, sheen: 0.2, sheenColor: 0xfff1dd } ) );
+				var base = mesh( track( new THREE.BoxGeometry( W, Hb - 2, D ) ), kraft, { receive: true } );
+				base.position.y = ( Hb - 2 ) / 2;
+				var lid = mesh( track( new THREE.BoxGeometry( W + 3, 24, D + 3 ) ), kraft, { receive: true } );
+				lid.position.y = Hb - 11;
+				var edge = mesh( track( new THREE.BoxGeometry( W + 3.2, 0.8, D + 3.2 ) ), track( new THREE.MeshBasicMaterial( { color: 0x7a5530 } ) ), { noShadow: true } );
+				edge.position.y = Hb - 23.2;
+				// Cotton twine tied around the lid.
+				var twine = track( new THREE.MeshStandardMaterial( { color: 0xe9dfcc, roughness: 1 } ) );
+				[ [ W + 3.6, D ? 2.2 : 0 ], [ 2.2, D + 3.6 ] ].forEach( function ( a ) {
+					var t = mesh( track( new THREE.BoxGeometry( a[ 0 ], 1.6, a[ 1 ] ) ), twine, { noShadow: true } );
+					t.position.y = Hb + 0.5;
+				} );
+				[ [ 0, D / 2 + 1.6, false ], [ 0, -D / 2 - 1.6, false ], [ W / 2 + 1.6, 0, true ], [ -W / 2 - 1.6, 0, true ] ].forEach( function ( a ) {
+					var t = mesh( track( new THREE.BoxGeometry( a[ 2 ] ? 1.6 : 2.2, 24, a[ 2 ] ? 2.2 : 1.6 ) ), twine, { noShadow: true } );
+					t.position.set( a[ 0 ], Hb - 11, a[ 1 ] );
+				} );
+				if ( c.sealOnly ) {
+					// The seal is the main label here, on the lid's front edge.
+					var only = mesh( track( new THREE.PlaneGeometry( mm.w, mm.h ) ), labelMaterial, { noShadow: true } );
+					only.position.set( W * 0.28, Hb - 11, D / 2 + 1.7 );
+					only.renderOrder = 1;
+					only.visible = labelReady;
+					return { height: Hb, width: Math.hypot( W, D ) * 0.7, horizontal: false, shadow: 200, elev: 0.5 };
+				}
+				var top = mesh( track( new THREE.PlaneGeometry( mm.w, mm.h ) ), labelMaterial, { noShadow: true } );
+				top.rotation.x = -Math.PI / 2;
+				top.position.set( 0, Hb + 1.7, D * 0.12 );
+				top.renderOrder = 1;
+				top.visible = labelReady;
+				var seal = extraMesh( track( new THREE.PlaneGeometry( 44.45, 44.45 ) ), 'seal' );
+				seal.position.set( W * 0.28, Hb - 11, D / 2 + 1.7 );
+				return { height: Hb, width: Math.hypot( W, D ) * 0.7, horizontal: false, shadow: 200, elev: 0.75 };
 			}
 
 			function buildCosmetic( c, mm ) {
@@ -986,9 +1176,9 @@
 				holder.position.set( 0, 0, 0 );
 				decalMode = !! c.decal;
 				tintCoat = null;
-				var info = 'candle' === c.kind ? buildCandle( c, mm ) : 'mason' === c.kind ? buildMason( c, mm ) : 'cosmetic' === c.kind ? buildCosmetic( c, mm ) : 'canister' === c.kind ? buildCanister( c, mm ) : 'box' === c.kind ? buildBox( c, mm ) : 'laptop' === c.kind ? buildLaptop( c, mm ) : 'bottle' === c.kind ? buildBottle( c, mm ) : ( 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) ) );
+				var info = 'pouch' === c.kind ? buildPouch( c, mm ) : 'bakerybox' === c.kind ? buildBakeryBox( c, mm ) : 'candle' === c.kind ? buildCandle( c, mm ) : 'mason' === c.kind ? buildMason( c, mm ) : 'cosmetic' === c.kind ? buildCosmetic( c, mm ) : 'canister' === c.kind ? buildCanister( c, mm ) : 'box' === c.kind ? buildBox( c, mm ) : 'laptop' === c.kind ? buildLaptop( c, mm ) : 'bottle' === c.kind ? buildBottle( c, mm ) : ( 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) ) );
 				applyFinish( lastFinish );
-				front.intensity = 'laptop' === c.kind ? 1.5 : ( 'box' === c.kind ? 1.1 : 0 );
+				front.intensity = 'laptop' === c.kind ? 1.5 : ( 'box' === c.kind ? 1.1 : ( 'bakerybox' === c.kind || 'pouch' === c.kind ? 0.5 : 0 ) );
 				current = { key: spec.key, info: info, mm: spec.labelMm };
 				var sr = info.shadow || 60;
 				key.shadow.camera.left = -sr; key.shadow.camera.right = sr; key.shadow.camera.top = sr; key.shadow.camera.bottom = -sr;
@@ -1197,6 +1387,10 @@
 					applyLabel( pendingLabel );
 					pendingLabel = null;
 				}
+				Object.keys( pendingExtras ).forEach( function ( name ) {
+					applyExtra( name, pendingExtras[ name ] );
+				} );
+				pendingExtras = {};
 				resize();
 
 				var moving = false;
@@ -1234,6 +1428,7 @@
 			}
 
 			api.setLabel = function ( source ) { pendingLabel = source; kick(); };
+			api.setExtra = function ( name, source ) { pendingExtras[ name ] = source || false; kick(); };
 			api.setTint = function ( hex ) {
 				bottleTint = hex;
 				if ( tintCoat && tintCoat.userData.rebuild && current ) {

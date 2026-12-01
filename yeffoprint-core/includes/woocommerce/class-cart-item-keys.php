@@ -68,6 +68,9 @@ class YeffoPrint_Cart_Item_Keys {
 	/** Thank-you / packaging sticker pack: { design, pack, personal, line, handle, qr_url, logo_id } (class-sticker-packs.php). Priced per pack, not per sticker. */
 	public const STICKER_PACK     = 'yp_sticker_pack';
 
+	/** Food & pantry label: the label's food details (product, net, ingredients, allergens, maker...) (class-food-labels.php). Priced by the sticker formula like any custom-size sticker. */
+	public const FOOD_LABEL       = 'yp_food_label';
+
 	/** Holographic material only: 'yes' or 'no' to a thin unprinted holo border (class-holographic-vinyl.php). */
 	public const HOLO_BORDER = 'yp_holo_border';
 
