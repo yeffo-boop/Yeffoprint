@@ -233,11 +233,31 @@ class YeffoPrint_Cart_Controller {
 			$box_key = self::add_box_copy( $template_id, $material_id, $variants, $box_quantity, $holo_border );
 		}
 
+		// "Match the caps" card on the label page / the YeffoHealth label
+		// reorder: cap stickers for each label row (class-cap-stickers.php).
+		$caps      = (string) $request->get_param( 'caps' );
+		$caps_note = '';
+		if ( in_array( $caps, YeffoPrint_Cap_Stickers::MODES, true ) && ! $edit_key ) {
+			$supply = [];
+			foreach ( (array) $request->get_param( 'caps_supply' ) as $index => $record_id ) {
+				$supply[ (int) $index ] = sanitize_text_field( (string) $record_id );
+			}
+			$added = YeffoPrint_Cap_Stickers::add(
+				YeffoPrint_Cap_Stickers::matches( YeffoPrint_Field_Schema::get_with_colors( $template_id ), $variants, $size_id ),
+				$caps,
+				0,
+				$supply
+			);
+			// The labels are in; a cap problem shouldn't undo them, so it's reported instead.
+			$caps_note = is_wp_error( $added ) ? $added->get_error_message() : '';
+		}
+
 		$this->recalculate();
 
 		return rest_ensure_response( [
 			'success'       => true,
 			'cart_item_key' => $cart_item_key,
+			'caps_error'    => $caps_note,
 			'box_item_key'  => $box_key,
 			'cart_count'    => WC()->cart->get_cart_contents_count(),
 			'cart_total'    => wp_strip_all_tags( WC()->cart->get_cart_total() ),
@@ -413,6 +433,7 @@ class YeffoPrint_Cart_Controller {
 			self::render_drawer_item( $cart_item_key, $cart_item );
 		}
 		self::render_box_offer();
+		YeffoPrint_Cap_Stickers::render_drawer_offer();
 		?>
 		<p class="yp-cart-drawer__total">
 			<?php esc_html_e( 'Subtotal', 'yeffoprint-core' ); ?>

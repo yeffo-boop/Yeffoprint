@@ -45,6 +45,9 @@ class YeffoPrint_Sticker_Packs {
 			'name'          => 'Thank-you & packaging',
 			'packs'         => [ 25, 50, 100 ],
 			'personal_only' => false,
+			'formula'       => true,
+			// Ready-made designs (nothing typed or uploaded) take this % off the sticker's size price (Jeff, 2026-12-01).
+			'premade_discount' => 20,
 		],
 		'vial'      => [
 			'name'          => 'Vial-top QR',
@@ -53,6 +56,8 @@ class YeffoPrint_Sticker_Packs {
 			'formula'       => true,
 			// Cap stickers are tiny: charged as 1 sq in instead of the usual 4 sq in minimum (Jeff: "a bit cheaper, they're so small").
 			'min_area'      => 1.0,
+			// Cap stickers matched to a label order come in the labels' own count, not a pack size.
+			'any_quantity'  => true,
 		],
 		'home'      => [
 			'name'          => 'Candle & jar',
@@ -296,7 +301,21 @@ class YeffoPrint_Sticker_Packs {
 	 * quantity tier, material and shape add-ons). Returns the breakdown, or
 	 * null when it can't be priced (no published Custom size).
 	 */
-	public static function formula_breakdown( string $design_key, int $quantity, int $material_id ): ?array {
+	public static function formula_breakdown( string $design_key, int $quantity, int $material_id, bool $personal = true ): ?array {
+		$breakdown = self::formula_base_breakdown( $design_key, $quantity, $material_id );
+		$off       = (float) ( self::COLLECTIONS[ self::collection_of( $design_key ) ]['premade_discount'] ?? 0 );
+		if ( ! $breakdown || $personal || $off <= 0 ) {
+			return $breakdown;
+		}
+		// Ready-made: the discount comes off the size price only; material and shape extras stay full price, like the bulk tiers.
+		$cut = max( 0.0, (float) $breakdown['size_base_price'] - (float) $breakdown['discount_per_unit'] ) * $off / 100;
+		$breakdown['premade_discount']          = round( $cut, 4 );
+		$breakdown['unit_price_after_discount'] = round( max( 0.0, (float) $breakdown['unit_price_after_discount'] - $cut ), 4 );
+		$breakdown['total']                     = round( $breakdown['unit_price_after_discount'] * $breakdown['quantity'], 2 );
+		return $breakdown;
+	}
+
+	private static function formula_base_breakdown( string $design_key, int $quantity, int $material_id ): ?array {
 		$design  = self::DESIGNS[ $design_key ] ?? null;
 		$size_id = $design ? self::custom_size_id() : 0;
 		if ( ! $size_id || $quantity < 1 || ! class_exists( 'YeffoPrint_Sticker_Pricing' ) ) {
@@ -313,7 +332,7 @@ class YeffoPrint_Sticker_Packs {
 	/** Price of one whole pack. Formula collections pass the design. */
 	public static function pack_price( int $pack, bool $personal, int $material_id, string $collection = 'thank-you', string $design_key = '' ): float {
 		if ( self::is_formula( $collection ) ) {
-			$breakdown = self::formula_breakdown( $design_key, $pack, $material_id );
+			$breakdown = self::formula_breakdown( $design_key, $pack, $material_id, $personal );
 			return $breakdown ? (float) $breakdown['total'] : 0.0;
 		}
 		$prices = self::get_prices( $collection );
@@ -342,7 +361,7 @@ class YeffoPrint_Sticker_Packs {
 		}
 		$material_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 );
 		if ( self::is_formula( $collection ) ) {
-			$breakdown = self::formula_breakdown( $design_key, $size, $material_id );
+			$breakdown = self::formula_breakdown( $design_key, $size, $material_id, ! empty( $pack['personal'] ) );
 			return $breakdown ? (float) $breakdown['unit_price_after_discount'] : null;
 		}
 		$price = self::pack_price( $size, ! empty( $pack['personal'] ), $material_id, $collection );
@@ -357,7 +376,11 @@ class YeffoPrint_Sticker_Packs {
 		if ( ! empty( self::DESIGNS[ $design_key ]['list'] ) ) {
 			return $quantity >= self::min_quantity() && $quantity <= self::MAX_WORDS * max( self::COPIES );
 		}
-		return in_array( $quantity, self::pack_sizes( self::collection_of( $design_key ) ), true );
+		$collection = self::collection_of( $design_key );
+		if ( ! empty( self::COLLECTIONS[ $collection ]['any_quantity'] ) && $quantity >= self::min_quantity() && $quantity <= 10000 ) {
+			return true;
+		}
+		return in_array( $quantity, self::pack_sizes( $collection ), true );
 	}
 
 	/** Same shape as YeffoPrint_Sticker_Pricing::calculate()'s breakdown, for the order line's pricing snapshot. */
@@ -370,7 +393,7 @@ class YeffoPrint_Sticker_Packs {
 		$size = (int) $pack['pack'];
 
 		if ( self::is_formula( self::collection_of( (string) ( $pack['design'] ?? '' ) ) ) ) {
-			$breakdown = self::formula_breakdown( (string) $pack['design'], $size, (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 ) );
+			$breakdown = self::formula_breakdown( (string) $pack['design'], $size, (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 ), ! empty( $pack['personal'] ) );
 			if ( $breakdown ) {
 				return array_merge( [ 'pack' => $size, 'pack_price' => (float) $breakdown['total'] ], $breakdown );
 			}
@@ -405,10 +428,14 @@ class YeffoPrint_Sticker_Packs {
 				'value' => $words
 					? sprintf( /* translators: 1: design name, 2: words, 3: copies, 4: total */ __( '%1$s, %2$d words × %3$d each (%4$d stickers)', 'yeffoprint-core' ), $design['name'], count( $words ), (int) ( $pack['copies'] ?? 1 ), (int) $pack['pack'] )
 					: sprintf( /* translators: 1: design name, 2: pack size */ __( '%1$s, pack of %2$d', 'yeffoprint-core' ), $design['name'], (int) $pack['pack'] ),
+				// (A label-matched line says "pack of 120" too: the count is the labels' count.)
 			],
 		];
 		if ( $words ) {
 			$rows[] = [ 'key' => __( 'Words', 'yeffoprint-core' ), 'value' => implode( ', ', $words ) ];
+		}
+		if ( ! empty( $pack['match'] ) ) {
+			$rows[] = [ 'key' => __( 'Matches labels', 'yeffoprint-core' ), 'value' => (string) $pack['match'] ];
 		}
 		$labels = $design['labels'] ?? [];
 		$text   = [
@@ -489,6 +516,7 @@ class YeffoPrint_Sticker_Packs {
 				'packs'         => $collection['packs'],
 				'personal_only' => ! empty( $collection['personal_only'] ),
 				'formula'       => self::is_formula( $key ),
+				'premade_discount' => (float) ( $collection['premade_discount'] ?? 0 ),
 				'prices'        => self::get_prices( $key ),
 			];
 		}
@@ -637,11 +665,6 @@ class YeffoPrint_Sticker_Packs {
 		$personal = ! empty( $design['personal'] ) || ! empty( self::COLLECTIONS[ $collection ]['personal_only'] )
 			|| '' !== $line || '' !== $handle || '' !== $qr_url || $logo > 0 || '' !== $shop || '' !== $details || '' !== $size_text || $words;
 
-		$size_id = self::custom_size_id();
-		if ( ! $size_id ) {
-			return new \WP_Error( 'yeffoprint_no_sticker_size', __( 'Sticker packs are not available right now.', 'yeffoprint-core' ), [ 'status' => 503 ] );
-		}
-
 		$pack_data = [
 			'design'     => $key,
 			'collection' => $collection,
@@ -660,6 +683,37 @@ class YeffoPrint_Sticker_Packs {
 		if ( $words ) {
 			$pack_data['words']  = $words;
 			$pack_data['copies'] = $copies;
+		}
+
+		$cart_item_key = self::add_line( $key, $pack, $material_id, $pack_data, $print_id, $preview_id );
+		if ( is_wp_error( $cart_item_key ) ) {
+			return $cart_item_key;
+		}
+
+		return rest_ensure_response( [
+			'success'      => true,
+			'checkout_url' => wc_get_checkout_url(),
+			'cart_count'   => WC()->cart->get_cart_contents_count(),
+			'drawer_html'  => class_exists( 'YeffoPrint_Cart_Controller' ) ? YeffoPrint_Cart_Controller::drawer_html() : '',
+		] );
+	}
+
+	/**
+	 * Adds one sticker pack line to the cart: its custom order record,
+	 * the print file, the cart line. Shared by the page's Add to cart and
+	 * the label → cap stickers cross-sell (class-cap-stickers.php), which
+	 * validate their own input first. Returns the cart key.
+	 *
+	 * @return string|\WP_Error
+	 */
+	public static function add_line( string $key, int $pack, int $material_id, array $pack_data, int $print_id, int $preview_id ) {
+		$design     = self::DESIGNS[ $key ];
+		$collection = self::collection_of( $key );
+		$logo       = (int) ( $pack_data['logo_id'] ?? 0 );
+
+		$size_id = self::custom_size_id();
+		if ( ! $size_id ) {
+			return new \WP_Error( 'yeffoprint_no_sticker_size', __( 'Sticker packs are not available right now.', 'yeffoprint-core' ), [ 'status' => 503 ] );
 		}
 
 		if ( function_exists( 'wc_load_cart' ) ) {
@@ -740,12 +794,7 @@ class YeffoPrint_Sticker_Packs {
 			return new \WP_Error( 'yeffoprint_add_to_cart_failed', __( "Couldn't add your stickers to your cart.", 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
-		return rest_ensure_response( [
-			'success'      => true,
-			'checkout_url' => wc_get_checkout_url(),
-			'cart_count'   => WC()->cart->get_cart_contents_count(),
-			'drawer_html'  => class_exists( 'YeffoPrint_Cart_Controller' ) ? YeffoPrint_Cart_Controller::drawer_html() : '',
-		] );
+		return $cart_item_key;
 	}
 
 	/** A full http(s) link, or '' (a bare "mysite.com" gets https:// added). */

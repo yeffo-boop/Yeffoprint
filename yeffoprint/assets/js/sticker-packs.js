@@ -525,7 +525,7 @@
 	}
 
 	/** The custom sticker formula, same as YeffoPrint_Sticker_Pricing::calculate() at the design's size. */
-	function formulaTotal( d, qty, m ) {
+	function formulaTotal( d, qty, m, personal ) {
 		var F = opts.formula;
 		if ( ! F || ! d || qty < 1 ) { return 0; }
 		var area = Math.max( d.w * d.h, null != d.min_area ? d.min_area : F.min_area || 0 );
@@ -533,13 +533,17 @@
 		var tier = null;
 		( F.tiers || [] ).forEach( function ( t ) { if ( qty >= t.threshold ) { tier = t; } } );
 		var off = tier ? ( 'percent' === tier.type ? base * tier.value / 100 : Math.max( 0, base - tier.value ) ) : 0;
-		var unit = Math.max( 0, Math.max( 0, base - off ) + ( m && m.adjust ? +m.adjust : 0 ) + ( F.type || 0 ) + ( ( F.shapes || {} )[ d.shape ] || 0 ) );
+		var sized = Math.max( 0, base - off );
+		// Ready-made thank-you designs: the collection's discount off the size price only.
+		var premade = personal ? 0 : ( collection( d.collection ).premade_discount || 0 );
+		sized -= sized * premade / 100;
+		var unit = Math.max( 0, sized + ( m && m.adjust ? +m.adjust : 0 ) + ( F.type || 0 ) + ( ( F.shapes || {} )[ d.shape ] || 0 ) );
 		return Math.round( unit * qty * 100 ) / 100;
 	}
 
 	/** A line's price: formula designs by size and quantity, thank-you packs from their pack prices. */
 	function linePrice( d, qty, personal, m ) {
-		if ( d && d.formula ) { return formulaTotal( d, qty, m ); }
+		if ( d && d.formula ) { return formulaTotal( d, qty, m, personal ); }
 		return packPrice( qty, personal, m && m.specialty, d ? d.collection : '' );
 	}
 
@@ -775,6 +779,135 @@
 	}
 
 	/* ---------------------------------------------------------------
+	 * "Match a label order" (vial tab): caps made from a past label order
+	 * ------------------------------------------------------------- */
+
+	var match = { orders: null, loading: false, order: 0, pick: {}, mode: 'qr', busy: false };
+
+	function matchParams() {
+		var q = new URLSearchParams( window.location.search );
+		return { order: q.get( 'match' ) || '', key: q.get( 'key' ) || '' };
+	}
+
+	function loadMatches() {
+		if ( match.orders || match.loading ) { return; }
+		var p = matchParams();
+		if ( ! p.order && ! opts.signed_in ) { return; }
+		match.loading = true;
+		var url = cfg.restUrl + 'sticker-packs/label-orders' + ( p.order ? '?order=' + encodeURIComponent( p.order ) + '&key=' + encodeURIComponent( p.key ) : '' );
+		fetch( url, { credentials: 'same-origin', headers: cfg.nonce ? { 'X-WP-Nonce': cfg.nonce } : {} } )
+			.then( function ( r ) { return r.ok ? r.json() : { orders: [] }; } )
+			.then( function ( d ) {
+				match.orders = ( d && d.orders ) || [];
+				match.loading = false;
+				pickAll();
+				drawMatch();
+			} )
+			.catch( function () { match.loading = false; match.orders = []; } );
+	}
+
+	function matchOrder() { return match.orders && match.orders[ match.order ] ? match.orders[ match.order ] : null; }
+
+	function pickAll() {
+		match.pick = {};
+		var o = matchOrder();
+		if ( o ) { o.matches.forEach( function ( m ) { match.pick[ m.index ] = true; } ); }
+	}
+
+	function capDot( m, mode ) {
+		var r = m.large ? 22 : 18;
+		var inner = 'qr' === mode
+			? '<rect x="' + ( 24 - r * 0.5 ) + '" y="' + ( 24 - r * 0.5 ) + '" width="' + r + '" height="' + r + '" rx="2" fill="#fff"/><path d="M' + ( 24 - r * 0.35 ) + ' ' + ( 24 - r * 0.35 ) + 'h4v4h-4zM' + ( 24 + r * 0.35 - 4 ) + ' ' + ( 24 - r * 0.35 ) + 'h4v4h-4zM' + ( 24 - r * 0.35 ) + ' ' + ( 24 + r * 0.35 - 4 ) + 'h4v4h-4z" fill="' + esc( m.color ) + '"/>'
+			: '<text x="24" y="28" text-anchor="middle" font-size="' + ( m.short.length > 4 ? 8 : 10 ) + '" font-weight="800" fill="#fff">' + esc( m.short ) + '</text>';
+		return '<svg width="40" height="40" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="' + r + '" fill="' + esc( m.color ) + '"/>' + inner + '</svg>';
+	}
+
+	function drawMatch() {
+		var box = $( '[data-sp-match]' );
+		var o = matchOrder();
+		if ( ! box ) { return; }
+		if ( 'vial' !== state.collection || ! o ) { box.hidden = true; return; }
+		var picked = o.matches.filter( function ( m ) { return match.pick[ m.index ]; } );
+		var total = picked.reduce( function ( sum, m ) { return sum + ( m[ match.mode ] || 0 ); }, 0 );
+		var count = picked.reduce( function ( sum, m ) { return sum + m.qty; }, 0 );
+		var select = match.orders.length > 1
+			? '<label class="yp-sp__match-order">Order <select data-sp-match-order>' + match.orders.map( function ( x, i ) {
+				return '<option value="' + i + '"' + ( i === match.order ? ' selected' : '' ) + '>#' + esc( x.number ) + ( x.date ? ' · ' + esc( x.date ) : '' ) + '</option>';
+			} ).join( '' ) + '</select></label>'
+			: '<span class="yp-sp__match-order">Order #' + esc( o.number ) + '</span>';
+		box.innerHTML =
+			'<p class="yp-cap-match__head"><strong>Match a label order</strong><span class="yp-cap-match__new">Easy</span></p>' +
+			'<p class="yp-cap-match__text">One cap sticker for every label, in the same color, with the peptide name or a QR code filled in from your order.</p>' +
+			select +
+			'<div class="yp-sp__match-rows" role="group" aria-label="Labels on this order">' + o.matches.map( function ( m ) {
+				return '<label class="yp-sp__match-row"><input type="checkbox" data-sp-match-row="' + m.index + '"' + ( match.pick[ m.index ] ? ' checked' : '' ) + ' />' +
+					capDot( m, match.mode ) + '<span><b>' + esc( m.label ) + '</b><small>' + m.qty + ' caps · ' + ( m.large ? '0.75"' : '0.5"' ) + ' · ' + money( m[ match.mode ] || 0 ) + '</small></span></label>';
+			} ).join( '' ) + '</div>' +
+			'<div class="yp-cap-match__opts yp-sp__match-modes" role="radiogroup" aria-label="Cap style">' +
+				'<button type="button" role="radio" data-sp-match-mode="qr" aria-checked="' + ( 'qr' === match.mode ) + '">QR code<small>Opens a vial page with batch, test report and vials left</small></button>' +
+				'<button type="button" role="radio" data-sp-match-mode="dot" aria-checked="' + ( 'dot' === match.mode ) + '">Color dot<small>Peptide name on its label color</small></button>' +
+			'</div>' +
+			'<p class="yp-sp__match-total"><span>' + count + ' cap stickers</span><b>' + money( total ) + '</b></p>' +
+			'<button type="button" class="wp-block-button__link is-style-accent" data-sp-match-add' + ( picked.length && ! match.busy ? '' : ' disabled' ) + '>' + ( match.busy ? 'Adding…' : 'Add matching caps' ) + '</button>' +
+			'<p class="yp-sp__match-note" data-sp-match-note role="status" aria-live="polite"></p>';
+		box.hidden = false;
+	}
+
+	function matchNote( html, bad ) {
+		var el = $( '[data-sp-match-note]' );
+		if ( el ) { el.innerHTML = html; el.classList.toggle( 'is-error', !! bad ); }
+	}
+
+	function addMatches() {
+		var o = matchOrder();
+		if ( ! o || match.busy ) { return; }
+		var p = matchParams();
+		var indexes = o.matches.filter( function ( m ) { return match.pick[ m.index ]; } ).map( function ( m ) { return m.index; } );
+		if ( ! indexes.length ) { return; }
+		match.busy = true;
+		drawMatch();
+		fetch( cfg.restUrl + 'sticker-packs/match', {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
+			body: JSON.stringify( { order: o.id, key: String( o.id ) === p.order ? p.key : '', mode: match.mode, indexes: indexes } )
+		} ).then( function ( r ) { return r.json().then( function ( d ) { return { ok: r.ok, data: d }; } ); } )
+			.then( function ( res ) {
+				match.busy = false;
+				drawMatch();
+				if ( ! res.ok ) { matchNote( esc( ( res.data && res.data.message ) || 'Couldn’t add your caps. Please try again.' ), true ); return; }
+				var more = 'qr' === match.mode && opts.signed_in && opts.account_links_url ? ' Fill in each vial page anytime in <a href="' + esc( opts.account_links_url ) + '">My Account</a>.' : '';
+				matchNote( 'Added ' + res.data.added + ' cap sticker ' + ( 1 === res.data.added ? 'line' : 'lines' ) + ' to your cart.' + more + ' <a href="' + esc( res.data.checkout_url ) + '">Go to checkout</a>.' );
+				document.dispatchEvent( new CustomEvent( 'yp:cart-updated', { detail: { count: res.data.cart_count, drawerHtml: res.data.drawer_html } } ) );
+			} )
+			.catch( function () {
+				match.busy = false;
+				drawMatch();
+				matchNote( 'Couldn’t reach the server. Please try again.', true );
+			} );
+	}
+
+	function bindMatch() {
+		var box = $( '[data-sp-match]' );
+		if ( ! box ) { return; }
+		box.addEventListener( 'change', function ( e ) {
+			if ( e.target.matches( '[data-sp-match-order]' ) ) {
+				match.order = parseInt( e.target.value, 10 ) || 0;
+				pickAll();
+				drawMatch();
+			} else if ( e.target.matches( '[data-sp-match-row]' ) ) {
+				match.pick[ e.target.getAttribute( 'data-sp-match-row' ) ] = e.target.checked;
+				drawMatch();
+			}
+		} );
+		box.addEventListener( 'click', function ( e ) {
+			var b = e.target.closest( '[data-sp-match-mode]' );
+			if ( b ) { match.mode = b.getAttribute( 'data-sp-match-mode' ); drawMatch(); return; }
+			if ( e.target.closest( '[data-sp-match-add]' ) ) { addMatches(); }
+		} );
+	}
+
+	/* ---------------------------------------------------------------
 	 * Tabs (collections)
 	 * ------------------------------------------------------------- */
 
@@ -800,6 +933,8 @@
 		state.design = null;
 		selectDesign( pick );
 		drawThumbs();
+		if ( 'vial' === state.collection ) { loadMatches(); }
+		drawMatch();
 		if ( window.history && window.history.replaceState ) {
 			var url = new URL( window.location.href );
 			url.searchParams.set( 'collection', state.collection );
@@ -869,6 +1004,7 @@
 	function build() {
 		var grid = $( '[data-sp-grid]' );
 		opts.short_links = opts.short_links || [];
+		bindMatch();
 		$( '[data-sp-tabs]' ).addEventListener( 'click', function ( e ) {
 			var tab = e.target.closest( '[data-sp-tab]' );
 			if ( tab && tab.getAttribute( 'data-sp-tab' ) !== state.collection ) { selectCollection( tab.getAttribute( 'data-sp-tab' ) ); }

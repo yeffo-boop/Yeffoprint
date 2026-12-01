@@ -112,6 +112,8 @@ class YeffoPrint_Template_Schema_Controller {
 			// configurator.js shows its reconstitution/dose tip only on
 			// peptide templates, not on the cosmetics/skincare ones.
 			'product_types'         => $this->product_type_slugs( $template->ID ),
+			// "Match the caps" card: cap stickers from the label's own text (class-cap-stickers.php).
+			'caps'                  => class_exists( 'YeffoPrint_Cap_Stickers' ) ? YeffoPrint_Cap_Stickers::schema_payload( $field_schema ) : null,
 			'sizes'                 => $sizes,
 			'materials'             => $this->records( YeffoPrint_Template_Meta::COMPATIBLE_MATERIALS, $template->ID, [ $this, 'format_material' ] ),
 		] );

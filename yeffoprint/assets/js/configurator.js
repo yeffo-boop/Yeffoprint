@@ -2718,8 +2718,148 @@
 		syncBoxMatchArt();
 	}
 
+	/* ---------- "Match the caps" (vial-cap stickers, class-cap-stickers.php) ---------- */
+
+	var capMatch = { mode: '', built: false };
+
+	function capLarge() {
+		var size = selectedSize();
+		return /\b([1-9]\d)\s*m\s*l\b/i.test( ( size && size.fit_note ) || '' );
+	}
+
+	/** Same rule as YeffoPrint_Cap_Stickers::short_name(): "BPC-157" → "BPC", "TB-500" → "TB500". */
+	function capShortName( compound ) {
+		var parts = String( compound || '' ).toUpperCase().trim().split( /[\s\-_\/]+/ ).map( function ( p ) {
+			return p.replace( /[^A-Z0-9+]/g, '' );
+		} ).filter( Boolean );
+		if ( ! parts.length ) {
+			return '';
+		}
+		if ( parts[ 0 ].length <= 2 && parts[ 1 ] ) {
+			return ( parts[ 0 ] + parts[ 1 ] ).slice( 0, 5 );
+		}
+		return parts[ 0 ].length <= 5 ? parts[ 0 ] : parts[ 0 ].slice( 0, 4 );
+	}
+
+	/** The label's color, or ink when it's white/very light (white text has to read on it). */
+	function capColor( hex ) {
+		var m = /^#?([0-9a-f]{6})$/i.exec( hex || '' );
+		if ( ! m ) {
+			return '#E6007E';
+		}
+		var n = parseInt( m[ 1 ], 16 );
+		var lum = ( 0.2126 * ( n >> 16 & 255 ) + 0.7152 * ( n >> 8 & 255 ) + 0.0722 * ( n & 255 ) ) / 255;
+		return lum > 0.8 ? '#161B2C' : '#' + m[ 1 ].toUpperCase();
+	}
+
+	/** One cap row per label row that has a peptide name. */
+	function capRows() {
+		var f = schema.caps ? schema.caps.fields : null;
+		if ( ! f ) {
+			return [];
+		}
+		var colorField = ( schema.field_schema || [] ).filter( function ( x ) { return x.id === f.color; } )[ 0 ];
+		return state.variants.map( function ( v ) {
+			return {
+				compound: String( v.values[ f.compound ] || '' ).trim(),
+				strength: f.strength ? String( v.values[ f.strength ] || '' ).trim() : '',
+				qty: v.quantity,
+				color: capColor( colorField ? v.values[ f.color ] || colorField.default : '' )
+			};
+		} ).filter( function ( r ) {
+			return r.compound && r.qty > 0;
+		} );
+	}
+
+	function capAvailable() {
+		var size = selectedSize();
+		return !! ( schema.caps && size && 'box' !== size.layout && 'circle' !== size.shape && ! state.editKey );
+	}
+
+	/** Same as the sticker formula for vial caps: size price less the bulk tier, plus the default material's extras. */
+	function capPrice( rows ) {
+		var c = schema.caps;
+		var p = capLarge() ? c.large : c.small;
+		return rows.reduce( function ( sum, r ) {
+			var qty = Math.max( c.min_qty || 10, r.qty );
+			var tier = null;
+			( c.tiers || [] ).forEach( function ( t ) { if ( qty >= t.threshold ) { tier = t; } } );
+			var off = tier ? ( 'percent' === tier.type ? p.base * tier.value / 100 : Math.max( 0, p.base - tier.value ) ) : 0;
+			return sum + Math.round( ( Math.max( 0, p.base - off ) + p.extra ) * qty * 100 ) / 100;
+		}, 0 );
+	}
+
+	function capSvg( mode, row, size ) {
+		var color = row ? row.color : '#E6007E';
+		var svg = '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" aria-hidden="true">';
+		if ( 'qr' === mode ) {
+			var qr = yeffoprintConfigurator.restUrl + 'qr?format=svg&text=' + encodeURIComponent( schema.caps.sample || 'HTTPS://YEFFODESIGN.COM/V/SAMPLE' );
+			return svg + '<circle cx="50" cy="50" r="50" fill="#fff"/><circle cx="50" cy="50" r="48.3" fill="none" stroke="' + color + '" stroke-width="3.4"/>' +
+				'<svg x="17.5" y="17.5" width="65" height="65" viewBox="3 3 23 23"><image href="' + escapeHtml( qr ) + '" x="0" y="0" width="29" height="29"/></svg></svg>';
+		}
+		var name = escapeHtml( capShortName( row ? row.compound : 'BPC' ) );
+		var second = escapeHtml( row ? row.strength : '10 mg' );
+		return svg + '<circle cx="50" cy="50" r="50" fill="' + color + '"/><circle cx="50" cy="50" r="43" fill="none" stroke="rgba(255,255,255,.45)" stroke-width="2"/>' +
+			'<text x="50" y="' + ( second ? 52 : 60 ) + '" text-anchor="middle" font-weight="800" font-size="30" fill="#fff"' + ( name.length > 4 ? ' textLength="74" lengthAdjust="spacingAndGlyphs"' : '' ) + '>' + name + '</text>' +
+			( second ? '<text x="50" y="74" text-anchor="middle" font-weight="600" font-size="13" fill="#fff">' + second + '</text>' : '' ) + '</svg>';
+	}
+
+	function renderCapMatch() {
+		var el = document.querySelector( '[data-yp-cap-match]' );
+		if ( ! el ) {
+			return;
+		}
+		var rows = capAvailable() ? capRows() : [];
+		if ( ! capAvailable() ) {
+			el.hidden = true;
+			return;
+		}
+		el.hidden = false;
+
+		if ( ! capMatch.built ) {
+			capMatch.built = true;
+			el.innerHTML =
+				'<div class="yp-cap-match__head"><strong>Match the caps</strong><span class="yp-cap-match__new">New</span></div>' +
+				'<p class="yp-cap-match__text">Same name and color on top of each vial, so you can find it from above in a fridge tray.</p>' +
+				'<div class="yp-cap-match__opts" role="radiogroup" aria-label="Cap stickers">' +
+					'<button type="button" role="radio" data-yp-cap-mode=""><span class="yp-cap-match__none" aria-hidden="true"></span>No thanks</button>' +
+					'<button type="button" role="radio" data-yp-cap-mode="dot"><span data-yp-cap-art="dot"></span>Color dot<small data-yp-cap-sub="dot"></small></button>' +
+					'<button type="button" role="radio" data-yp-cap-mode="qr"><span data-yp-cap-art="qr"></span>QR + vial page<small>test report, vials left</small></button>' +
+				'</div>' +
+				'<div class="yp-cap-match__info" data-yp-cap-info></div>';
+			el.querySelectorAll( '[data-yp-cap-mode]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					capMatch.mode = button.getAttribute( 'data-yp-cap-mode' );
+					renderCapMatch();
+				} );
+			} );
+		}
+
+		var first = rows[ 0 ] || null;
+		el.querySelector( '[data-yp-cap-art="dot"]' ).innerHTML = capSvg( 'dot', first, 56 );
+		el.querySelector( '[data-yp-cap-art="qr"]' ).innerHTML = capSvg( 'qr', first, 56 );
+		el.querySelector( '[data-yp-cap-sub="dot"]' ).textContent = first ? [ capShortName( first.compound ), first.strength ].filter( Boolean ).join( ' · ' ) : 'name + strength';
+		el.querySelectorAll( '[data-yp-cap-mode]' ).forEach( function ( button ) {
+			button.setAttribute( 'aria-checked', button.getAttribute( 'data-yp-cap-mode' ) === capMatch.mode ? 'true' : 'false' );
+		} );
+
+		var count = rows.reduce( function ( n, r ) { return n + Math.max( schema.caps.min_qty || 10, r.qty ); }, 0 );
+		var size = capLarge() ? '0.75&Prime; round &middot; fits 10 mL caps' : '0.5&Prime; round &middot; fits 2 &amp; 3 mL caps';
+		el.querySelector( '[data-yp-cap-info]' ).innerHTML = ! rows.length
+			? '<p>Type your peptide name above and the cap stickers fill in from it.</p>'
+			: '<p><b>' + size + '</b> <span>from your label size</span></p>' +
+				'<p><b>' + count + ' cap stickers</b> <span>one per label' + ( rows.length > 1 ? ', ' + rows.length + ' names' : '' ) + '</span></p>' +
+				( capMatch.mode ? '<p class="yp-cap-match__price"><span>Caps</span><b>+' + formatCurrency( capPrice( rows ) ) + '</b></p>' : '' ) +
+				( 'qr' === capMatch.mode ? '<p class="yp-cap-match__note">Each name gets its own QR link and vial page. Fill in the batch, test report and vials left later in My Account &rsaquo; QR Links.</p>' : '' );
+	}
+
+	function capMatchMode() {
+		return capAvailable() && capRows().length ? capMatch.mode : '';
+	}
+
 	function renderSummary() {
 		renderBoxMatch();
+		renderCapMatch();
 		renderEstimatedSummary();
 		renderBulkPricingTable();
 		window.clearTimeout( pricingDebounceTimer );
@@ -2975,6 +3115,10 @@
 			payload.box_quantity = boxMatchQuantity();
 		}
 
+		if ( capMatchMode() ) {
+			payload.caps = capMatchMode();
+		}
+
 		fetch( yeffoprintConfigurator.restUrl + 'cart/add', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': yeffoprintConfigurator.nonce },
@@ -3017,6 +3161,8 @@
 
 				if ( state.editKey ) {
 					showCartStatus( 'Cart updated.', false );
+				} else if ( result.data.caps_error ) {
+					showCartStatus( 'Your labels are in the cart, but the cap stickers weren’t added: ' + result.data.caps_error, true );
 				}
 			} )
 			.catch( function () {

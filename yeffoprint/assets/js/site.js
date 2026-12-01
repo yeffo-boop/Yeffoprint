@@ -265,7 +265,16 @@
 		// matching Vial Box stickers for that label line.
 		if ( body ) {
 			body.addEventListener( 'click', function ( event ) {
+				var capButton = event.target.closest( '[data-yp-cap-offer-add]' );
 				var button = event.target.closest( '[data-yp-box-offer-add]' );
+				var path = 'cart/add-box';
+				var payload = { key: button ? button.getAttribute( 'data-yp-box-offer-add' ) : '' };
+				// "Match the caps?" offer (class-cap-stickers.php): color dots for that label line.
+				if ( capButton ) {
+					button = capButton;
+					path = 'cart/add-caps';
+					payload = { key: capButton.getAttribute( 'data-yp-cap-offer-add' ), mode: 'dot' };
+				}
 				if ( ! button ) {
 					return;
 				}
@@ -275,10 +284,10 @@
 				if ( yeffoprintCart.nonce ) {
 					headers[ 'X-WP-Nonce' ] = yeffoprintCart.nonce;
 				}
-				fetch( yeffoprintCart.restUrl + 'cart/add-box', {
+				fetch( yeffoprintCart.restUrl + path, {
 					method: 'POST',
 					headers: headers,
-					body: JSON.stringify( { key: button.getAttribute( 'data-yp-box-offer-add' ) } )
+					body: JSON.stringify( payload )
 				} )
 					.then( function ( response ) {
 						return response.ok ? response.json() : Promise.reject( new Error( 'add-box-failed' ) );

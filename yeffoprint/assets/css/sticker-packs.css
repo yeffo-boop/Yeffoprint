@@ -453,3 +453,90 @@
 	border-radius: 50%;
 	box-shadow: 0 1px 4px rgba(22, 27, 44, 0.18);
 }
+
+/* ---------- Vial tab: "Match a label order" ---------- */
+
+.yp-sp__match {
+	margin: 0 0 1.5rem;
+	max-width: 720px;
+}
+
+.yp-sp__match-order {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-weight: 700;
+	font-size: var(--wp--preset--font-size--small);
+	margin-bottom: 0.6rem;
+}
+
+.yp-sp__match-order select {
+	font: inherit;
+	padding: 0.3rem 0.5rem;
+	border-radius: 8px;
+	border: 1px solid #c9cedb;
+}
+
+.yp-sp__match-rows {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	gap: 0.5rem;
+	margin-bottom: 0.75rem;
+}
+
+.yp-sp__match-row {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.45rem 0.6rem;
+	border: 1px solid #e3e6ee;
+	border-radius: 12px;
+	background: #fff;
+	cursor: pointer;
+}
+
+.yp-sp__match-row svg {
+	flex: none;
+}
+
+.yp-sp__match-row span {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	font-size: 0.9rem;
+}
+
+.yp-sp__match-row small {
+	color: var(--wp--preset--color--charcoal);
+	font-size: 0.75rem;
+}
+
+.yp-sp__match .yp-sp__match-modes {
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.yp-sp__match-total {
+	display: flex;
+	justify-content: space-between;
+	margin: 0.75rem 0 0.6rem;
+	padding-top: 0.5rem;
+	border-top: 1px solid #e3e6ee;
+}
+
+.yp-sp__match-total b {
+	font-size: 1.15rem;
+}
+
+.yp-sp__match [data-sp-match-add][disabled] {
+	opacity: 0.55;
+	cursor: not-allowed;
+}
+
+.yp-sp__match-note {
+	margin: 0.5rem 0 0;
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.yp-sp__match-note.is-error {
+	color: #b3261e;
+}

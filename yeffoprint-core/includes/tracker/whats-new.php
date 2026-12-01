@@ -15,6 +15,12 @@ defined( 'ABSPATH' ) || exit;
 
 return [
 	[
+		'id'    => '2026-12-01b',
+		'date'  => '2026-12-01',
+		'title' => 'QR cap stickers with your labels',
+		'text'  => 'Ordering labels from Supply? Tick “Add matching QR cap stickers” on the last step. Each cap is linked to its Supply line, so tapping “Used one” after a scan takes a vial off here.',
+	],
+	[
 		'id'    => '2026-12-01a',
 		'date'  => '2026-12-01',
 		'title' => 'Vial-top QR stickers count down Supply',
