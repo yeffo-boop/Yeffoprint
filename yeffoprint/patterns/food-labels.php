@@ -191,9 +191,16 @@ $yp_fl_img = static function ( $file ) {
 							<input type="text" id="yp-fl-address" maxlength="120" autocomplete="street-address" placeholder="1450 Orchard Ln, Springfield, OR 97477" />
 						</div>
 						<div class="yp-fl__field">
+							<label for="yp-fl-state">Your state <small>for the home kitchen statement</small></label>
+							<select id="yp-fl-state" data-fl-state>
+								<option value="">Pick your state</option>
+							</select>
+						</div>
+						<div class="yp-fl__suggest" data-fl-state-suggest role="status" aria-live="polite" hidden></div>
+						<div class="yp-fl__field">
 							<label for="yp-fl-statement">Home kitchen statement <small>if your state asks for one</small></label>
-							<input type="text" id="yp-fl-statement" maxlength="220" placeholder="Made in a home kitchen that is not inspected by the state." />
-							<p class="yp-fl__hint">We print it exactly as you type it. Copy the wording from your state&rsquo;s cottage food rules.</p>
+							<textarea id="yp-fl-statement" rows="2" maxlength="400" placeholder="Made in a home kitchen that is not inspected by the state."></textarea>
+							<p class="yp-fl__hint">We print it exactly as you type it.</p>
 						</div>
 						<p class="yp-fl__hint" data-fl-nutrition-off hidden>Need a Nutrition Facts panel? Pick <b>Pouch or bag</b> with <b>Front + back</b> and you can upload yours for the back label.</p>
 						<div class="yp-fl__field">

@@ -99,7 +99,7 @@ class YeffoPrint_Food_Labels {
 		'business'  => 48,
 		'address'   => 120,
 		'website'   => 60,
-		'statement' => 220,
+		'statement' => 400,
 		'storage'   => 120,
 		'batch'     => 20,
 		'made'      => 20,
