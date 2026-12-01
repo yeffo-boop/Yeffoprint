@@ -540,3 +540,84 @@
 .yp-sp__match-note.is-error {
 	color: #b3261e;
 }
+
+/* ---------- Candle & jar designs: 3D preview ---------- */
+
+.yp-sp__views {
+	display: inline-flex;
+	gap: 4px;
+	padding: 4px;
+	border-radius: 999px;
+	background: #fff;
+	box-shadow: 0 1px 3px rgba(22, 27, 44, 0.12);
+}
+
+.yp-sp__views[hidden] {
+	display: none;
+}
+
+.yp-sp__views button {
+	border: 0;
+	border-radius: 999px;
+	padding: 0.4rem 0.9rem;
+	background: transparent;
+	font: inherit;
+	font-size: 0.8125rem;
+	font-weight: 700;
+	color: var(--sp-muted);
+	cursor: pointer;
+}
+
+.yp-sp__views button[aria-pressed="true"] {
+	background: var(--wp--preset--color--near-black, #161b2c);
+	color: #fff;
+}
+
+.yp-sp__stage {
+	position: relative;
+	width: 100%;
+	aspect-ratio: 1 / 1;
+	max-height: 440px;
+	border-radius: 12px;
+	overflow: hidden;
+	background: linear-gradient(#eeebe5, #c9c4ba);
+}
+
+.yp-sp__stage[hidden],
+.yp-sp__preview canvas[hidden] {
+	display: none;
+}
+
+.yp-sp__stage .yp-vial3d__canvas {
+	filter: none;
+}
+
+.yp-sp__glass {
+	position: absolute;
+	top: 10px;
+	left: 10px;
+	z-index: 2;
+	display: flex;
+	gap: 6px;
+	padding: 6px;
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.9);
+	box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
+}
+
+.yp-sp__glass[hidden] {
+	display: none;
+}
+
+.yp-sp__glass button {
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	border: 1px solid rgba(0, 0, 0, 0.18);
+	padding: 0;
+	cursor: pointer;
+}
+
+.yp-sp__glass button[aria-pressed="true"] {
+	box-shadow: 0 0 0 2px #fff, 0 0 0 4px #161b2c;
+}
