@@ -60,6 +60,11 @@ class YeffoPrint_Short_Links {
 		add_action( 'manage_' . self::POST_TYPE . '_posts_custom_column', [ $this, 'admin_column' ], 10, 2 );
 		add_filter( 'post_row_actions', [ $this, 'admin_row_actions' ], 10, 2 );
 		add_action( 'admin_post_yp_short_link_toggle', [ $this, 'admin_toggle' ] );
+
+		// The shop's own named links (yeffodesign.com/v/TRUCK) for its own stickers and signs.
+		add_action( 'admin_notices', [ $this, 'admin_shop_link_form' ] );
+		add_action( 'admin_post_yp_short_link_shop', [ $this, 'admin_shop_link_save' ] );
+		add_action( 'init', [ $this, 'seed_shop_links' ], 20 );
 	}
 
 	public function register_post_type(): void {
@@ -290,7 +295,11 @@ class YeffoPrint_Short_Links {
 			}
 		}
 
-		$code = self::new_code();
+		// A chosen code (the shop's own links only, see shop_link()); else a random one.
+		$code = isset( $args['code'] ) ? self::normalize_code( (string) $args['code'] ) : self::new_code();
+		if ( isset( $args['code'] ) && ( '' === $code || self::find( $code ) ) ) {
+			return new \WP_Error( 'yeffoprint_short_link_taken', __( 'That short link is taken or not valid (4 to 10 letters and numbers).', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
 		if ( '' === $code ) {
 			return new \WP_Error( 'yeffoprint_short_link_code', __( 'Couldn’t make a QR link. Please try again.', 'yeffoprint-core' ), [ 'status' => 500 ] );
 		}
@@ -881,6 +890,93 @@ class YeffoPrint_Short_Links {
 		$keep  = array_intersect_key( $actions, array_flip( [ 'trash', 'delete' ] ) );
 		$keep['yp_toggle'] = '<a href="' . esc_url( $url ) . '">' . ( $off ? esc_html__( 'Turn on', 'yeffoprint-core' ) : esc_html__( 'Turn off', 'yeffoprint-core' ) ) . '</a>';
 		return $keep;
+	}
+
+	/* ------------------------------------------------------------------
+	 * The shop's own named links
+	 * ---------------------------------------------------------------- */
+
+	/**
+	 * Links the shop prints on its own things: the truck decal and the
+	 * promo stickers tucked into orders (print-files/README.md). Made
+	 * once, owned by the first administrator, opening the homepage until
+	 * changed (My Account › QR Links, or the form on wp-admin › QR Short
+	 * Links). Direct request: "The QR code we made should just lead to
+	 * the YeffoDesign homepage".
+	 */
+	public const SHOP_LINKS = [
+		'TRUCK'  => 'Truck door decal',
+		'THANKS' => 'Thank-you insert sticker',
+		'REVIEW' => 'Review insert sticker',
+	];
+
+	public function seed_shop_links(): void {
+		if ( get_option( 'yeffoprint_shop_links_seeded' ) ) {
+			return;
+		}
+		$owner = self::shop_owner();
+		if ( ! $owner ) {
+			return;
+		}
+		foreach ( self::SHOP_LINKS as $code => $label ) {
+			if ( ! self::find( $code ) ) {
+				self::shop_link( $owner, $code, home_url( '/' ), $label );
+			}
+		}
+		update_option( 'yeffoprint_shop_links_seeded', 1, false );
+	}
+
+	private static function shop_owner(): int {
+		$admins = get_users( [ 'role' => 'administrator', 'number' => 1, 'orderby' => 'ID', 'order' => 'ASC', 'fields' => 'ID' ] );
+		return $admins ? (int) $admins[0] : 0;
+	}
+
+	/** @return \WP_Post|\WP_Error */
+	public static function shop_link( int $owner, string $code, string $target, string $label ) {
+		$post = self::create( $owner, [ 'code' => $code, 'target' => $target, 'label' => $label ] );
+		if ( ! is_wp_error( $post ) ) {
+			update_post_meta( $post->ID, self::META_ACTIVE, '1' ); // The shop's own link works right away.
+		}
+		return $post;
+	}
+
+	/** "New shop link" form above the wp-admin › QR Short Links list. */
+	public function admin_shop_link_form(): void {
+		$screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+		if ( ! $screen || 'edit-' . self::POST_TYPE !== $screen->id || ! current_user_can( 'manage_woocommerce' ) ) {
+			return;
+		}
+		$note = sanitize_text_field( wp_unslash( (string) ( $_GET['yp_shop_link'] ?? '' ) ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- display only.
+		if ( '' !== $note ) {
+			echo '<div class="notice notice-info is-dismissible"><p>' . esc_html( $note ) . '</p></div>';
+		}
+		echo '<div class="notice notice-info"><form method="post" action="' . esc_url( admin_url( 'admin-post.php' ) ) . '" style="display:flex;flex-wrap:wrap;gap:8px;align-items:end;padding:10px 0">';
+		echo '<input type="hidden" name="action" value="yp_short_link_shop">';
+		wp_nonce_field( 'yp_short_link_shop' );
+		echo '<strong style="width:100%">' . esc_html__( 'New shop link (for your own stickers, signs and decals)', 'yeffoprint-core' ) . '</strong>';
+		echo '<label>' . esc_html( preg_replace( '#^https?://#', '', home_url( '/v/' ) ) ) . ' <input name="code" required pattern="[A-Za-z0-9]{4,10}" maxlength="10" placeholder="SPRING" style="width:110px;text-transform:uppercase"></label>';
+		echo '<label>' . esc_html__( 'Opens', 'yeffoprint-core' ) . ' <input name="target" type="url" required value="' . esc_attr( home_url( '/' ) ) . '" style="width:280px"></label>';
+		echo '<label>' . esc_html__( 'Name', 'yeffoprint-core' ) . ' <input name="label" maxlength="60" placeholder="' . esc_attr__( 'Spring flyer', 'yeffoprint-core' ) . '"></label>';
+		submit_button( __( 'Make link', 'yeffoprint-core' ), 'secondary', 'submit', false );
+		echo '</form></div>';
+	}
+
+	public function admin_shop_link_save(): void {
+		check_admin_referer( 'yp_short_link_shop' );
+		if ( ! current_user_can( 'manage_woocommerce' ) ) {
+			wp_die( esc_html__( 'Not allowed.', 'yeffoprint-core' ) );
+		}
+		$code   = self::normalize_code( (string) wp_unslash( $_POST['code'] ?? '' ) );
+		$target = self::clean_target( (string) wp_unslash( $_POST['target'] ?? '' ) );
+		$label  = sanitize_text_field( (string) wp_unslash( $_POST['label'] ?? '' ) );
+		if ( '' === $target ) {
+			$note = __( 'That link doesn’t look right. Please use a full link starting with https://.', 'yeffoprint-core' );
+		} else {
+			$post = self::shop_link( get_current_user_id(), $code, $target, $label );
+			$note = is_wp_error( $post ) ? $post->get_error_message() : sprintf( /* translators: %s: short link */ __( 'Made %s.', 'yeffoprint-core' ), self::display_url( $code ) );
+		}
+		wp_safe_redirect( add_query_arg( 'yp_shop_link', rawurlencode( $note ), admin_url( 'edit.php?post_type=' . self::POST_TYPE ) ) );
+		exit;
 	}
 
 	public function admin_toggle(): void {
