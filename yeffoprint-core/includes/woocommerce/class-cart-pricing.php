@@ -476,6 +476,22 @@ class YeffoPrint_Cart_Pricing {
 
 	/** Cart/checkout display rows for a Custom Stickers line item — same role as the labels-item branch above, just this flow's own fields. */
 	private function sticker_item_data( array $item_data, array $cart_item ): array {
+		// Food & pantry label: what's on the label, then material, quantity and proof.
+		$food = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::FOOD_LABEL ] ?? [] );
+		if ( $food ) {
+			$rows     = YeffoPrint_Food_Labels::display_rows( $food );
+			$material = get_post( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 );
+			if ( $material ) {
+				array_splice( $rows, 1, 0, [ [ 'key' => __( 'Material', 'yeffoprint-core' ), 'value' => $material->post_title ] ] );
+			}
+			$rows[] = [ 'key' => __( 'Quantity', 'yeffoprint-core' ), 'value' => number_format_i18n( (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 ) ) ];
+			$request_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::CUSTOM_ORDER_ID ] ?? 0 );
+			if ( $request_id && get_post_meta( $request_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, true ) ) {
+				$rows[] = [ 'key' => __( 'Proof before printing', 'yeffoprint-core' ), 'value' => __( 'Yes', 'yeffoprint-core' ) ];
+			}
+			return array_merge( $item_data, $rows );
+		}
+
 		$pack = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ?? [] );
 		if ( $pack ) {
 			$rows     = YeffoPrint_Sticker_Packs::display_rows( $pack );

@@ -75,6 +75,14 @@ class YeffoPrint_Pages_Setup_Command {
 			'sticker-packs.html'
 		);
 
+		// Food & pantry labels (class-food-labels.php, patterns/food-labels.php).
+		$this->create_page(
+			'food-labels',
+			__( 'Food & Pantry Labels', 'yeffoprint-core' ),
+			'',
+			'food-labels.html'
+		);
+
 		// No FSE template — the Label Designer moved into Custom Design as
 		// a choice (blocks/label-designer-choice), so this page only
 		// exists to 301 to /custom-design/ (functions.php's own

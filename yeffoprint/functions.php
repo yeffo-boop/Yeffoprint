@@ -620,6 +620,54 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
+	// Food & pantry labels (/food-labels/): ingredients, allergens, net weight, maker and dates
+	// laid out on jar, pouch, box and lid labels, previewed in 3D.
+	if ( is_page() && in_array( get_page_template_slug(), [ 'food-labels', 'food-labels.html' ], true ) ) {
+		wp_enqueue_style(
+			'yeffoprint-configurator',
+			get_theme_file_uri( 'assets/css/configurator.css' ),
+			[ 'yeffoprint-global' ],
+			yeffoprint_asset_version( 'assets/css/configurator.css' )
+		);
+		// The label fonts, so the canvas draws them.
+		wp_enqueue_style(
+			'yeffoprint-food-label-fonts',
+			'https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,600;0,9..144,700;1,9..144,500;1,9..144,600&family=Geist:wght@400;500;700;800;900&display=swap',
+			[],
+			null
+		);
+		wp_enqueue_style(
+			'yeffoprint-food-labels',
+			get_theme_file_uri( 'assets/css/food-labels.css' ),
+			[ 'yeffoprint-configurator' ],
+			yeffoprint_asset_version( 'assets/css/food-labels.css' )
+		);
+		if ( ! wp_script_is( 'yeffoprint-vial-3d', 'registered' ) ) {
+			wp_register_script(
+				'yeffoprint-vial-3d',
+				get_theme_file_uri( 'assets/js/vial-3d.js' ),
+				[],
+				yeffoprint_asset_version( 'assets/js/vial-3d.js' ),
+				[ 'strategy' => 'defer' ]
+			);
+		}
+		wp_enqueue_script(
+			'yeffoprint-food-labels',
+			get_theme_file_uri( 'assets/js/food-labels.js' ),
+			[ 'yeffoprint-vial-3d' ],
+			yeffoprint_asset_version( 'assets/js/food-labels.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		if ( is_user_logged_in() ) {
+			nocache_headers();
+		}
+		wp_localize_script( 'yeffoprint-food-labels', 'yeffoprintFoodLabels', [
+			'restUrl'  => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'nonce'    => wp_create_nonce( 'wp_rest' ),
+			'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
+		] );
+	}
+
 	if ( is_page() && in_array( get_page_template_slug(), [ 'proof-approval', 'proof-approval.html' ], true ) ) {
 		wp_enqueue_style(
 			'yeffoprint-configurator',

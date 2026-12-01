@@ -451,6 +451,15 @@ class YeffoPrint_Order_Item_Meta {
 			return;
 		}
 
+		// Food & pantry label: what's on the label (product, net, ingredients, allergens, maker, dates).
+		$food = (array) ( $values[ YeffoPrint_Cart_Item_Keys::FOOD_LABEL ] ?? [] );
+		if ( $food ) {
+			$item->add_meta_data( YeffoPrint_Food_Labels::ITEM_META, wp_json_encode( $food ), true );
+			foreach ( YeffoPrint_Food_Labels::display_rows( $food ) as $row ) {
+				$item->add_meta_data( $row['key'], $row['value'], true );
+			}
+		}
+
 		// Thank-you / packaging sticker pack: its own readable rows (design, pack, text, QR link).
 		if ( $pack ) {
 			$item->add_meta_data( YeffoPrint_Sticker_Packs::ITEM_META, wp_json_encode( $pack ), true );
@@ -973,6 +982,7 @@ class YeffoPrint_Order_Item_Meta {
 			'_yp_sticker_design',
 			'_yp_sticker_preview_id',
 			'_yp_sticker_pack',
+			'_yp_food_label',
 			'_yp_batch_row_index',
 			'_yp_compound_strength_snapshot',
 			'_yp_qr_url_snapshot',
