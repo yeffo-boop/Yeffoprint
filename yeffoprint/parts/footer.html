@@ -1,12 +1,19 @@
 <!-- wp:group {"tagName":"footer","className":"yp-footer","layout":{"type":"constrained","contentSize":"1200px"}} -->
 <footer class="wp-block-group yp-footer">
+	<!-- wp:html -->
+	<div class="yp-footer__cta">
+		<div>
+			<h2 class="yp-footer__cta-title">Got a product that needs a label?</h2>
+			<p class="yp-footer__cta-text">Send us your idea. Proof in 24 hours, printed to order in Oregon.</p>
+		</div>
+		<div class="yp-footer__cta-btns">
+			<a class="yp-footer__btn yp-footer__btn--primary" href="/custom-design/">Start a design</a>
+			<a class="yp-footer__btn yp-footer__btn--ghost" href="https://t.me/senoryeffo">Chat on Telegram</a>
+		</div>
+	</div>
 
-	<!-- wp:group {"className":"yp-footer__columns","layout":{"type":"flex","flexWrap":"wrap","justifyContent":"space-between"}} -->
-	<div class="wp-block-group yp-footer__columns">
-
-		<!-- wp:group {"layout":{"type":"constrained"}} -->
-		<div class="wp-block-group">
-			<!-- wp:html -->
+	<div class="yp-footer__columns">
+		<div class="yp-footer__brand">
 			<a href="/" class="yp-brand-lockup" aria-label="YeffoDesign home">
 				<svg class="yp-brand-lockup__mark" viewBox="0 0 30 34" aria-hidden="true" focusable="false">
 					<clipPath id="ypFooterBrandMarkClip"><path d="M4 6C4 3.79 5.79 2 8 2h14c2.21 0 4 1.79 4 4v22c0 3.31-2.69 6-6 6h-10c-3.31 0-6-2.69-6-6V6z" /></clipPath>
@@ -18,81 +25,79 @@
 				</svg>
 				<span class="yp-brand-lockup__word"><strong>Yeffo</strong>Design</span>
 			</a>
-			<p class="yp-brand-lockup__tagline">Designed to stand out.</p>
-			<!-- /wp:html -->
-			<!-- wp:paragraph {"fontSize":"small"} -->
-			<p class="has-small-font-size">Premium custom product labels and stickers, designed live, printed to order.</p>
-			<!-- /wp:paragraph -->
-			<!-- wp:social-links {"iconColor":"charcoal","size":"has-small-icon-size"} -->
-			<ul class="wp-block-social-links has-small-icon-size has-icon-color">
-				<!-- wp:social-link {"url":"https://t.me/senoryeffo","service":"telegram"} /-->
-				<!-- wp:social-link {"url":"https://wa.me/12538304840","service":"whatsapp"} /-->
+			<p>Custom labels, stickers and 3D prints, designed live and printed to order.</p>
+			<ul class="yp-footer__social">
+				<li><a href="https://t.me/senoryeffo" aria-label="Telegram"><svg width="24" height="24" viewBox="0 0 128 128" version="1.1" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M28.9700376,63.3244248 C47.6273373,55.1957357 60.0684594,49.8368063 66.2934036,47.2476366 C84.0668845,39.855031 87.7600616,38.5708563 90.1672227,38.528 C90.6966555,38.5191258 91.8804274,38.6503351 92.6472251,39.2725385 C93.294694,39.7979149 93.4728387,40.5076237 93.5580865,41.0057381 C93.6433345,41.5038525 93.7494885,42.63857 93.6651041,43.5252052 C92.7019529,53.6451182 88.5344133,78.2034783 86.4142057,89.5379542 C85.5170662,94.3339958 83.750571,95.9420841 82.0403991,96.0994568 C78.3237996,96.4414641 75.5015827,93.6432685 71.9018743,91.2836143 C66.2690414,87.5912212 63.0868492,85.2926952 57.6192095,81.6896017 C51.3004058,77.5256038 55.3966232,75.2369981 58.9976911,71.4967761 C59.9401076,70.5179421 76.3155302,55.6232293 76.6324771,54.2720454 C76.6721165,54.1030573 76.7089039,53.4731496 76.3346867,53.1405352 C75.9604695,52.8079208 75.4081573,52.921662 75.0095933,53.0121213 C74.444641,53.1403447 65.4461175,59.0880351 48.0140228,70.8551922 C45.4598218,72.6091037 43.1463059,73.4636682 41.0734751,73.4188859 C38.7883453,73.3695169 34.3926725,72.1268388 31.1249416,71.0646282 C27.1169366,69.7617838 23.931454,69.0729605 24.208838,66.8603276 C24.3533167,65.7078514 25.9403832,64.5292172 28.9700376,63.3244248 Z" /></svg></a></li>
+				<li><a href="https://wa.me/12538304840" aria-label="WhatsApp"><svg width="24" height="24" viewBox="0 0 24 24" version="1.1" xmlns="http://www.w3.org/2000/svg" aria-hidden="true" focusable="false"><path d="M 12.011719 2 C 6.5057187 2 2.0234844 6.478375 2.0214844 11.984375 C 2.0204844 13.744375 2.4814687 15.462563 3.3554688 16.976562 L 2 22 L 7.2324219 20.763672 C 8.6914219 21.559672 10.333859 21.977516 12.005859 21.978516 L 12.009766 21.978516 C 17.514766 21.978516 21.995047 17.499141 21.998047 11.994141 C 22.000047 9.3251406 20.962172 6.8157344 19.076172 4.9277344 C 17.190172 3.0407344 14.683719 2.001 12.011719 2 z M 12.009766 4 C 14.145766 4.001 16.153109 4.8337969 17.662109 6.3417969 C 19.171109 7.8517969 20.000047 9.8581875 19.998047 11.992188 C 19.996047 16.396187 16.413812 19.978516 12.007812 19.978516 C 10.674812 19.977516 9.3544062 19.642812 8.1914062 19.007812 L 7.5175781 18.640625 L 6.7734375 18.816406 L 4.8046875 19.28125 L 5.2851562 17.496094 L 5.5019531 16.695312 L 5.0878906 15.976562 C 4.3898906 14.768562 4.0204844 13.387375 4.0214844 11.984375 C 4.0234844 7.582375 7.6067656 4 12.009766 4 z M 8.4765625 7.375 C 8.3095625 7.375 8.0395469 7.4375 7.8105469 7.6875 C 7.5815469 7.9365 6.9355469 8.5395781 6.9355469 9.7675781 C 6.9355469 10.995578 7.8300781 12.182609 7.9550781 12.349609 C 8.0790781 12.515609 9.68175 15.115234 12.21875 16.115234 C 14.32675 16.946234 14.754891 16.782234 15.212891 16.740234 C 15.670891 16.699234 16.690438 16.137687 16.898438 15.554688 C 17.106437 14.971687 17.106922 14.470187 17.044922 14.367188 C 16.982922 14.263188 16.816406 14.201172 16.566406 14.076172 C 16.317406 13.951172 15.090328 13.348625 14.861328 13.265625 C 14.632328 13.182625 14.464828 13.140625 14.298828 13.390625 C 14.132828 13.640625 13.655766 14.201187 13.509766 14.367188 C 13.363766 14.534188 13.21875 14.556641 12.96875 14.431641 C 12.71875 14.305641 11.914938 14.041406 10.960938 13.191406 C 10.218937 12.530406 9.7182656 11.714844 9.5722656 11.464844 C 9.4272656 11.215844 9.5585938 11.079078 9.6835938 10.955078 C 9.7955938 10.843078 9.9316406 10.663578 10.056641 10.517578 C 10.180641 10.371578 10.223641 10.267562 10.306641 10.101562 C 10.389641 9.9355625 10.347156 9.7890625 10.285156 9.6640625 C 10.223156 9.5390625 9.737625 8.3065 9.515625 7.8125 C 9.328625 7.3975 9.131125 7.3878594 8.953125 7.3808594 C 8.808125 7.3748594 8.6425625 7.375 8.4765625 7.375 z"></path></svg></a></li>
 			</ul>
-			<!-- /wp:social-links -->
 		</div>
-		<!-- /wp:group -->
+		<nav class="yp-footer__nav" aria-label="Footer">
+			<details class="yp-footer__col" open>
+				<summary>Labels</summary>
+				<ul>
+					<li><a href="/shop-labels/">Label Templates</a></li>
+					<li><a href="/custom-design/">Custom Labels</a></li>
+					<li><a href="/how-it-works/">How It Works</a></li>
+				</ul>
+			</details>
+			<details class="yp-footer__col" open>
+				<summary>Stickers</summary>
+				<ul>
+					<li><a href="/stickers/">Sticker Ideas</a></li>
+					<li><a href="/custom-stickers/">Sticker Designer</a></li>
+					<li><a href="/sticker-packs/">Thank-You Packs</a></li>
+				</ul>
+			</details>
+			<details class="yp-footer__col" open>
+				<summary>Studio</summary>
+				<ul>
+					<li><a href="/3d-prints/">3D Prints</a></li>
+					<li><a href="/web-design/">Web Design</a></li>
+					<li><a href="/our-work/">Our Work</a></li>
+				</ul>
+			</details>
+			<details class="yp-footer__col" open>
+				<summary>YeffoHealth</summary>
+				<ul>
+					<li><a href="/tracker/">Dose Tracker</a></li>
+					<li><a href="/peptide-calculator/">Peptide Calculator</a></li>
+					<li><a href="/health/">About YeffoHealth</a></li>
+				</ul>
+			</details>
+			<details class="yp-footer__col" open>
+				<summary>Help</summary>
+				<ul>
+					<li><a href="/contact/">Contact</a></li>
+					<li><a href="/track-order/">Track an Order</a></li>
+					<li><a href="/my-account/">My Account</a></li>
+				</ul>
+			</details>
+		</nav>
+	</div>
 
-		<!-- wp:group {"layout":{"type":"constrained"}} -->
-		<div class="wp-block-group">
-			<!-- wp:heading {"level":3,"fontSize":"small"} -->
-			<h3 class="has-small-font-size">Shop</h3>
-			<!-- /wp:heading -->
-			<!-- wp:navigation {"overlayMenu":"never","layout":{"type":"flex","orientation":"vertical"}} -->
-				<!-- wp:navigation-link {"label":"Shop Labels","url":"/shop-labels/"} /-->
-				<!-- wp:navigation-link {"label":"Custom Labels","url":"/custom-design/"} /-->
-				<!-- wp:navigation-link {"label":"Custom Stickers","url":"/custom-stickers/"} /-->
-				<!-- wp:navigation-link {"label":"3D Prints","url":"/3d-prints/"} /-->
-			<!-- /wp:navigation -->
-		</div>
-		<!-- /wp:group -->
-
-		<!-- wp:group {"layout":{"type":"constrained"}} -->
-		<div class="wp-block-group">
-			<!-- wp:heading {"level":3,"fontSize":"small"} -->
-			<h3 class="has-small-font-size">Support</h3>
-			<!-- /wp:heading -->
-			<!-- wp:navigation {"overlayMenu":"never","layout":{"type":"flex","orientation":"vertical"}} -->
-				<!-- wp:navigation-link {"label":"How It Works","url":"/how-it-works/"} /-->
-				<!-- wp:navigation-link {"label":"YeffoHealth Calculator","url":"/peptide-calculator/"} /-->
-				<!-- wp:navigation-link {"label":"YeffoHealth Tracker","url":"/tracker/"} /-->
-				<!-- wp:navigation-link {"label":"FAQ","url":"/faq/"} /-->
-				<!-- wp:navigation-link {"label":"Contact","url":"/contact/"} /-->
-			<!-- /wp:navigation -->
-		</div>
-		<!-- /wp:group -->
-
-		<!-- wp:group {"layout":{"type":"constrained"}} -->
-		<div class="wp-block-group">
-			<!-- wp:heading {"level":3,"fontSize":"small"} -->
-			<h3 class="has-small-font-size">We Accept</h3>
-			<!-- /wp:heading -->
-			<!-- wp:html -->
-			<div class="yp-footer__pay">
+	<div class="yp-footer__meta">
+		<div class="yp-footer__pay">
 				<span class="yp-footer__pay-chip"><svg width="18" height="13" viewBox="0 0 18 13" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="17" height="12" rx="2" stroke="currentColor"/><rect x="0.5" y="3.2" width="17" height="2.2" fill="currentColor"/><rect x="2" y="8.3" width="4.5" height="1.4" rx="0.7" fill="currentColor"/></svg>Card</span>
 				<span class="yp-footer__pay-chip"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="6.5" stroke="currentColor"/><path d="M9.6 4.4c.3.5.45 1.05.45 1.7 0 2-1.75 4.6-3.15 6.4H5.1L4 5l2-.2.6 4.65c.55-.9 1.25-2.3 1.25-3.3 0-.5-.1-.9-.2-1.2L9.6 4.4z" fill="currentColor"/></svg>Venmo</span>
 				<span class="yp-footer__pay-chip"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><rect x="0.5" y="0.5" width="13" height="13" rx="3" stroke="currentColor"/><path d="M4.2 4.3h5.6v1L5.6 9.7h4.2v1H4v-1l4.2-4.4H4.2v-1z" fill="currentColor"/></svg>Zelle</span>
 				<span class="yp-footer__pay-chip"><svg width="14" height="14" viewBox="0 0 14 14" fill="none" aria-hidden="true"><circle cx="7" cy="7" r="6.5" stroke="currentColor"/><path d="M6.1 3.6h.9v1h.4c.9 0 1.6.5 1.6 1.4 0 .5-.25.9-.65 1.1.55.15.95.6.95 1.25 0 1-.8 1.5-1.8 1.5h-.5v1h-.9v-1H5v-1h.6V4.6H5v-1h1.1v-1zm.9 2v1.4h.35c.55 0 .9-.25.9-.7s-.35-.7-.9-.7h-.35zm0 2.4v1.5h.45c.6 0 1-.3 1-.75s-.4-.75-1-.75h-.45z" fill="currentColor"/></svg>Crypto</span>
 			</div>
-			<!-- /wp:html -->
-		</div>
-		<!-- /wp:group -->
-
+		<nav class="yp-footer__legal" aria-label="Legal">
+			<a href="/privacy-policy/">Privacy</a>
+			<a href="/terms/">Terms</a>
+			<a href="/refund-policy/">Refunds</a>
+			<a href="/shipping-policy/">Shipping</a>
+		</nav>
+		<p class="yp-footer__copy">&copy; 2026 YeffoDesign &middot; Oregon, USA</p>
 	</div>
-	<!-- /wp:group -->
-
-	<!-- wp:group {"className":"yp-footer__meta","layout":{"type":"flex","justifyContent":"space-between","flexWrap":"wrap"}} -->
-	<div class="wp-block-group yp-footer__meta">
-		<!-- wp:paragraph -->
-		<p>&copy; YeffoDesign. All rights reserved.</p>
-		<!-- /wp:paragraph -->
-		<!-- wp:navigation {"overlayMenu":"never","layout":{"type":"flex"}} -->
-			<!-- wp:navigation-link {"label":"Privacy Policy","url":"/privacy-policy/"} /-->
-			<!-- wp:navigation-link {"label":"Terms of Service","url":"/terms/"} /-->
-			<!-- wp:navigation-link {"label":"Refunds \u0026 Returns","url":"/refund-policy/"} /-->
-			<!-- wp:navigation-link {"label":"Shipping","url":"/shipping-policy/"} /-->
-		<!-- /wp:navigation -->
-	</div>
-	<!-- /wp:group -->
-
+	<script>
+	(function () {
+		// Phone: link groups start folded; desktop keeps them open as columns.
+		if ( window.matchMedia && window.matchMedia( '(max-width: 781px)' ).matches ) {
+			document.querySelectorAll( '.yp-footer__col[open]' ).forEach( function ( d ) { d.removeAttribute( 'open' ); } );
+		}
+	})();
+	</script>
+	<!-- /wp:html -->
 </footer>
 <!-- /wp:group -->
