@@ -54,6 +54,40 @@ class YeffoPrint_Admin_Custom_Order_Controller {
 				'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 			],
 		] );
+
+		// Print-ready PDF with a CutContour cut line (class-cut-pdf.php).
+		register_rest_route( self::NAMESPACE, '/admin/custom-order/(?P<id>\d+)/print-pdf', [
+			'methods'             => \WP_REST_Server::READABLE,
+			'callback'            => [ $this, 'print_pdf' ],
+			'permission_callback' => [ $this, 'can_download' ],
+		] );
+	}
+
+	/**
+	 * Same rule as admin_write, but the nonce may come as ?_wpnonce=, so
+	 * the PDF opens from a plain download link (no header on a link).
+	 */
+	public function can_download( \WP_REST_Request $request ) {
+		$nonce = (string) $request->get_param( '_wpnonce' );
+		if ( $nonce && is_user_logged_in() && current_user_can( 'manage_options' ) && wp_verify_nonce( $nonce, 'wp_rest' ) ) {
+			return true;
+		}
+		return YeffoPrint_Rest_Security::admin_write( $request );
+	}
+
+	/** Streams the cut-line PDF as a download. */
+	public function print_pdf( \WP_REST_Request $request ) {
+		$id  = (int) $request['id'];
+		$pdf = YeffoPrint_Cut_Pdf::build( $id );
+		if ( is_wp_error( $pdf ) ) {
+			return $pdf;
+		}
+		nocache_headers();
+		header( 'Content-Type: application/pdf' );
+		header( 'Content-Disposition: attachment; filename="' . YeffoPrint_Cut_Pdf::filename( $id ) . '"' );
+		header( 'Content-Length: ' . strlen( $pdf ) );
+		echo $pdf; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- PDF bytes built by YeffoPrint_Cut_Pdf.
+		exit;
 	}
 
 	public function list_orders( \WP_REST_Request $request ): \WP_REST_Response {
@@ -294,6 +328,8 @@ class YeffoPrint_Admin_Custom_Order_Controller {
 				// Sticker Designer orders: border/corners/background rows and the preview picture.
 				'design_rows'        => YeffoPrint_Sticker_Design::display_rows( $sticker_design, $shape, $material_id ),
 				'preview_url'        => YeffoPrint_Sticker_Design::preview_url( $sticker_design ),
+				// Art at size with bleed + CutContour cut line, '' for older orders.
+				'print_pdf_url'      => YeffoPrint_Cut_Pdf::admin_url( $post->ID ),
 			];
 		} elseif ( $is_template ) {
 			$template_id = (int) $m( YeffoPrint_Custom_Order_Meta::TEMPLATE_ID );

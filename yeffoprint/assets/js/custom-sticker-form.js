@@ -355,6 +355,27 @@
 		return { canvas: c, artBox: { x: ax, y: ay, w: aw, h: ah }, bridge: bridge };
 	}
 
+	/**
+	 * The art (+ text) at full size, up to 3000 px, framed exactly like
+	 * rebuild()'s working copy (same trim, same text placement), so it
+	 * can be drawn over that copy's spot at print resolution.
+	 */
+	function hiResArt( a ) {
+		var src = null;
+		if ( a && a.img ) {
+			var nw = a.img.naturalWidth || a.pxW, nh = a.img.naturalHeight || a.pxH, k = Math.min( 1, 3000 / Math.max( nw, nh ) );
+			src = mk( nw * k, nh * k );
+			src.getContext( '2d' ).drawImage( a.img, 0, 0, src.width, src.height );
+			if ( a.hadBg && S.removeBg ) { knockOutBg( src ); }
+			if ( ! ( a.hadBg && ! S.removeBg ) ) { var bb = bbox( src ), t = mk( bb.w, bb.h ); t.getContext( '2d' ).drawImage( src, -bb.x, -bb.y ); src = t; }
+		}
+		if ( ! hasText() ) { return src; }
+		var b = built, longIn = b ? Math.max( b.inW, b.inH ) : 3;
+		var U = src ? Math.max( src.width, src.height ) : Math.min( 3000, Math.max( 900, longIn * 300 ) * 0.75 );
+		var out = withText( src, U );
+		return out ? out.canvas : src;
+	}
+
 	/** Full-size art + text to print (PNG), or null without text. */
 	function printBlob() {
 		return new Promise( function ( resolve ) {
@@ -522,6 +543,7 @@
 
 		built = {
 			w: w, h: h, ppi: ppi, body: body, art: artRect, ring: ring,
+			shape: S.shape, radiusPct: S.radius,
 			inW: w / ppi, inH: h / ppi,
 			artPxLong: artPxLong,
 			artInLong: Math.max( artRect.w * artFrac.w, artRect.h * artFrac.h ) / ppi
@@ -530,6 +552,201 @@
 		updateUI();
 		draw();
 	}
+
+	/* ---------- print file with cut line ---------- */
+	/*
+	 * For the shop's "Print PDF" download (class-cut-pdf.php): the sticker
+	 * at print resolution with 1/16" bleed, and the cut path, in inches
+	 * from the page's top-left corner. Rectangles, rounded corners,
+	 * circles and ovals are their exact shapes; a contour (custom) cut is
+	 * traced from the sticker's own outline, the same one the preview's
+	 * cut line follows. Saved as the sticker design's 'cut'.
+	 */
+	var PRINT_PPI = 300, BLEED_IN = 1 / 16, KISS_MARGIN_IN = 0.18, PRINT_MAX_PX = 24e6;
+
+	function printPpi( pageW, pageH ) { return Math.min( PRINT_PPI, Math.sqrt( PRINT_MAX_PX / Math.max( 0.01, pageW * pageH ) ) ); }
+
+	function shapePath( x, b, W, H ) {
+		x.beginPath();
+		if ( 'circle' === b.shape || 'oval' === b.shape ) { x.ellipse( W / 2, H / 2, W / 2, H / 2, 0, 0, Math.PI * 2 ); }
+		else if ( x.roundRect ) { x.roundRect( 0, 0, W, H, 'rounded_square' === b.shape ? Math.min( W, H ) * b.radiusPct / 100 : 0 ); }
+		else { x.rect( 0, 0, W, H ); }
+	}
+
+	/** The sticker face (white body + art) at `ppi`, transparent outside the cut. */
+	function printFace( b, hi, ppi ) {
+		var W = Math.max( 1, Math.round( b.inW * ppi ) ), H = Math.max( 1, Math.round( b.inH * ppi ) ), kx = W / b.w, ky = H / b.h;
+		var m = mk( W, H ), mx = m.getContext( '2d' );
+		if ( 'custom' === b.shape ) { mx.imageSmoothingQuality = 'high'; mx.drawImage( b.body, 0, 0, W, H ); }
+		else { shapePath( mx, b, W, H ); mx.fillStyle = '#000'; mx.fill(); }
+		var c = mk( W, H ), x = c.getContext( '2d' );
+		x.drawImage( m, 0, 0 );
+		x.globalCompositeOperation = 'source-in';
+		x.fillStyle = '#fff';
+		x.fillRect( 0, 0, W, H );
+		x.globalCompositeOperation = 'source-over';
+		x.imageSmoothingQuality = 'high';
+		x.drawImage( hi || b.art.img, b.art.x * kx, b.art.y * ky, b.art.w * kx, b.art.h * ky );
+		x.globalCompositeOperation = 'destination-in';
+		x.drawImage( m, 0, 0 );
+		return c;
+	}
+
+	/**
+	 * Draws the face with its edge colors grown outward by the bleed: in
+	 * doubling steps, each filling only what's still empty from the band
+	 * already grown (same as class-cut-pdf.php does for food labels).
+	 */
+	function drawWithBleed( x, f, X, Y, bpx ) {
+		var b = Math.max( 1, Math.round( bpx ) ), c = mk( f.width + 2 * b, f.height + 2 * b ), cx = c.getContext( '2d' ), t = mk( c.width, c.height ), tx = t.getContext( '2d' );
+		cx.drawImage( f, b, b );
+		for ( var grown = 0; grown < b; ) {
+			var step = Math.max( 1, Math.min( grown || 1, b - grown ) );
+			tx.clearRect( 0, 0, t.width, t.height );
+			tx.drawImage( c, 0, 0 );
+			cx.globalCompositeOperation = 'destination-over';
+			[ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ], [ 1, 1 ], [ 1, -1 ], [ -1, 1 ], [ -1, -1 ] ].forEach( function ( d ) { cx.drawImage( t, d[ 0 ] * step, d[ 1 ] * step ); } );
+			cx.globalCompositeOperation = 'source-over';
+			grown += step;
+		}
+		x.drawImage( c, X - b, Y - b );
+	}
+
+	/**
+	 * Outlines of a mask's opaque area (marching squares, alpha 128),
+	 * in the mask's px. Holes were filled by solidify(), so these are
+	 * the outer edges only, one loop per separate piece.
+	 */
+	function traceMask( c ) {
+		var W = c.width, H = c.height, d = c.getContext( '2d' ).getImageData( 0, 0, W, H ).data;
+		var GW = W + 2, GH = H + 2, v = new Uint8Array( GW * GH ), ISO = 128, gx, gy;
+		for ( gy = 0; gy < H; gy++ ) { for ( gx = 0; gx < W; gx++ ) { v[ ( gy + 1 ) * GW + gx + 1 ] = d[ ( gy * W + gx ) * 4 + 3 ]; } }
+		// The mask is hard-edged (solidify()), so soften it a little ([1 2 1] each way, twice):
+		// the edge then falls between pixels and the cut runs smooth instead of in 1 px steps.
+		var tmp = new Uint8Array( GW * GH );
+		for ( var pass = 0; pass < 4; pass++ ) {
+			var step = pass % 2 ? GW : 1, from = pass % 2 ? tmp : v, to = pass % 2 ? v : tmp;
+			for ( var q0 = step; q0 < GW * GH - step; q0++ ) { to[ q0 ] = ( from[ q0 - step ] + 2 * from[ q0 ] + from[ q0 + step ] + 2 ) >> 2; }
+		}
+		var n1 = new Int32Array( GW * GH * 2 ).fill( -1 ), n2 = new Int32Array( GW * GH * 2 ).fill( -1 );
+		function link( a, b ) { if ( n1[ a ] < 0 ) { n1[ a ] = b; } else { n2[ a ] = b; } if ( n1[ b ] < 0 ) { n1[ b ] = a; } else { n2[ b ] = a; } }
+		for ( gy = 0; gy < GH - 1; gy++ ) {
+			for ( gx = 0; gx < GW - 1; gx++ ) {
+				var i = gy * GW + gx;
+				var k = ( v[ i ] >= ISO ? 8 : 0 ) | ( v[ i + 1 ] >= ISO ? 4 : 0 ) | ( v[ i + GW + 1 ] >= ISO ? 2 : 0 ) | ( v[ i + GW ] >= ISO ? 1 : 0 );
+				if ( ! k || 15 === k ) { continue; }
+				var T = i * 2, B = ( i + GW ) * 2, L = i * 2 + 1, Rr = ( i + 1 ) * 2 + 1;
+				switch ( k ) {
+					case 1: case 14: link( L, B ); break;
+					case 2: case 13: link( B, Rr ); break;
+					case 3: case 12: link( L, Rr ); break;
+					case 4: case 11: link( T, Rr ); break;
+					case 6: case 9: link( T, B ); break;
+					case 7: case 8: link( L, T ); break;
+					case 5: link( T, Rr ); link( L, B ); break;
+					case 10: link( L, T ); link( B, Rr ); break;
+				}
+			}
+		}
+		function pt( id ) {
+			var cell = id >> 1, x0 = cell % GW, y0 = ( cell / GW ) | 0, a = v[ cell ], b2, t;
+			if ( id & 1 ) { b2 = v[ cell + GW ]; t = a === b2 ? 0.5 : ( ISO - a ) / ( b2 - a ); return [ x0 - 0.5, y0 - 0.5 + t ]; }
+			b2 = v[ cell + 1 ]; t = a === b2 ? 0.5 : ( ISO - a ) / ( b2 - a ); return [ x0 - 0.5 + t, y0 - 0.5 ];
+		}
+		var seen = new Uint8Array( GW * GH * 2 ), loops = [];
+		for ( var s0 = 0; s0 < n1.length; s0++ ) {
+			if ( n1[ s0 ] < 0 || seen[ s0 ] ) { continue; }
+			var loop = [], prev = -1, cur = s0;
+			while ( cur >= 0 && ! seen[ cur ] ) {
+				seen[ cur ] = 1;
+				loop.push( pt( cur ) );
+				var nx = n1[ cur ] !== prev ? n1[ cur ] : n2[ cur ];
+				prev = cur;
+				cur = nx;
+			}
+			var area = 0;
+			for ( var q = 0; q < loop.length; q++ ) { var p0 = loop[ q ], p1 = loop[ ( q + 1 ) % loop.length ]; area += p0[ 0 ] * p1[ 1 ] - p1[ 0 ] * p0[ 1 ]; }
+			if ( loop.length > 3 && Math.abs( area ) / 2 > 6 ) { loops.push( simplify( loop, 0.25 ) ); }
+		}
+		return loops;
+	}
+	/** Douglas–Peucker on a closed loop. */
+	function simplify( pts, eps ) {
+		if ( pts.length < 8 ) { return pts; }
+		var far = 0, fd = -1;
+		pts.forEach( function ( p, i ) { var dd = Math.pow( p[ 0 ] - pts[ 0 ][ 0 ], 2 ) + Math.pow( p[ 1 ] - pts[ 0 ][ 1 ], 2 ); if ( dd > fd ) { fd = dd; far = i; } } );
+		function dp( a, b, out ) {
+			var A = pts[ a ], Bp = pts[ b ], dx = Bp[ 0 ] - A[ 0 ], dy = Bp[ 1 ] - A[ 1 ], len = Math.sqrt( dx * dx + dy * dy ) || 1e-9, md = 0, mi = -1;
+			for ( var i = a + 1; i < b; i++ ) { var dist = Math.abs( dy * ( pts[ i ][ 0 ] - A[ 0 ] ) - dx * ( pts[ i ][ 1 ] - A[ 1 ] ) ) / len; if ( dist > md ) { md = dist; mi = i; } }
+			if ( md > eps ) { dp( a, mi, out ); dp( mi, b, out ); } else { out.push( Bp ); }
+		}
+		var out = [ pts[ 0 ] ], closed = pts.concat( [ pts[ 0 ] ] );
+		var keep = pts; pts = closed;
+		dp( 0, far, out ); dp( far, closed.length - 1, out );
+		pts = keep;
+		out.pop();
+		return out;
+	}
+	/** The cut as path text (inches, 3 decimals), with the sticker's corner at (ox, oy). */
+	function cutPathText( b, ox, oy ) {
+		var n = function ( v ) { return ( Math.round( v * 1000 ) / 1000 ).toString(); };
+		var W = b.inW, H = b.inH, K = 0.5522847498;
+		if ( 'custom' === b.shape ) {
+			var s = 1 / b.ppi, loops = b.cutLoops || ( b.cutLoops = traceMask( b.body ) );
+			return loops.map( function ( loop ) {
+				return 'M ' + loop.map( function ( p ) { return n( ox + p[ 0 ] * s ) + ' ' + n( oy + p[ 1 ] * s ); } ).join( ' L ' ) + ' Z';
+			} ).join( ' ' );
+		}
+		if ( 'circle' === b.shape || 'oval' === b.shape ) {
+			var cx = ox + W / 2, cy = oy + H / 2, rx = W / 2, ry = H / 2, kx = rx * K, ky = ry * K;
+			return [ 'M', n( cx + rx ), n( cy ),
+				'C', n( cx + rx ), n( cy + ky ), n( cx + kx ), n( cy + ry ), n( cx ), n( cy + ry ),
+				'C', n( cx - kx ), n( cy + ry ), n( cx - rx ), n( cy + ky ), n( cx - rx ), n( cy ),
+				'C', n( cx - rx ), n( cy - ky ), n( cx - kx ), n( cy - ry ), n( cx ), n( cy - ry ),
+				'C', n( cx + kx ), n( cy - ry ), n( cx + rx ), n( cy - ky ), n( cx + rx ), n( cy ), 'Z' ].join( ' ' );
+		}
+		var r = 'rounded_square' === b.shape ? Math.min( W, H ) * b.radiusPct / 100 : 0, o = r * ( 1 - K ), Rx = ox + W, By = oy + H;
+		if ( r <= 0 ) { return [ 'M', n( ox ), n( oy ), 'L', n( Rx ), n( oy ), 'L', n( Rx ), n( By ), 'L', n( ox ), n( By ), 'Z' ].join( ' ' ); }
+		return [ 'M', n( ox + r ), n( oy ), 'L', n( Rx - r ), n( oy ),
+			'C', n( Rx - o ), n( oy ), n( Rx ), n( oy + o ), n( Rx ), n( oy + r ), 'L', n( Rx ), n( By - r ),
+			'C', n( Rx ), n( By - o ), n( Rx - o ), n( By ), n( Rx - r ), n( By ), 'L', n( ox + r ), n( By ),
+			'C', n( ox + o ), n( By ), n( ox ), n( By - o ), n( ox ), n( By - r ), 'L', n( ox ), n( oy + r ),
+			'C', n( ox ), n( oy + o ), n( ox + o ), n( oy ), n( ox + r ), n( oy ), 'Z' ].join( ' ' );
+	}
+	/** One sticker's print page: die-cut gets the bleed around it, kiss-cut its backing margin. */
+	function cutPage( b, hi, kiss ) {
+		var m = kiss ? KISS_MARGIN_IN : BLEED_IN, pw = b.inW + 2 * m, ph = b.inH + 2 * m, ppi = printPpi( pw, ph );
+		var c = mk( pw * ppi, ph * ppi ), x = c.getContext( '2d' );
+		x.fillStyle = '#fff';
+		x.fillRect( 0, 0, c.width, c.height );
+		drawWithBleed( x, printFace( b, hi, ppi ), m * ppi, m * ppi, BLEED_IN * ppi );
+		return { canvas: c, meta: { page_w: pw, page_h: ph, trim: [ m, m, b.inW, b.inH ], paths: cutPathText( b, m, m ) } };
+	}
+	/** The whole sheet: every sticker with its bleed, and every sticker's cut. */
+	function cutSheet( places, sz ) {
+		var ppi = printPpi( sz.width_in, sz.height_in ), c = mk( sz.width_in * ppi, sz.height_in * ppi ), x = c.getContext( '2d' ), paths = [];
+		x.fillStyle = '#fff';
+		x.fillRect( 0, 0, c.width, c.height );
+		places.forEach( function ( p ) {
+			var e = p.e;
+			if ( ! e.printFace || e.printPpi !== ppi ) { e.printFace = printFace( e.b, e.hi, ppi ); e.printPpi = ppi; }
+			drawWithBleed( x, e.printFace, p.x * ppi, p.y * ppi, BLEED_IN * ppi );
+			paths.push( cutPathText( e.b, p.x, p.y ) );
+		} );
+		return { canvas: c, meta: { page_w: sz.width_in, page_h: sz.height_in, trim: [ 0, 0, sz.width_in, sz.height_in ], paths: paths.join( ' ' ) } };
+	}
+	/** Uploads a cut page; resolves to the design's 'cut' value, or null if anything fails (never blocks the order). */
+	function uploadCut( page ) {
+		return new Promise( function ( resolve ) {
+			if ( ! page || ! page.canvas.toBlob ) { resolve( null ); return; }
+			page.canvas.toBlob( resolve, 'image/jpeg', 0.92 );
+		} ).then( function ( blob ) {
+			return blob ? postUpload( blob, 'sticker-print-cut.jpg' ) : 0;
+		} ).then( function ( id ) {
+			return id ? Object.assign( { file_id: id }, page.meta ) : null;
+		} ).catch( function () { return null; } );
+	}
+	function safely( fn ) { try { return fn(); } catch ( e ) { return null; } }
 
 	/* ---------- materials ---------- */
 	function composeFace() { face = composeFaceFor( built ); }
@@ -649,7 +866,7 @@
 	 * (YeffoPrint_Sticker_Pricing::calculate_sheet()).
 	 */
 	var SHEET_PRESETS = [ 1, 5, 10, 25, 50, 100 ];
-	var sheetDesigns = []; // saved: { b, face, faceKey, count, name, thumb, meta, files }
+	var sheetDesigns = []; // saved: { b, face, faceKey, count, name, thumb, meta, files, hi (full-size art for the print file) }
 	function isSheet() { return 'sheet' === S.type; }
 	function sheetSizes() { return ( OPT.pricing && OPT.pricing.sheet_sizes ) || []; }
 	function sheetSize() {
@@ -755,7 +972,7 @@
 		if ( customSizeProblem() ) { return; }
 		if ( sheetDesigns.length + 1 >= P( 'sheet_max_designs', 12 ) ) { showNote( 'That\'s the most designs one sheet can hold.', true ); return; }
 		if ( ! face ) { composeFace(); }
-		var d = { b: built, face: face, faceKey: faceKey(), count: S.sheet.curCount || 1, name: designName( sheetDesigns.length + 1 ), meta: designMeta( built ) };
+		var d = { b: built, face: face, faceKey: faceKey(), count: S.sheet.curCount || 1, name: designName( sheetDesigns.length + 1 ), meta: designMeta( built ), hi: safely( function () { return hiResArt( art ); } ) };
 		d.thumb = thumbOf( d.b, d.face );
 		d.files = designFiles();
 		d.files.catch( function () {} );
@@ -1463,10 +1680,14 @@
 			} );
 		} ).then( function ( id ) {
 			printId = id;
-			return previewBlob().then( function ( blob ) {
-				return blob ? postUpload( blob, 'sticker-preview.png' ).catch( function () { return 0; } ) : 0;
-			} );
-		} ).then( function ( previewId ) {
+			return Promise.all( [
+				previewBlob().then( function ( blob ) {
+					return blob ? postUpload( blob, 'sticker-preview.png' ).catch( function () { return 0; } ) : 0;
+				} ),
+				uploadCut( safely( function () { return cutPage( built, hiResArt( art ), 'kiss_cut' === S.type ); } ) )
+			] );
+		} ).then( function ( got ) {
+			var previewId = got[ 0 ], cut = got[ 1 ];
 			var b = built;
 			var payload = {
 				size_id: sz.id,
@@ -1489,7 +1710,8 @@
 					height_in: b ? Math.round( b.inH * 100 ) / 100 : 0,
 					preview_id: previewId || 0,
 					enhanced: !! ( art && art.enhanced ),
-					text: hasText() ? { lines: textLines().join( '\n' ), font: S.text.font, color: S.text.color, style: S.text.style, outline: !! S.text.outline, place: art ? S.text.place : 'over', size: S.text.size } : null
+					text: hasText() ? { lines: textLines().join( '\n' ), font: S.text.font, color: S.text.color, style: S.text.style, outline: !! S.text.outline, place: art ? S.text.place : 'over', size: S.text.size } : null,
+					cut: cut
 				}
 			};
 			return fetch( cfg.restUrl + 'custom-stickers', {
@@ -1528,13 +1750,15 @@
 		if ( qty() < 1 ) { showNote( 'Please choose how many sheets.', true ); return; }
 		setBusy( true, 'Adding…' );
 		var current = E.filter( function ( e ) { return e.current; } )[ 0 ];
+		if ( current ) { current.hi = safely( function () { return hiResArt( art ); } ); }
 		var curFiles = current ? designFiles() : null, curMeta = current ? designMeta( current.b ) : null;
 		var saved = sheetDesigns.slice();
 		Promise.all( saved.map( function ( d ) { return d.files; } ).concat( curFiles ? [ curFiles ] : [] ) ).then( function ( files ) {
 			return Promise.all( [
 				sheetBlob( true ).then( function ( blob ) { return blob ? postUpload( blob, 'sticker-sheet-layout.png' ) : 0; } ),
-				sheetBlob( false ).then( function ( blob ) { return blob ? postUpload( blob, 'sticker-sheet-preview.png' ).catch( function () { return 0; } ) : 0; } )
-			] ).then( function ( ids ) { return { files: files, layoutId: ids[ 0 ], previewId: ids[ 1 ] }; } );
+				sheetBlob( false ).then( function ( blob ) { return blob ? postUpload( blob, 'sticker-sheet-preview.png' ).catch( function () { return 0; } ) : 0; } ),
+				uploadCut( safely( function () { return cutSheet( st.L.places, sz ); } ) )
+			] ).then( function ( ids ) { return { files: files, layoutId: ids[ 0 ], previewId: ids[ 1 ], cut: ids[ 2 ] }; } );
 		} ).then( function ( r ) {
 			var designs = saved.map( function ( d, i ) {
 				return Object.assign( { name: d.name, count: d.count }, d.meta, r.files[ i ] );
@@ -1560,6 +1784,7 @@
 					width_in: sz.width_in,
 					height_in: sz.height_in,
 					preview_id: r.previewId || 0,
+					cut: r.cut,
 					sheet: { key: sz.key, layout_id: r.layoutId || 0, designs: designs }
 				}
 			};

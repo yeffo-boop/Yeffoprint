@@ -556,6 +556,7 @@ class YeffoPrint_Food_Labels {
 		$sticker_design = [
 			'border_in'      => 0,
 			'corner_pct'     => 'circle' === $piece['shape'] ? 0 : 6,
+			'corner_in'      => 'circle' === $piece['shape'] ? 0 : 0.06, // Cut-line PDF (class-cut-pdf.php); matches food-labels.js.
 			'remove_bg'      => false,
 			'white_underlay' => false,
 			'width_in'       => (float) $piece['w'],

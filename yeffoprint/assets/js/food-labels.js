@@ -34,6 +34,8 @@
 	// Smallest text a label may print, in design units (100 = 1 inch): about 4.7 pt.
 	var MIN_TEXT = 6.6;
 	var MAX_TEXT = 11;
+	// 10-point type in design units (100 = 1 inch). The home kitchen statement never prints smaller: many states require it.
+	var PT10 = 1000 / 72;
 
 	/* ---------------------------------------------------------------
 	 * Styles
@@ -160,8 +162,11 @@
 	 * width w at a given size. Returns the lines (for drawing) and height.
 	 */
 	function layoutFlow( ctx, blocks, w, size ) {
-		var lh = size * 1.25, out = [], y = 0;
+		var out = [], y = 0;
+		var base = size;
 		blocks.forEach( function ( b, bi ) {
+			var size = b.minSize ? Math.max( base, b.minSize ) : base;
+			var lh = size * 1.25;
 			if ( bi && ! b.tight ) { y += size * 0.45; }
 			var pad = b.box ? size * 0.45 : 0;
 			var inner = w - pad * 2;
@@ -196,10 +201,10 @@
 			} );
 			if ( line.length ) { lines.push( line ); }
 			var h = lines.length * lh + pad * 2 - ( size * 0.25 );
-			out.push( { block: b, lines: lines, y: y, h: h, pad: pad } );
+			out.push( { block: b, lines: lines, y: y, h: h, pad: pad, size: size, lh: lh } );
 			y += h;
 		} );
-		return { items: out, height: y, size: size, lh: lh };
+		return { items: out, height: y, size: base, lh: base * 1.25 };
 	}
 
 	/** Finds the biggest text size (up to max) whose flow fits in h. */
@@ -217,17 +222,18 @@
 	function drawFlow( ctx, flow, x, y, w, th, marks ) {
 		flow.items.forEach( function ( it ) {
 			var b = it.block, top = y + it.y;
-			if ( b.mark && marks ) { marks[ b.mark ] = [ x, top + flow.size * 0.4 ]; }
+			var fs = it.size || flow.size, flh = it.lh || flow.lh;
+			if ( b.mark && marks ) { marks[ b.mark ] = [ x, top + fs * 0.4 ]; }
 			if ( b.box ) {
 				ctx.fillStyle = b.boxBg;
-				roundRect( ctx, x, top, w, it.h, Math.min( 6, flow.size * 0.5 ) );
+				roundRect( ctx, x, top, w, it.h, Math.min( 6, fs * 0.5 ) );
 				ctx.fill();
 			}
 			it.lines.forEach( function ( ln, i ) {
 				var cx = x + it.pad;
-				var by = top + it.pad + ( i + 1 ) * flow.lh - flow.size * 0.3;
+				var by = top + it.pad + ( i + 1 ) * flh - fs * 0.3;
 				ln.forEach( function ( p ) {
-					ctx.font = font( p[ 1 ] ? 800 : 450, flow.size, SANS );
+					ctx.font = font( p[ 1 ] ? 800 : 450, fs, SANS );
 					ctx.fillStyle = b.color || th.ink;
 					ctx.textAlign = 'left';
 					ctx.fillText( p[ 0 ], cx, by );
@@ -239,12 +245,12 @@
 				// "BEST BY ______": a line to write on.
 				var last = it.lines[ it.lines.length - 1 ] || [];
 				var used = last.reduce( function ( s, p ) { return s + p[ 2 ]; }, 0 );
-				var ly = top + it.lines.length * flow.lh - flow.size * 0.2;
+				var ly = top + it.lines.length * flh - fs * 0.2;
 				ctx.strokeStyle = b.color || th.ink;
-				ctx.lineWidth = Math.max( 0.6, flow.size * 0.08 );
+				ctx.lineWidth = Math.max( 0.6, fs * 0.08 );
 				ctx.beginPath();
-				ctx.moveTo( x + used + flow.size * 0.3, ly );
-				ctx.lineTo( x + Math.min( w, used + flow.size * 9 ), ly );
+				ctx.moveTo( x + used + fs * 0.3, ly );
+				ctx.lineTo( x + Math.min( w, used + fs * 9 ), ly );
 				ctx.stroke();
 			}
 		} );
@@ -442,7 +448,7 @@
 			blocks.push( { segs: [ [ 'MADE BY: ', true ], [ [ f.business, f.address ].filter( Boolean ).join( ', ' ) ] ], color: ink, mark: 'maker' } );
 		}
 		if ( f.website && ! o.noWebsite ) { blocks.push( { segs: [ [ f.website, true ] ], color: ink, tight: true } ); }
-		if ( f.statement ) { blocks.push( { segs: [ [ f.statement, true ] ], color: ink, mark: 'statement' } ); }
+		if ( f.statement && ! o.noStatement ) { blocks.push( { segs: [ [ f.statement, true ] ], color: ink, mark: 'statement', minSize: PT10 } ); }
 		if ( ! f.datesOnExtra && o.dates !== false ) {
 			var bits = [];
 			if ( f.batch ) { bits.push( 'BATCH ' + f.batch ); }
@@ -564,23 +570,32 @@
 			brandBlock( ctx, f, th, 206, 16, 188, 150, false, marks );
 			netLine( ctx, f, th, 300, 182, 12.5, 180, marks );
 
-			var left = infoBlocks( f, th, { maker: false, noWebsite: true, dates: false } );
-			infoPanel( ctx, th, 12, 12, 178, 176 );
-			var lf = fitFlow( ctx, left, 156, 160 );
-			drawFlow( ctx, lf, 22, 20, 156, th, marks );
-			over = over || lf.overflow;
-
-			var right = [];
+			// The home kitchen statement (10-point) goes on the right with the maker and dates,
+			// or on the left under the ingredients when that's the side with room.
 			var ink = th.infoInk || th.ink;
-			if ( f.business || f.address ) { right.push( { segs: [ [ 'MADE BY: ', true ], [ [ f.business, f.address ].filter( Boolean ).join( ', ' ) ] ], color: ink, mark: 'maker' } ); }
-			if ( f.website ) { right.push( { segs: [ [ f.website, true ] ], color: ink, tight: true } ); }
-			infoBlocks( f, th, {} ).forEach( function ( b ) { if ( 'statement' === b.mark || 'dates' === b.mark ) { right.push( b ); } } );
-			infoPanel( ctx, th, 410, 12, 178, 176 );
+			var statement = infoBlocks( f, th, {} ).filter( function ( b ) { return 'statement' === b.mark; } );
+			var dates = infoBlocks( f, th, {} ).filter( function ( b ) { return 'dates' === b.mark; } );
+			var leftBase = infoBlocks( f, th, { maker: false, noWebsite: true, dates: false, noStatement: true } );
+			var rightBase = [];
+			if ( f.business || f.address ) { rightBase.push( { segs: [ [ 'MADE BY: ', true ], [ [ f.business, f.address ].filter( Boolean ).join( ', ' ) ] ], color: ink, mark: 'maker' } ); }
+			if ( f.website ) { rightBase.push( { segs: [ [ f.website, true ] ], color: ink, tight: true } ); }
 			var qh = f.qrImg ? 58 : 0;
-			var rf = fitFlow( ctx, right, 156, 160 - qh );
-			drawFlow( ctx, rf, 420, 20, 156, th, marks );
+			var options = [
+				{ left: leftBase, right: rightBase.concat( statement, dates ) },
+				{ left: leftBase.concat( statement ), right: rightBase.concat( dates ) }
+			].map( function ( o ) {
+				o.lf = fitFlow( ctx, o.left, 156, 160 );
+				o.rf = fitFlow( ctx, o.right, 156, 160 - qh );
+				o.over = o.lf.overflow || o.rf.overflow;
+				return o;
+			} );
+			var pick = options[ 0 ].over && statement.length && ! options[ 1 ].over ? options[ 1 ] : options[ 0 ];
+			infoPanel( ctx, th, 12, 12, 178, 176 );
+			drawFlow( ctx, pick.lf, 22, 20, 156, th, marks );
+			infoPanel( ctx, th, 410, 12, 178, 176 );
+			drawFlow( ctx, pick.rf, 420, 20, 156, th, marks );
 			if ( f.qrImg ) { qrTile( ctx, f.qrImg, 420, 124, 54 ); }
-			over = over || rf.overflow;
+			over = pick.over;
 			return { overflow: over, marks: marks };
 		},
 
@@ -911,7 +926,8 @@
 			var warn = $( '[data-fl-overflow]' );
 			warn.hidden = ! lastOverflow.length;
 			if ( lastOverflow.length ) {
-				warn.innerHTML = '<strong>Too much text for the ' + esc( lastOverflow.join( ' and ' ).toLowerCase() ) + '.</strong> ' + ( 'pouch' === state.container && 'all' === state.set ? 'Pick <button type="button" class="yp-fl__link" data-fl-goto-set="front-back">Front + back</button> to give the details their own label, or shorten the text.' : 'Shorten the ingredients or other details so the text stays readable.' );
+				warn.innerHTML = '<strong>Too much text for the ' + esc( lastOverflow.join( ' and ' ).toLowerCase() ) + '.</strong> ' + ( 'pouch' === state.container && 'all' === state.set ? 'Pick <button type="button" class="yp-fl__link" data-fl-goto-set="front-back">Front + back</button> to give the details their own label, or shorten the text.' : 'Shorten the ingredients or other details so the text stays readable.' ) +
+					( state.statement.trim() ? ' Your home kitchen statement always prints at 10-point, the size many states require, so it needs more room than the other details.' : '' );
 			}
 			updatePrice();
 		} );
@@ -939,6 +955,7 @@
 		var show = ok && '3d' === state.view;
 		stage.hidden = ! show;
 		$( '[data-fl-flat]' ).classList.toggle( 'is-under-3d', show );
+		$( '[data-fl-view="3d"]' ).textContent = { jar: 'On a jar', pouch: 'On a pouch', box: 'On a box', lid: 'seal' === state.set ? 'On a box' : 'On a jar lid' }[ state.container ];
 		if ( ! show ) { return; }
 		var spec = ON_3D[ state.container ];
 		var key = spec.key, main = spec.main || pieces[ 0 ];

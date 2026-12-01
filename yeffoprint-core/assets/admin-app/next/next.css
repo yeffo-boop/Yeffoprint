@@ -1782,6 +1782,20 @@ body.yp-next [data-yp-dashboard] > .yp-attn {
 	overflow-wrap: anywhere;
 }
 
+.ypn-files__item--pdf b {
+	display: grid;
+	place-items: center;
+	width: 180px;
+	height: 120px;
+	border: 1.5px dashed var(--ypn-mag);
+	border-radius: 6px;
+	background: #fde7f3;
+	color: #b0006a;
+	font-size: 22px;
+	letter-spacing: 0.04em;
+	text-decoration: none;
+}
+
 .ypn-files__item img {
 	width: 180px;
 	max-height: 120px;

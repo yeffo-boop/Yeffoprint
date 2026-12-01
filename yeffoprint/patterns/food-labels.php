@@ -200,7 +200,7 @@ $yp_fl_img = static function ( $file ) {
 						<div class="yp-fl__field">
 							<label for="yp-fl-statement">Home kitchen statement <small>if your state asks for one</small></label>
 							<textarea id="yp-fl-statement" rows="2" maxlength="400" placeholder="Made in a home kitchen that is not inspected by the state."></textarea>
-							<p class="yp-fl__hint">We print it exactly as you type it.</p>
+							<p class="yp-fl__hint">We print it exactly as you type it, at 10-point or larger.</p>
 						</div>
 						<p class="yp-fl__hint" data-fl-nutrition-off hidden>Need a Nutrition Facts panel? Pick <b>Pouch or bag</b> with <b>Front + back</b> and you can upload yours for the back label.</p>
 						<div class="yp-fl__field">

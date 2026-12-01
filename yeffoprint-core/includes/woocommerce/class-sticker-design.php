@@ -73,6 +73,11 @@ class YeffoPrint_Sticker_Design {
 			$design['preview_id'] = $preview_id;
 		}
 
+		$cut = self::sanitize_cut( $raw['cut'] ?? null );
+		if ( $cut ) {
+			$design['cut'] = $cut;
+		}
+
 		$sheet = self::sanitize_sheet( $raw['sheet'] ?? null, $clamp );
 		if ( $sheet ) {
 			$design['sheet'] = $sheet;
@@ -131,6 +136,38 @@ class YeffoPrint_Sticker_Design {
 			'per_sheet' => array_sum( array_column( $designs, 'count' ) ),
 			'designs'   => $designs,
 			'layout_id' => self::is_image_id( $layout ) ? $layout : 0,
+		];
+	}
+
+	/**
+	 * The print file the designer drew for the cut-line PDF
+	 * (YeffoPrint_Cut_Pdf): the art with its bleed, the page size, the
+	 * finished (trim) box and the cut path traced from the sticker's own
+	 * outline, all in inches from the page's top-left corner.
+	 *
+	 * @param mixed $raw
+	 */
+	private static function sanitize_cut( $raw ): array {
+		if ( ! is_array( $raw ) ) {
+			return [];
+		}
+		$file_id = absint( $raw['file_id'] ?? 0 );
+		$page_w  = (float) ( $raw['page_w'] ?? 0 );
+		$page_h  = (float) ( $raw['page_h'] ?? 0 );
+		$trim    = array_map( 'floatval', array_slice( is_array( $raw['trim'] ?? null ) ? $raw['trim'] : [], 0, 4 ) );
+		$paths   = (string) ( $raw['paths'] ?? '' );
+		if ( ! self::is_image_id( $file_id ) || $page_w <= 0 || $page_h <= 0 || $page_w > 30 || $page_h > 30 || 4 !== count( $trim ) ) {
+			return [];
+		}
+		if ( ! class_exists( 'YeffoPrint_Cut_Pdf' ) || ! YeffoPrint_Cut_Pdf::parse_paths( $paths ) ) {
+			return [];
+		}
+		return [
+			'file_id' => $file_id,
+			'page_w'  => round( $page_w, 4 ),
+			'page_h'  => round( $page_h, 4 ),
+			'trim'    => array_map( static function ( $v ) { return round( $v, 4 ); }, $trim ),
+			'paths'   => $paths,
 		];
 	}
 
@@ -311,6 +348,10 @@ class YeffoPrint_Sticker_Design {
 			return [];
 		}
 		$files = [];
+		$pdf   = class_exists( 'YeffoPrint_Cut_Pdf' ) ? YeffoPrint_Cut_Pdf::admin_url( $custom_order_id ) : '';
+		if ( $pdf ) {
+			$files[] = [ 'url' => $pdf, 'name' => 'Print PDF (cut line).pdf' ];
+		}
 		foreach ( (array) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::ARTWORK_UPLOADS, true ) as $upload_id ) {
 			$url = wp_get_attachment_url( (int) $upload_id );
 			if ( $url ) {

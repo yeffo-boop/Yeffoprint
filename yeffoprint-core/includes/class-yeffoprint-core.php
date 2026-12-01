@@ -126,6 +126,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-custom-order-labels-product.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-custom-sticker-product.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-sticker-design.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-cut-pdf.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-sticker-packs.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-food-labels.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-short-links.php';
