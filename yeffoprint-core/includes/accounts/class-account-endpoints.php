@@ -30,6 +30,7 @@ class YeffoPrint_Account_Endpoints {
 		'saved-designs' => 'Saved Designs',
 		'rewards'       => 'Rewards',
 		'proofs'        => 'Proofs',
+		'qr-links'      => 'QR Links',
 		'telegram'      => 'Connect Telegram',
 	];
 

@@ -572,7 +572,7 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
-	// Thank-you & packaging sticker packs (/sticker-packs/).
+	// Sticker packs (/sticker-packs/): thank-you, vial-top QR, candle & jar.
 	if ( is_page() && in_array( get_page_template_slug(), [ 'sticker-packs', 'sticker-packs.html' ], true ) ) {
 		wp_enqueue_style(
 			'yeffoprint-configurator',
@@ -583,7 +583,7 @@ add_action( 'wp_enqueue_scripts', function () {
 		// The sticker fonts, so the canvas draws them (Geist is in the site's own font link).
 		wp_enqueue_style(
 			'yeffoprint-sticker-pack-fonts',
-			'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700;800&family=Pacifico&family=Playfair+Display:ital,wght@1,700&display=swap',
+			'https://fonts.googleapis.com/css2?family=Geist:wght@400;500;700;800&family=Pacifico&family=Playfair+Display:ital,wght@0,700;1,600;1,700&display=swap',
 			[],
 			null
 		);

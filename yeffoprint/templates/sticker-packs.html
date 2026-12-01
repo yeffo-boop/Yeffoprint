@@ -7,8 +7,9 @@
 	<div id="yp-sticker-packs" class="yp-sp yp-section">
 
 		<p class="yp-eyebrow">Sticker Packs</p>
-		<h1 class="yp-sp__title">Thank-you &amp; packaging stickers</h1>
-		<p class="yp-sp__lede">Ready-made designs in packs of 25, 50 or 100. Add your shop name, @handle, logo or a QR code, and you'll see exactly what prints. No design fee and no waiting for a proof.</p>
+		<h1 class="yp-sp__title" data-sp-title>Thank-you &amp; packaging stickers</h1>
+		<div class="yp-sp__tabs" role="tablist" aria-label="Sticker pack types" data-sp-tabs hidden></div>
+		<p class="yp-sp__lede" data-sp-lede>Ready-made designs in packs of 25, 50 or 100. Add your shop name, @handle, logo or a QR code, and you'll see exactly what prints. No design fee and no waiting for a proof.</p>
 
 		<div class="yp-configurator__status" role="status" aria-live="polite" data-sp-status>Loading&hellip;</div>
 
@@ -27,14 +28,43 @@
 
 				<h2 class="yp-sp__h">2. Make it yours</h2>
 				<div class="yp-sp__fields">
+					<div class="yp-sp__field" data-sp-field="short">
+						<label for="yp-sp-short">QR code</label>
+						<select id="yp-sp-short" data-sp-short-select></select>
+						<div class="yp-sp__short-new" data-sp-short-new>
+							<label for="yp-sp-short-url">Where should it go? (optional)</label>
+							<input type="url" id="yp-sp-short-url" inputmode="url" placeholder="https://" />
+							<p class="yp-sp__hint">Paste a test report or any link. Leave it blank to get a vial page you fill in later: batch, dates, test report and vials left.</p>
+						</div>
+						<p class="yp-sp__hint" data-sp-short-hint></p>
+					</div>
+					<div class="yp-sp__field" data-sp-field="shop">
+						<label for="yp-sp-shop" data-sp-label="shop">Shop name</label>
+						<input type="text" id="yp-sp-shop" maxlength="24" autocomplete="organization" />
+						<p class="yp-sp__hint" data-sp-hint="shop"></p>
+					</div>
 					<div class="yp-sp__field" data-sp-field="line">
 						<label for="yp-sp-line" data-sp-line-label>Your text</label>
 						<input type="text" id="yp-sp-line" maxlength="28" autocomplete="organization" />
 						<p class="yp-sp__hint" data-sp-line-hint></p>
 					</div>
 					<div class="yp-sp__field" data-sp-field="handle">
-						<label for="yp-sp-handle">@handle or website</label>
+						<label for="yp-sp-handle" data-sp-label="handle">@handle or website</label>
 						<input type="text" id="yp-sp-handle" maxlength="30" placeholder="@yourshop" />
+						<p class="yp-sp__hint" data-sp-hint="handle"></p>
+					</div>
+					<div class="yp-sp__field" data-sp-field="details">
+						<label for="yp-sp-details" data-sp-label="details">Details</label>
+						<input type="text" id="yp-sp-details" maxlength="36" />
+						<p class="yp-sp__hint" data-sp-hint="details"></p>
+					</div>
+					<div class="yp-sp__field" data-sp-field="size_text">
+						<label for="yp-sp-size-text" data-sp-label="size_text">Size or weight</label>
+						<input type="text" id="yp-sp-size-text" maxlength="16" />
+					</div>
+					<div class="yp-sp__field" data-sp-field="color">
+						<span class="yp-sp__label" id="yp-sp-color-label">Color</span>
+						<div class="yp-sp__swatches" data-sp-colors role="radiogroup" aria-labelledby="yp-sp-color-label"></div>
 					</div>
 					<div class="yp-sp__field" data-sp-field="qr">
 						<label for="yp-sp-qr" data-sp-qr-label>QR code link</label>

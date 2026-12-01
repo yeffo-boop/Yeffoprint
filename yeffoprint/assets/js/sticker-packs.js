@@ -1,5 +1,6 @@
 /**
- * Thank-you & packaging sticker packs (/sticker-packs/).
+ * Sticker packs (/sticker-packs/): thank-you & packaging, vial-top QR,
+ * and candle & jar stickers, as tabs (?collection=thank-you|vial|home).
  *
  * Every design is drawn here on a canvas, in "design units" where 100
  * units = 1 inch, so the same drawing makes the card thumbnails, the
@@ -10,6 +11,11 @@
  * /qr endpoint (black on white, the same encoder as label QR codes).
  *
  * Design keys and their fields match YeffoPrint_Sticker_Packs::DESIGNS.
+ *
+ * Vial-top QR designs ('qr' => 'short') always print one of our short
+ * links (yeffodesign.com/v/CODE, class-short-links.php): the shopper picks
+ * one of theirs or a new one is made when they add to cart, so they can
+ * change what the code opens later in My Account › QR Links.
  */
 ( function () {
 	'use strict';
@@ -27,8 +33,25 @@
 	var SCRIPT = "'Pacifico', 'Brush Script MT', cursive";
 	var SERIF = "'Playfair Display', Georgia, serif";
 
+	var TEXT_FIELDS = [ 'line', 'handle', 'shop', 'details', 'size_text' ];
+	var INPUTS = { line: '#yp-sp-line', handle: '#yp-sp-handle', shop: '#yp-sp-shop', details: '#yp-sp-details', size_text: '#yp-sp-size-text', qr: '#yp-sp-qr' };
+	var COPY = {
+		'thank-you': {
+			title: 'Thank-you & packaging stickers',
+			lede: 'Ready-made designs in packs of 25, 50 or 100. Add your shop name, @handle, logo or a QR code, and you\u2019ll see exactly what prints. No design fee and no waiting for a proof.'
+		},
+		'vial': {
+			title: 'Vial-top QR stickers',
+			lede: 'Round stickers sized for vial caps: 0.5" for 2mL and 3mL vials, 0.75" for 10mL. Each QR code gets its own short link, so you can change what it opens later (a test report, your inventory, any link) without reprinting.'
+		},
+		'home': {
+			title: 'Candle & jar stickers',
+			lede: 'Fill in your shop name, scent or product, and you\u2019ll see exactly what prints. Packs of 25, 50 or 100, no design fee and no waiting for a proof.'
+		}
+	};
+
 	var opts = null;
-	var state = { design: null, material: 0, pack: 50, line: '', handle: '', qr: '', logoId: 0, logoImg: null, busy: false };
+	var state = { collection: 'thank-you', design: null, material: 0, pack: 50, line: '', handle: '', shop: '', details: '', size_text: '', color: '', qr: '', shortCode: '', shortUrl: '', logoId: 0, logoImg: null, busy: false };
 	// What the shopper typed, kept per design so text meant for one design never lands on another.
 	var typed = {};
 	var qrCache = {};
@@ -123,6 +146,68 @@
 		ctx.drawImage( img, x + ( w - dw ) / 2, y + ( h - dh ) / 2, dw, dh );
 	}
 
+	/**
+	 * Text around a circle, centered at the top (reads left to right) or
+	 * the bottom (also left to right, letters upright). Shrinks to fit
+	 * maxAngle (radians). r is the radius of the text's middle.
+	 */
+	function arcText( ctx, str, cx, cy, r, o ) {
+		if ( ! str ) { return; }
+		var size = o.size, spacing = o.spacing || 0;
+		var chars = Array.from( str );
+		var font = function ( s ) { return ( o.weight || 700 ) + ' ' + s + 'px ' + ( o.family || SANS ); };
+		var total = function () {
+			return chars.reduce( function ( sum, ch ) { return sum + ctx.measureText( ch ).width; }, 0 ) + spacing * ( chars.length - 1 );
+		};
+		ctx.font = font( size );
+		while ( total() / r > ( o.maxAngle || Math.PI * 0.9 ) && size > 3 ) {
+			size -= 0.25;
+			spacing = ( o.spacing || 0 ) * size / o.size;
+			ctx.font = font( size );
+		}
+		var bottom = 'bottom' === o.side;
+		var angle = ( bottom ? Math.PI / 2 : -Math.PI / 2 ) + ( bottom ? 1 : -1 ) * total() / r / 2;
+		ctx.fillStyle = o.color || '#FFFFFF';
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'middle';
+		chars.forEach( function ( ch ) {
+			var w = ctx.measureText( ch ).width;
+			var step = ( w + spacing ) / r;
+			var a = angle + ( bottom ? -1 : 1 ) * ( w / 2 ) / r;
+			ctx.save();
+			ctx.translate( cx + r * Math.cos( a ), cy + r * Math.sin( a ) );
+			ctx.rotate( a + ( bottom ? -Math.PI / 2 : Math.PI / 2 ) );
+			ctx.fillText( ch, 0, 0 );
+			ctx.restore();
+			angle += ( bottom ? -1 : 1 ) * step;
+		} );
+	}
+
+	/** A QR code with no tile, for tiny stickers where the sticker itself is the white border. */
+	function qrBare( ctx, img, x, y, size ) {
+		if ( ! img ) {
+			ctx.fillStyle = '#E3E6EE';
+			ctx.fillRect( x, y, size, size );
+			return;
+		}
+		var smooth = ctx.imageSmoothingEnabled;
+		ctx.imageSmoothingEnabled = false;
+		ctx.drawImage( img, x, y, size, size );
+		ctx.imageSmoothingEnabled = smooth;
+	}
+
+	/** Splits "Whipped Body Butter" into two balanced lines. */
+	function twoLines( str ) {
+		var words = str.split( /\s+/ ).filter( Boolean );
+		if ( words.length < 2 ) { return [ str ]; }
+		var best = 1, bestDiff = Infinity;
+		for ( var i = 1; i < words.length; i++ ) {
+			var diff = Math.abs( words.slice( 0, i ).join( ' ' ).length - words.slice( i ).join( ' ' ).length );
+			if ( diff < bestDiff ) { bestDiff = diff; best = i; }
+		}
+		return [ words.slice( 0, best ).join( ' ' ), words.slice( best ).join( ' ' ) ];
+	}
+
 	/* ---------------------------------------------------------------
 	 * The designs. f = { line, handle, qrImg, logoImg }.
 	 * ------------------------------------------------------------- */
@@ -205,8 +290,105 @@
 			fitText( ctx, 'FRAGILE', 150, 84, { weight: 800, size: 46, spacing: 2, color: '#161B2C', maxW: 240 } );
 			fitText( ctx, 'handle with care', 150, 120, { weight: 700, size: 20, color: '#161B2C' } );
 			fitText( ctx, f.line || "(there's something good inside)", 150, 152, { size: 15, color: '#161B2C', maxW: 240 } );
+		},
+
+		/* Vial tops (100 units = 1 inch, so 0.5" = 50 units). */
+		'vial-qr': function ( ctx, f ) { vialQr( ctx, f, 50 ); },
+		'vial-qr-lg': function ( ctx, f ) { vialQr( ctx, f, 75 ); },
+		'vial-ring': function ( ctx, f ) {
+			var c = f.color || '#2E5BD8';
+			ctx.fillStyle = c; circle( ctx, 37.5, 37.5, 37.5 ); ctx.fill();
+			ctx.fillStyle = '#FFFFFF'; circle( ctx, 37.5, 37.5, 26 ); ctx.fill();
+			qrBare( ctx, f.qrImg, 37.5 - 17.5, 37.5 - 17.5, 35 );
+			arcText( ctx, ( f.line || '' ).toUpperCase(), 37.5, 37.5, 31.6, { size: 7, spacing: 0.6, weight: 800, maxAngle: Math.PI * 0.82 } );
+			arcText( ctx, ( f.handle || '' ).toUpperCase(), 37.5, 37.5, 31.6, { size: 6, spacing: 0.5, weight: 700, side: 'bottom', maxAngle: Math.PI * 0.7 } );
+		},
+		'vial-seal': function ( ctx, f ) {
+			ctx.fillStyle = '#161B2C'; circle( ctx, 37.5, 37.5, 37.5 ); ctx.fill();
+			ctx.fillStyle = '#FFFFFF'; circle( ctx, 37.5, 37.5, 26 ); ctx.fill();
+			qrBare( ctx, f.qrImg, 37.5 - 17.5, 37.5 - 17.5, 35 );
+			var text = ( f.line || 'Scan for test report' ).toUpperCase();
+			arcText( ctx, text, 37.5, 37.5, 31.6, { size: 6.5, spacing: 0.6, weight: 800, color: f.color || '#F5A623', maxAngle: Math.PI * 1.1 } );
+			ctx.fillStyle = f.color || '#F5A623';
+			[ -1, 1 ].forEach( function ( side ) { circle( ctx, 37.5 + side * 29, 37.5 + 16, 1.6 ); ctx.fill(); } );
+		},
+		'vial-dot': function ( ctx, f ) { vialDot( ctx, f, 50 ); },
+		'vial-dot-lg': function ( ctx, f ) { vialDot( ctx, f, 75 ); },
+
+		/* Candle and jar. */
+		'candle-front': function ( ctx, f ) {
+			ctx.fillStyle = '#F3EBDD'; ctx.fillRect( 0, 0, 350, 200 );
+			ctx.lineWidth = 1.5; ctx.strokeStyle = '#1E2A22'; roundRect( ctx, 11, 11, 328, 178, 8 ); ctx.stroke();
+			var top = f.shop ? 1 : 0;
+			if ( f.shop ) {
+				fitText( ctx, f.shop.toUpperCase(), 175, 48, { weight: 700, size: 12, spacing: 4.5, color: '#1E2A22', maxW: 280 } );
+				ctx.fillStyle = '#B5894B'; ctx.fillRect( 135, 60, 80, 1.5 );
+			}
+			fitText( ctx, f.line, 175, top ? 108 : 96, { family: SERIF, style: 'italic', weight: 700, size: 36, color: '#1E2A22', maxW: 300 } );
+			if ( f.details ) { fitText( ctx, f.details.toUpperCase(), 175, top ? 136 : 128, { weight: 500, size: 11.5, spacing: 2, color: '#4A5248', maxW: 290 } ); }
+			if ( f.size_text ) { fitText( ctx, f.size_text.toUpperCase(), 175, 168, { weight: 700, size: 12.5, spacing: 3, color: '#B5894B', maxW: 240 } ); }
+		},
+		'candle-bottom': function ( ctx, f ) {
+			ctx.fillStyle = '#FFFFFF'; circle( ctx, 100, 100, 100 ); ctx.fill();
+			ctx.lineWidth = 1.5; ctx.strokeStyle = '#E3E6EE'; circle( ctx, 100, 100, 94 ); ctx.stroke();
+			var y = f.shop ? 38 : 30;
+			if ( f.shop ) { fitText( ctx, f.shop.toUpperCase(), 100, 28, { weight: 800, size: 10, spacing: 2, color: '#161B2C', maxW: 110 } ); }
+			fitText( ctx, 'CANDLE SAFETY', 100, y + 12, { weight: 800, size: 11, spacing: 1.2, color: '#161B2C', maxW: 140 } );
+			var lines = f.qrImg
+				? [ 'Never leave a burning candle', 'unattended. Keep away from things', 'that catch fire, children and pets.', 'Trim wick to 1/4" before each burn.' ]
+				: [ 'Never leave a burning candle', 'unattended. Burn on a heat-safe', 'surface, away from drafts and', 'things that catch fire. Keep away', 'from children and pets. Trim the', 'wick to 1/4" before each burn.', 'Stop burning with 1/2" wax left.' ];
+			lines.forEach( function ( l, i ) { fitText( ctx, l, 100, y + 28 + i * 11, { size: 8.6, color: '#5B6275', maxW: 160 } ); } );
+			if ( f.qrImg ) { qrTile( ctx, f.qrImg, 72, y + 72, 56, 3 ); }
+			if ( f.handle ) { fitText( ctx, f.handle, 100, f.qrImg ? y + 142 : 176, { weight: 700, size: 9.5, color: '#161B2C', maxW: 120 } ); }
+		},
+		'jar-lid': function ( ctx, f ) {
+			ctx.fillStyle = '#C79A5B'; circle( ctx, 125, 125, 125 ); ctx.fill();
+			ctx.fillStyle = '#D9B27A'; circle( ctx, 125, 125, 116 ); ctx.fill();
+			ctx.setLineDash( [ 3, 4 ] ); ctx.lineWidth = 1.5; ctx.strokeStyle = '#7A5226';
+			circle( ctx, 125, 125, 109 ); ctx.stroke(); ctx.setLineDash( [] );
+			var y = f.shop ? 0 : -22;
+			if ( f.shop ) { fitText( ctx, f.shop, 125, 104, { family: SCRIPT, size: 34, color: '#5A3A17', maxW: 170 } ); }
+			fitText( ctx, ( f.line || '' ).toUpperCase(), 125, 150 + y, { weight: 800, size: 25, spacing: 2, color: '#5A3A17', maxW: 186 } );
+			if ( f.details ) { fitText( ctx, f.details, 125, 180 + y, { weight: 500, size: 14, color: '#5A3A17', maxW: 160 } ); }
+		},
+		'cosmetic-lid': function ( ctx, f ) {
+			ctx.fillStyle = '#161B2C'; circle( ctx, 125, 125, 125 ); ctx.fill();
+			ctx.lineWidth = 2; ctx.strokeStyle = '#E6007E'; circle( ctx, 125, 125, 110 ); ctx.stroke();
+			if ( f.shop ) { fitText( ctx, f.shop.toUpperCase(), 125, 84, { weight: 600, size: 12, spacing: 3.5, color: '#C9CEDB', maxW: 150 } ); }
+			var lines = twoLines( f.line || '' );
+			var mid = 1 === lines.length ? 136 : 122;
+			lines.forEach( function ( l, i ) { fitText( ctx, l, 125, mid + i * 34, { family: SERIF, weight: 700, size: 32, color: '#FFFFFF', maxW: 186 } ); } );
+			if ( f.details ) { fitText( ctx, f.details.toUpperCase(), 125, 186, { weight: 600, size: 12, spacing: 2, color: '#F5A623', maxW: 150 } ); }
+		},
+		'jar-front': function ( ctx, f ) {
+			ctx.fillStyle = '#D8B88A'; ctx.fillRect( 0, 0, 300, 200 );
+			ctx.lineWidth = 2; ctx.strokeStyle = '#4A3017'; roundRect( ctx, 10, 10, 280, 180, 8 ); ctx.stroke();
+			ctx.lineWidth = 0.8; roundRect( ctx, 15, 15, 270, 170, 5 ); ctx.stroke();
+			if ( f.shop ) { fitText( ctx, f.shop.toUpperCase(), 150, 48, { weight: 700, size: 11.5, spacing: 3.5, color: '#4A3017', maxW: 240 } ); }
+			fitText( ctx, f.line || '', 150, f.shop ? 104 : 96, { family: SERIF, style: 'italic', weight: 700, size: 34, color: '#2E1D0C', maxW: 250 } );
+			if ( f.details ) { fitText( ctx, f.details, 150, f.shop ? 132 : 126, { weight: 500, size: 13, color: '#4A3017', maxW: 240 } ); }
+			if ( f.size_text ) { fitText( ctx, f.size_text.toUpperCase(), 150, 168, { weight: 800, size: 12.5, spacing: 3, color: '#4A3017', maxW: 200 } ); }
 		}
 	};
+
+	/** QR-only vial top: a white circle, a thin color ring, the code as big as the circle allows. d = diameter in units. */
+	function vialQr( ctx, f, d ) {
+		var r = d / 2;
+		ctx.fillStyle = '#FFFFFF'; circle( ctx, r, r, r ); ctx.fill();
+		ctx.lineWidth = d * 0.034; ctx.strokeStyle = f.color || '#E6007E';
+		circle( ctx, r, r, r - ctx.lineWidth / 2 ); ctx.stroke();
+		var side = ( r - ctx.lineWidth - d * 0.008 ) * Math.SQRT2;
+		qrBare( ctx, f.qrImg, r - side / 2, r - side / 2, side );
+	}
+
+	function vialDot( ctx, f, d ) {
+		var r = d / 2;
+		ctx.fillStyle = f.color || '#14A37F'; circle( ctx, r, r, r ); ctx.fill();
+		ctx.lineWidth = d * 0.02; ctx.strokeStyle = 'rgba(255,255,255,0.45)'; circle( ctx, r, r, r - d * 0.07 ); ctx.stroke();
+		var hasSecond = !! f.handle;
+		fitText( ctx, ( f.line || '' ).toUpperCase(), r, r + ( hasSecond ? d * 0.02 : d * 0.1 ), { weight: 800, size: d * 0.3, color: '#FFFFFF', maxW: d * 0.74 } );
+		if ( hasSecond ) { fitText( ctx, f.handle, r, r + d * 0.24, { weight: 600, size: d * 0.13, color: '#FFFFFF', maxW: d * 0.66 } ); }
+	}
 
 	/** Draws a design onto a canvas sized to `pxPerInch`. Outside the cut shape stays transparent. */
 	function render( canvas, design, f, pxPerInch ) {
@@ -243,12 +425,24 @@
 		}
 	}
 
-	function loadQr( url ) {
+	/**
+	 * QR image for a link. tight = trim the 4-module white border to 1
+	 * module, for vial tops where the sticker itself is the border and
+	 * every fraction of a millimeter goes to the code.
+	 */
+	function loadQr( url, tight ) {
 		if ( ! url ) { return Promise.resolve( null ); }
-		if ( qrCache[ url ] ) { return qrCache[ url ]; }
-		qrCache[ url ] = fetch( cfg.restUrl + 'qr?format=svg&text=' + encodeURIComponent( url ) )
+		var key = ( tight ? 't:' : '' ) + url;
+		if ( qrCache[ key ] ) { return qrCache[ key ]; }
+		qrCache[ key ] = fetch( cfg.restUrl + 'qr?format=svg&text=' + encodeURIComponent( url ) )
 			.then( function ( r ) { if ( ! r.ok ) { throw new Error( 'qr' ); } return r.text(); } )
 			.then( function ( svg ) {
+				if ( tight ) {
+					svg = svg.replace( /viewBox="0 0 (\d+) (\d+)"/, function ( m, w ) {
+						var n = parseInt( w, 10 );
+						return 'viewBox="3 3 ' + ( n - 6 ) + ' ' + ( n - 6 ) + '"';
+					} );
+				}
 				return new Promise( function ( resolve ) {
 					var img = new Image();
 					img.onload = function () { resolve( img ); };
@@ -256,8 +450,8 @@
 					img.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent( svg );
 				} );
 			} )
-			.catch( function () { delete qrCache[ url ]; return null; } );
-		return qrCache[ url ];
+			.catch( function () { delete qrCache[ key ]; return null; } );
+		return qrCache[ key ];
 	}
 
 	function postUpload( blob, name ) {
@@ -298,44 +492,81 @@
 	}
 	function fields() { return state.design ? state.design.fields || {} : {}; }
 	function has( field ) { return !! fields()[ field ]; }
+	function isShort() { return 'short' === fields().qr; }
+	function collection( key ) {
+		key = key || state.collection;
+		for ( var i = 0; i < opts.collections.length; i++ ) { if ( opts.collections[ i ].key === key ) { return opts.collections[ i ]; } }
+		return opts.collections[ 0 ];
+	}
+	function designsIn( key ) { return opts.designs.filter( function ( d ) { return d.collection === key; } ); }
+	function shortLink( code ) {
+		for ( var i = 0; i < opts.short_links.length; i++ ) { if ( opts.short_links[ i ].code === code ) { return opts.short_links[ i ]; } }
+		return null;
+	}
+	function placeholder( d, field ) { return d && d.placeholders && d.placeholders[ field ] ? d.placeholders[ field ] : ''; }
 
 	function isPersonal() {
 		var d = state.design;
 		if ( ! d ) { return false; }
 		return !! d.personal ||
-			( has( 'line' ) && !! state.line.trim() ) ||
-			( has( 'handle' ) && !! state.handle.trim() ) ||
-			( has( 'qr' ) && !! cleanUrl( state.qr ) ) ||
+			TEXT_FIELDS.some( function ( n ) { return has( n ) && !! state[ n ].trim(); } ) ||
+			( has( 'qr' ) && ! isShort() && !! cleanUrl( state.qr ) ) ||
 			( has( 'logo' ) && !! state.logoId );
 	}
 
-	function packPrice( pack, personal, specialty ) {
-		var p = opts.prices;
+	function packPrice( pack, personal, specialty, collectionKey ) {
+		var p = collection( collectionKey ).prices;
 		var price = ( personal ? p.personal : p.premade )[ pack ] || 0;
 		if ( specialty ) { price += p.finish[ pack ] || 0; }
 		return Math.round( price * 100 ) / 100;
 	}
 
+	/**
+	 * The values a design is drawn with. Thumbnails use the design's
+	 * sample text. The preview uses what was typed, with the sample
+	 * standing in only for a required field still empty (Add to cart
+	 * asks for it), so the preview shows what will print.
+	 */
 	function fieldValues( forThumb, design ) {
-		var f = { line: '', handle: '', qrImg: null, logoImg: null };
+		design = design || state.design;
+		var df = ( design && design.fields ) || {};
+		var f = { line: '', handle: '', shop: '', details: '', size_text: '', color: '', qrImg: null, logoImg: null };
+		TEXT_FIELDS.forEach( function ( n ) {
+			if ( ! df[ n ] ) { return; }
+			var typedValue = forThumb ? '' : state[ n ].trim();
+			f[ n ] = typedValue || ( forThumb || 'required' === df[ n ] ? placeholder( design, n ) : '' );
+		} );
+		if ( df.color ) { f.color = forThumb ? '' : state.color; }
 		if ( ! forThumb ) {
-			f.line = has( 'line' ) ? state.line.trim() : '';
-			f.handle = has( 'handle' ) ? state.handle.trim() : '';
-			f.logoImg = has( 'logo' ) ? state.logoImg : null;
+			f.logoImg = df.logo ? state.logoImg : null;
 		} else if ( design && 'your-shop' === design.key ) {
 			f.handle = '@yourshop';
 		}
 		return f;
 	}
 
+	/** The QR the preview or thumbnail shows for a design, as [url, tight]. */
+	function qrFor( design, forThumb ) {
+		var q = design.fields && design.fields.qr;
+		if ( ! q ) { return [ '', false ]; }
+		if ( 'short' === q ) {
+			var link = ! forThumb && state.shortCode ? shortLink( state.shortCode ) : null;
+			return [ link ? link.qr_text : ( opts.short_sample || SAMPLE_QR ), true ];
+		}
+		if ( forThumb ) { return [ 'required' === q ? SAMPLE_QR : '', false ]; }
+		var url = cleanUrl( state.qr );
+		return [ url || ( 'required' === q ? SAMPLE_QR : '' ), false ];
+	}
+
 	/** Card thumbnails: the designs with sample details (and a sample QR where one is required). */
 	function drawThumbs() {
-		opts.designs.forEach( function ( d ) {
+		designsIn( state.collection ).forEach( function ( d ) {
 			var c = root.querySelector( '[data-sp-thumb="' + d.key + '"]' );
 			if ( ! c ) { return; }
 			var f = fieldValues( true, d );
-			var needsQr = d.fields && 'required' === d.fields.qr;
-			( needsQr ? loadQr( SAMPLE_QR ) : Promise.resolve( null ) ).then( function ( img ) {
+			var q = qrFor( d, true );
+			// Small vial tops are drawn as big as the 2" designs on their cards.
+			loadQr( q[ 0 ], q[ 1 ] ).then( function ( img ) {
 				f.qrImg = img;
 				render( c, d, f, 140 / Math.max( d.w, d.h ) * 1.6 );
 			} );
@@ -348,19 +579,25 @@
 		if ( ! d ) { return; }
 		var seq = ++previewSeq;
 		var f = fieldValues( false );
-		var url = has( 'qr' ) ? cleanUrl( state.qr ) : '';
+		var q = qrFor( d, false );
+		var url = has( 'qr' ) && ! isShort() ? cleanUrl( state.qr ) : '';
 		var needsQr = 'required' === fields().qr;
-		( url ? loadQr( url ) : ( needsQr ? loadQr( SAMPLE_QR ) : Promise.resolve( null ) ) ).then( function ( img ) {
+		loadQr( q[ 0 ], q[ 1 ] ).then( function ( img ) {
 			if ( seq !== previewSeq ) { return; }
 			f.qrImg = img;
 			var canvas = $( '[data-sp-preview]' );
-			var cssMax = 320;
+			// Vial tops are tiny: show them big, and say the real size underneath.
+			var cssMax = d.w < 1 ? 240 : 320;
 			var ppi = cssMax / Math.max( d.w, d.h );
 			render( canvas, d, f, ppi * ( window.devicePixelRatio || 1 ) );
 			canvas.style.width = ( d.w * ppi ) + 'px';
 			canvas.style.height = ( d.h * ppi ) + 'px';
 			canvas.classList.toggle( 'is-circle', 'circle' === d.shape );
-			$( '[data-sp-size]' ).textContent = sizeText( d ) + ( needsQr && ! url ? ' \u00b7 sample QR shown until you add your link' : '' );
+			var sizeNote = sizeText( d ) + ( d.fits ? ' \u00b7 fits ' + d.fits : '' );
+			if ( d.w < 1 ) { sizeNote += ' \u00b7 shown enlarged'; }
+			if ( needsQr && ! url ) { sizeNote += ' \u00b7 sample QR shown until you add your link'; }
+			if ( isShort() && ! state.shortCode ) { sizeNote += ' \u00b7 your own code is made when you add to cart'; }
+			$( '[data-sp-size]' ).textContent = sizeNote;
 		} );
 	}
 
@@ -370,50 +607,156 @@
 		root.querySelectorAll( '[data-sp-pack]' ).forEach( function ( btn ) {
 			var n = parseInt( btn.getAttribute( 'data-sp-pack' ), 10 );
 			btn.querySelector( 'b' ).textContent = money( packPrice( n, personal, m && m.specialty ) );
+			btn.querySelector( 'small' ).textContent = money( packPrice( n, personal, m && m.specialty ) / n ) + ' each';
 			btn.setAttribute( 'aria-checked', n === state.pack ? 'true' : 'false' );
 		} );
 		var total = packPrice( state.pack, personal, m && m.specialty );
 		$( '[data-sp-total]' ).textContent = money( total );
-		$( '[data-sp-each]' ).textContent = state.pack + ' stickers \u00b7 ' + money( total / state.pack ) + ' each' + ( personal ? ' \u00b7 personalized' : '' );
+		$( '[data-sp-each]' ).textContent = state.pack + ' stickers \u00b7 ' + money( total / state.pack ) + ' each' + ( personal && ! collection().personal_only ? ' \u00b7 personalized' : '' );
 		root.querySelectorAll( '[data-sp-card]' ).forEach( function ( card ) {
 			var d = designByKey( card.getAttribute( 'data-sp-card' ) );
-			card.querySelector( '[data-sp-from]' ).textContent = 'from ' + money( packPrice( opts.packs[ 0 ], !! d.personal, false ) );
+			card.querySelector( '[data-sp-from]' ).textContent = 'from ' + money( packPrice( collection().packs[ 0 ], !! d.personal, false ) );
 		} );
 	}
 
+	var DEFAULT_LABELS = { shop: 'Shop name', handle: '@handle or website', details: 'Details', size_text: 'Size or weight' };
+	var LINE_LABELS = { 'your-shop': 'Shop name', 'seal': 'Seal text', 'review': 'Text under the QR code' };
+	var LINE_HINTS = {
+		'thank-you': 'Replaces "FOR YOUR ORDER", like your shop name.',
+		'handmade': 'Replaces "with love".',
+		'small-biz': 'Replaces "big thanks", like your shop name.',
+		'appreciated': 'Shown under "appreciated", like your shop name.',
+		'review': 'Replaces "Scan to leave a review".',
+		'seal': 'Replaces "OPEN WITH JOY".',
+		'fragile': 'Replaces the bottom line.'
+	};
+
 	function showFields() {
-		var f = fields();
+		var d = state.design, f = fields();
+		var labels = d.labels || {}, hints = d.hints || {};
 		root.querySelectorAll( '[data-sp-field]' ).forEach( function ( el ) {
 			var name = el.getAttribute( 'data-sp-field' );
+			if ( 'short' === name ) { el.hidden = ! isShort(); return; }
+			if ( 'qr' === name ) { el.hidden = ! f.qr || isShort(); return; }
 			el.hidden = ! f[ name ];
 		} );
-		var lineLabel = { 'your-shop': 'Shop name', 'seal': 'Seal text', 'review': 'Text under the QR code' }[ state.design.key ] || 'Your text';
-		$( '[data-sp-line-label]' ).textContent = lineLabel + ( 'required' === f.line ? '' : ' (optional)' );
-		var hints = {
-			'thank-you': 'Replaces "FOR YOUR ORDER", like your shop name.',
-			'handmade': 'Replaces "with love".',
-			'small-biz': 'Replaces "big thanks", like your shop name.',
-			'appreciated': 'Shown under "appreciated", like your shop name.',
-			'review': 'Replaces "Scan to leave a review".',
-			'seal': 'Replaces "OPEN WITH JOY".',
-			'fragile': 'Replaces the bottom line.'
-		};
-		$( '[data-sp-line-hint]' ).textContent = hints[ state.design.key ] || '';
+		var optional = function ( field ) { return 'required' === f[ field ] ? '' : ' (optional)'; };
+		$( '[data-sp-line-label]' ).textContent = ( labels.line || LINE_LABELS[ d.key ] || 'Your text' ) + optional( 'line' );
+		$( '[data-sp-line-hint]' ).textContent = hints.line || LINE_HINTS[ d.key ] || '';
+		[ 'shop', 'handle', 'details', 'size_text' ].forEach( function ( n ) {
+			var label = root.querySelector( '[data-sp-label="' + n + '"]' );
+			if ( label ) { label.textContent = ( labels[ n ] || DEFAULT_LABELS[ n ] ) + optional( n ); }
+			var hint = root.querySelector( '[data-sp-hint="' + n + '"]' );
+			if ( hint ) { hint.textContent = hints[ n ] || ''; }
+		} );
+		TEXT_FIELDS.forEach( function ( n ) {
+			var input = $( INPUTS[ n ] );
+			input.placeholder = placeholder( d, n ) || ( 'handle' === n ? '@yourshop' : '' );
+			input.maxLength = ( d.max && d.max[ n ] ) || { line: opts.max_line || 28, handle: opts.max_handle || 30, shop: 24, details: 36, size_text: 16 }[ n ];
+		} );
 		$( '[data-sp-qr-label]' ).textContent = 'QR code link' + ( 'required' === f.qr ? '' : ' (optional)' );
+		if ( f.color ) { drawSwatches(); }
+		if ( isShort() ) { syncShort(); }
+	}
+
+	/* ---------------------------------------------------------------
+	 * Color swatches and the short-link picker (vial tops)
+	 * ------------------------------------------------------------- */
+
+	function drawSwatches() {
+		var box = $( '[data-sp-colors]' );
+		box.innerHTML = ( opts.colors || [] ).map( function ( c, i ) {
+			var on = state.color ? state.color === c : 0 === i;
+			return '<button type="button" class="yp-sp__swatch" role="radio" aria-checked="' + ( on ? 'true' : 'false' ) + '" aria-label="Color ' + ( i + 1 ) + '" data-sp-color="' + esc( c ) + '" style="background:' + esc( c ) + '"></button>';
+		} ).join( '' );
+	}
+
+	function shortLabel( l ) {
+		var name = l.label || ( l.vial && l.vial.name ) || '';
+		return l.display + ( name ? ' \u2014 ' + name : '' ) + ( 'link' === l.mode ? '' : ' (vial page)' );
+	}
+
+	function syncShort() {
+		var select = $( '[data-sp-short-select]' );
+		var links = opts.short_links || [];
+		select.innerHTML = '<option value="">New QR code</option>' + links.map( function ( l ) {
+			return '<option value="' + esc( l.code ) + '"' + ( l.code === state.shortCode ? ' selected' : '' ) + '>' + esc( shortLabel( l ) ) + '</option>';
+		} ).join( '' );
+		select.hidden = ! links.length;
+		$( '[data-sp-short-new]' ).hidden = !! state.shortCode;
+		var hint = state.shortCode
+			? 'Reprints the same code. Change what it opens any time in My Account \u203a QR Links.'
+			: 'Gets its own short link like yeffodesign.com/v/8K2QX. Change what it opens any time in My Account \u203a QR Links, without reprinting.';
+		if ( ! opts.signed_in ) {
+			hint += ' Signed out? It\u2019s added to your account when you check out with your account\u2019s email.';
+		}
+		$( '[data-sp-short-hint]' ).textContent = hint;
+	}
+
+	/* ---------------------------------------------------------------
+	 * Tabs (collections)
+	 * ------------------------------------------------------------- */
+
+	function drawTabs() {
+		var tabs = $( '[data-sp-tabs]' );
+		tabs.innerHTML = opts.collections.map( function ( c ) {
+			var on = c.key === state.collection;
+			return '<button type="button" class="yp-sp__tab" role="tab" aria-selected="' + ( on ? 'true' : 'false' ) + '" data-sp-tab="' + esc( c.key ) + '">' + esc( c.name ) + '</button>';
+		} ).join( '' );
+		tabs.hidden = opts.collections.length < 2;
+	}
+
+	function selectCollection( key, designKey ) {
+		state.collection = collection( key ).key;
+		var copy = COPY[ state.collection ] || COPY[ 'thank-you' ];
+		$( '[data-sp-title]' ).textContent = copy.title;
+		$( '[data-sp-lede]' ).textContent = copy.lede;
+		drawTabs();
+		drawGrid();
+		drawPacks();
+		var list = designsIn( state.collection );
+		var pick = designKey && list.some( function ( d ) { return d.key === designKey; } ) ? designKey : list[ 0 ].key;
+		state.design = null;
+		selectDesign( pick );
+		drawThumbs();
+		if ( window.history && window.history.replaceState ) {
+			var url = new URL( window.location.href );
+			url.searchParams.set( 'collection', state.collection );
+			url.searchParams.delete( 'design' );
+			window.history.replaceState( null, '', url.toString() );
+		}
+	}
+
+	function drawGrid() {
+		$( '[data-sp-grid]' ).innerHTML = designsIn( state.collection ).map( function ( d ) {
+			return '<button type="button" class="yp-sp__card" role="radio" aria-checked="false" data-sp-card="' + esc( d.key ) + '">' +
+				'<canvas data-sp-thumb="' + esc( d.key ) + '" aria-hidden="true"></canvas>' +
+				'<span class="yp-sp__card-name">' + esc( d.name ) + '</span>' +
+				'<span class="yp-sp__card-meta">' + esc( sizeText( d ) ) + ' \u00b7 <span data-sp-from></span></span>' +
+				( d.fits ? '<span class="yp-sp__card-fits">' + esc( d.fits ) + '</span>' : '' ) +
+				'</button>';
+		} ).join( '' );
+	}
+
+	function drawPacks() {
+		var packs = collection().packs;
+		if ( packs.indexOf( state.pack ) < 0 ) { state.pack = packs[ Math.min( 1, packs.length - 1 ) ]; }
+		$( '[data-sp-packs]' ).innerHTML = packs.map( function ( n ) {
+			return '<button type="button" class="yp-sp__chip yp-sp__chip--pack" role="radio" aria-checked="false" data-sp-pack="' + n + '">' + n + ' pack<b></b><small></small></button>';
+		} ).join( '' );
 	}
 
 	function selectDesign( key ) {
 		if ( state.design ) {
-			typed[ state.design.key ] = { line: state.line, handle: state.handle, qr: state.qr };
+			typed[ state.design.key ] = { line: state.line, handle: state.handle, shop: state.shop, details: state.details, size_text: state.size_text, qr: state.qr, color: state.color };
 		}
 		state.design = designByKey( key );
-		var saved = typed[ key ] || { line: '', handle: '', qr: '' };
-		state.line = saved.line;
-		state.handle = saved.handle;
-		state.qr = saved.qr;
-		$( '#yp-sp-line' ).value = saved.line;
-		$( '#yp-sp-handle' ).value = saved.handle;
-		$( '#yp-sp-qr' ).value = saved.qr;
+		var saved = typed[ key ] || {};
+		[ 'line', 'handle', 'shop', 'details', 'size_text', 'qr' ].forEach( function ( n ) {
+			state[ n ] = saved[ n ] || '';
+			$( INPUTS[ n ] ).value = state[ n ];
+		} );
+		state.color = saved.color || ( opts.colors ? opts.colors[ 0 ] : '' );
 		root.querySelectorAll( '[data-sp-card]' ).forEach( function ( card ) {
 			var on = card.getAttribute( 'data-sp-card' ) === key;
 			card.setAttribute( 'aria-checked', on ? 'true' : 'false' );
@@ -433,13 +776,24 @@
 
 	function build() {
 		var grid = $( '[data-sp-grid]' );
-		grid.innerHTML = opts.designs.map( function ( d ) {
-			return '<button type="button" class="yp-sp__card" role="radio" aria-checked="false" data-sp-card="' + esc( d.key ) + '">' +
-				'<canvas data-sp-thumb="' + esc( d.key ) + '" aria-hidden="true"></canvas>' +
-				'<span class="yp-sp__card-name">' + esc( d.name ) + '</span>' +
-				'<span class="yp-sp__card-meta">' + esc( sizeText( d ) ) + ' \u00b7 <span data-sp-from></span></span>' +
-				'</button>';
-		} ).join( '' );
+		opts.short_links = opts.short_links || [];
+		$( '[data-sp-tabs]' ).addEventListener( 'click', function ( e ) {
+			var tab = e.target.closest( '[data-sp-tab]' );
+			if ( tab && tab.getAttribute( 'data-sp-tab' ) !== state.collection ) { selectCollection( tab.getAttribute( 'data-sp-tab' ) ); }
+		} );
+		$( '[data-sp-colors]' ).addEventListener( 'click', function ( e ) {
+			var b = e.target.closest( '[data-sp-color]' );
+			if ( ! b ) { return; }
+			state.color = b.getAttribute( 'data-sp-color' );
+			root.querySelectorAll( '[data-sp-color]' ).forEach( function ( x ) { x.setAttribute( 'aria-checked', x === b ? 'true' : 'false' ); } );
+			drawPreview();
+		} );
+		$( '[data-sp-short-select]' ).addEventListener( 'change', function () {
+			state.shortCode = this.value;
+			syncShort();
+			drawPreview();
+		} );
+		$( '#yp-sp-short-url' ).addEventListener( 'input', function () { state.shortUrl = this.value; } );
 		grid.addEventListener( 'click', function ( e ) {
 			var card = e.target.closest( '[data-sp-card]' );
 			if ( card ) { selectDesign( card.getAttribute( 'data-sp-card' ) ); }
@@ -447,7 +801,7 @@
 		grid.addEventListener( 'keydown', function ( e ) {
 			if ( [ 'ArrowRight', 'ArrowDown', 'ArrowLeft', 'ArrowUp' ].indexOf( e.key ) < 0 ) { return; }
 			e.preventDefault();
-			var keys = opts.designs.map( function ( d ) { return d.key; } );
+			var keys = designsIn( state.collection ).map( function ( d ) { return d.key; } );
 			var i = keys.indexOf( state.design.key ) + ( 'ArrowRight' === e.key || 'ArrowDown' === e.key ? 1 : -1 );
 			var next = keys[ ( i + keys.length ) % keys.length ];
 			selectDesign( next );
@@ -469,10 +823,7 @@
 			updatePrice();
 		} );
 
-		state.pack = opts.packs.indexOf( 50 ) >= 0 ? 50 : opts.packs[ 0 ];
-		$( '[data-sp-packs]' ).innerHTML = opts.packs.map( function ( n ) {
-			return '<button type="button" class="yp-sp__chip yp-sp__chip--pack" role="radio" aria-checked="false" data-sp-pack="' + n + '">' + n + ' pack<b></b></button>';
-		} ).join( '' );
+		state.pack = 50;
 		$( '[data-sp-packs]' ).addEventListener( 'click', function ( e ) {
 			var b = e.target.closest( '[data-sp-pack]' );
 			if ( ! b ) { return; }
@@ -482,16 +833,12 @@
 
 		var timer = 0;
 		var onInput = function () {
-			state.line = $( '#yp-sp-line' ).value;
-			state.handle = $( '#yp-sp-handle' ).value;
-			state.qr = $( '#yp-sp-qr' ).value;
+			Object.keys( INPUTS ).forEach( function ( n ) { state[ n ] = $( INPUTS[ n ] ).value; } );
 			updatePrice();
 			clearTimeout( timer );
 			timer = setTimeout( drawPreview, 250 );
 		};
-		[ '#yp-sp-line', '#yp-sp-handle', '#yp-sp-qr' ].forEach( function ( sel ) { $( sel ).addEventListener( 'input', onInput ); } );
-		$( '#yp-sp-line' ).maxLength = opts.max_line || 28;
-		$( '#yp-sp-handle' ).maxLength = opts.max_handle || 30;
+		Object.keys( INPUTS ).forEach( function ( n ) { $( INPUTS[ n ] ).addEventListener( 'input', onInput ); } );
 
 		$( '#yp-sp-logo' ).addEventListener( 'change', function () {
 			var file = this.files && this.files[ 0 ];
@@ -516,41 +863,79 @@
 			submit();
 		} );
 
-		var preset = ( new URLSearchParams( window.location.search ) ).get( 'design' );
-		selectDesign( preset && designByKey( preset ) ? preset : opts.designs[ 0 ].key );
-		drawThumbs();
+		var params = new URLSearchParams( window.location.search );
+		var preset = designByKey( params.get( 'design' ) || '' );
+		selectCollection( preset ? preset.collection : ( params.get( 'collection' ) || 'thank-you' ), preset ? preset.key : '' );
+	}
+
+	/** The short link for a vial sticker: the one picked, or a new one. Resolves to the link object. */
+	function ensureShortLink() {
+		if ( state.shortCode && shortLink( state.shortCode ) ) {
+			return Promise.resolve( shortLink( state.shortCode ) );
+		}
+		var target = cleanUrl( state.shortUrl );
+		var name = [ state.line.trim(), state.handle.trim() ].filter( Boolean ).join( ' \u00b7 ' );
+		return fetch( cfg.restUrl + 'short-links', {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
+			body: JSON.stringify( { target: target, label: name, vial: { name: state.line.trim(), batch: state.handle.trim() } } )
+		} ).then( function ( r ) { return r.json().then( function ( d ) { return { ok: r.ok, data: d }; } ); } )
+			.then( function ( res ) {
+				if ( ! res.ok || ! res.data.link ) { throw new Error( ( res.data && res.data.message ) || 'Couldn\u2019t make your QR code. Please try again.' ); }
+				opts.short_links.unshift( res.data.link );
+				state.shortCode = res.data.link.code;
+				return res.data.link;
+			} );
 	}
 
 	function submit() {
 		if ( state.busy ) { return; }
 		var d = state.design, f = fields();
-		var line = has( 'line' ) ? state.line.trim() : '';
-		var handle = has( 'handle' ) ? state.handle.trim() : '';
-		var qrUrl = has( 'qr' ) ? cleanUrl( state.qr ) : '';
-		if ( 'required' === f.line && ! line ) { note( 'Please add your shop name.', true ); $( '#yp-sp-line' ).focus(); return; }
-		if ( 'required' === f.handle && ! handle ) { note( 'Please add your @handle or website.', true ); $( '#yp-sp-handle' ).focus(); return; }
-		if ( has( 'qr' ) && state.qr.trim() && ! qrUrl ) { note( 'That QR code link doesn’t look right. Use a full link like https://g.page/r/yourshop/review', true ); $( '#yp-sp-qr' ).focus(); return; }
+		var values = {};
+		TEXT_FIELDS.forEach( function ( n ) { values[ n ] = has( n ) ? state[ n ].trim() : ''; } );
+		var qrUrl = has( 'qr' ) && ! isShort() ? cleanUrl( state.qr ) : '';
+		var labels = d.labels || {};
+		for ( var i = 0; i < TEXT_FIELDS.length; i++ ) {
+			var n = TEXT_FIELDS[ i ];
+			if ( 'required' === f[ n ] && ! values[ n ] ) {
+				var label = labels[ n ] || ( 'line' === n ? LINE_LABELS[ d.key ] || 'text' : DEFAULT_LABELS[ n ] );
+				note( 'Please add the ' + esc( label.toLowerCase() ) + '.', true );
+				$( INPUTS[ n ] ).focus();
+				return;
+			}
+		}
+		if ( has( 'qr' ) && ! isShort() && state.qr.trim() && ! qrUrl ) { note( 'That QR code link doesn\u2019t look right. Use a full link like https://g.page/r/yourshop/review', true ); $( '#yp-sp-qr' ).focus(); return; }
 		if ( 'required' === f.qr && ! qrUrl ) { note( 'Please add the link for your QR code.', true ); $( '#yp-sp-qr' ).focus(); return; }
+		if ( isShort() && ! state.shortCode && state.shortUrl.trim() && ! cleanUrl( state.shortUrl ) ) { note( 'That link doesn\u2019t look right. Use a full link starting with https://, or leave it blank for a vial page.', true ); $( '#yp-sp-short-url' ).focus(); return; }
 		if ( has( 'logo' ) && $( '#yp-sp-logo' ).files.length && ! state.logoId ) { note( 'Your logo is still uploading. Try again in a moment.', true ); return; }
 		if ( ! state.material ) { note( 'Please pick a material.', true ); return; }
 
 		state.busy = true;
 		var btn = $( '[data-sp-add]' );
 		btn.disabled = true;
-		btn.textContent = 'Adding…';
+		btn.textContent = 'Adding\u2026';
 		note( '' );
 
 		var fv = fieldValues( false );
-		( qrUrl ? loadQr( qrUrl ) : Promise.resolve( null ) ).then( function ( img ) {
-			if ( qrUrl && ! img ) { throw new Error( 'Couldn’t make your QR code. Please check the link and try again.' ); }
+		var shortCode = '';
+		( isShort() ? ensureShortLink() : Promise.resolve( null ) ).then( function ( link ) {
+			if ( link ) {
+				shortCode = link.code;
+				syncShort();
+				return loadQr( link.qr_text, true );
+			}
+			return qrUrl ? loadQr( qrUrl ) : null;
+		} ).then( function ( img ) {
+			if ( ( qrUrl || shortCode ) && ! img ) { throw new Error( 'Couldn\u2019t make your QR code. Please check the link and try again.' ); }
 			fv.qrImg = img;
 			var printCanvas = document.createElement( 'canvas' );
 			var previewCanvas = document.createElement( 'canvas' );
 			render( printCanvas, d, fv, PRINT_DPI );
-			render( previewCanvas, d, fv, 300 );
+			render( previewCanvas, d, fv, d.w < 1 ? 600 : 300 );
 			return Promise.all( [ canvasBlob( printCanvas ), canvasBlob( previewCanvas ) ] );
 		} ).then( function ( blobs ) {
-			if ( ! blobs[ 0 ] ) { throw new Error( 'Your browser couldn’t create the sticker file.' ); }
+			if ( ! blobs[ 0 ] ) { throw new Error( 'Your browser couldn\u2019t create the sticker file.' ); }
 			var base = 'sticker-pack-' + d.key;
 			return Promise.all( [ postUpload( blobs[ 0 ], base + '-print.png' ), blobs[ 1 ] ? postUpload( blobs[ 1 ], base + '-preview.png' ) : 0 ] );
 		} ).then( function ( ids ) {
@@ -561,9 +946,14 @@
 					design: d.key,
 					pack: state.pack,
 					material_id: state.material,
-					line: line,
-					handle: handle,
+					line: values.line,
+					handle: values.handle,
+					shop: values.shop,
+					details: values.details,
+					size_text: values.size_text,
+					color: has( 'color' ) ? state.color : '',
 					qr_url: qrUrl,
+					short_code: shortCode,
 					logo_id: state.logoId || 0,
 					print_id: ids[ 0 ],
 					preview_id: ids[ 1 ] || 0
@@ -571,13 +961,14 @@
 			} ).then( function ( r ) { return r.json().then( function ( data ) { return { ok: r.ok, data: data }; } ); } );
 		} ).then( function ( res ) {
 			done();
-			if ( ! res.ok ) { note( esc( ( res.data && res.data.message ) || 'Couldn’t add your stickers. Please try again.' ), true ); return; }
+			if ( ! res.ok ) { note( esc( ( res.data && res.data.message ) || 'Couldn\u2019t add your stickers. Please try again.' ), true ); return; }
 			if ( ! document.getElementById( 'yp-cart-drawer' ) ) { window.location.href = res.data.checkout_url; return; }
-			note( 'Added to your cart. Pick another design, or <a href="' + esc( res.data.checkout_url ) + '">go to checkout</a>.' );
+			var more = shortCode ? ' Your QR code is <strong>' + esc( ( shortLink( shortCode ) || {} ).display || '' ) + '</strong>' + ( opts.signed_in && opts.account_links_url ? ' (<a href="' + esc( opts.account_links_url ) + '">edit it in My Account</a>)' : '' ) + '.' : '';
+			note( 'Added to your cart.' + more + ' Pick another design, or <a href="' + esc( res.data.checkout_url ) + '">go to checkout</a>.' );
 			document.dispatchEvent( new CustomEvent( 'yp:cart-updated', { detail: { count: res.data.cart_count, drawerHtml: res.data.drawer_html } } ) );
 		} ).catch( function ( err ) {
 			done();
-			note( esc( ( err && err.message ) || 'Couldn’t reach the server. Please try again.' ), true );
+			note( esc( ( err && err.message ) || 'Couldn\u2019t reach the server. Please try again.' ), true );
 		} );
 
 		function done() {
@@ -592,6 +983,8 @@
 		return Promise.all( [
 			document.fonts.load( '36px Pacifico' ),
 			document.fonts.load( 'italic 700 26px "Playfair Display"' ),
+			document.fonts.load( '700 26px "Playfair Display"' ),
+			document.fonts.load( '600 13px Geist' ),
 			document.fonts.load( '800 20px Geist' ),
 			document.fonts.load( '700 20px Geist' ),
 			document.fonts.load( '500 13px Geist' ),
@@ -600,7 +993,8 @@
 	}
 
 	Promise.all( [
-		fetch( cfg.restUrl + 'sticker-packs/options' ).then( function ( r ) { return r.json(); } ),
+		// With the nonce so a signed-in shopper gets their own QR links back.
+		fetch( cfg.restUrl + 'sticker-packs/options', { credentials: 'same-origin', headers: cfg.nonce ? { 'X-WP-Nonce': cfg.nonce } : {} } ).then( function ( r ) { return r.json(); } ),
 		loadFonts()
 	] ).then( function ( r ) {
 		opts = r[ 0 ];

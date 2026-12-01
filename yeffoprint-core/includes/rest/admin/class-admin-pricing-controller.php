@@ -126,7 +126,7 @@ class YeffoPrint_Admin_Pricing_Controller {
 				'types'                 => YeffoPrint_Sticker_Pricing::TYPES,
 				'shapes'                => YeffoPrint_Sticker_Pricing::SHAPES,
 			] ),
-			'sticker_packs'     => class_exists( 'YeffoPrint_Sticker_Packs' ) ? YeffoPrint_Sticker_Packs::get_prices() : null,
+			'sticker_packs'     => class_exists( 'YeffoPrint_Sticker_Packs' ) ? YeffoPrint_Sticker_Packs::admin_prices() : null,
 		];
 	}
 }

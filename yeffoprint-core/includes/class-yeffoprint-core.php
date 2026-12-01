@@ -127,6 +127,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-custom-sticker-product.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-sticker-design.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-sticker-packs.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-short-links.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-product.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-print-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/uploads/class-secure-upload.php';
@@ -337,6 +338,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Custom_Order_Controller();
 		new YeffoPrint_Custom_Sticker_Controller();
 		new YeffoPrint_Sticker_Packs();
+		new YeffoPrint_Short_Links();
 		new YeffoPrint_Art_Enhancer();
 		new YeffoPrint_Print_Product();
 		new YeffoPrint_Print_Controller();

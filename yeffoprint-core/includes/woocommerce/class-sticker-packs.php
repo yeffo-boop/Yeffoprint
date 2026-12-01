@@ -13,7 +13,15 @@
  * price instead of the per-sticker formula. Packs don't count toward
  * the custom sticker bulk tiers (they're already discounted).
  *
- * Pack prices are set in the admin app's Pricing screen.
+ * Three collections share the page (tabs, ?collection=):
+ *  - thank-you: thank-you and packaging stickers (the original set)
+ *  - vial:      vial-top stickers for 2mL/3mL (0.5") and 10mL (0.75")
+ *               caps. Their QR codes always use one of our short links
+ *               (class-short-links.php), so the customer can change what
+ *               the printed code opens any time.
+ *  - home:      candle and jar stickers.
+ *
+ * Pack prices are set per collection in the admin app's Pricing screen.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -25,6 +33,32 @@ class YeffoPrint_Sticker_Packs {
 	public const PRICES_OPTION = 'yeffoprint_sticker_pack_prices';
 
 	public const PACK_SIZES = [ 25, 50, 100 ];
+
+	/**
+	 * name, packs, personal_only (every design needs the shopper's own
+	 * details, so only the personalized price applies), title + lede for
+	 * the page.
+	 */
+	public const COLLECTIONS = [
+		'thank-you' => [
+			'name'          => 'Thank-you & packaging',
+			'packs'         => [ 25, 50, 100 ],
+			'personal_only' => false,
+		],
+		'vial'      => [
+			'name'          => 'Vial-top QR',
+			'packs'         => [ 50, 100, 250 ],
+			'personal_only' => true,
+		],
+		'home'      => [
+			'name'          => 'Candle & jar',
+			'packs'         => [ 25, 50, 100 ],
+			'personal_only' => true,
+		],
+	];
+
+	/** Color choices on designs with a 'color' field. The first is the default. */
+	public const COLORS = [ '#E6007E', '#2E5BD8', '#14A37F', '#F5A623', '#7B3FE4', '#E64545', '#0EA5B7', '#161B2C' ];
 
 	/** Order line item meta: the pack choices, JSON. */
 	public const ITEM_META = '_yp_sticker_pack';
@@ -49,10 +83,52 @@ class YeffoPrint_Sticker_Packs {
 		'follow'      => [ 'name' => 'Follow Us (QR)',             'w' => 2, 'h' => 2, 'shape' => 'circle',         'fields' => [ 'handle' => 'required', 'qr' => 'optional' ], 'personal' => true ],
 		'seal'        => [ 'name' => 'Box Seal',                   'w' => 1, 'h' => 3, 'shape' => 'rounded_square', 'fields' => [ 'line' => 'optional' ] ],
 		'fragile'     => [ 'name' => 'Fragile',                    'w' => 3, 'h' => 2, 'shape' => 'rounded_square', 'fields' => [ 'line' => 'optional' ] ],
+
+		// Vial tops. 'qr' => 'short' = a short link QR (yeffodesign.com/v/CODE), required.
+		'vial-qr'     => [ 'collection' => 'vial', 'name' => 'QR Only',            'w' => 0.5,  'h' => 0.5,  'shape' => 'circle', 'fits' => '2mL & 3mL caps', 'fields' => [ 'qr' => 'short', 'color' => 'optional' ] ],
+		'vial-qr-lg'  => [ 'collection' => 'vial', 'name' => 'QR Only (large)',    'w' => 0.75, 'h' => 0.75, 'shape' => 'circle', 'fits' => '10mL caps',      'fields' => [ 'qr' => 'short', 'color' => 'optional' ] ],
+		'vial-ring'   => [ 'collection' => 'vial', 'name' => 'QR + Name Ring',     'w' => 0.75, 'h' => 0.75, 'shape' => 'circle', 'fits' => '10mL caps',      'fields' => [ 'qr' => 'short', 'line' => 'required', 'handle' => 'optional', 'color' => 'optional' ],
+			'max' => [ 'line' => 16, 'handle' => 12 ], 'labels' => [ 'line' => 'Name and strength', 'handle' => 'Lot or batch' ], 'placeholders' => [ 'line' => 'TB-500 5 MG', 'handle' => 'LOT 2411-B' ] ],
+		'vial-seal'   => [ 'collection' => 'vial', 'name' => 'Test Report Seal',   'w' => 0.75, 'h' => 0.75, 'shape' => 'circle', 'fits' => '10mL caps',      'fields' => [ 'qr' => 'short', 'line' => 'optional', 'color' => 'optional' ],
+			'max' => [ 'line' => 20 ], 'labels' => [ 'line' => 'Ring text' ], 'hints' => [ 'line' => 'Replaces "SCAN FOR TEST REPORT".' ] ],
+		'vial-dot'    => [ 'collection' => 'vial', 'name' => 'Color Dot',          'w' => 0.5,  'h' => 0.5,  'shape' => 'circle', 'fits' => '2mL & 3mL caps', 'fields' => [ 'line' => 'required', 'handle' => 'optional', 'color' => 'optional' ],
+			'max' => [ 'line' => 5, 'handle' => 10 ], 'labels' => [ 'line' => 'Short name', 'handle' => 'Second line' ], 'placeholders' => [ 'line' => 'BPC', 'handle' => '10 mg' ], 'hints' => [ 'line' => 'Up to 5 letters, big enough to read from above.' ] ],
+		'vial-dot-lg' => [ 'collection' => 'vial', 'name' => 'Color Dot (large)',  'w' => 0.75, 'h' => 0.75, 'shape' => 'circle', 'fits' => '10mL caps',      'fields' => [ 'line' => 'required', 'handle' => 'optional', 'color' => 'optional' ],
+			'max' => [ 'line' => 6, 'handle' => 12 ], 'labels' => [ 'line' => 'Short name', 'handle' => 'Second line' ], 'placeholders' => [ 'line' => 'GHK', 'handle' => '50 mg · #3' ] ],
+
+		// Candle and jar.
+		'candle-front'  => [ 'collection' => 'home', 'name' => 'Candle Front',      'w' => 3.5, 'h' => 2,   'shape' => 'rounded_square', 'fits' => '8 oz tins & jars', 'fields' => [ 'line' => 'required', 'shop' => 'optional', 'details' => 'optional', 'size_text' => 'optional' ],
+			'max' => [ 'line' => 22 ], 'labels' => [ 'line' => 'Scent' ], 'placeholders' => [ 'line' => 'Cedar & Smoke', 'shop' => 'EMBER & OAK', 'details' => 'SOY WAX · COTTON WICK', 'size_text' => '8 OZ · 227 G' ] ],
+		'candle-bottom' => [ 'collection' => 'home', 'name' => 'Candle Safety + QR', 'w' => 2,  'h' => 2,   'shape' => 'circle', 'fits' => 'Candle bottoms', 'fields' => [ 'shop' => 'optional', 'qr' => 'optional', 'handle' => 'optional' ],
+			'labels' => [ 'handle' => 'Website under the QR' ], 'placeholders' => [ 'shop' => 'EMBER & OAK', 'handle' => 'emberandoak.shop' ] ],
+		'jar-lid'       => [ 'collection' => 'home', 'name' => 'Jam & Honey Lid',   'w' => 2.5, 'h' => 2.5, 'shape' => 'circle', 'fits' => 'Regular mouth lids', 'fields' => [ 'line' => 'required', 'shop' => 'optional', 'details' => 'optional' ],
+			'max' => [ 'line' => 16 ], 'labels' => [ 'line' => 'Product', 'shop' => 'Name in script' ], 'placeholders' => [ 'line' => 'PEACH JAM', 'shop' => "Nana's", 'details' => 'Small batch · Aug 2026' ] ],
+		'cosmetic-lid'  => [ 'collection' => 'home', 'name' => 'Cosmetic Jar Lid',  'w' => 2.5, 'h' => 2.5, 'shape' => 'circle', 'fits' => '4 oz & 8 oz jars', 'fields' => [ 'line' => 'required', 'shop' => 'optional', 'details' => 'optional' ],
+			'max' => [ 'line' => 24 ], 'labels' => [ 'line' => 'Product' ], 'placeholders' => [ 'line' => 'Whipped Body Butter', 'shop' => 'GLOW SKIN CO.', 'details' => 'VANILLA · 4 OZ' ], 'hints' => [ 'line' => 'Two words wrap onto two lines.' ] ],
+		'jar-front'     => [ 'collection' => 'home', 'name' => 'Jar Front (kraft)', 'w' => 3,   'h' => 2,   'shape' => 'rounded_square', 'fits' => 'Mason & pantry jars', 'fields' => [ 'line' => 'required', 'shop' => 'optional', 'details' => 'optional', 'size_text' => 'optional' ],
+			'max' => [ 'line' => 18 ], 'labels' => [ 'line' => 'Product' ], 'placeholders' => [ 'line' => 'Wildflower Honey', 'shop' => 'HAPPY HIVE FARM', 'details' => 'Raw · Unfiltered', 'size_text' => '12 OZ' ] ],
 	];
 
 	public const MAX_LINE   = 28;
 	public const MAX_HANDLE = 30;
+	public const MAX_SHOP   = 24;
+	public const MAX_DETAILS = 36;
+	public const MAX_SIZE_TEXT = 16;
+
+	public static function collection_of( string $design_key ): string {
+		$c = self::DESIGNS[ $design_key ]['collection'] ?? 'thank-you';
+		return isset( self::COLLECTIONS[ $c ] ) ? $c : 'thank-you';
+	}
+
+	public static function pack_sizes( string $collection ): array {
+		return self::COLLECTIONS[ $collection ]['packs'] ?? self::PACK_SIZES;
+	}
+
+	/** A design's max length for a text field. */
+	public static function max_len( array $design, string $field ): int {
+		$defaults = [ 'line' => self::MAX_LINE, 'handle' => self::MAX_HANDLE, 'shop' => self::MAX_SHOP, 'details' => self::MAX_DETAILS, 'size_text' => self::MAX_SIZE_TEXT ];
+		return (int) ( $design['max'][ $field ] ?? ( $defaults[ $field ] ?? 28 ) );
+	}
 
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
@@ -77,19 +153,44 @@ class YeffoPrint_Sticker_Packs {
 	 * ---------------------------------------------------------------- */
 
 	/** @return array{premade: array<int,float>, personal: array<int,float>, finish: array<int,float>} */
-	public static function default_prices(): array {
-		return [
-			'premade'  => [ 25 => 7.0, 50 => 12.0, 100 => 20.0 ],
-			'personal' => [ 25 => 10.0, 50 => 16.0, 100 => 26.0 ],
-			// Extra for a specialty material (holographic, prism, metallic...).
-			'finish'   => [ 25 => 2.0, 50 => 3.0, 100 => 5.0 ],
-		];
+	public static function default_prices( string $collection = 'thank-you' ): array {
+		switch ( $collection ) {
+			case 'vial':
+				return [
+					'premade'  => [ 50 => 10.0, 100 => 18.0, 250 => 40.0 ],
+					'personal' => [ 50 => 10.0, 100 => 18.0, 250 => 40.0 ],
+					'finish'   => [ 50 => 2.0, 100 => 3.0, 250 => 6.0 ],
+				];
+			case 'home':
+				return [
+					'premade'  => [ 25 => 14.0, 50 => 24.0, 100 => 42.0 ],
+					'personal' => [ 25 => 14.0, 50 => 24.0, 100 => 42.0 ],
+					'finish'   => [ 25 => 3.0, 50 => 5.0, 100 => 8.0 ],
+				];
+			default:
+				return [
+					'premade'  => [ 25 => 7.0, 50 => 12.0, 100 => 20.0 ],
+					'personal' => [ 25 => 10.0, 50 => 16.0, 100 => 26.0 ],
+					// Extra for a specialty material (holographic, prism, metallic...).
+					'finish'   => [ 25 => 2.0, 50 => 3.0, 100 => 5.0 ],
+				];
+		}
+	}
+
+	/** The saved option, always as { collection: { group: { pack: price } } } (older saves held thank-you prices only, flat). */
+	private static function saved_prices(): array {
+		$saved = get_option( self::PRICES_OPTION, [] );
+		$saved = is_array( $saved ) ? $saved : [];
+		if ( isset( $saved['premade'] ) || isset( $saved['personal'] ) || isset( $saved['finish'] ) ) {
+			$saved = [ 'thank-you' => $saved ];
+		}
+		return $saved;
 	}
 
 	/** @return array{premade: array<int,float>, personal: array<int,float>, finish: array<int,float>} */
-	public static function get_prices(): array {
-		$saved  = get_option( self::PRICES_OPTION, [] );
-		$prices = self::default_prices();
+	public static function get_prices( string $collection = 'thank-you' ): array {
+		$saved  = self::saved_prices()[ $collection ] ?? [];
+		$prices = self::default_prices( $collection );
 		foreach ( $prices as $group => $by_pack ) {
 			foreach ( $by_pack as $pack => $default ) {
 				if ( isset( $saved[ $group ][ $pack ] ) && is_numeric( $saved[ $group ][ $pack ] ) ) {
@@ -97,24 +198,53 @@ class YeffoPrint_Sticker_Packs {
 				}
 			}
 		}
+		if ( ! empty( self::COLLECTIONS[ $collection ]['personal_only'] ) ) {
+			$prices['premade'] = $prices['personal'];
+		}
 		return $prices;
 	}
 
-	/** @param mixed $raw The admin app's { premade: {25: 7, ...}, personal: {...}, finish: {...} }. */
+	/** Every collection's prices for the admin app's Pricing screen. */
+	public static function admin_prices(): array {
+		$out = [];
+		foreach ( self::COLLECTIONS as $key => $collection ) {
+			$out[] = [
+				'key'           => $key,
+				'name'          => $collection['name'],
+				'packs'         => $collection['packs'],
+				'personal_only' => ! empty( $collection['personal_only'] ),
+				'prices'        => self::get_prices( $key ),
+			];
+		}
+		return $out;
+	}
+
+	/**
+	 * @param mixed $raw The admin app's { collection: { premade: {25: 7, ...}, personal: {...}, finish: {...} } },
+	 *                   or the older flat { premade, personal, finish } for thank-you packs.
+	 */
 	public static function save_prices( $raw ): void {
 		if ( ! is_array( $raw ) ) {
 			return;
 		}
-		$prices = self::get_prices();
-		foreach ( $prices as $group => $by_pack ) {
-			foreach ( $by_pack as $pack => $current ) {
-				$value = $raw[ $group ][ $pack ] ?? ( $raw[ $group ][ (string) $pack ] ?? null );
-				if ( is_numeric( $value ) ) {
-					$prices[ $group ][ $pack ] = max( 0.0, round( (float) $value, 2 ) );
+		if ( isset( $raw['premade'] ) || isset( $raw['personal'] ) || isset( $raw['finish'] ) ) {
+			$raw = [ 'thank-you' => $raw ];
+		}
+		$all = [];
+		foreach ( array_keys( self::COLLECTIONS ) as $collection ) {
+			$prices = self::get_prices( $collection );
+			$in     = isset( $raw[ $collection ] ) && is_array( $raw[ $collection ] ) ? $raw[ $collection ] : [];
+			foreach ( $prices as $group => $by_pack ) {
+				foreach ( $by_pack as $pack => $current ) {
+					$value = $in[ $group ][ $pack ] ?? ( $in[ $group ][ (string) $pack ] ?? null );
+					if ( is_numeric( $value ) ) {
+						$prices[ $group ][ $pack ] = max( 0.0, round( (float) $value, 2 ) );
+					}
 				}
 			}
+			$all[ $collection ] = $prices;
 		}
-		update_option( self::PRICES_OPTION, $prices, false );
+		update_option( self::PRICES_OPTION, $all, false );
 	}
 
 	/** True for a material with an extra charge (holographic, prism, metallic...), which adds the pack's "finish" price. */
@@ -123,8 +253,8 @@ class YeffoPrint_Sticker_Packs {
 	}
 
 	/** Price of one whole pack. */
-	public static function pack_price( int $pack, bool $personal, int $material_id ): float {
-		$prices = self::get_prices();
+	public static function pack_price( int $pack, bool $personal, int $material_id, string $collection = 'thank-you' ): float {
+		$prices = self::get_prices( $collection );
 		if ( ! isset( $prices['premade'][ $pack ] ) ) {
 			return 0.0;
 		}
@@ -143,10 +273,11 @@ class YeffoPrint_Sticker_Packs {
 	public static function unit_price_for_cart_item( array $cart_item ): ?float {
 		$pack = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ?? [] );
 		$size = (int) ( $pack['pack'] ?? 0 );
-		if ( ! in_array( $size, self::PACK_SIZES, true ) ) {
+		$collection = self::collection_of( (string) ( $pack['design'] ?? '' ) );
+		if ( ! in_array( $size, self::pack_sizes( $collection ), true ) ) {
 			return null;
 		}
-		$price = self::pack_price( $size, ! empty( $pack['personal'] ), (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 ) );
+		$price = self::pack_price( $size, ! empty( $pack['personal'] ), (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 ), $collection );
 		return round( $price / $size, 4 );
 	}
 
@@ -184,13 +315,30 @@ class YeffoPrint_Sticker_Packs {
 		$rows = [
 			[ 'key' => __( 'Sticker pack', 'yeffoprint-core' ), 'value' => sprintf( /* translators: 1: design name, 2: pack size */ __( '%1$s, pack of %2$d', 'yeffoprint-core' ), $design['name'], (int) $pack['pack'] ) ],
 		];
-		if ( ! empty( $pack['line'] ) ) {
-			$rows[] = [ 'key' => __( 'Sticker text', 'yeffoprint-core' ), 'value' => (string) $pack['line'] ];
+		$labels = $design['labels'] ?? [];
+		$text   = [
+			'shop'      => __( 'Shop name', 'yeffoprint-core' ),
+			'line'      => __( 'Sticker text', 'yeffoprint-core' ),
+			'handle'    => __( 'Handle / website', 'yeffoprint-core' ),
+			'details'   => __( 'Details', 'yeffoprint-core' ),
+			'size_text' => __( 'Size / weight', 'yeffoprint-core' ),
+		];
+		foreach ( $text as $field => $label ) {
+			if ( ! empty( $pack[ $field ] ) ) {
+				$rows[] = [ 'key' => isset( $labels[ $field ] ) ? $labels[ $field ] : $label, 'value' => (string) $pack[ $field ] ];
+			}
 		}
-		if ( ! empty( $pack['handle'] ) ) {
-			$rows[] = [ 'key' => __( 'Handle / website', 'yeffoprint-core' ), 'value' => (string) $pack['handle'] ];
+		if ( ! empty( $pack['color'] ) ) {
+			$rows[] = [ 'key' => __( 'Color', 'yeffoprint-core' ), 'value' => (string) $pack['color'] ];
 		}
-		if ( ! empty( $pack['qr_url'] ) ) {
+		if ( ! empty( $pack['short_code'] ) && class_exists( 'YeffoPrint_Short_Links' ) ) {
+			$link   = YeffoPrint_Short_Links::find( (string) $pack['short_code'] );
+			$target = $link && 'link' === get_post_meta( $link->ID, YeffoPrint_Short_Links::META_MODE, true ) ? (string) get_post_meta( $link->ID, YeffoPrint_Short_Links::META_TARGET, true ) : '';
+			$rows[] = [
+				'key'   => __( 'QR short link', 'yeffoprint-core' ),
+				'value' => YeffoPrint_Short_Links::display_url( (string) $pack['short_code'] ) . ' → ' . ( '' !== $target ? $target : __( 'vial page', 'yeffoprint-core' ) ),
+			];
+		} elseif ( ! empty( $pack['qr_url'] ) ) {
 			$rows[] = [ 'key' => __( 'QR code link', 'yeffoprint-core' ), 'value' => (string) $pack['qr_url'] ];
 		}
 		if ( ! empty( $pack['logo_id'] ) ) {
@@ -219,11 +367,38 @@ class YeffoPrint_Sticker_Packs {
 
 		$designs = [];
 		foreach ( self::DESIGNS as $key => $design ) {
-			$designs[] = array_merge( [ 'key' => $key, 'personal' => false ], $design );
+			$collection = self::collection_of( $key );
+			$designs[]  = array_merge( [ 'key' => $key, 'personal' => ! empty( self::COLLECTIONS[ $collection ]['personal_only'] ) ], $design, [ 'collection' => $collection ] );
+		}
+
+		$collections = [];
+		foreach ( self::COLLECTIONS as $key => $collection ) {
+			$collections[] = [
+				'key'           => $key,
+				'name'          => $collection['name'],
+				'packs'         => $collection['packs'],
+				'personal_only' => ! empty( $collection['personal_only'] ),
+				'prices'        => self::get_prices( $key ),
+			];
+		}
+
+		$links = [];
+		if ( is_user_logged_in() && class_exists( 'YeffoPrint_Short_Links' ) ) {
+			foreach ( YeffoPrint_Short_Links::links_for_user( get_current_user_id() ) as $link ) {
+				if ( ! $link['disabled'] ) {
+					$links[] = array_intersect_key( $link, array_flip( [ 'code', 'label', 'display', 'qr_text', 'mode', 'target', 'vial' ] ) );
+				}
+			}
 		}
 
 		return rest_ensure_response( [
-			'designs'    => $designs,
+			'designs'     => $designs,
+			'collections' => $collections,
+			'colors'      => self::COLORS,
+			'signed_in'   => is_user_logged_in(),
+			'short_links' => $links,
+			'short_sample' => class_exists( 'YeffoPrint_Short_Links' ) ? YeffoPrint_Short_Links::qr_url( 'SAMPLE' ) : '',
+			'account_links_url' => function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'qr-links' ) : '',
 			'packs'      => self::PACK_SIZES,
 			'prices'     => self::get_prices(),
 			'materials'  => $materials,
@@ -254,8 +429,9 @@ class YeffoPrint_Sticker_Packs {
 			return new \WP_Error( 'yeffoprint_invalid_pack_design', __( 'Please choose a sticker design.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
-		$pack = absint( $request->get_param( 'pack' ) );
-		if ( ! in_array( $pack, self::PACK_SIZES, true ) ) {
+		$collection = self::collection_of( $key );
+		$pack       = absint( $request->get_param( 'pack' ) );
+		if ( ! in_array( $pack, self::pack_sizes( $collection ), true ) ) {
 			return new \WP_Error( 'yeffoprint_invalid_pack', __( 'Please choose a pack size.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
@@ -269,16 +445,42 @@ class YeffoPrint_Sticker_Packs {
 		}
 
 		$fields = $design['fields'];
-		$line   = isset( $fields['line'] ) ? mb_substr( sanitize_text_field( (string) $request->get_param( 'line' ) ), 0, self::MAX_LINE ) : '';
-		$handle = isset( $fields['handle'] ) ? mb_substr( sanitize_text_field( (string) $request->get_param( 'handle' ) ), 0, self::MAX_HANDLE ) : '';
-		$qr_url = isset( $fields['qr'] ) ? self::clean_url( (string) $request->get_param( 'qr_url' ) ) : '';
+		$text   = static function ( string $field ) use ( $fields, $design, $request ): string {
+			return isset( $fields[ $field ] ) ? mb_substr( sanitize_text_field( (string) $request->get_param( $field ) ), 0, self::max_len( $design, $field ) ) : '';
+		};
+		$line      = $text( 'line' );
+		$handle    = $text( 'handle' );
+		$shop      = $text( 'shop' );
+		$details   = $text( 'details' );
+		$size_text = $text( 'size_text' );
+		$color     = '';
+		if ( isset( $fields['color'] ) ) {
+			$color = strtoupper( (string) $request->get_param( 'color' ) );
+			$color = in_array( $color, self::COLORS, true ) ? $color : self::COLORS[0];
+		}
+		$short_qr = 'short' === ( $fields['qr'] ?? '' );
+		$qr_url   = isset( $fields['qr'] ) && ! $short_qr ? self::clean_url( (string) $request->get_param( 'qr_url' ) ) : '';
+
+		// Vial stickers: the QR is always one of our short links.
+		$short_code = '';
+		if ( $short_qr ) {
+			$link = class_exists( 'YeffoPrint_Short_Links' ) ? YeffoPrint_Short_Links::find( (string) $request->get_param( 'short_code' ) ) : null;
+			$ok   = $link && ( is_user_logged_in()
+				? YeffoPrint_Short_Links::can_edit( $link, get_current_user_id() )
+				: ( 0 === (int) $link->post_author && ! (int) get_post_meta( $link->ID, YeffoPrint_Short_Links::META_ORDER, true ) ) );
+			if ( ! $ok ) {
+				return new \WP_Error( 'yeffoprint_pack_bad_short_link', __( 'Please pick or make the QR link for these stickers.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			$short_code = (string) get_post_meta( $link->ID, YeffoPrint_Short_Links::META_CODE, true );
+			$qr_url     = YeffoPrint_Short_Links::qr_url( $short_code );
+		}
 		$logo   = isset( $fields['logo'] ) ? absint( $request->get_param( 'logo_id' ) ) : 0;
 		if ( $logo && 'attachment' !== get_post_type( $logo ) ) {
 			$logo = 0;
 		}
 
 		$missing = [
-			'line'   => [ $line, __( 'Please add your text.', 'yeffoprint-core' ) ],
+			'line'   => [ $line, sprintf( /* translators: %s: field name */ __( 'Please add the %s.', 'yeffoprint-core' ), mb_strtolower( $design['labels']['line'] ?? __( 'text', 'yeffoprint-core' ) ) ) ],
 			'handle' => [ $handle, __( 'Please add your @handle or website.', 'yeffoprint-core' ) ],
 			'qr'     => [ $qr_url, __( 'Please add the link for your QR code (starting with https://).', 'yeffoprint-core' ) ],
 		];
@@ -287,7 +489,7 @@ class YeffoPrint_Sticker_Packs {
 				return new \WP_Error( 'yeffoprint_pack_missing_' . $field, $message, [ 'status' => 400 ] );
 			}
 		}
-		if ( '' !== (string) $request->get_param( 'qr_url' ) && isset( $fields['qr'] ) && '' === $qr_url ) {
+		if ( ! $short_qr && '' !== (string) $request->get_param( 'qr_url' ) && isset( $fields['qr'] ) && '' === $qr_url ) {
 			return new \WP_Error( 'yeffoprint_pack_bad_qr', __( 'That QR code link doesn’t look right. Please use a full link starting with https://.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
@@ -302,7 +504,8 @@ class YeffoPrint_Sticker_Packs {
 			$preview_id = $print_id;
 		}
 
-		$personal = ! empty( $design['personal'] ) || '' !== $line || '' !== $handle || '' !== $qr_url || $logo > 0;
+		$personal = ! empty( $design['personal'] ) || ! empty( self::COLLECTIONS[ $collection ]['personal_only'] )
+			|| '' !== $line || '' !== $handle || '' !== $qr_url || $logo > 0 || '' !== $shop || '' !== $details || '' !== $size_text;
 
 		$size_id = self::custom_size_id();
 		if ( ! $size_id ) {
@@ -310,13 +513,19 @@ class YeffoPrint_Sticker_Packs {
 		}
 
 		$pack_data = [
-			'design'   => $key,
-			'pack'     => $pack,
-			'personal' => $personal,
-			'line'     => $line,
-			'handle'   => $handle,
-			'qr_url'   => $qr_url,
-			'logo_id'  => $logo,
+			'design'     => $key,
+			'collection' => $collection,
+			'pack'       => $pack,
+			'personal'   => $personal,
+			'shop'       => $shop,
+			'line'       => $line,
+			'handle'     => $handle,
+			'details'    => $details,
+			'size_text'  => $size_text,
+			'color'      => $color,
+			'qr_url'     => $qr_url,
+			'short_code' => $short_code,
+			'logo_id'    => $logo,
 		];
 
 		if ( function_exists( 'wc_load_cart' ) ) {
@@ -333,7 +542,7 @@ class YeffoPrint_Sticker_Packs {
 		$custom_order_id = wp_insert_post( [
 			'post_type'   => 'yp_custom_order',
 			'post_status' => 'draft', // Publishes once payment completes (class-custom-order-payment.php).
-			'post_title'  => sprintf( /* translators: 1: design name, 2: date/time */ __( 'Sticker Pack (%1$s) — %2$s', 'yeffoprint-core' ), $design['name'], current_time( 'Y-m-d H:i' ) ),
+			'post_title'  => sprintf( /* translators: 1: collection, 2: design name, 3: date/time */ __( '%1$s Sticker Pack (%2$s) — %3$s', 'yeffoprint-core' ), self::COLLECTIONS[ $collection ]['name'], $design['name'], current_time( 'Y-m-d H:i' ) ),
 		], true );
 		if ( is_wp_error( $custom_order_id ) ) {
 			return new \WP_Error( 'yeffoprint_custom_order_failed', __( "Couldn't add your stickers. Please try again.", 'yeffoprint-core' ), [ 'status' => 500 ] );

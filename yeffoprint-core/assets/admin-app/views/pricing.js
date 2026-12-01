@@ -180,29 +180,35 @@
 			} );
 		}
 
-		// Thank-you / packaging sticker packs (/sticker-packs/): one flat price per pack.
+		// Sticker packs (/sticker-packs/): one flat price per pack, per collection
+		// (thank-you, vial tops, candle & jar). `collections` comes from
+		// YeffoPrint_Sticker_Packs::admin_prices().
 		var PACK_GROUPS = [
 			[ 'premade', 'Ready-made design' ],
 			[ 'personal', 'With their own text, logo or QR code' ],
 			[ 'finish', 'Extra for holographic / prism / metallic' ]
 		];
-		var PACK_SIZES = [ 25, 50, 100 ];
 
-		function packPanelHtml( prices ) {
-			if ( ! prices ) {
+		function packPanelHtml( collections ) {
+			if ( ! collections || ! collections.length ) {
 				return '';
 			}
 			return '<div class="yp-panel">' +
 				'<div class="yp-panel__head"><h2>Sticker Packs</h2></div>' +
-				'<table class="yp-tier-table yp-stack-rows"><thead><tr><th>Price per pack</th>' + PACK_SIZES.map( function ( n ) { return '<th>' + n + ' pack</th>'; } ).join( '' ) + '</tr></thead><tbody>' +
-					PACK_GROUPS.map( function ( g ) {
-						return '<tr><td>' + YP.escapeHtml( g[ 1 ] ) + '</td>' + PACK_SIZES.map( function ( n ) {
-							var v = prices[ g[ 0 ] ] && null != prices[ g[ 0 ] ][ n ] ? prices[ g[ 0 ] ][ n ] : '';
-							return '<td><input type="number" step="0.01" min="0" aria-label="' + YP.escapeAttr( g[ 1 ] + ', ' + n + ' pack' ) + '" data-yp-pack="' + g[ 0 ] + ':' + n + '" value="' + YP.escapeAttr( v ) + '" /></td>';
-						} ).join( '' ) + '</tr>';
-					} ).join( '' ) +
-				'</tbody></table>' +
-				'<p class="yp-panel__hint">Thank-you and packaging sticker packs on /sticker-packs/. Packs don’t use the sticker bulk tiers and don’t count toward them.</p>' +
+				collections.map( function ( c ) {
+					var groups = PACK_GROUPS.filter( function ( g ) { return ! ( c.personal_only && 'premade' === g[ 0 ] ); } );
+					return '<h3 class="yp-panel__sub">' + YP.escapeHtml( c.name ) + '</h3>' +
+						'<table class="yp-tier-table yp-stack-rows"><thead><tr><th>Price per pack</th>' + c.packs.map( function ( n ) { return '<th>' + n + ' pack</th>'; } ).join( '' ) + '</tr></thead><tbody>' +
+						groups.map( function ( g ) {
+							var label = c.personal_only && 'personal' === g[ 0 ] ? 'Price' : g[ 1 ];
+							return '<tr><td>' + YP.escapeHtml( label ) + '</td>' + c.packs.map( function ( n ) {
+								var v = c.prices[ g[ 0 ] ] && null != c.prices[ g[ 0 ] ][ n ] ? c.prices[ g[ 0 ] ][ n ] : '';
+								return '<td><input type="number" step="0.01" min="0" aria-label="' + YP.escapeAttr( c.name + ', ' + label + ', ' + n + ' pack' ) + '" data-yp-pack="' + YP.escapeAttr( c.key + ':' + g[ 0 ] + ':' + n ) + '" value="' + YP.escapeAttr( v ) + '" /></td>';
+							} ).join( '' ) + '</tr>';
+						} ).join( '' ) +
+						'</tbody></table>';
+				} ).join( '' ) +
+				'<p class="yp-panel__hint">Sticker packs on /sticker-packs/ (thank-you, vial tops, candle &amp; jar). Packs don’t use the sticker bulk tiers and don’t count toward them.</p>' +
 			'</div>';
 		}
 
@@ -211,7 +217,8 @@
 			viewEl.querySelectorAll( '[data-yp-pack]' ).forEach( function ( input ) {
 				var parts = input.getAttribute( 'data-yp-pack' ).split( ':' );
 				out[ parts[ 0 ] ] = out[ parts[ 0 ] ] || {};
-				out[ parts[ 0 ] ][ parts[ 1 ] ] = parseFloat( input.value ) || 0;
+				out[ parts[ 0 ] ][ parts[ 1 ] ] = out[ parts[ 0 ] ][ parts[ 1 ] ] || {};
+				out[ parts[ 0 ] ][ parts[ 1 ] ][ parts[ 2 ] ] = parseFloat( input.value ) || 0;
 			} );
 			return out;
 		}
