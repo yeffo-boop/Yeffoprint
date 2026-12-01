@@ -593,10 +593,20 @@ add_action( 'wp_enqueue_scripts', function () {
 			[ 'yeffoprint-configurator' ],
 			yeffoprint_asset_version( 'assets/css/sticker-packs.css' )
 		);
+		// Candle & jar designs preview in 3D with the label Vial View's renderer (three.js loads only when shown).
+		if ( ! wp_script_is( 'yeffoprint-vial-3d', 'registered' ) ) {
+			wp_register_script(
+				'yeffoprint-vial-3d',
+				get_theme_file_uri( 'assets/js/vial-3d.js' ),
+				[],
+				yeffoprint_asset_version( 'assets/js/vial-3d.js' ),
+				[ 'strategy' => 'defer' ]
+			);
+		}
 		wp_enqueue_script(
 			'yeffoprint-sticker-packs',
 			get_theme_file_uri( 'assets/js/sticker-packs.js' ),
-			[],
+			[ 'yeffoprint-vial-3d' ],
 			yeffoprint_asset_version( 'assets/js/sticker-packs.js' ),
 			[ 'strategy' => 'defer' ]
 		);
@@ -604,8 +614,9 @@ add_action( 'wp_enqueue_scripts', function () {
 			nocache_headers();
 		}
 		wp_localize_script( 'yeffoprint-sticker-packs', 'yeffoprintStickerPacks', [
-			'restUrl' => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
-			'nonce'   => wp_create_nonce( 'wp_rest' ),
+			'restUrl'  => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'nonce'    => wp_create_nonce( 'wp_rest' ),
+			'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
 		] );
 	}
 

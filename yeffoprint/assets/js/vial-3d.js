@@ -60,7 +60,23 @@
 		box: { kind: 'box', W: 26, D: 26, H: 64, tint: 0x16171a, decal: true, start: 0.42, label: { w: 22.2, h: 57.2 } },
 		// 13-inch aluminium laptop, open, seen from behind so the lid (and
 		// the sticker on it) faces you: 304 x 212 mm lid, 11 mm base.
-		laptop: { kind: 'laptop', W: 304, D: 215, lidH: 212, tint: 0x7d8087, decal: true, start: 0.32, label: { w: 76, h: 76 } }
+		laptop: { kind: 'laptop', W: 304, D: 215, lidH: 212, tint: 0x7d8087, decal: true, start: 0.32, label: { w: 76, h: 76 } },
+		// Candle & jar stickers (Sticker Packs, direct request: "preview
+		// show on an actual candle and a jar... rendered realistically").
+		// 8 oz candle tumbler: 76 mm across, 95 mm tall, poured wax and a
+		// cotton wick. The glass color is a tint (amber, clear, black, white).
+		candle: { kind: 'candle', R: 38, H: 95, tint: 0x6e3a12, decal: true, start: 0, label: { w: 88.9, h: 50.8 } },
+		// The same candle turned upside down, sticker on its bottom.
+		candleBottom: { kind: 'candle', R: 38, H: 95, tint: 0x6e3a12, decal: true, bottom: true, start: 0, label: { w: 50.8, h: 50.8 } },
+		// Regular mouth pint mason jar of jam: 76 mm across, gold band and
+		// lid, sticker on the lid.
+		masonLid: { kind: 'mason', R: 38, H: 118, fill: 'jam', top: true, decal: true, start: 0, label: { w: 63.5, h: 63.5 } },
+		// The same jar with honey, sticker on the front.
+		mason: { kind: 'mason', R: 38, H: 118, fill: 'honey', decal: true, start: 0, label: { w: 76.2, h: 50.8 } },
+		// 4 oz white cosmetic jar with a black screw cap, sticker on the cap.
+		cosmetic: { kind: 'cosmetic', R: 34, H: 40, top: true, decal: true, start: 0, label: { w: 63.5, h: 63.5 } },
+		// Glass pantry canister with a bamboo lid, filled with flour.
+		canister: { kind: 'canister', R: 52, H: 150, decal: true, start: 0, label: { w: 76.2, h: 38.1 } }
 	};
 
 	function containerFor( size ) {
@@ -578,6 +594,225 @@
 				return { height: H + capH + 18, width: R * 2, horizontal: false, shadow: 150 };
 			}
 
+			/* --- Candle & jar stickers --- */
+
+			// Thick glass in any color: clear stays see-through, amber is
+			// smoky, black and white jars are nearly opaque.
+			function tintedGlass( hex ) {
+				var col = new THREE.Color( hex );
+				var hsl = {};
+				col.getHSL( hsl );
+				var opacity = hsl.l > 0.9 ? 0.16 : ( hsl.l < 0.12 ? 0.95 : ( hsl.l > 0.8 ? 0.9 : 0.62 ) );
+				var m = track( new THREE.MeshPhysicalMaterial( {
+					color: col,
+					metalness: 0,
+					roughness: hsl.l > 0.8 && hsl.l <= 0.9 ? 0.45 : 0.04,
+					transparent: true,
+					opacity: opacity,
+					specularIntensity: 1,
+					envMapIntensity: 1.5,
+					clearcoat: 1,
+					clearcoatRoughness: 0.04,
+					depthWrite: opacity > 0.85,
+					side: THREE.DoubleSide
+				} ) );
+				return m;
+			}
+
+			/** A flat round (or square) sticker lying on a top or bottom face. */
+			function flatSticker( mm, y, facingDown, maxR ) {
+				var r = Math.min( mm.w, mm.h ) / 2;
+				if ( maxR ) {
+					r = Math.min( r, maxR );
+				}
+				var geo = track( new THREE.CircleGeometry( r, 128 ) );
+				var m = mesh( geo, labelMaterial, { noShadow: true } );
+				m.rotation.x = facingDown ? Math.PI / 2 : -Math.PI / 2;
+				m.position.y = y;
+				m.renderOrder = 1;
+				m.visible = labelReady;
+				return m;
+			}
+
+			/** Ribbed sides for caps and bands: pushes every other stripe out a little. */
+			function ribbed( geo, r, count, depth ) {
+				var pos = geo.attributes.position;
+				for ( var i = 0; i < pos.count; i++ ) {
+					var x = pos.getX( i ), z = pos.getZ( i ), d = Math.sqrt( x * x + z * z );
+					if ( d > r - 0.6 ) {
+						var a = Math.atan2( z, x ), k = 1 + depth * ( 0.5 + 0.5 * Math.cos( a * count ) );
+						pos.setX( i, x * k );
+						pos.setZ( i, z * k );
+					}
+				}
+				geo.computeVertexNormals();
+				return geo;
+			}
+
+			function buildCandle( c, mm ) {
+				var R = c.R, H = c.H, wall = 3.2, base = 8;
+				tintCoat = tintedGlass( bottleTint || c.tint );
+				tintCoat.userData.rebuild = true;
+				// Tumbler: heavy base, straight wall, softly rounded rim.
+				var outer = [ [ 0, 0.4 ], [ R - 4, 0 ], [ R - 1, 0.8 ], [ R - 0.1, 3 ], [ R, 6 ], [ R, H - 1.6 ], [ R - 0.5, H - 0.2 ], [ R - 1.3, H ], [ R - wall + 0.6, H - 0.2 ], [ R - wall, H - 1.4 ] ];
+				var inner = [ [ R - wall, base + 2.5 ], [ R - wall - 1.6, base + 0.4 ], [ R - wall - 4, base ], [ 0, base ] ];
+				var glassGeo = lathe( outer.concat( inner ), 128 );
+				var jar = mesh( glassGeo, tintCoat, { noShadow: false } );
+				var rim = new THREE.Mesh( glassGeo, rimMaterial );
+				rim.renderOrder = 2;
+				spinner.add( rim );
+				jar.renderOrder = 3;
+
+				// Poured soy wax: creamy, a little translucent at the edge, a soft dip in the middle.
+				var waxTop = H - 13;
+				var wr = R - wall - 0.05;
+				var waxPts = [ [ 0, base + 0.05 ], [ wr - 3, base + 0.05 ], [ wr, base + 2.4 ], [ wr, waxTop + 0.9 ] ]
+					.concat( curve( [ wr, waxTop + 0.9 ], [ wr * 0.75, waxTop - 0.4 ], [ 0, waxTop - 1.3 ], 12 ) );
+				var wax = track( new THREE.MeshPhysicalMaterial( { color: 0xf2e7d3, roughness: 0.55, sheen: 0.6, sheenRoughness: 0.5, sheenColor: 0xfff2dc, clearcoat: 0.15, clearcoatRoughness: 0.6, envMapIntensity: 0.7 } ) );
+				mesh( lathe( waxPts, 96 ), wax, { receive: true } );
+				// Cotton wick, trimmed, with a burnt tip.
+				var wickMat = track( new THREE.MeshStandardMaterial( { color: 0x3a332c, roughness: 0.9 } ) );
+				var wick = mesh( track( new THREE.CylinderGeometry( 0.75, 0.85, 9, 12 ) ), wickMat );
+				wick.position.set( 0, waxTop - 1.3 + 4.2, 0 );
+				wick.rotation.z = 0.1;
+				var tip = mesh( track( new THREE.SphereGeometry( 0.95, 12, 8 ) ), track( new THREE.MeshStandardMaterial( { color: 0x141210, roughness: 1 } ) ) );
+				tip.position.set( -0.42, waxTop - 1.3 + 8.6, 0 );
+
+				if ( c.bottom ) {
+					flatSticker( mm, -0.12, true, R - 4.5 );
+					return { height: H, width: R * 2, horizontal: false, shadow: 90, flip: true, elev: 0.82 };
+				}
+				var h = Math.min( mm.h, H - 16 );
+				addLabel( R + 0.15, Math.max( 8 + h / 2, H * 0.46 ), { w: mm.w, h: h }, true );
+				return { height: H, width: R * 2, horizontal: false, shadow: 90, elev: 0.5 };
+			}
+
+			function buildMason( c, mm ) {
+				var R = c.R, H = c.H, wall = 2.6, neckR = 33.8, shoulderY = H - 24, neckY = H - 15;
+				var outer = [ [ 0, 0.5 ], [ R - 5, 0 ], [ R - 1.4, 0.9 ] ]
+					.concat( curve( [ R - 1.4, 0.9 ], [ R, 1.6 ], [ R, 6 ], 8 ) )
+					.concat( [ [ R, shoulderY ] ] )
+					.concat( curve( [ R, shoulderY ], [ R, shoulderY + 8 ], [ neckR, neckY ], 12 ) )
+					.concat( [ [ neckR, H ], [ neckR - wall, H ], [ neckR - wall, neckY ] ] )
+					.concat( curve( [ neckR - wall, neckY ], [ R - wall, shoulderY + 7 ], [ R - wall, shoulderY ], 12 ) )
+					.concat( [ [ R - wall, 6 ], [ R - wall - 3, 4.2 ], [ 0, 4 ] ] );
+				glassMesh( lathe( outer, 128 ) );
+				// Raised glass threads under the band.
+				[ H - 4, H - 8.5 ].forEach( function ( y ) {
+					var t = mesh( track( new THREE.TorusGeometry( neckR + 0.2, 0.55, 8, 96 ) ), glass(), { noShadow: true } );
+					t.rotation.x = Math.PI / 2;
+					t.position.y = y;
+				} );
+
+				// Jam (deep red) or honey (golden), a little glossy at the glass.
+				var honey = 'honey' === c.fill;
+				var fillTop = shoulderY - ( honey ? 2 : 6 );
+				var fr = R - wall - 0.05;
+				var fillPts = [ [ 0, 4.05 ], [ fr - 3, 4.05 ], [ fr, 6 ], [ fr, fillTop - 0.8 ] ]
+					.concat( curve( [ fr, fillTop - 0.8 ], [ fr - 1, fillTop ], [ fr - 4, fillTop ], 4 ) )
+					.concat( [ [ 0, fillTop + ( honey ? 0 : 0.6 ) ] ] );
+				var fillMat = track( new THREE.MeshPhysicalMaterial( honey
+					? { color: 0xb86a0c, roughness: 0.08, clearcoat: 1, clearcoatRoughness: 0.03, transparent: true, opacity: 0.9, emissive: 0x7a3a00, emissiveIntensity: 0.55 }
+					: { color: 0x6a0d1c, roughness: 0.3, clearcoat: 1, clearcoatRoughness: 0.12, emissive: 0x2a0007, emissiveIntensity: 0.4 } ) );
+				mesh( lathe( fillPts, 96 ), fillMat, { receive: true } );
+
+				// Two-piece lid: ribbed screw band and a flat lid inside it.
+				var metal = track( new THREE.MeshPhysicalMaterial( { color: honey ? 0xd6d8dc : 0xc9a159, metalness: 1, roughness: 0.3, clearcoat: 0.4, clearcoatRoughness: 0.2 } ) );
+				var bandR = neckR + 2.2, bandBottom = H - 12.5, bandTop = H + 1.6;
+				var band = ribbed( track( new THREE.CylinderGeometry( bandR, bandR, bandTop - bandBottom, 192, 4, true ) ), bandR, 120, 0.008 );
+				var bandMesh = mesh( band, metal );
+				bandMesh.position.y = ( bandTop + bandBottom ) / 2;
+				mesh( lathe( [ [ bandR, bandBottom ], [ bandR - 0.8, bandBottom - 0.4 ], [ bandR - 1.6, bandBottom ] ], 96 ), metal );
+				mesh( lathe( [ [ bandR, bandTop ], [ bandR - 0.6, bandTop + 0.5 ], [ 33.2, bandTop + 0.5 ], [ 32.6, bandTop - 0.2 ] ], 128 ), metal );
+				var lidMetal = track( new THREE.MeshPhysicalMaterial( { color: honey ? 0xcfd2d6 : 0xc39a52, metalness: 1, roughness: 0.38 } ) );
+				mesh( lathe( [ [ 0, bandTop - 0.3 ], [ 30, bandTop - 0.3 ], [ 31.6, bandTop - 0.9 ], [ 32.6, bandTop - 0.2 ] ], 128 ), lidMetal, { receive: true } );
+
+				if ( c.top ) {
+					flatSticker( mm, bandTop - 0.18, false, 32.4 );
+					return { height: bandTop + 0.5, width: R * 2, horizontal: false, shadow: 100, elev: 0.78 };
+				}
+				var h = Math.min( mm.h, shoulderY - 10 );
+				addLabel( R + 0.12, Math.max( 8 + h / 2, shoulderY * 0.5 ), { w: mm.w, h: h }, true );
+				return { height: bandTop + 0.5, width: R * 2, horizontal: false, shadow: 100, elev: 0.2 };
+			}
+
+			function buildCosmetic( c, mm ) {
+				var R = c.R, H = c.H, neckR = R - 2.2;
+				var jarMat = track( new THREE.MeshPhysicalMaterial( { color: 0xf6f4f0, roughness: 0.32, clearcoat: 0.5, clearcoatRoughness: 0.2, sheen: 0.3, sheenColor: 0xffffff } ) );
+				var body = [ [ 0, 0.4 ], [ R - 3, 0 ], [ R - 0.8, 0.6 ] ]
+					.concat( curve( [ R - 0.8, 0.6 ], [ R, 1.2 ], [ R, 3.5 ], 6 ) )
+					.concat( [ [ R, H - 3 ], [ R - 0.5, H - 1.5 ], [ neckR, H - 1.2 ], [ neckR, H ] ] );
+				mesh( lathe( body, 128 ), jarMat, { receive: true } );
+				var capH = 16, capR = R + 0.6, capBottom = H - 0.6;
+				var capMat = track( new THREE.MeshPhysicalMaterial( { color: 0x17171a, roughness: 0.22, clearcoat: 1, clearcoatRoughness: 0.08 } ) );
+				var cap = ribbed( track( new THREE.CylinderGeometry( capR, capR, capH - 2, 192, 4, true ) ), capR, 90, 0.01 );
+				var capMesh = mesh( cap, capMat );
+				capMesh.position.y = capBottom + ( capH - 2 ) / 2;
+				var topY = capBottom + capH;
+				mesh( lathe( [ [ capR, capBottom + capH - 2 ], [ capR - 0.4, topY - 0.4 ], [ capR - 1.4, topY ], [ 0, topY ] ], 128 ), capMat, { receive: true } );
+				mesh( lathe( [ [ 0, capBottom ], [ capR, capBottom ] ], 64 ), capMat );
+				if ( c.top ) {
+					flatSticker( mm, topY + 0.1, false, capR - 1.6 );
+				}
+				return { height: topY, width: R * 2.2, horizontal: false, shadow: 80, elev: c.top ? 0.8 : 0.2 };
+			}
+
+			function woodTexture() {
+				var cv = document.createElement( 'canvas' );
+				cv.width = 512;
+				cv.height = 64;
+				var x = cv.getContext( '2d' );
+				x.fillStyle = '#d7b48a';
+				x.fillRect( 0, 0, 512, 64 );
+				for ( var i = 0; i < 160; i++ ) {
+					var px = Math.random() * 512;
+					x.fillStyle = 'rgba(' + ( 120 + Math.random() * 40 | 0 ) + ',' + ( 80 + Math.random() * 30 | 0 ) + ',40,' + ( 0.08 + Math.random() * 0.18 ) + ')';
+					x.fillRect( px, 0, 1 + Math.random() * 3, 64 );
+				}
+				var t = track( new THREE.CanvasTexture( cv ) );
+				t.colorSpace = THREE.SRGBColorSpace;
+				t.wrapS = THREE.RepeatWrapping;
+				t.repeat.set( 2, 1 );
+				return t;
+			}
+
+			function buildCanister( c, mm ) {
+				var R = c.R, H = c.H, wall = 3;
+				var outer = [ [ 0, 0.5 ], [ R - 5, 0 ], [ R - 1.2, 1 ] ]
+					.concat( curve( [ R - 1.2, 1 ], [ R, 1.8 ], [ R, 6 ], 8 ) )
+					.concat( [ [ R, H - 1 ], [ R - 0.6, H ], [ R - wall + 0.4, H ], [ R - wall, H - 1 ], [ R - wall, 9 ], [ R - wall - 3, 7 ], [ 0, 7 ] ] );
+				glassMesh( lathe( outer, 128 ) );
+				// Flour, heaped a little and uneven on top.
+				var fillTop = H * 0.62;
+				var fr = R - wall - 0.05;
+				var flour = track( new THREE.CylinderGeometry( fr, fr, fillTop - 7, 96, 1 ) );
+				var cap = track( new THREE.CircleGeometry( fr, 96, 0, Math.PI * 2 ) );
+				var cpos = cap.attributes.position;
+				for ( var i = 0; i < cpos.count; i++ ) {
+					var x = cpos.getX( i ), y = cpos.getY( i ), r = Math.sqrt( x * x + y * y ) / fr;
+					cpos.setZ( i, 3.2 * ( 1 - r * r ) + 0.6 * Math.sin( x * 0.21 ) * Math.cos( y * 0.17 ) + ( Math.random() - 0.5 ) * 0.25 );
+				}
+				cap.computeVertexNormals();
+				var flourMat = track( new THREE.MeshStandardMaterial( { color: 0xf6f2ea, roughness: 1 } ) );
+				var flourMesh = mesh( flour, flourMat, { receive: true } );
+				flourMesh.position.y = 7 + ( fillTop - 7 ) / 2;
+				var capMesh = mesh( cap, flourMat, { receive: true } );
+				capMesh.rotation.x = -Math.PI / 2;
+				capMesh.position.y = fillTop;
+				// Bamboo lid with a silicone seal.
+				var wood = track( new THREE.MeshPhysicalMaterial( { map: woodTexture(), roughness: 0.55, clearcoat: 0.25, clearcoatRoughness: 0.5 } ) );
+				var lidH = 20, lidY = H - 6;
+				var lid = mesh( track( new THREE.CylinderGeometry( R + 0.8, R + 0.8, lidH, 128 ) ), wood );
+				lid.position.y = lidY + lidH / 2;
+				mesh( lathe( [ [ R + 0.8, lidY + lidH ], [ R, lidY + lidH + 0.8 ], [ 0, lidY + lidH + 0.8 ] ], 128 ), wood );
+				var seal = mesh( track( new THREE.TorusGeometry( R - wall + 0.4, 1.1, 8, 96 ) ), track( new THREE.MeshStandardMaterial( { color: 0xe9e6df, roughness: 0.7 } ) ) );
+				seal.rotation.x = Math.PI / 2;
+				seal.position.y = H - 7;
+				var h = Math.min( mm.h, H - 30 );
+				addLabel( R + 0.15, H * 0.5, { w: mm.w, h: h }, true );
+				return { height: lidY + lidH + 1, width: R * 2, horizontal: false, shadow: 120, elev: 0.18 };
+			}
+
 			/* --- Single vial carton, sticker on the front face --- */
 
 			function buildBox( c, mm ) {
@@ -750,10 +985,11 @@
 				holder.rotation.set( 0, 0, 0 );
 				holder.position.set( 0, 0, 0 );
 				decalMode = !! c.decal;
-				var info = 'box' === c.kind ? buildBox( c, mm ) : 'laptop' === c.kind ? buildLaptop( c, mm ) : 'bottle' === c.kind ? buildBottle( c, mm ) : ( 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) ) );
+				tintCoat = null;
+				var info = 'candle' === c.kind ? buildCandle( c, mm ) : 'mason' === c.kind ? buildMason( c, mm ) : 'cosmetic' === c.kind ? buildCosmetic( c, mm ) : 'canister' === c.kind ? buildCanister( c, mm ) : 'box' === c.kind ? buildBox( c, mm ) : 'laptop' === c.kind ? buildLaptop( c, mm ) : 'bottle' === c.kind ? buildBottle( c, mm ) : ( 'pen' === c.kind ? buildPen( c, mm ) : ( 'nasal' === c.kind ? buildNasal( c, mm ) : buildVial( c, mm ) ) );
 				applyFinish( lastFinish );
 				front.intensity = 'laptop' === c.kind ? 1.5 : ( 'box' === c.kind ? 1.1 : 0 );
-				current = { key: spec.key, info: info };
+				current = { key: spec.key, info: info, mm: spec.labelMm };
 				var sr = info.shadow || 60;
 				key.shadow.camera.left = -sr; key.shadow.camera.right = sr; key.shadow.camera.top = sr; key.shadow.camera.bottom = -sr;
 				key.shadow.camera.far = Math.max( 500, sr * 4 );
@@ -768,6 +1004,16 @@
 					span = info.height * 1.02;
 					extent = { w: info.height, h: info.width };
 					contact.scale.set( info.height * 1.2, info.width * 2.6, 1 );
+					contact.position.set( 0, 0.02, 0 );
+				} else if ( info.elev ) {
+					// Seen from a little or well above (lid and bottom stickers face up).
+					if ( info.flip ) {
+						holder.rotation.x = Math.PI;
+						holder.position.y = info.height;
+					}
+					span = info.height;
+					extent = { w: info.width, h: info.height * Math.cos( info.elev ) + info.width * Math.sin( info.elev ), elev: info.elev, target: info.height / 2 };
+					contact.scale.set( info.width * 2.4, info.width * 2.4, 1 );
 					contact.position.set( 0, 0.02, 0 );
 				} else {
 					span = info.height;
@@ -795,6 +1041,14 @@
 				var needW = extent.w * 1.28;
 				var dist = Math.max( needH / 2 / Math.tan( vFov / 2 ), needW / 2 / Math.tan( vFov / 2 ) / aspect );
 				var targetY = horizontal ? extent.h * 0.55 : extent.h * 0.48;
+				if ( extent.elev ) {
+					targetY = extent.target;
+					camera.position.set( 0, targetY + dist * Math.sin( extent.elev ), dist * Math.cos( extent.elev ) );
+					camera.lookAt( 0, targetY, 0 );
+					camera.aspect = aspect;
+					camera.updateProjectionMatrix();
+					return;
+				}
 				camera.position.set( 0, targetY + dist * 0.16, dist );
 				camera.lookAt( 0, targetY, 0 );
 				camera.aspect = aspect;
@@ -812,7 +1066,7 @@
 				renderer.setSize( w, h, false );
 				if ( current ) {
 					var info = current.info;
-					frame( info.horizontal ? { w: info.height, h: info.width } : { w: info.width, h: info.height }, info.horizontal );
+					frame( info.horizontal ? { w: info.height, h: info.width } : ( info.elev ? { w: info.width, h: info.height * Math.cos( info.elev ) + info.width * Math.sin( info.elev ), elev: info.elev, target: info.height / 2 } : { w: info.width, h: info.height } ), info.horizontal );
 				}
 				dirty = true;
 			}
@@ -820,6 +1074,12 @@
 			/* --- Label texture --- */
 
 			function applyLabel( source ) {
+				// A texture's GPU storage is sized on first upload: a label of a
+				// different size needs it freed first or the old artwork stays.
+				var prev = labelTexture.image;
+				if ( prev && prev.width && ( prev.width !== source.width || prev.height !== source.height ) ) {
+					labelTexture.dispose();
+				}
 				labelTexture.image = source;
 				labelTexture.needsUpdate = true;
 				labelReady = true;
@@ -976,6 +1236,11 @@
 			api.setLabel = function ( source ) { pendingLabel = source; kick(); };
 			api.setTint = function ( hex ) {
 				bottleTint = hex;
+				if ( tintCoat && tintCoat.userData.rebuild && current ) {
+					pendingContainer = { key: current.key, labelMm: current.mm };
+					kick();
+					return;
+				}
 				if ( tintCoat ) {
 					tintCoat.color.set( hex );
 					dirty = true;

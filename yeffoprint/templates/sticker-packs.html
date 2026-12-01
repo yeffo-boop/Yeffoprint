@@ -23,6 +23,13 @@
 
 			<form class="yp-sp__panel" data-sp-form novalidate>
 				<div class="yp-sp__preview">
+					<div class="yp-sp__views" role="group" aria-label="Preview" data-sp-views hidden>
+						<button type="button" data-sp-view="3d" aria-pressed="true">On a candle</button>
+						<button type="button" data-sp-view="flat" aria-pressed="false">Sticker only</button>
+					</div>
+					<div class="yp-sp__stage" data-sp-stage hidden>
+						<div class="yp-sp__glass" role="group" aria-label="Jar color" data-sp-glass hidden></div>
+					</div>
 					<canvas data-sp-preview role="img" aria-label="Preview of your sticker"></canvas>
 					<p class="yp-sp__size" data-sp-size></p>
 				</div>

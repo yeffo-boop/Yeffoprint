@@ -619,6 +619,108 @@
 		} );
 	}
 
+	/* ---------------------------------------------------------------
+	 * Candle & jar designs in 3D: the sticker on a real-looking candle,
+	 * mason jar, cosmetic jar or pantry canister (vial-3d.js, the same
+	 * renderer as the label page's vial and the sticker designer's
+	 * bottle). Direct request: "preview show on an actual candle and a
+	 * jar, rendered realistically". Flat view stays one tap away.
+	 * ------------------------------------------------------------- */
+
+	var ON_3D = {
+		'candle-front': { key: 'candle', label: 'On a candle' },
+		'candle-bottom': { key: 'candleBottom', label: 'On the candle bottom' },
+		'jar-lid': { key: 'masonLid', label: 'On a jam jar' },
+		'cosmetic-lid': { key: 'cosmetic', label: 'On a cosmetic jar' },
+		'jar-front': { key: 'mason', label: 'On a honey jar' },
+		'pantry': { key: 'canister', label: 'On a pantry canister' }
+	};
+	var GLASS = [ [ '#6e3a12', 'Amber glass' ], [ '#f2f2f2', 'Clear glass' ], [ '#1a1a1c', 'Black glass' ], [ '#f1ede4', 'White glass' ] ];
+	var view3d = { on: true, failed: false, api: null, host: null, key: '', glass: GLASS[ 0 ][ 0 ] };
+
+	function can3d() { return ! view3d.failed && !! cfg.threeUrl && !! window.YPVial3D && window.YPVial3D.supported(); }
+	function spec3d( d ) { return d && ON_3D[ d.key ] ? ON_3D[ d.key ] : null; }
+	function finish3d() {
+		var m = material();
+		var f = m && m.finish ? m.finish : 'glossy';
+		return 'holo' === f ? 'holographic' : f;
+	}
+
+	/** Shows or hides the 3D stage for the current design and feeds it the sticker. */
+	function update3d( f ) {
+		var d = state.design;
+		var spec = spec3d( d );
+		var views = $( '[data-sp-views]' );
+		var stage = $( '[data-sp-stage]' );
+		if ( ! views || ! stage ) { return; }
+		var ok = !! spec && can3d();
+		views.hidden = ! ok;
+		if ( ok ) {
+			views.querySelector( '[data-sp-view="3d"]' ).textContent = spec.label;
+			views.querySelectorAll( '[data-sp-view]' ).forEach( function ( b ) {
+				b.setAttribute( 'aria-pressed', ( 'flat' === b.getAttribute( 'data-sp-view' ) ) !== view3d.on ? 'true' : 'false' );
+			} );
+		}
+		var show = ok && view3d.on;
+		stage.hidden = ! show;
+		$( '[data-sp-preview]' ).hidden = show;
+		var glass = $( '[data-sp-glass]' );
+		glass.hidden = ! show || 'candle' !== spec.key.slice( 0, 6 );
+		if ( ! show ) { return; }
+		if ( ! view3d.api ) {
+			view3d.host = document.createElement( 'div' );
+			view3d.host.className = 'yp-vial3d yp-sp__3d';
+			view3d.host.innerHTML = '<span class="yp-vial3d__loading">Loading 3D preview…</span><span class="yp-vial3d__hint" aria-hidden="true">⟲ Drag to turn</span>';
+			stage.insertBefore( view3d.host, glass );
+			view3d.api = window.YPVial3D.mount( view3d.host, { threeUrl: cfg.threeUrl, container: spec.key, labelMm: { w: d.w * 25.4, h: d.h * 25.4 }, finish: finish3d(), tint: view3d.glass } );
+			view3d.key = spec.key + d.w + 'x' + d.h;
+			var mounted = view3d.api;
+			view3d.api.ready.catch( function () {
+				if ( mounted !== view3d.api ) { return; }
+				view3d.failed = true;
+				if ( view3d.host && view3d.host.parentNode ) { view3d.host.parentNode.removeChild( view3d.host ); }
+				view3d.api = null;
+				update3d( f );
+			} );
+			drawGlass();
+		}
+		var k = spec.key + d.w + 'x' + d.h;
+		if ( view3d.key !== k ) {
+			view3d.api.setContainer( spec.key, { w: d.w * 25.4, h: d.h * 25.4 } );
+			view3d.key = k;
+		}
+		view3d.api.setFinish( finish3d() );
+		// The sticker as printed, sharp enough to read up close (outside the cut stays clear).
+		var tex = document.createElement( 'canvas' );
+		render( tex, d, f, Math.min( 360, 1400 / Math.max( d.w, d.h ) ) );
+		view3d.api.setLabel( tex );
+	}
+
+	function drawGlass() {
+		var el = $( '[data-sp-glass]' );
+		el.innerHTML = GLASS.map( function ( g ) {
+			return '<button type="button" data-sp-glass-color="' + g[ 0 ] + '" aria-pressed="' + ( g[ 0 ] === view3d.glass ) + '" aria-label="' + g[ 1 ] + '" title="' + g[ 1 ] + '" style="background:' + g[ 0 ] + '"></button>';
+		} ).join( '' );
+	}
+
+	function bind3d() {
+		var views = $( '[data-sp-views]' );
+		if ( ! views ) { return; }
+		views.addEventListener( 'click', function ( e ) {
+			var b = e.target.closest( '[data-sp-view]' );
+			if ( ! b ) { return; }
+			view3d.on = '3d' === b.getAttribute( 'data-sp-view' );
+			drawPreview();
+		} );
+		$( '[data-sp-glass]' ).addEventListener( 'click', function ( e ) {
+			var b = e.target.closest( '[data-sp-glass-color]' );
+			if ( ! b || ! view3d.api ) { return; }
+			view3d.glass = b.getAttribute( 'data-sp-glass-color' );
+			view3d.api.setTint( view3d.glass );
+			drawGlass();
+		} );
+	}
+
 	var previewSeq = 0;
 	function drawPreview() {
 		var d = state.design;
@@ -639,8 +741,10 @@
 			canvas.style.width = ( d.w * ppi ) + 'px';
 			canvas.style.height = ( d.h * ppi ) + 'px';
 			canvas.classList.toggle( 'is-circle', 'circle' === d.shape );
+			update3d( f );
 			var sizeNote = sizeText( d ) + ( d.fits ? ' \u00b7 fits ' + d.fits : '' );
 			if ( d.w < 1 ) { sizeNote += ' \u00b7 shown enlarged'; }
+			if ( ! $( '[data-sp-stage]' ).hidden ) { sizeNote += ' \u00b7 drawn to scale on the jar'; }
 			if ( needsQr && ! url ) { sizeNote += ' \u00b7 sample QR shown until you add your link'; }
 			if ( isShort() && ! state.shortCode ) { sizeNote += ' \u00b7 your own code is made when you add to cart'; }
 			if ( isList( d ) && wordList().length > 1 ) { sizeNote += ' \u00b7 showing your first word'; }
@@ -1005,6 +1109,7 @@
 		var grid = $( '[data-sp-grid]' );
 		opts.short_links = opts.short_links || [];
 		bindMatch();
+		bind3d();
 		$( '[data-sp-tabs]' ).addEventListener( 'click', function ( e ) {
 			var tab = e.target.closest( '[data-sp-tab]' );
 			if ( tab && tab.getAttribute( 'data-sp-tab' ) !== state.collection ) { selectCollection( tab.getAttribute( 'data-sp-tab' ) ); }
@@ -1070,6 +1175,7 @@
 			state.material = parseInt( b.getAttribute( 'data-sp-material' ), 10 );
 			root.querySelectorAll( '[data-sp-material]' ).forEach( function ( x ) { x.setAttribute( 'aria-checked', x === b ? 'true' : 'false' ); } );
 			updatePrice();
+			if ( view3d.api ) { view3d.api.setFinish( finish3d() ); }
 		} );
 
 		state.pack = 50;
