@@ -415,3 +415,7 @@ body.yeffoprint-app h3 {
 		padding: var(--wp--preset--spacing--sm);
 	}
 }
+
+/* Sticker Packs pricing: one table per collection. */
+.yp-panel__sub { margin: 1rem 0 0.5rem; font-size: 1rem; }
+.yp-panel__sub:first-of-type { margin-top: 0; }

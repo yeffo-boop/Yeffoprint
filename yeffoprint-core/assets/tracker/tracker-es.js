@@ -11,6 +11,8 @@
 	window.YPT_I18N = window.YPT_I18N || {};
 	window.YPT_I18N.es = {
 	dict: {
+	 "Vial-top QR stickers count down Supply": "Las etiquetas QR para tapas descuentan de Existencias",
+	 "Got our vial-top QR stickers? In My Account › QR Links, link a vial page to a line in Supply. Tapping “Used one” after you scan the cap then takes a vial off here too.": "¿Tienes nuestras etiquetas QR para tapas de viales? En Mi cuenta › QR Links, vincula la página del vial con una línea de Existencias. Al tocar “Usé uno” después de escanear la tapa, también se descuenta un vial aquí.",
 	 "A tidier look": "Un diseño más ordenado",
 	 "The + button now shows everything you can add on one screen, Progress starts with your weight, and Me is shorter with one Settings card (now with units). Turn on reminders right from Today, and the chart’s dose labels no longer overlap.": "El botón + ahora muestra todo lo que puedes agregar en una sola pantalla, Progreso empieza con tu peso y Yo es más corto, con una sola tarjeta de Ajustes (ahora con unidades). Activa los recordatorios desde Hoy, y las etiquetas de dosis de la gráfica ya no se enciman.",
 	 "Settings": "Ajustes",
