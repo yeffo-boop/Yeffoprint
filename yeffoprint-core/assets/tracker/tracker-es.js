@@ -11,6 +11,10 @@
 	window.YPT_I18N = window.YPT_I18N || {};
 	window.YPT_I18N.es = {
 	dict: {
+	 "QR cap stickers with your labels": "Etiquetas QR para tapas con tus etiquetas",
+	 "Ordering labels from Supply? Tick “Add matching QR cap stickers” on the last step. Each cap is linked to its Supply line, so tapping “Used one” after a scan takes a vial off here.": "¿Pides etiquetas desde Existencias? Marca “Añadir etiquetas QR para tapas” en el último paso. Cada tapa queda vinculada a su línea de Existencias, así que al tocar “Usé uno” después de escanear se descuenta un vial aquí.",
+	 "Add matching QR cap stickers": "Añadir etiquetas QR para tapas",
+	 "One per label, in your label color. Scanning a cap opens your vial page, and tapping “Used one” there takes a vial off Supply. $0.21 each.": "Una por etiqueta, del color de tu etiqueta. Al escanear la tapa se abre la página del vial, y al tocar “Usé uno” allí se descuenta un vial de Existencias. $0.21 cada una.",
 	 "Vial-top QR stickers count down Supply": "Las etiquetas QR para tapas descuentan de Existencias",
 	 "Got our vial-top QR stickers? In My Account › QR Links, link a vial page to a line in Supply. Tapping “Used one” after you scan the cap then takes a vial off here too.": "¿Tienes nuestras etiquetas QR para tapas de viales? En Mi cuenta › QR Links, vincula la página del vial con una línea de Existencias. Al tocar “Usé uno” después de escanear la tapa, también se descuenta un vial aquí.",
 	 "A tidier look": "Un diseño más ordenado",

@@ -1942,7 +1942,8 @@ body.home .yp-footer__columns {
 
 /* ---------- Cart drawer: "Boxing these up?" Vial Box offer ---------- */
 
-.yp-box-offer {
+.yp-box-offer,
+.yp-cap-offer {
 	display: grid;
 	grid-template-columns: 64px 1fr;
 	gap: 0.6rem 0.9rem;
@@ -1972,7 +1973,8 @@ body.home .yp-footer__columns {
 	object-fit: contain;
 }
 
-.yp-box-offer__body {
+.yp-box-offer__body,
+.yp-cap-offer__body {
 	display: flex;
 	flex-direction: column;
 	gap: 0.2rem;
@@ -1980,7 +1982,8 @@ body.home .yp-footer__columns {
 	color: var(--wp--preset--color--charcoal);
 }
 
-.yp-box-offer__eyebrow {
+.yp-box-offer__eyebrow,
+.yp-cap-offer__eyebrow {
 	font-family: var(--wp--preset--font-family--mono, monospace);
 	font-size: 0.72rem;
 	letter-spacing: 0.12em;
@@ -1988,12 +1991,14 @@ body.home .yp-footer__columns {
 	color: var(--wp--preset--color--magenta-deep);
 }
 
-.yp-box-offer__body strong {
+.yp-box-offer__body strong,
+.yp-cap-offer__body strong {
 	color: var(--wp--preset--color--near-black);
 	font-size: 0.95rem;
 }
 
-.yp-box-offer__foot {
+.yp-box-offer__foot,
+.yp-cap-offer__foot {
 	grid-column: 1 / -1;
 	display: flex;
 	align-items: center;
@@ -2001,13 +2006,15 @@ body.home .yp-footer__columns {
 	gap: 0.75rem;
 }
 
-.yp-box-offer__math {
+.yp-box-offer__math,
+.yp-cap-offer__math {
 	font-family: var(--wp--preset--font-family--mono, monospace);
 	font-size: 0.85rem;
 	color: var(--wp--preset--color--charcoal);
 }
 
-.yp-box-offer__add {
+.yp-box-offer__add,
+.yp-cap-offer__add {
 	border: 0;
 	border-radius: 999px;
 	padding: 0.5rem 1.1rem;
@@ -2017,9 +2024,31 @@ body.home .yp-footer__columns {
 	cursor: pointer;
 }
 
-.yp-box-offer__add:disabled {
+.yp-box-offer__add:disabled,
+.yp-cap-offer__add:disabled {
 	opacity: 0.6;
 	cursor: default;
+}
+
+/* "Match the caps?" (class-cap-stickers.php): up to three cap dots, overlapping. */
+.yp-cap-offer__art {
+	width: 64px;
+	display: flex;
+	flex-wrap: wrap;
+	align-content: flex-start;
+	gap: 4px;
+}
+
+.yp-cap-offer__art img {
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	box-shadow: 0 1px 3px rgba(22, 27, 44, 0.25);
+}
+
+.yp-cap-offer__art img + img {
+	width: 28px;
+	height: 28px;
 }
 
 /* ---------- Product page: "Match your boxes" switch ---------- */
@@ -2147,4 +2176,122 @@ body.home .yp-footer__columns {
 .yp-box-match__body[data-off] .yp-box-match__qty,
 .yp-box-match__body[data-off] .yp-box-match__price {
 	display: none;
+}
+
+/* ---------- Label page: "Match the caps" (vial-cap stickers) ---------- */
+
+.yp-cap-match {
+	margin: 1rem 0;
+	padding: 1rem 1.1rem;
+	border: 2px solid var(--wp--preset--color--magenta);
+	border-radius: 16px;
+	background: linear-gradient(180deg, #fff7fb 0%, #fff 100%);
+}
+
+.yp-cap-match[hidden] {
+	display: none;
+}
+
+.yp-cap-match__head {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 1.05rem;
+}
+
+.yp-cap-match__new {
+	background: var(--wp--preset--color--magenta);
+	color: #fff;
+	font-size: 0.7rem;
+	font-weight: 800;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	border-radius: 999px;
+	padding: 0.1rem 0.5rem;
+}
+
+.yp-cap-match__text {
+	margin: 0.2rem 0 0.75rem;
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-cap-match__opts {
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+	gap: 0.6rem;
+}
+
+.yp-cap-match__opts button {
+	display: flex;
+	flex-direction: column;
+	align-items: center;
+	gap: 0.15rem;
+	padding: 0.7rem 0.4rem 0.6rem;
+	border: 2px solid #e3e6ee;
+	border-radius: 14px;
+	background: #fff;
+	font: inherit;
+	font-size: 0.85rem;
+	font-weight: 700;
+	color: var(--wp--preset--color--near-black);
+	cursor: pointer;
+	text-align: center;
+}
+
+.yp-cap-match__opts button[aria-checked="true"] {
+	border-color: var(--wp--preset--color--magenta);
+	box-shadow: 0 0 0 3px rgba(230, 0, 126, 0.12);
+}
+
+.yp-cap-match__opts small {
+	font-weight: 500;
+	font-size: 0.75rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-cap-match__opts svg {
+	display: block;
+	margin-bottom: 0.35rem;
+	font-family: var(--wp--preset--font-family--body, sans-serif);
+}
+
+.yp-cap-match__none {
+	width: 56px;
+	height: 56px;
+	margin-bottom: 0.35rem;
+	border: 2px dashed #c9cedb;
+	border-radius: 50%;
+}
+
+.yp-cap-match__info {
+	margin-top: 0.75rem;
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.yp-cap-match__info p {
+	display: flex;
+	justify-content: space-between;
+	gap: 0.75rem;
+	margin: 0.2rem 0;
+}
+
+.yp-cap-match__info span {
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-cap-match__price {
+	border-top: 1px solid #e3e6ee;
+	padding-top: 0.5rem;
+	margin-top: 0.5rem !important;
+}
+
+.yp-cap-match__price b {
+	font-size: 1.15rem;
+}
+
+.yp-cap-match__info .yp-cap-match__note {
+	display: block;
+	color: var(--wp--preset--color--charcoal);
+	font-size: 0.8rem;
 }

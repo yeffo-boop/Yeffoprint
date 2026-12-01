@@ -7070,6 +7070,14 @@
 				confirmBox,
 				h( 'span', null, h( 'b', null, 'I’ve double-checked my label details. ' ), 'Every label prints exactly as entered, so check each peptide name and strength.' )
 			) );
+			// Matching QR cap stickers, each linked to its Supply line so "Used one" on the vial page counts down here.
+			var capsBox = h( 'input', { type: 'checkbox', id: 'ypt-lo-caps', checked: !! o.caps, onchange: function () {
+				o.caps = this.checked;
+			} } );
+			body.appendChild( h( 'label', { class: 'ypt-lo-confirm ypt-lo-caps', for: 'ypt-lo-caps' },
+				capsBox,
+				h( 'span', null, h( 'b', null, 'Add matching QR cap stickers' ), ' ', h( 'span', null, 'One per label, in your label color. Scanning a cap opens your vial page, and tapping “Used one” there takes a vial off Supply. $0.21 each.' ) )
+			) );
 			body.appendChild( err );
 
 			var add = h( 'button', { type: 'button', class: 'ypt-btn ypt-btn--accent ypt-btn--block', onclick: submit }, 'Add to cart' );
@@ -7123,10 +7131,24 @@
 					} );
 					return { quantity: r.qty, values: values };
 				} );
+				var payload = { template_id: o.templateId, size_id: o.sizeId, material_id: o.materialId, variants: variants };
+				if ( o.caps ) {
+					var vials = stocks().filter( isVialStock );
+					payload.caps = 'qr';
+					payload.caps_supply = {};
+					list.forEach( function ( r, i ) {
+						var match = vials.filter( function ( st ) {
+							return sameCompound( st.compound, r.compound );
+						} )[ 0 ];
+						if ( match && match.id ) {
+							payload.caps_supply[ i ] = match.id;
+						}
+					} );
+				}
 				var label = add.textContent;
 				add.disabled = true;
 				add.textContent = 'Adding…';
-				api( 'POST', 'cart/add', { template_id: o.templateId, size_id: o.sizeId, material_id: o.materialId, variants: variants } ).then( function () {
+				api( 'POST', 'cart/add', payload ).then( function () {
 					add.textContent = 'Opening your cart…';
 					window.location.href = CFG.cartUrl;
 				} ).catch( function ( e ) {
