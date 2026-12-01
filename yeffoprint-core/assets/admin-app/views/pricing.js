@@ -208,7 +208,7 @@
 						} ).join( '' ) +
 						'</tbody></table>';
 				} ).join( '' ) +
-				'<p class="yp-panel__hint">Sticker packs on /sticker-packs/ (thank-you, vial tops, candle &amp; jar). Packs don’t use the sticker bulk tiers and don’t count toward them.</p>' +
+				'<p class="yp-panel__hint">Thank-you &amp; packaging packs on /sticker-packs/. Vial-top and candle &amp; jar stickers (and the pantry set) are priced by the custom sticker formula above at each design’s size, with the bulk tiers by pack size. Packs don’t count toward other stickers’ tiers.</p>' +
 			'</div>';
 		}
 

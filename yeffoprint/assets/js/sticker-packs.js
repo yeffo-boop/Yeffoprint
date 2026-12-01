@@ -46,12 +46,16 @@
 		},
 		'home': {
 			title: 'Candle & jar stickers',
-			lede: 'Fill in your shop name, scent or product, and you\u2019ll see exactly what prints. Packs of 25, 50 or 100, no design fee and no waiting for a proof.'
+			lede: 'Fill in your shop name, scent or product, and you\u2019ll see exactly what prints. Packs of 25, 50 or 100, or a pantry set with your own words. No design fee and no waiting for a proof.'
 		}
 	};
 
 	var opts = null;
-	var state = { collection: 'thank-you', design: null, material: 0, pack: 50, line: '', handle: '', shop: '', details: '', size_text: '', color: '', qr: '', shortCode: '', shortUrl: '', logoId: 0, logoImg: null, busy: false };
+	var state = { collection: 'thank-you', design: null, material: 0, pack: 50, line: '', handle: '', shop: '', details: '', size_text: '', color: '', qr: '', shortCode: '', shortUrl: '', logoId: 0, logoImg: null, busy: false,
+		words: '', copies: 1, bundle: false, bundleQr: '', bundleSite: '' };
+	// Candle fronts can bring their matching bottom safety labels along (same pack size, same shop name).
+	var BUNDLE = { 'candle-front': 'candle-bottom' };
+	var SHEET_DPI = 300;
 	// What the shopper typed, kept per design so text meant for one design never lands on another.
 	var typed = {};
 	var qrCache = {};
@@ -368,6 +372,12 @@
 			fitText( ctx, f.line || '', 150, f.shop ? 104 : 96, { family: SERIF, style: 'italic', weight: 700, size: 34, color: '#2E1D0C', maxW: 250 } );
 			if ( f.details ) { fitText( ctx, f.details, 150, f.shop ? 132 : 126, { weight: 500, size: 13, color: '#4A3017', maxW: 240 } ); }
 			if ( f.size_text ) { fitText( ctx, f.size_text.toUpperCase(), 150, 168, { weight: 800, size: 12.5, spacing: 3, color: '#4A3017', maxW: 200 } ); }
+		},
+		'pantry': function ( ctx, f ) {
+			var c = f.color || '#161B2C';
+			ctx.fillStyle = c; roundRect( ctx, 0, 0, 300, 150, 18 ); ctx.fill();
+			ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(255,255,255,0.55)'; roundRect( ctx, 10, 10, 280, 130, 11 ); ctx.stroke();
+			fitText( ctx, ( f.line || '' ).toUpperCase(), 150, 92, { weight: 800, size: 46, spacing: 5, color: '#FFFFFF', maxW: 250 } );
 		}
 	};
 
@@ -514,6 +524,34 @@
 			( has( 'logo' ) && !! state.logoId );
 	}
 
+	/** The custom sticker formula, same as YeffoPrint_Sticker_Pricing::calculate() at the design's size. */
+	function formulaTotal( d, qty, m ) {
+		var F = opts.formula;
+		if ( ! F || ! d || qty < 1 ) { return 0; }
+		var area = Math.max( d.w * d.h, F.min_area || 0 );
+		var base = Math.round( ( F.base + F.rate * area + 1e-9 ) * 100 ) / 100;
+		var tier = null;
+		( F.tiers || [] ).forEach( function ( t ) { if ( qty >= t.threshold ) { tier = t; } } );
+		var off = tier ? ( 'percent' === tier.type ? base * tier.value / 100 : Math.max( 0, base - tier.value ) ) : 0;
+		var unit = Math.max( 0, Math.max( 0, base - off ) + ( m && m.adjust ? +m.adjust : 0 ) + ( F.type || 0 ) + ( ( F.shapes || {} )[ d.shape ] || 0 ) );
+		return Math.round( unit * qty * 100 ) / 100;
+	}
+
+	/** A line's price: formula designs by size and quantity, thank-you packs from their pack prices. */
+	function linePrice( d, qty, personal, m ) {
+		if ( d && d.formula ) { return formulaTotal( d, qty, m ); }
+		return packPrice( qty, personal, m && m.specialty, d ? d.collection : '' );
+	}
+
+	function isList( d ) { d = d || state.design; return !! ( d && d.list ); }
+	function wordList() {
+		var p = opts.pantry || { max_words: 30, max_len: 18 };
+		return state.words.split( /\r?\n/ ).map( function ( w ) { return w.trim().slice( 0, p.max_len ); } ).filter( Boolean ).slice( 0, p.max_words );
+	}
+	/** How many stickers the line is: the pack, or a pantry set's words × copies. */
+	function quantity() { return isList() ? wordList().length * state.copies : state.pack; }
+	function bundleDesign() { return state.design && BUNDLE[ state.design.key ] ? designByKey( BUNDLE[ state.design.key ] ) : null; }
+
 	function packPrice( pack, personal, specialty, collectionKey ) {
 		var p = collection( collectionKey ).prices;
 		var price = ( personal ? p.personal : p.premade )[ pack ] || 0;
@@ -536,7 +574,11 @@
 			var typedValue = forThumb ? '' : state[ n ].trim();
 			f[ n ] = typedValue || ( forThumb || 'required' === df[ n ] ? placeholder( design, n ) : '' );
 		} );
-		if ( df.color ) { f.color = forThumb ? '' : state.color; }
+		if ( df.color ) { f.color = forThumb ? ( design.default_color || '' ) : state.color; }
+		if ( df.words ) {
+			var first = forThumb ? '' : wordList()[ 0 ];
+			f.line = first || String( placeholder( design, 'words' ) ).split( '\n' )[ 0 ];
+		}
 		if ( ! forThumb ) {
 			f.logoImg = df.logo ? state.logoImg : null;
 		} else if ( design && 'your-shop' === design.key ) {
@@ -597,25 +639,56 @@
 			if ( d.w < 1 ) { sizeNote += ' \u00b7 shown enlarged'; }
 			if ( needsQr && ! url ) { sizeNote += ' \u00b7 sample QR shown until you add your link'; }
 			if ( isShort() && ! state.shortCode ) { sizeNote += ' \u00b7 your own code is made when you add to cart'; }
+			if ( isList( d ) && wordList().length > 1 ) { sizeNote += ' \u00b7 showing your first word'; }
 			$( '[data-sp-size]' ).textContent = sizeNote;
+		} );
+		drawBundlePreview();
+	}
+
+	/** The matching candle-bottom label, shown under the bundle checkbox. */
+	var bundleSeq = 0;
+	function drawBundlePreview() {
+		var bd = bundleDesign();
+		var canvas = $( '[data-sp-bundle-preview]' );
+		if ( ! bd || ! canvas ) { return; }
+		var seq = ++bundleSeq;
+		loadQr( cleanUrl( state.bundleQr ), false ).then( function ( img ) {
+			if ( seq !== bundleSeq ) { return; }
+			var ppi = 110 / Math.max( bd.w, bd.h );
+			render( canvas, bd, { shop: state.shop.trim(), handle: state.bundleSite.trim(), qrImg: img }, ppi * ( window.devicePixelRatio || 1 ) );
+			canvas.style.width = canvas.style.height = '110px';
 		} );
 	}
 
 	function updatePrice() {
 		var m = material();
+		var d = state.design;
 		var personal = isPersonal();
 		root.querySelectorAll( '[data-sp-pack]' ).forEach( function ( btn ) {
 			var n = parseInt( btn.getAttribute( 'data-sp-pack' ), 10 );
-			btn.querySelector( 'b' ).textContent = money( packPrice( n, personal, m && m.specialty ) );
-			btn.querySelector( 'small' ).textContent = money( packPrice( n, personal, m && m.specialty ) / n ) + ' each';
-			btn.setAttribute( 'aria-checked', n === state.pack ? 'true' : 'false' );
+			var qty = isList() ? wordList().length * n : n;
+			var price = linePrice( d, qty, personal, m );
+			btn.querySelector( 'b' ).textContent = isList() ? qty + ' stickers' : money( price );
+			btn.querySelector( 'small' ).textContent = isList() ? ( qty ? money( price ) : 'add words' ) : money( price / n ) + ' each';
+			btn.setAttribute( 'aria-checked', n === ( isList() ? state.copies : state.pack ) ? 'true' : 'false' );
 		} );
-		var total = packPrice( state.pack, personal, m && m.specialty );
-		$( '[data-sp-total]' ).textContent = money( total );
-		$( '[data-sp-each]' ).textContent = state.pack + ' stickers \u00b7 ' + money( total / state.pack ) + ' each' + ( personal && ! collection().personal_only ? ' \u00b7 personalized' : '' );
+		var qty = quantity();
+		var total = linePrice( d, qty, personal, m );
+		var bd = bundleDesign();
+		var bundleTotal = bd && state.bundle ? linePrice( bd, qty, true, m ) : 0;
+		$( '[data-sp-total]' ).textContent = money( total + bundleTotal );
+		var each = qty + ' stickers \u00b7 ' + ( qty ? money( total / qty ) : money( 0 ) ) + ' each' + ( personal && ! collection().personal_only ? ' \u00b7 personalized' : '' );
+		if ( bundleTotal ) { each += ' \u00b7 + ' + qty + ' bottom labels ' + money( bundleTotal ); }
+		var min = opts.formula ? opts.formula.min_qty || 10 : 10;
+		if ( isList() && qty < min ) { each = 'Sticker orders start at ' + min + ' stickers. Add more words or pick more of each.'; }
+		$( '[data-sp-each]' ).textContent = each;
+		var bundlePrice = $( '[data-sp-bundle-price]' );
+		if ( bd && bundlePrice ) { bundlePrice.textContent = '+ ' + money( linePrice( bd, qty || state.pack, true, m ) ); }
 		root.querySelectorAll( '[data-sp-card]' ).forEach( function ( card ) {
-			var d = designByKey( card.getAttribute( 'data-sp-card' ) );
-			card.querySelector( '[data-sp-from]' ).textContent = 'from ' + money( packPrice( collection().packs[ 0 ], !! d.personal, false ) );
+			var cd = designByKey( card.getAttribute( 'data-sp-card' ) );
+			card.querySelector( '[data-sp-from]' ).textContent = cd.list
+				? money( linePrice( cd, 10, true, null ) / 10 ) + ' each'
+				: 'from ' + money( linePrice( cd, collection().packs[ 0 ], !! cd.personal, null ) );
 		} );
 	}
 
@@ -638,6 +711,7 @@
 			var name = el.getAttribute( 'data-sp-field' );
 			if ( 'short' === name ) { el.hidden = ! isShort(); return; }
 			if ( 'qr' === name ) { el.hidden = ! f.qr || isShort(); return; }
+			if ( 'bundle' === name ) { el.hidden = ! bundleDesign(); return; }
 			el.hidden = ! f[ name ];
 		} );
 		var optional = function ( field ) { return 'required' === f[ field ] ? '' : ' (optional)'; };
@@ -657,6 +731,13 @@
 		$( '[data-sp-qr-label]' ).textContent = 'QR code link' + ( 'required' === f.qr ? '' : ' (optional)' );
 		if ( f.color ) { drawSwatches(); }
 		if ( isShort() ) { syncShort(); }
+		if ( f.words ) {
+			var p = opts.pantry || { max_words: 30, max_len: 18 };
+			$( '#yp-sp-words' ).placeholder = placeholder( d, 'words' );
+			$( '[data-sp-words-hint]' ).textContent = 'Each line is its own sticker, up to ' + p.max_words + ' words of ' + p.max_len + ' letters. Need two of something? Pick how many of each below.';
+		}
+		$( '[data-sp-packs-h]' ).textContent = isList() ? '4. How many of each word' : '4. Pack size';
+		$( '[data-sp-bundle-more]' ).hidden = ! state.bundle;
 	}
 
 	/* ---------------------------------------------------------------
@@ -739,6 +820,14 @@
 	}
 
 	function drawPacks() {
+		if ( isList() ) {
+			var copies = ( opts.pantry && opts.pantry.copies ) || [ 1, 2, 3, 4 ];
+			if ( copies.indexOf( state.copies ) < 0 ) { state.copies = copies[ 0 ]; }
+			$( '[data-sp-packs]' ).innerHTML = copies.map( function ( n ) {
+				return '<button type="button" class="yp-sp__chip yp-sp__chip--pack" role="radio" aria-checked="false" data-sp-pack="' + n + '">' + n + ' of each<b></b><small></small></button>';
+			} ).join( '' );
+			return;
+		}
 		var packs = collection().packs;
 		if ( packs.indexOf( state.pack ) < 0 ) { state.pack = packs[ Math.min( 1, packs.length - 1 ) ]; }
 		$( '[data-sp-packs]' ).innerHTML = packs.map( function ( n ) {
@@ -748,7 +837,7 @@
 
 	function selectDesign( key ) {
 		if ( state.design ) {
-			typed[ state.design.key ] = { line: state.line, handle: state.handle, shop: state.shop, details: state.details, size_text: state.size_text, qr: state.qr, color: state.color };
+			typed[ state.design.key ] = { line: state.line, handle: state.handle, shop: state.shop, details: state.details, size_text: state.size_text, qr: state.qr, color: state.color, words: state.words };
 		}
 		state.design = designByKey( key );
 		var saved = typed[ key ] || {};
@@ -756,7 +845,10 @@
 			state[ n ] = saved[ n ] || '';
 			$( INPUTS[ n ] ).value = state[ n ];
 		} );
-		state.color = saved.color || ( opts.colors ? opts.colors[ 0 ] : '' );
+		state.color = saved.color || state.design.default_color || ( opts.colors ? opts.colors[ 0 ] : '' );
+		state.words = saved.words || '';
+		$( '#yp-sp-words' ).value = state.words;
+		drawPacks();
 		root.querySelectorAll( '[data-sp-card]' ).forEach( function ( card ) {
 			var on = card.getAttribute( 'data-sp-card' ) === key;
 			card.setAttribute( 'aria-checked', on ? 'true' : 'false' );
@@ -794,6 +886,27 @@
 			drawPreview();
 		} );
 		$( '#yp-sp-short-url' ).addEventListener( 'input', function () { state.shortUrl = this.value; } );
+		var wordTimer = 0;
+		$( '#yp-sp-words' ).addEventListener( 'input', function () {
+			state.words = this.value;
+			updatePrice();
+			clearTimeout( wordTimer );
+			wordTimer = setTimeout( drawPreview, 250 );
+		} );
+		$( '#yp-sp-bundle' ).addEventListener( 'change', function () {
+			state.bundle = this.checked;
+			$( '[data-sp-bundle-more]' ).hidden = ! state.bundle;
+			updatePrice();
+			drawBundlePreview();
+		} );
+		var bundleTimer = 0;
+		[ [ '#yp-sp-bundle-qr', 'bundleQr' ], [ '#yp-sp-bundle-site', 'bundleSite' ] ].forEach( function ( pair ) {
+			$( pair[ 0 ] ).addEventListener( 'input', function () {
+				state[ pair[ 1 ] ] = this.value;
+				clearTimeout( bundleTimer );
+				bundleTimer = setTimeout( drawBundlePreview, 300 );
+			} );
+		} );
 		grid.addEventListener( 'click', function ( e ) {
 			var card = e.target.closest( '[data-sp-card]' );
 			if ( card ) { selectDesign( card.getAttribute( 'data-sp-card' ) ); }
@@ -827,7 +940,11 @@
 		$( '[data-sp-packs]' ).addEventListener( 'click', function ( e ) {
 			var b = e.target.closest( '[data-sp-pack]' );
 			if ( ! b ) { return; }
-			state.pack = parseInt( b.getAttribute( 'data-sp-pack' ), 10 );
+			if ( isList() ) {
+				state.copies = parseInt( b.getAttribute( 'data-sp-pack' ), 10 );
+			} else {
+				state.pack = parseInt( b.getAttribute( 'data-sp-pack' ), 10 );
+			}
 			updatePrice();
 		} );
 
@@ -866,6 +983,49 @@
 		var params = new URLSearchParams( window.location.search );
 		var preset = designByKey( params.get( 'design' ) || '' );
 		selectCollection( preset ? preset.collection : ( params.get( 'collection' ) || 'thank-you' ), preset ? preset.key : '' );
+	}
+
+	function drawn( d, f, dpi ) {
+		var c = document.createElement( 'canvas' );
+		render( c, d, f, dpi );
+		return c;
+	}
+
+	/**
+	 * A pantry set's print file: every word once, in rows of three with
+	 * 1/4" between them (the order says how many of each to print). Drawn
+	 * at 300 dpi so 30 words stays inside phone canvas limits.
+	 */
+	function wordSheet( d, words, color, dpi ) {
+		var cols = Math.min( 3, words.length ), gap = 0.25;
+		var rows = Math.ceil( words.length / cols );
+		var sheet = document.createElement( 'canvas' );
+		sheet.width = Math.round( ( cols * d.w + ( cols - 1 ) * gap ) * dpi );
+		sheet.height = Math.round( ( rows * d.h + ( rows - 1 ) * gap ) * dpi );
+		var ctx = sheet.getContext( '2d' );
+		words.forEach( function ( word, i ) {
+			var one = drawn( d, { line: word, color: color }, dpi );
+			ctx.drawImage( one, Math.round( ( i % cols ) * ( d.w + gap ) * dpi ), Math.round( Math.floor( i / cols ) * ( d.h + gap ) * dpi ) );
+		} );
+		return sheet;
+	}
+
+	/** Uploads [print canvas, preview canvas]; resolves to their attachment ids. */
+	function uploadArt( d, canvases ) {
+		return Promise.all( canvases.map( canvasBlob ) ).then( function ( blobs ) {
+			if ( ! blobs[ 0 ] ) { throw new Error( 'Your browser couldn\u2019t create the sticker file.' ); }
+			var base = 'sticker-pack-' + d.key;
+			return Promise.all( [ postUpload( blobs[ 0 ], base + '-print.png' ), blobs[ 1 ] ? postUpload( blobs[ 1 ], base + '-preview.png' ) : 0 ] );
+		} );
+	}
+
+	function postLine( body ) {
+		return fetch( cfg.restUrl + 'sticker-packs', {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
+			body: JSON.stringify( body )
+		} ).then( function ( r ) { return r.json().then( function ( data ) { return { ok: r.ok, data: data }; } ); } );
 	}
 
 	/** The short link for a vial sticker: the one picked, or a new one. Resolves to the link object. */
@@ -910,6 +1070,15 @@
 		if ( isShort() && ! state.shortCode && state.shortUrl.trim() && ! cleanUrl( state.shortUrl ) ) { note( 'That link doesn\u2019t look right. Use a full link starting with https://, or leave it blank for a vial page.', true ); $( '#yp-sp-short-url' ).focus(); return; }
 		if ( has( 'logo' ) && $( '#yp-sp-logo' ).files.length && ! state.logoId ) { note( 'Your logo is still uploading. Try again in a moment.', true ); return; }
 		if ( ! state.material ) { note( 'Please pick a material.', true ); return; }
+		var words = isList() ? wordList() : [];
+		if ( isList() ) {
+			var min = opts.formula ? opts.formula.min_qty || 10 : 10;
+			if ( ! words.length ) { note( 'Please add your words, one per line.', true ); $( '#yp-sp-words' ).focus(); return; }
+			if ( quantity() < min ) { note( 'Sticker orders start at ' + min + ' stickers. Add more words or pick more of each.', true ); return; }
+		}
+		var bd = state.bundle ? bundleDesign() : null;
+		var bundleQrUrl = bd ? cleanUrl( state.bundleQr ) : '';
+		if ( bd && state.bundleQr.trim() && ! bundleQrUrl ) { note( 'The QR code link for the bottom labels doesn\u2019t look right. Use a full link starting with https://.', true ); $( '#yp-sp-bundle-qr' ).focus(); return; }
 
 		state.busy = true;
 		var btn = $( '[data-sp-add]' );
@@ -919,6 +1088,7 @@
 
 		var fv = fieldValues( false );
 		var shortCode = '';
+		var added = 0;
 		( isShort() ? ensureShortLink() : Promise.resolve( null ) ).then( function ( link ) {
 			if ( link ) {
 				shortCode = link.code;
@@ -929,42 +1099,50 @@
 		} ).then( function ( img ) {
 			if ( ( qrUrl || shortCode ) && ! img ) { throw new Error( 'Couldn\u2019t make your QR code. Please check the link and try again.' ); }
 			fv.qrImg = img;
-			var printCanvas = document.createElement( 'canvas' );
-			var previewCanvas = document.createElement( 'canvas' );
-			render( printCanvas, d, fv, PRINT_DPI );
-			render( previewCanvas, d, fv, d.w < 1 ? 600 : 300 );
-			return Promise.all( [ canvasBlob( printCanvas ), canvasBlob( previewCanvas ) ] );
-		} ).then( function ( blobs ) {
-			if ( ! blobs[ 0 ] ) { throw new Error( 'Your browser couldn\u2019t create the sticker file.' ); }
-			var base = 'sticker-pack-' + d.key;
-			return Promise.all( [ postUpload( blobs[ 0 ], base + '-print.png' ), blobs[ 1 ] ? postUpload( blobs[ 1 ], base + '-preview.png' ) : 0 ] );
+			var art = isList()
+				? [ wordSheet( d, words, fv.color, SHEET_DPI ), wordSheet( d, words, fv.color, 100 ) ]
+				: [ drawn( d, fv, PRINT_DPI ), drawn( d, fv, d.w < 1 ? 600 : 300 ) ];
+			return uploadArt( d, art );
 		} ).then( function ( ids ) {
-			return fetch( cfg.restUrl + 'sticker-packs', {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
-				body: JSON.stringify( {
-					design: d.key,
-					pack: state.pack,
-					material_id: state.material,
-					line: values.line,
-					handle: values.handle,
-					shop: values.shop,
-					details: values.details,
-					size_text: values.size_text,
-					color: has( 'color' ) ? state.color : '',
-					qr_url: qrUrl,
-					short_code: shortCode,
-					logo_id: state.logoId || 0,
-					print_id: ids[ 0 ],
-					preview_id: ids[ 1 ] || 0
-				} )
-			} ).then( function ( r ) { return r.json().then( function ( data ) { return { ok: r.ok, data: data }; } ); } );
+			return postLine( {
+				design: d.key,
+				pack: state.pack,
+				words: words,
+				copies: state.copies,
+				material_id: state.material,
+				line: values.line,
+				handle: values.handle,
+				shop: values.shop,
+				details: values.details,
+				size_text: values.size_text,
+				color: has( 'color' ) ? state.color : '',
+				qr_url: qrUrl,
+				short_code: shortCode,
+				logo_id: state.logoId || 0,
+				print_id: ids[ 0 ],
+				preview_id: ids[ 1 ] || 0
+			} );
+		} ).then( function ( res ) {
+			if ( ! res.ok ) { throw new Error( ( res.data && res.data.message ) || 'Couldn\u2019t add your stickers. Please try again.' ); }
+			added = 1;
+			if ( ! bd ) { return res; }
+			// The matching bottom labels: same shop name, pack size and material.
+			return loadQr( bundleQrUrl, false ).then( function ( img ) {
+				if ( bundleQrUrl && ! img ) { throw new Error( 'Couldn\u2019t make the QR code for the bottom labels.' ); }
+				var bf = { shop: values.shop, handle: state.bundleSite.trim(), qrImg: img };
+				return uploadArt( bd, [ drawn( bd, bf, PRINT_DPI ), drawn( bd, bf, 300 ) ] );
+			} ).then( function ( ids ) {
+				return postLine( { design: bd.key, pack: state.pack, material_id: state.material, shop: values.shop, handle: state.bundleSite.trim(), qr_url: bundleQrUrl, print_id: ids[ 0 ], preview_id: ids[ 1 ] || 0 } );
+			} ).then( function ( res2 ) {
+				if ( ! res2.ok ) { throw new Error( ( res2.data && res2.data.message ) || 'The candle labels were added, but the bottom labels weren\u2019t. Please try adding them again.' ); }
+				added = 2;
+				return res2;
+			} );
 		} ).then( function ( res ) {
 			done();
-			if ( ! res.ok ) { note( esc( ( res.data && res.data.message ) || 'Couldn\u2019t add your stickers. Please try again.' ), true ); return; }
 			if ( ! document.getElementById( 'yp-cart-drawer' ) ) { window.location.href = res.data.checkout_url; return; }
 			var more = shortCode ? ' Your QR code is <strong>' + esc( ( shortLink( shortCode ) || {} ).display || '' ) + '</strong>' + ( opts.signed_in && opts.account_links_url ? ' (<a href="' + esc( opts.account_links_url ) + '">edit it in My Account</a>)' : '' ) + '.' : '';
-			note( 'Added to your cart.' + more + ' Pick another design, or <a href="' + esc( res.data.checkout_url ) + '">go to checkout</a>.' );
+			note( ( 2 === added ? 'Added your candle labels and matching bottom labels to your cart.' : 'Added to your cart.' ) + more + ' Pick another design, or <a href="' + esc( res.data.checkout_url ) + '">go to checkout</a>.' );
 			document.dispatchEvent( new CustomEvent( 'yp:cart-updated', { detail: { count: res.data.cart_count, drawerHtml: res.data.drawer_html } } ) );
 		} ).catch( function ( err ) {
 			done();

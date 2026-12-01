@@ -15,6 +15,12 @@ defined( 'ABSPATH' ) || exit;
 
 return [
 	[
+		'id'    => '2026-12-01a',
+		'date'  => '2026-12-01',
+		'title' => 'Vial-top QR stickers count down Supply',
+		'text'  => 'Got our vial-top QR stickers? In My Account › QR Links, link a vial page to a line in Supply. Tapping “Used one” after you scan the cap then takes a vial off here too.',
+	],
+	[
 		'id'    => '2026-11-18e',
 		'date'  => '2026-11-18',
 		'title' => 'A tidier look',

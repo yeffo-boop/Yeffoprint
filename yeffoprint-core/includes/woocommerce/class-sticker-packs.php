@@ -36,8 +36,9 @@ class YeffoPrint_Sticker_Packs {
 
 	/**
 	 * name, packs, personal_only (every design needs the shopper's own
-	 * details, so only the personalized price applies), title + lede for
-	 * the page.
+	 * details, so only the personalized price applies), formula (priced by
+	 * the custom sticker formula at the design's own size, see
+	 * formula_total(), instead of the flat pack prices in Pricing).
 	 */
 	public const COLLECTIONS = [
 		'thank-you' => [
@@ -49,11 +50,13 @@ class YeffoPrint_Sticker_Packs {
 			'name'          => 'Vial-top QR',
 			'packs'         => [ 50, 100, 250 ],
 			'personal_only' => true,
+			'formula'       => true,
 		],
 		'home'      => [
 			'name'          => 'Candle & jar',
 			'packs'         => [ 25, 50, 100 ],
 			'personal_only' => true,
+			'formula'       => true,
 		],
 	];
 
@@ -107,7 +110,37 @@ class YeffoPrint_Sticker_Packs {
 			'max' => [ 'line' => 24 ], 'labels' => [ 'line' => 'Product' ], 'placeholders' => [ 'line' => 'Whipped Body Butter', 'shop' => 'GLOW SKIN CO.', 'details' => 'VANILLA · 4 OZ' ], 'hints' => [ 'line' => 'Two words wrap onto two lines.' ] ],
 		'jar-front'     => [ 'collection' => 'home', 'name' => 'Jar Front (kraft)', 'w' => 3,   'h' => 2,   'shape' => 'rounded_square', 'fits' => 'Mason & pantry jars', 'fields' => [ 'line' => 'required', 'shop' => 'optional', 'details' => 'optional', 'size_text' => 'optional' ],
 			'max' => [ 'line' => 18 ], 'labels' => [ 'line' => 'Product' ], 'placeholders' => [ 'line' => 'Wildflower Honey', 'shop' => 'HAPPY HIVE FARM', 'details' => 'Raw · Unfiltered', 'size_text' => '12 OZ' ] ],
+		// Pantry set: one sticker per word the shopper lists, 'copies' of each, all on one line.
+		'pantry'        => [ 'collection' => 'home', 'name' => 'Pantry Set', 'w' => 3, 'h' => 1.5, 'shape' => 'rounded_square', 'fits' => 'canisters & pantry jars', 'list' => true, 'default_color' => '#161B2C',
+			'fields' => [ 'words' => 'required', 'color' => 'optional' ], 'placeholders' => [ 'words' => "FLOUR\nSUGAR\nBROWN SUGAR\nOATS\nRICE\nPASTA\nCOFFEE\nTEA" ] ],
 	];
+
+	/** Pantry set limits: words per set, letters per word, copies of each. */
+	public const MAX_WORDS     = 30;
+	public const MAX_WORD_LEN  = 18;
+	public const COPIES        = [ 1, 2, 3, 4 ];
+
+	/** The smallest sticker line (same minimum as Custom Stickers). */
+	public static function min_quantity(): int {
+		return class_exists( 'YeffoPrint_Sticker_Pricing' ) ? max( 1, YeffoPrint_Sticker_Pricing::get_min_quantity() ) : 10;
+	}
+
+	/** One word per line, trimmed, capped, blank lines dropped. */
+	public static function clean_words( $raw ): array {
+		$lines = is_array( $raw ) ? $raw : preg_split( '/\r\n|\r|\n/', (string) $raw );
+		$words = [];
+		foreach ( $lines as $line ) {
+			$word = mb_substr( trim( sanitize_text_field( (string) $line ) ), 0, self::MAX_WORD_LEN );
+			if ( '' !== $word ) {
+				$words[] = $word;
+			}
+		}
+		return array_slice( $words, 0, self::MAX_WORDS );
+	}
+
+	public static function is_formula( string $collection ): bool {
+		return ! empty( self::COLLECTIONS[ $collection ]['formula'] );
+	}
 
 	public const MAX_LINE   = 28;
 	public const MAX_HANDLE = 30;
@@ -208,6 +241,9 @@ class YeffoPrint_Sticker_Packs {
 	public static function admin_prices(): array {
 		$out = [];
 		foreach ( self::COLLECTIONS as $key => $collection ) {
+			if ( self::is_formula( $key ) ) {
+				continue; // Priced by the custom sticker formula (Pricing › Stickers), nothing to set here.
+			}
 			$out[] = [
 				'key'           => $key,
 				'name'          => $collection['name'],
@@ -252,8 +288,28 @@ class YeffoPrint_Sticker_Packs {
 		return $material_id && (float) get_post_meta( $material_id, YeffoPrint_Commerce_Record_Meta::PRICE_ADJUSTMENT, true ) > 0;
 	}
 
-	/** Price of one whole pack. */
-	public static function pack_price( int $pack, bool $personal, int $material_id, string $collection = 'thank-you' ): float {
+	/**
+	 * The custom sticker formula for a design at its own size: what the
+	 * same stickers cost on /custom-stickers/ (base + area rate, the
+	 * quantity tier, material and shape add-ons). Returns the breakdown, or
+	 * null when it can't be priced (no published Custom size).
+	 */
+	public static function formula_breakdown( string $design_key, int $quantity, int $material_id ): ?array {
+		$design  = self::DESIGNS[ $design_key ] ?? null;
+		$size_id = $design ? self::custom_size_id() : 0;
+		if ( ! $size_id || $quantity < 1 || ! class_exists( 'YeffoPrint_Sticker_Pricing' ) ) {
+			return null;
+		}
+		$breakdown = YeffoPrint_Sticker_Pricing::calculate( $size_id, (float) $design['w'], (float) $design['h'], $material_id, 'die_cut', (string) $design['shape'], $quantity, $quantity );
+		return is_wp_error( $breakdown ) ? null : $breakdown;
+	}
+
+	/** Price of one whole pack. Formula collections pass the design. */
+	public static function pack_price( int $pack, bool $personal, int $material_id, string $collection = 'thank-you', string $design_key = '' ): float {
+		if ( self::is_formula( $collection ) ) {
+			$breakdown = self::formula_breakdown( $design_key, $pack, $material_id );
+			return $breakdown ? (float) $breakdown['total'] : 0.0;
+		}
 		$prices = self::get_prices( $collection );
 		if ( ! isset( $prices['premade'][ $pack ] ) ) {
 			return 0.0;
@@ -271,14 +327,31 @@ class YeffoPrint_Sticker_Packs {
 	 * the line isn't a valid pack.
 	 */
 	public static function unit_price_for_cart_item( array $cart_item ): ?float {
-		$pack = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ?? [] );
-		$size = (int) ( $pack['pack'] ?? 0 );
-		$collection = self::collection_of( (string) ( $pack['design'] ?? '' ) );
-		if ( ! in_array( $size, self::pack_sizes( $collection ), true ) ) {
+		$pack       = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ?? [] );
+		$size       = (int) ( $pack['pack'] ?? 0 );
+		$design_key = (string) ( $pack['design'] ?? '' );
+		$collection = self::collection_of( $design_key );
+		if ( ! self::valid_quantity( $design_key, $size ) ) {
 			return null;
 		}
-		$price = self::pack_price( $size, ! empty( $pack['personal'] ), (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 ), $collection );
+		$material_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 );
+		if ( self::is_formula( $collection ) ) {
+			$breakdown = self::formula_breakdown( $design_key, $size, $material_id );
+			return $breakdown ? (float) $breakdown['unit_price_after_discount'] : null;
+		}
+		$price = self::pack_price( $size, ! empty( $pack['personal'] ), $material_id, $collection );
 		return round( $price / $size, 4 );
+	}
+
+	/** A pack size the design sells in (a pantry set: its words × copies, at least the sticker minimum). */
+	public static function valid_quantity( string $design_key, int $quantity ): bool {
+		if ( ! isset( self::DESIGNS[ $design_key ] ) ) {
+			return false;
+		}
+		if ( ! empty( self::DESIGNS[ $design_key ]['list'] ) ) {
+			return $quantity >= self::min_quantity() && $quantity <= self::MAX_WORDS * max( self::COPIES );
+		}
+		return in_array( $quantity, self::pack_sizes( self::collection_of( $design_key ) ), true );
 	}
 
 	/** Same shape as YeffoPrint_Sticker_Pricing::calculate()'s breakdown, for the order line's pricing snapshot. */
@@ -289,6 +362,13 @@ class YeffoPrint_Sticker_Packs {
 		}
 		$pack = (array) $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ];
 		$size = (int) $pack['pack'];
+
+		if ( self::is_formula( self::collection_of( (string) ( $pack['design'] ?? '' ) ) ) ) {
+			$breakdown = self::formula_breakdown( (string) $pack['design'], $size, (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 ) );
+			if ( $breakdown ) {
+				return array_merge( [ 'pack' => $size, 'pack_price' => (float) $breakdown['total'] ], $breakdown );
+			}
+		}
 
 		return [
 			'pack'                       => $size,
@@ -312,9 +392,18 @@ class YeffoPrint_Sticker_Packs {
 		if ( ! $design ) {
 			return [];
 		}
-		$rows = [
-			[ 'key' => __( 'Sticker pack', 'yeffoprint-core' ), 'value' => sprintf( /* translators: 1: design name, 2: pack size */ __( '%1$s, pack of %2$d', 'yeffoprint-core' ), $design['name'], (int) $pack['pack'] ) ],
+		$words = isset( $pack['words'] ) && is_array( $pack['words'] ) ? $pack['words'] : [];
+		$rows  = [
+			[
+				'key'   => __( 'Sticker pack', 'yeffoprint-core' ),
+				'value' => $words
+					? sprintf( /* translators: 1: design name, 2: words, 3: copies, 4: total */ __( '%1$s, %2$d words × %3$d each (%4$d stickers)', 'yeffoprint-core' ), $design['name'], count( $words ), (int) ( $pack['copies'] ?? 1 ), (int) $pack['pack'] )
+					: sprintf( /* translators: 1: design name, 2: pack size */ __( '%1$s, pack of %2$d', 'yeffoprint-core' ), $design['name'], (int) $pack['pack'] ),
+			],
 		];
+		if ( $words ) {
+			$rows[] = [ 'key' => __( 'Words', 'yeffoprint-core' ), 'value' => implode( ', ', $words ) ];
+		}
 		$labels = $design['labels'] ?? [];
 		$text   = [
 			'shop'      => __( 'Shop name', 'yeffoprint-core' ),
@@ -361,6 +450,7 @@ class YeffoPrint_Sticker_Packs {
 					'in_stock'  => (bool) get_post_meta( $post->ID, YeffoPrint_Commerce_Record_Meta::IN_STOCK, true ),
 					'finish'    => YeffoPrint_Commerce_Record_Meta::swatch_finish( $post ),
 					'specialty' => self::is_specialty_material( $post->ID ),
+					'adjust'    => (float) get_post_meta( $post->ID, YeffoPrint_Commerce_Record_Meta::PRICE_ADJUSTMENT, true ),
 				];
 			}
 		}
@@ -368,7 +458,21 @@ class YeffoPrint_Sticker_Packs {
 		$designs = [];
 		foreach ( self::DESIGNS as $key => $design ) {
 			$collection = self::collection_of( $key );
-			$designs[]  = array_merge( [ 'key' => $key, 'personal' => ! empty( self::COLLECTIONS[ $collection ]['personal_only'] ) ], $design, [ 'collection' => $collection ] );
+			$designs[]  = array_merge( [ 'key' => $key, 'personal' => ! empty( self::COLLECTIONS[ $collection ]['personal_only'] ) ], $design, [ 'collection' => $collection, 'formula' => self::is_formula( $collection ) ] );
+		}
+
+		// The custom sticker formula, so the page prices formula packs the same way the server does.
+		$formula = null;
+		if ( class_exists( 'YeffoPrint_Sticker_Pricing' ) ) {
+			$formula = [
+				'base'     => YeffoPrint_Sticker_Pricing::get_custom_base(),
+				'rate'     => YeffoPrint_Sticker_Pricing::get_custom_rate_per_sq_in(),
+				'min_area' => YeffoPrint_Sticker_Pricing::get_custom_min_area(),
+				'tiers'    => YeffoPrint_Sticker_Pricing::get_tiers(),
+				'type'     => (float) ( YeffoPrint_Sticker_Pricing::get_type_adjustments()['die_cut'] ?? 0 ),
+				'shapes'   => YeffoPrint_Sticker_Pricing::get_shape_adjustments(),
+				'min_qty'  => self::min_quantity(),
+			];
 		}
 
 		$collections = [];
@@ -378,6 +482,7 @@ class YeffoPrint_Sticker_Packs {
 				'name'          => $collection['name'],
 				'packs'         => $collection['packs'],
 				'personal_only' => ! empty( $collection['personal_only'] ),
+				'formula'       => self::is_formula( $key ),
 				'prices'        => self::get_prices( $key ),
 			];
 		}
@@ -395,6 +500,8 @@ class YeffoPrint_Sticker_Packs {
 			'designs'     => $designs,
 			'collections' => $collections,
 			'colors'      => self::COLORS,
+			'formula'     => $formula,
+			'pantry'      => [ 'max_words' => self::MAX_WORDS, 'max_len' => self::MAX_WORD_LEN, 'copies' => self::COPIES ],
 			'signed_in'   => is_user_logged_in(),
 			'short_links' => $links,
 			'short_sample' => class_exists( 'YeffoPrint_Short_Links' ) ? YeffoPrint_Short_Links::qr_url( 'SAMPLE' ) : '',
@@ -431,7 +538,24 @@ class YeffoPrint_Sticker_Packs {
 
 		$collection = self::collection_of( $key );
 		$pack       = absint( $request->get_param( 'pack' ) );
-		if ( ! in_array( $pack, self::pack_sizes( $collection ), true ) ) {
+		$words      = [];
+		$copies     = 0;
+		if ( ! empty( $design['list'] ) ) {
+			$words  = self::clean_words( $request->get_param( 'words' ) );
+			$copies = absint( $request->get_param( 'copies' ) );
+			if ( ! $words ) {
+				return new \WP_Error( 'yeffoprint_pack_missing_words', __( 'Please add at least one word, one per line.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			if ( ! in_array( $copies, self::COPIES, true ) ) {
+				return new \WP_Error( 'yeffoprint_pack_bad_copies', __( 'Please choose how many of each word.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			$pack = count( $words ) * $copies;
+			if ( $pack < self::min_quantity() ) {
+				/* translators: %d: minimum stickers */
+				return new \WP_Error( 'yeffoprint_pack_too_few', sprintf( __( 'Sticker orders start at %d stickers. Add more words or pick more of each.', 'yeffoprint-core' ), self::min_quantity() ), [ 'status' => 400 ] );
+			}
+		}
+		if ( ! self::valid_quantity( $key, $pack ) ) {
 			return new \WP_Error( 'yeffoprint_invalid_pack', __( 'Please choose a pack size.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
@@ -456,7 +580,7 @@ class YeffoPrint_Sticker_Packs {
 		$color     = '';
 		if ( isset( $fields['color'] ) ) {
 			$color = strtoupper( (string) $request->get_param( 'color' ) );
-			$color = in_array( $color, self::COLORS, true ) ? $color : self::COLORS[0];
+			$color = in_array( $color, self::COLORS, true ) ? $color : ( $design['default_color'] ?? self::COLORS[0] );
 		}
 		$short_qr = 'short' === ( $fields['qr'] ?? '' );
 		$qr_url   = isset( $fields['qr'] ) && ! $short_qr ? self::clean_url( (string) $request->get_param( 'qr_url' ) ) : '';
@@ -505,7 +629,7 @@ class YeffoPrint_Sticker_Packs {
 		}
 
 		$personal = ! empty( $design['personal'] ) || ! empty( self::COLLECTIONS[ $collection ]['personal_only'] )
-			|| '' !== $line || '' !== $handle || '' !== $qr_url || $logo > 0 || '' !== $shop || '' !== $details || '' !== $size_text;
+			|| '' !== $line || '' !== $handle || '' !== $qr_url || $logo > 0 || '' !== $shop || '' !== $details || '' !== $size_text || $words;
 
 		$size_id = self::custom_size_id();
 		if ( ! $size_id ) {
@@ -527,6 +651,10 @@ class YeffoPrint_Sticker_Packs {
 			'short_code' => $short_code,
 			'logo_id'    => $logo,
 		];
+		if ( $words ) {
+			$pack_data['words']  = $words;
+			$pack_data['copies'] = $copies;
+		}
 
 		if ( function_exists( 'wc_load_cart' ) ) {
 			wc_load_cart();

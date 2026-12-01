@@ -38,6 +38,11 @@
 						</div>
 						<p class="yp-sp__hint" data-sp-short-hint></p>
 					</div>
+					<div class="yp-sp__field" data-sp-field="words">
+						<label for="yp-sp-words">Words, one per line</label>
+						<textarea id="yp-sp-words" rows="7" spellcheck="true"></textarea>
+						<p class="yp-sp__hint" data-sp-words-hint></p>
+					</div>
 					<div class="yp-sp__field" data-sp-field="shop">
 						<label for="yp-sp-shop" data-sp-label="shop">Shop name</label>
 						<input type="text" id="yp-sp-shop" maxlength="24" autocomplete="organization" />
@@ -71,6 +76,18 @@
 						<input type="url" id="yp-sp-qr" inputmode="url" placeholder="https://" />
 						<p class="yp-sp__hint" data-sp-qr-hint>Paste the page the QR code should open, like your Google or Etsy review page, Instagram, or website.</p>
 					</div>
+					<div class="yp-sp__field yp-sp__bundle" data-sp-field="bundle" hidden>
+						<label class="yp-sp__check"><input type="checkbox" id="yp-sp-bundle" /> <span>Add matching bottom safety labels <b data-sp-bundle-price></b><small>Same pack size and shop name, on 2" rounds with the standard candle safety wording.</small></span></label>
+						<div class="yp-sp__bundle-more" data-sp-bundle-more hidden>
+							<canvas data-sp-bundle-preview role="img" aria-label="Preview of the bottom label"></canvas>
+							<div>
+								<label for="yp-sp-bundle-qr">QR code link (optional)</label>
+								<input type="url" id="yp-sp-bundle-qr" inputmode="url" placeholder="https://" />
+								<label for="yp-sp-bundle-site">Website under the QR (optional)</label>
+								<input type="text" id="yp-sp-bundle-site" maxlength="30" placeholder="emberandoak.shop" />
+							</div>
+						</div>
+					</div>
 					<div class="yp-sp__field" data-sp-field="logo">
 						<label for="yp-sp-logo">Logo (optional)</label>
 						<input type="file" id="yp-sp-logo" accept="image/png,image/jpeg,image/webp" />
@@ -81,7 +98,7 @@
 				<h2 class="yp-sp__h">3. Material</h2>
 				<div class="yp-sp__chips" data-sp-materials role="radiogroup" aria-label="Material"></div>
 
-				<h2 class="yp-sp__h">4. Pack size</h2>
+				<h2 class="yp-sp__h" data-sp-packs-h>4. Pack size</h2>
 				<div class="yp-sp__chips yp-sp__chips--packs" data-sp-packs role="radiogroup" aria-label="Pack size"></div>
 
 				<div class="yp-sp__total"><span>Total</span><strong data-sp-total>&mdash;</strong></div>

@@ -16,6 +16,7 @@
 	}
 
 	var links = [];
+	var supply = [];
 	var openCode = ( new URLSearchParams( window.location.search ) ).get( 'edit' ) || '';
 
 	function esc( s ) {
@@ -195,6 +196,7 @@
 					field( 'Vials left', input( 'left', v.left || '', 4, '10', 'number' ) ) +
 				'</div>' +
 				'<label class="yp-ql__check"><input type="checkbox" name="public_count"' + ( v.public_count ? ' checked' : '' ) + '> Show the count to anyone who scans (otherwise only you see it, with a "Used one" button)</label>' +
+				supplyField( v ) +
 			'</div>' +
 			'<div class="yp-ql__buttons"><button type="submit" class="wp-block-button__link">Save</button>' +
 				'<a class="yp-ql__btn" href="' + esc( l.url ) + '" target="_blank" rel="noopener">Open page</a>' +
@@ -204,6 +206,24 @@
 			'<p class="yp-ql__note" data-ql-note></p></form>';
 		box.hidden = false;
 		syncMode( box );
+	}
+
+	/** Ties "Used one" to a vial line in YeffoHealth Supply, for customers who use the tracker. */
+	function supplyField( v ) {
+		var html = '<h4>YeffoHealth</h4>';
+		if ( ! supply.length ) {
+			return html + '<p class="yp-ql__file">Track your vials in <a href="' + esc( cfg.trackerUrl ) + '" target="_blank" rel="noopener">YeffoHealth</a>? Add them under Supply and you can pick them here, so "Used one" counts them down there too.</p>';
+		}
+		var linked = false;
+		var opts = supply.map( function ( s ) {
+			var on = s.id === v.supply;
+			linked = linked || on;
+			return '<option value="' + esc( s.id ) + '"' + ( on ? ' selected' : '' ) + '>' + esc( s.label ) + ' (' + s.left + ' left)</option>';
+		} ).join( '' );
+		return field( 'Update my YeffoHealth Supply',
+			'<select name="supply"><option value="">Don’t link</option>' + opts + '</select>',
+			'Tapping "Used one" on the vial page also takes one off this line in YeffoHealth. Mixing a vial from Supply in the app already counts it, so you only need one or the other.' ) +
+			( v.supply && ! linked ? '<p class="yp-ql__file">The YeffoHealth line this was linked to is gone. Pick another one.</p>' : '' );
 	}
 
 	function note( form, text, isError ) {
@@ -228,6 +248,7 @@
 				hide_supplier: form.elements.hide_supplier.checked, public_count: form.elements.public_count.checked
 			}
 		};
+		if ( form.elements.supply ) { body.vial.supply = form.elements.supply.value; }
 		if ( 'link' === mode && ! body.target ) { note( form, 'Please add the link your QR code should open.', true ); return; }
 		note( form, 'Saving…' );
 		api( 'short-links/' + code, { method: 'POST', body: body } ).then( function ( d ) {
@@ -311,6 +332,7 @@
 
 	api( 'short-links' ).then( function ( d ) {
 		links = d.links || [];
+		supply = d.supply || [];
 		render();
 	} ).catch( function ( e ) {
 		root.querySelector( '[data-ql-status]' ).textContent = e.message;

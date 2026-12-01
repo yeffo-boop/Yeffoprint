@@ -165,7 +165,79 @@ class YeffoPrint_Short_Links {
 		$data['left']          = isset( $saved['left'] ) ? max( 0, (int) $saved['left'] ) : 0;
 		$data['hide_supplier'] = ! isset( $saved['hide_supplier'] ) || ! empty( $saved['hide_supplier'] );
 		$data['public_count']  = ! empty( $saved['public_count'] );
+		$data['supply']        = isset( $saved['supply'] ) ? (string) $saved['supply'] : '';
+		$data['supply_user']   = isset( $saved['supply_user'] ) ? (int) $saved['supply_user'] : 0;
 		return $data;
+	}
+
+	/* ------------------------------------------------------------------
+	 * YeffoHealth Supply: a vial page can be tied to one of the owner's
+	 * unmixed-vial lines in the tracker (record kind 'stock'), so "Used one"
+	 * takes a vial off there too.
+	 * ---------------------------------------------------------------- */
+
+	private static function tracker_ready(): bool {
+		return class_exists( 'YeffoPrint_Tracker_Store' ) && class_exists( 'YeffoPrint_Tracker_Crypto' ) && YeffoPrint_Tracker_Crypto::is_ready();
+	}
+
+	/** Vials and pens can be counted off one at a time; pills and bac water can't. */
+	private static function countable_stock( array $s ): bool {
+		$form = isset( $s['form'] ) ? (string) $s['form'] : '';
+		return in_array( $form, [ 'powder', 'pen', 'premixed' ], true );
+	}
+
+	private static function stock_label( array $s ): string {
+		$name   = isset( $s['compound'] ) ? (string) $s['compound'] : '';
+		$amount = isset( $s['amount'] ) && '' !== (string) $s['amount'] ? $s['amount'] . ' ' . ( $s['amountUnit'] ?? 'mg' ) : '';
+		if ( 'premixed' === ( $s['form'] ?? '' ) && ! empty( $s['conc'] ) ) {
+			$amount = $s['conc'] . ' mg/mL';
+		}
+		$kind = 'pen' === ( $s['form'] ?? '' ) ? __( 'pens', 'yeffoprint-core' ) : __( 'vials', 'yeffoprint-core' );
+		return trim( $name . ( '' !== $amount ? ' ' . $amount : '' ) ) . ' ' . $kind;
+	}
+
+	/** The customer's vial and pen lines in YeffoHealth Supply, for the QR link editor. */
+	public static function supply_items( int $user_id ): array {
+		if ( ! $user_id || ! self::tracker_ready() ) {
+			return [];
+		}
+		$items = [];
+		foreach ( YeffoPrint_Tracker_Store::all( $user_id, 'stock' ) as $id => $s ) {
+			if ( ! self::countable_stock( $s ) ) {
+				continue;
+			}
+			$items[] = [
+				'id'    => (string) $id,
+				'label' => self::stock_label( $s ),
+				'left'  => max( 0, (int) ( $s['count'] ?? 0 ) ),
+			];
+		}
+		usort( $items, static function ( $a, $b ) {
+			return strcasecmp( $a['label'], $b['label'] );
+		} );
+		return $items;
+	}
+
+	/** The linked Supply line, or null when there isn't one (not linked, deleted in the tracker, tracker off). */
+	private static function linked_stock( array $v ): ?array {
+		if ( '' === $v['supply'] || ! $v['supply_user'] || ! self::tracker_ready() || ! YeffoPrint_Tracker_Store::valid_id( $v['supply'] ) ) {
+			return null;
+		}
+		$s = YeffoPrint_Tracker_Store::get( $v['supply_user'], 'stock', $v['supply'] );
+		return $s && self::countable_stock( $s ) ? $s : null;
+	}
+
+	/** Takes one vial off the linked Supply line. Returns what's left there, or null when nothing is linked. */
+	private static function use_from_supply( array $v ): ?int {
+		$s = self::linked_stock( $v );
+		if ( null === $s ) {
+			return null;
+		}
+		$left = max( 0, (int) ( $s['count'] ?? 0 ) - 1 );
+		$s['count']     = $left;
+		$s['countedAt'] = gmdate( 'Y-m-d\TH:i:s.000\Z' );
+		$saved = YeffoPrint_Tracker_Store::put( $v['supply_user'], 'stock', $v['supply'], $s );
+		return true === $saved ? $left : null;
 	}
 
 	/** Who may edit a link: its author, or the customer on the order that printed it. */
@@ -288,6 +360,19 @@ class YeffoPrint_Short_Links {
 				$data[ $key ] = ! empty( $raw[ $key ] ) && 'false' !== $raw[ $key ];
 			}
 		}
+		// Only a Supply line of the person saving can be linked (checked against their own tracker).
+		if ( array_key_exists( 'supply', $raw ) ) {
+			$supply  = (string) $raw['supply'];
+			$user_id = get_current_user_id();
+			$ids     = wp_list_pluck( self::supply_items( $user_id ), 'id' );
+			if ( '' !== $supply && in_array( $supply, $ids, true ) ) {
+				$data['supply']      = $supply;
+				$data['supply_user'] = $user_id;
+			} else {
+				$data['supply']      = '';
+				$data['supply_user'] = 0;
+			}
+		}
 		update_post_meta( $post_id, self::META_VIAL, wp_json_encode( $data ) );
 	}
 
@@ -407,23 +492,38 @@ class YeffoPrint_Short_Links {
 			$html .= '<section class="sec"><p>' . esc_html( $v['note'] ) . '</p></section>';
 		}
 
-		if ( $v['total'] > 0 && ( $owner || $v['public_count'] ) ) {
-			$pct   = (int) round( 100 * $v['left'] / max( 1, $v['total'] ) );
-			$html .= '<section class="sec"><div class="count"><div><span class="muted">' . esc_html__( 'Vials left in this batch', 'yeffoprint-core' ) . '</span><br><b data-left>' . esc_html( sprintf( /* translators: 1: left, 2: total */ __( '%1$d of %2$d', 'yeffoprint-core' ), $v['left'], $v['total'] ) ) . '</b></div>';
-			if ( $owner ) {
-				$html .= '<button type="button" class="btn ghost" data-used' . ( $v['left'] < 1 ? ' disabled' : '' ) . '>' . esc_html__( 'Used one', 'yeffoprint-core' ) . '</button>';
+		$stock = $owner ? self::linked_stock( $v ) : null;
+		if ( ( $v['total'] > 0 && ( $owner || $v['public_count'] ) ) || $stock ) {
+			$html .= '<section class="sec">';
+			if ( $v['total'] > 0 ) {
+				$pct   = (int) round( 100 * $v['left'] / max( 1, $v['total'] ) );
+				$html .= '<div class="count"><div><span class="muted">' . esc_html__( 'Vials left in this batch', 'yeffoprint-core' ) . '</span><br><b data-left>' . esc_html( sprintf( /* translators: 1: left, 2: total */ __( '%1$d of %2$d', 'yeffoprint-core' ), $v['left'], $v['total'] ) ) . '</b></div>';
+				if ( $owner ) {
+					$html .= '<button type="button" class="btn ghost" data-used' . ( $v['left'] < 1 && ! $stock ? ' disabled' : '' ) . '>' . esc_html__( 'Used one', 'yeffoprint-core' ) . '</button>';
+				}
+				$html .= '</div><div class="bar"><i data-bar style="width:' . $pct . '%"></i></div>';
+			} elseif ( $stock ) {
+				$html .= '<div class="count"><div><span class="muted">' . esc_html__( 'Opened a new one?', 'yeffoprint-core' ) . '</span></div><button type="button" class="btn ghost" data-used>' . esc_html__( 'Used one', 'yeffoprint-core' ) . '</button></div>';
 			}
-			$html .= '</div><div class="bar"><i data-bar style="width:' . $pct . '%"></i></div></section>';
+			if ( $stock ) {
+				$html .= '<p class="yh"><span class="yh__dot">Y</span><span>' . sprintf(
+					/* translators: 1: supply line, 2: count */
+					esc_html__( 'Also takes one off %1$s in your YeffoHealth Supply (%2$s left).', 'yeffoprint-core' ),
+					'<b>' . esc_html( self::stock_label( $stock ) ) . '</b>',
+					'<b data-supply-left>' . (int) ( $stock['count'] ?? 0 ) . '</b>'
+				) . '</span></p>';
+			}
+			$html .= '</section>';
 		}
 
-		if ( ! $rows && ! $report && '' === $v['note'] && ! $v['total'] ) {
+		if ( ! $rows && ! $report && '' === $v['note'] && ! $v['total'] && ! $stock ) {
 			$html .= '<section class="sec"><p class="muted">' . esc_html__( 'Nothing has been added to this vial page yet.', 'yeffoprint-core' ) . '</p></section>';
 		}
 
 		if ( $owner ) {
 			$edit  = function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( self::ENDPOINT ) . '?edit=' . rawurlencode( $code ) : home_url( '/my-account/' );
 			$html .= '<p class="owner">' . esc_html__( 'Only you see the edit link and the "Used one" button.', 'yeffoprint-core' ) . ' <a href="' . esc_url( $edit ) . '">' . esc_html__( 'Edit this page', 'yeffoprint-core' ) . '</a></p>';
-			$html .= '<script>(function(){var b=document.querySelector("[data-used]");if(!b)return;b.addEventListener("click",function(){b.disabled=true;fetch(' . wp_json_encode( rest_url( self::NAMESPACE . '/short-links/' . $code . '/used' ) ) . ',{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":' . wp_json_encode( wp_create_nonce( 'wp_rest' ) ) . '}}).then(function(r){return r.json()}).then(function(d){if(d&&d.vial){var v=d.vial;document.querySelector("[data-left]").textContent=v.left+" of "+v.total;document.querySelector("[data-bar]").style.width=Math.round(100*v.left/Math.max(1,v.total))+"%";b.disabled=v.left<1;}else{b.disabled=false;}}).catch(function(){b.disabled=false;});});})();</script>';
+			$html .= '<script>(function(){var b=document.querySelector("[data-used]");if(!b)return;b.addEventListener("click",function(){b.disabled=true;fetch(' . wp_json_encode( rest_url( self::NAMESPACE . '/short-links/' . $code . '/used' ) ) . ',{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":' . wp_json_encode( wp_create_nonce( 'wp_rest' ) ) . '}}).then(function(r){return r.json()}).then(function(d){if(d&&d.vial){var v=d.vial,l=document.querySelector("[data-left]"),s=document.querySelector("[data-supply-left]");if(l){l.textContent=v.left+" of "+v.total;document.querySelector("[data-bar]").style.width=Math.round(100*v.left/Math.max(1,v.total))+"%";}if(s&&d.supply_left!=null){s.textContent=d.supply_left;}b.disabled=l?v.left<1&&!s:false;}else{b.disabled=false;}}).catch(function(){b.disabled=false;});});})();</script>';
 		}
 
 		$html .= '<footer>' . sprintf(
@@ -451,6 +551,7 @@ class YeffoPrint_Short_Links {
 			. '.btn{display:block;text-align:center;border-radius:12px;padding:12px;font-weight:700;margin-top:10px;background:#E6007E;color:#fff;text-decoration:none;border:0;font-size:16px;cursor:pointer}'
 			. '.btn.ghost{background:#fff;color:#161B2C;border:2px solid #E3E6EE;margin:0;padding:9px 14px}.btn[disabled]{opacity:.5}'
 			. '.count{display:flex;align-items:center;justify-content:space-between}.count b{font-size:28px}.bar{height:8px;border-radius:9px;background:#EEF0F4;margin-top:10px;overflow:hidden}.bar i{display:block;height:100%;background:#14A37F}'
+			. '.yh{display:flex;gap:10px;align-items:center;margin:16px 0 0;font-size:14px;color:#5B6275}.yh__dot{flex:none;width:26px;height:26px;border-radius:8px;background:#14A37F;color:#fff;font-weight:800;display:grid;place-items:center;font-size:14px}'
 			. '.owner{margin:14px 16px 0;font-size:14px;color:#5B6275}.owner a,footer a{color:#E6007E;font-weight:600}footer{text-align:center;margin-top:22px;font-size:13px;color:#5B6275}'
 			. '</style></head><body><main>' . $body . '</main></body></html>'; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- built from escaped parts above.
 		exit;
@@ -571,7 +672,11 @@ class YeffoPrint_Short_Links {
 	}
 
 	public function rest_list() {
-		return rest_ensure_response( [ 'links' => self::links_for_user( get_current_user_id() ) ] );
+		$user_id = get_current_user_id();
+		return rest_ensure_response( [
+			'links'  => self::links_for_user( $user_id ),
+			'supply' => self::supply_items( $user_id ),
+		] );
 	}
 
 	public function rest_create( \WP_REST_Request $request ) {
@@ -648,9 +753,14 @@ class YeffoPrint_Short_Links {
 	public function rest_used( \WP_REST_Request $request ) {
 		$post = self::find( (string) $request['code'] );
 		$v    = self::vial_data( $post );
-		$left = max( 0, $v['left'] - 1 );
-		self::save_vial( $post->ID, [ 'left' => $left ], $v );
-		return rest_ensure_response( [ 'vial' => self::vial_data( get_post( $post->ID ) ) ] );
+		if ( $v['total'] > 0 ) {
+			self::save_vial( $post->ID, [ 'left' => max( 0, $v['left'] - 1 ) ], $v );
+		}
+		$supply_left = self::use_from_supply( $v );
+		return rest_ensure_response( [
+			'vial'        => self::vial_data( get_post( $post->ID ) ),
+			'supply_left' => $supply_left,
+		] );
 	}
 
 	/** Uploads a test report (PDF or image, up to 10 MB) and puts it on the vial page. */
@@ -709,6 +819,7 @@ class YeffoPrint_Short_Links {
 			'restUrl'    => esc_url_raw( rest_url( self::NAMESPACE . '/' ) ),
 			'nonce'      => wp_create_nonce( 'wp_rest' ),
 			'stickerUrl' => home_url( '/sticker-packs/?collection=vial' ),
+			'trackerUrl' => home_url( '/tracker/' ),
 		] );
 	}
 

@@ -152,7 +152,8 @@
 }
 
 .yp-sp__field input[type="text"],
-.yp-sp__field input[type="url"] {
+.yp-sp__field input[type="url"],
+.yp-sp__field textarea {
 	width: 100%;
 	box-sizing: border-box;
 	padding: 0.625rem 0.75rem;
@@ -376,4 +377,79 @@
 
 .yp-sp__short-new label {
 	font-weight: 500;
+}
+
+.yp-sp__field textarea {
+	resize: vertical;
+	min-height: 9rem;
+	line-height: 1.4;
+	text-transform: uppercase;
+}
+
+/* Candle front: the matching bottom labels. */
+.yp-sp__bundle {
+	border: 1px dashed #C9CEDB;
+	border-radius: 12px;
+	padding: 0.75rem 0.875rem;
+}
+
+.yp-sp__field .yp-sp__check {
+	display: flex;
+	gap: 0.625rem;
+	align-items: flex-start;
+	font-weight: 600;
+	margin: 0;
+	cursor: pointer;
+}
+
+.yp-sp__check input {
+	margin-top: 0.2rem;
+	width: 1.125rem;
+	height: 1.125rem;
+	accent-color: #E6007E;
+	flex: none;
+}
+
+.yp-sp__check b {
+	color: #E6007E;
+	margin-left: 0.25rem;
+}
+
+.yp-sp__check small {
+	display: block;
+	font-weight: 400;
+	color: #5B6275;
+	margin-top: 0.125rem;
+}
+
+.yp-sp__bundle-more {
+	display: flex;
+	gap: 0.875rem;
+	align-items: flex-start;
+	margin-top: 0.75rem;
+}
+
+.yp-sp__bundle-more[hidden] {
+	display: none;
+}
+
+.yp-sp__bundle-more > div {
+	flex: 1;
+	min-width: 0;
+}
+
+.yp-sp__bundle-more label {
+	font-weight: 500;
+}
+
+.yp-sp__bundle-more input {
+	margin-bottom: 0.5rem;
+}
+
+.yp-sp__bundle-more canvas {
+	flex: none;
+	width: 110px;
+	height: 110px;
+	border-radius: 50%;
+	box-shadow: 0 1px 4px rgba(22, 27, 44, 0.18);
 }

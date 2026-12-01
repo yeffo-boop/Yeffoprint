@@ -30,7 +30,7 @@
 .yp-ql__field { display: block; margin-bottom: 0.75rem; }
 .yp-ql__field > span { display: block; font-weight: 600; font-size: 0.875rem; margin-bottom: 0.25rem; }
 .yp-ql__field small { display: block; color: var(--ql-muted); font-size: 0.8125rem; margin-top: 0.25rem; }
-.yp-ql input[type="text"], .yp-ql input[type="url"], .yp-ql input[type="number"], .yp-ql textarea { width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid #C9CEDB; border-radius: 10px; font: inherit; font-size: 1rem; }
+.yp-ql input[type="text"], .yp-ql input[type="url"], .yp-ql input[type="number"], .yp-ql textarea, .yp-ql select { width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid #C9CEDB; border-radius: 10px; font: inherit; font-size: 1rem; }
 .yp-ql__grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 0.75rem; }
 .yp-ql__mode { border: 0; padding: 0; margin: 0 0 0.75rem; }
 .yp-ql__mode legend { font-weight: 600; font-size: 0.875rem; margin-bottom: 0.375rem; padding: 0; }
