@@ -274,7 +274,9 @@ class YeffoPrint_Cart_Pricing {
 			(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_TYPE ] ?? '' ),
 			(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::SHAPE ] ?? '' ),
 			(int) $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ],
-			$tier_quantity ?? self::combined_sticker_quantity()
+			$tier_quantity ?? self::combined_sticker_quantity(),
+			// Food labels: their own, deeper bulk tiers (class-food-labels.php).
+			! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::FOOD_LABEL ] ) && class_exists( 'YeffoPrint_Food_Labels' ) ? YeffoPrint_Food_Labels::TIERS : null
 		);
 
 		return is_wp_error( $breakdown ) ? null : $breakdown;
