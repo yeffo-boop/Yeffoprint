@@ -739,6 +739,7 @@ class YeffoPrint_Sticker_Packs {
 		$sticker_design = [
 			'border_in'      => 0,
 			'corner_pct'     => 'circle' === $design['shape'] ? 0 : 12,
+			'corner_in'      => 'circle' === $design['shape'] ? 0 : 0.14, // Cut-line PDF (class-cut-pdf.php); matches sticker-packs.js.
 			'remove_bg'      => false,
 			'white_underlay' => false,
 			'width_in'       => (float) $design['w'],

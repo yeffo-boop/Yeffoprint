@@ -1091,7 +1091,9 @@
 		var files = c.label && c.label.uploads ? c.label.uploads : [];
 		if ( c.sticker ) {
 			// The customer's sticker art, led by the designer's preview (cut line drawn on).
-			files = ( c.sticker.preview_url ? [ { url: c.sticker.preview_url, name: 'Sticker preview (cut line).png' } ] : [] )
+			// Led by the print-ready PDF (art + bleed + CutContour) where the site drew the art.
+			files = ( c.sticker.print_pdf_url ? [ { url: c.sticker.print_pdf_url, name: 'Print PDF (cut line).pdf', pdf: true } ] : [] )
+				.concat( c.sticker.preview_url ? [ { url: c.sticker.preview_url, name: 'Sticker preview (cut line).png' } ] : [] )
 				.concat( c.sticker.artwork_uploads || [] );
 		}
 		if ( ! files.length ) {
@@ -1100,6 +1102,10 @@
 		return '<div class="ypn-files"><div class="ypn-files__list">' +
 			files.map( function ( f ) {
 				var isImage = /\.(png|jpe?g|gif|webp)$/i.test( f.name );
+				if ( f.pdf ) {
+					return '<a class="ypn-files__item ypn-files__item--pdf" href="' + escAttr( f.url ) + '" download title="Art at its printed size with 1/16″ bleed and a CutContour cut line for VersaWorks">' +
+						'<b>PDF</b><span>' + esc( f.name ) + '</span></a>';
+				}
 				return '<a class="ypn-files__item" href="' + escAttr( f.url ) + '" target="_blank" rel="noopener noreferrer">' +
 					( isImage ? '<img src="' + escAttr( f.url ) + '" alt="" loading="lazy">' : '' ) +
 					'<span>' + esc( f.name ) + '</span></a>';

@@ -246,7 +246,8 @@ class YeffoPrint_Custom_Sticker_Controller {
 			YeffoPrint_Cart_Item_Keys::TOTAL_QTY          => $quantity,
 		];
 		if ( $design ) {
-			$cart_item_data[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] = $design;
+			// The cut path for the print PDF stays on the custom order only (it can be long).
+			$cart_item_data[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] = array_diff_key( $design, [ 'cut' => true ] );
 			// Holographic: the designer's border is the bare holo vinyl
 			// the border question asks about, so answer it from that.
 			if ( class_exists( 'YeffoPrint_Holographic_Vinyl' ) && YeffoPrint_Holographic_Vinyl::is_holographic( $material_id ) ) {
