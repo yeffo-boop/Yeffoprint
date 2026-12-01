@@ -29,6 +29,19 @@ defined( 'ABSPATH' ) || exit;
 
 class YeffoPrint_Food_Labels {
 
+	/**
+	 * Food labels' own bulk discounts, deeper than stickers' above 250
+	 * (Jeff, 2026-12-01, after comparing with Sticker Mule: we're cheaper
+	 * up to ~200 labels but were far higher at 500-1,000). Counted on the
+	 * same pooled sticker quantity as everything else in the cart.
+	 */
+	public const TIERS = [
+		[ 'threshold' => 100, 'type' => 'percent', 'value' => 5 ],
+		[ 'threshold' => 250, 'type' => 'percent', 'value' => 15 ],
+		[ 'threshold' => 500, 'type' => 'percent', 'value' => 25 ],
+		[ 'threshold' => 1000, 'type' => 'percent', 'value' => 35 ],
+	];
+
 	private const NAMESPACE = 'yeffoprint-core/v1';
 
 	/** Order line item meta: the food details, JSON. */
@@ -292,7 +305,7 @@ class YeffoPrint_Food_Labels {
 				'base'     => YeffoPrint_Sticker_Pricing::get_custom_base(),
 				'rate'     => YeffoPrint_Sticker_Pricing::get_custom_rate_per_sq_in(),
 				'min_area' => YeffoPrint_Sticker_Pricing::get_custom_min_area(),
-				'tiers'    => YeffoPrint_Sticker_Pricing::get_tiers(),
+				'tiers'    => self::TIERS,
 				'type'     => (float) ( YeffoPrint_Sticker_Pricing::get_type_adjustments()['die_cut'] ?? 0 ),
 				'shapes'   => YeffoPrint_Sticker_Pricing::get_shape_adjustments(),
 				'min_qty'  => self::min_quantity(),

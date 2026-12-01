@@ -359,14 +359,15 @@ class YeffoPrint_Sticker_Pricing {
 		string $sticker_type,
 		string $shape,
 		int $quantity,
-		?int $tier_quantity = null
+		?int $tier_quantity = null,
+		?array $tiers = null
 	) {
 		$size_base = self::resolve_size_base_price( $sticker_size_id, $custom_width_in, $custom_height_in );
 		if ( is_wp_error( $size_base ) ) {
 			return $size_base;
 		}
 
-		return self::breakdown_from_base( (float) $size_base, $material_id, $sticker_type, $shape, $quantity, $tier_quantity );
+		return self::breakdown_from_base( (float) $size_base, $material_id, $sticker_type, $shape, $quantity, $tier_quantity, $tiers );
 	}
 
 	/**
@@ -381,7 +382,8 @@ class YeffoPrint_Sticker_Pricing {
 		return self::breakdown_from_base( $base, $material_id, $sticker_type, $shape, $quantity, $tier_quantity );
 	}
 
-	private static function breakdown_from_base( float $size_base, int $material_id, string $sticker_type, string $shape, int $quantity, ?int $tier_quantity ): array {
+	/** @param array|null $tiers Bulk tiers to use instead of the sticker ones (food labels have their own). */
+	private static function breakdown_from_base( float $size_base, int $material_id, string $sticker_type, string $shape, int $quantity, ?int $tier_quantity, ?array $tiers = null ): array {
 		$quantity      = max( 1, $quantity );
 		$tier_quantity = max( $quantity, $tier_quantity ?? $quantity );
 
@@ -396,7 +398,7 @@ class YeffoPrint_Sticker_Pricing {
 		$applied_tier      = null;
 		$discount_per_unit = 0.0;
 
-		foreach ( self::get_tiers() as $tier ) {
+		foreach ( $tiers ?? self::get_tiers() as $tier ) {
 			if ( $tier_quantity >= $tier['threshold'] ) {
 				$applied_tier = $tier;
 			}
