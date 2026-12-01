@@ -651,10 +651,18 @@ add_action( 'wp_enqueue_scripts', function () {
 				[ 'strategy' => 'defer' ]
 			);
 		}
+		// Suggested home kitchen statements by state.
+		wp_register_script(
+			'yeffoprint-food-label-states',
+			get_theme_file_uri( 'assets/js/food-labels-states.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/food-labels-states.js' ),
+			[ 'strategy' => 'defer' ]
+		);
 		wp_enqueue_script(
 			'yeffoprint-food-labels',
 			get_theme_file_uri( 'assets/js/food-labels.js' ),
-			[ 'yeffoprint-vial-3d' ],
+			[ 'yeffoprint-vial-3d', 'yeffoprint-food-label-states' ],
 			yeffoprint_asset_version( 'assets/js/food-labels.js' ),
 			[ 'strategy' => 'defer' ]
 		);

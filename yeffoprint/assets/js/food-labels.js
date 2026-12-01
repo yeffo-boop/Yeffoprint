@@ -1204,6 +1204,56 @@
 		} );
 	}
 
+	/* Home kitchen statement: suggest the wording for the maker's state (food-labels-states.js). */
+	var STATES = window.yeffoprintFoodLabelStates || {};
+	var stateTouched = false;
+
+	function drawStatePicker() {
+		var sel = $( '[data-fl-state]' );
+		if ( ! sel ) { return; }
+		Object.keys( STATES ).sort( function ( a, b ) { return STATES[ a ].name.localeCompare( STATES[ b ].name ); } ).forEach( function ( k ) {
+			var o = document.createElement( 'option' );
+			o.value = k;
+			o.textContent = STATES[ k ].name;
+			sel.appendChild( o );
+		} );
+	}
+
+	/** "Springfield, OR 97477" → "OR". */
+	function stateFromAddress( addr ) {
+		var m = String( addr || '' ).toUpperCase().match( /\b([A-Z]{2})\.?,?\s+\d{5}(?:-\d{4})?\s*$/ );
+		return m && STATES[ m[ 1 ] ] ? m[ 1 ] : '';
+	}
+
+	function setStateFromAddress() {
+		var sel = $( '[data-fl-state]' );
+		if ( ! sel || stateTouched ) { return; }
+		var k = stateFromAddress( $( '#yp-fl-address' ).value );
+		if ( k && sel.value !== k ) { sel.value = k; drawStateSuggest(); }
+	}
+
+	function drawStateSuggest() {
+		var sel = $( '[data-fl-state]' );
+		var box = $( '[data-fl-state-suggest]' );
+		if ( ! sel || ! box ) { return; }
+		var st = STATES[ sel.value ];
+		if ( ! st ) { box.hidden = true; box.innerHTML = ''; return; }
+		var check = '<p class="yp-fl__suggest-check">Rules change and can depend on your county or what you make, so please double-check with your state or local health department before you print.</p>';
+		var html;
+		if ( st.text ) {
+			var same = state.statement.trim() === st.text;
+			html = '<p class="yp-fl__suggest-h">Suggested for ' + esc( st.name ) + '</p>' +
+				'<blockquote>' + esc( st.text ) + '</blockquote>' +
+				( st.note ? '<p class="yp-fl__suggest-note">' + esc( st.note ) + '</p>' : '' ) +
+				( same ? '<p class="yp-fl__suggest-used">✓ Using this wording</p>' : '<button type="button" class="yp-fl-btn yp-fl-btn--outline" data-fl-use-statement>Use this wording</button>' );
+		} else {
+			html = '<p class="yp-fl__suggest-h">' + esc( st.name ) + ' doesn’t require a set statement</p>' +
+				'<p class="yp-fl__suggest-note">As far as we know, ' + esc( st.name ) + ' doesn’t ask for a set home kitchen sentence on the label, so you can leave this blank.' + ( st.note ? ' ' + esc( st.note ) : '' ) + '</p>';
+		}
+		box.innerHTML = html + check;
+		box.hidden = false;
+	}
+
 	function bind() {
 		var onText = function () {
 			Object.keys( TEXT_INPUTS ).forEach( function ( k ) { state[ k ] = $( TEXT_INPUTS[ k ] ).value; } );
@@ -1313,10 +1363,25 @@
 			if ( ! opts.maker ) { return; }
 			if ( opts.maker.business ) { $( '#yp-fl-business' ).value = opts.maker.business; }
 			if ( opts.maker.address ) { $( '#yp-fl-address' ).value = opts.maker.address; }
+			setStateFromAddress();
 			onText();
 		} );
 
 		$( '[data-fl-form]' ).addEventListener( 'submit', function ( e ) { e.preventDefault(); submit(); } );
+		var stateSel = $( '[data-fl-state]' );
+		if ( stateSel ) {
+			stateSel.addEventListener( 'change', function () { stateTouched = true; drawStateSuggest(); } );
+			$( '#yp-fl-address' ).addEventListener( 'input', setStateFromAddress );
+			$( '#yp-fl-statement' ).addEventListener( 'input', drawStateSuggest );
+			$( '[data-fl-state-suggest]' ).addEventListener( 'click', function ( e ) {
+				if ( ! e.target.closest( '[data-fl-use-statement]' ) ) { return; }
+				var st = STATES[ stateSel.value ];
+				if ( ! st || ! st.text ) { return; }
+				var input = $( '#yp-fl-statement' );
+				input.value = st.text;
+				input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			} );
+		}
 		window.addEventListener( 'resize', function () { clearTimeout( bind.t ); bind.t = setTimeout( drawAll, 150 ); } );
 	}
 
@@ -1482,6 +1547,7 @@
 		drawSets();
 		drawStyles();
 		drawMaterials();
+		drawStatePicker();
 		drawIngredients();
 		drawAllergens();
 		syncInfoFields();

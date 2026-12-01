@@ -689,6 +689,58 @@
 	background: #FDF0F7;
 }
 
+/* State suggestion for the home kitchen statement */
+
+.yp-fl__suggest {
+	margin-top: 10px;
+	padding: 12px 14px;
+	border: 1px solid #CFE3F0;
+	border-radius: 12px;
+	background: #F1F8FD;
+	font-size: 0.875rem;
+	line-height: 1.45;
+}
+
+.yp-fl__suggest p {
+	margin: 0;
+}
+
+.yp-fl__suggest-h {
+	font: 600 0.875rem/1.3 var(--fl-head);
+}
+
+.yp-fl__suggest blockquote {
+	margin: 8px 0;
+	padding: 8px 10px;
+	border-left: 3px solid var(--fl-cyan);
+	background: #fff;
+	border-radius: 0 8px 8px 0;
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.yp-fl__suggest-note {
+	color: var(--fl-ink2);
+}
+
+.yp-fl__suggest .yp-fl-btn {
+	margin-top: 8px;
+}
+
+.yp-fl__suggest-used {
+	margin-top: 8px !important;
+	font-weight: 600;
+	color: #1A7F4B;
+}
+
+.yp-fl__suggest-check {
+	margin-top: 10px !important;
+	padding-top: 8px;
+	border-top: 1px solid #CFE3F0;
+	font-size: 0.8rem;
+	color: var(--fl-muted);
+}
+
 /* Ingredients */
 
 .yp-fl__ingr-list {
