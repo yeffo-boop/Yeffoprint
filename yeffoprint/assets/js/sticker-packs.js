@@ -528,7 +528,7 @@
 	function formulaTotal( d, qty, m ) {
 		var F = opts.formula;
 		if ( ! F || ! d || qty < 1 ) { return 0; }
-		var area = Math.max( d.w * d.h, F.min_area || 0 );
+		var area = Math.max( d.w * d.h, null != d.min_area ? d.min_area : F.min_area || 0 );
 		var base = Math.round( ( F.base + F.rate * area + 1e-9 ) * 100 ) / 100;
 		var tier = null;
 		( F.tiers || [] ).forEach( function ( t ) { if ( qty >= t.threshold ) { tier = t; } } );

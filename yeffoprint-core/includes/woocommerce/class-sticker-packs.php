@@ -51,6 +51,8 @@ class YeffoPrint_Sticker_Packs {
 			'packs'         => [ 50, 100, 250 ],
 			'personal_only' => true,
 			'formula'       => true,
+			// Cap stickers are tiny: charged as 1 sq in instead of the usual 4 sq in minimum (Jeff: "a bit cheaper, they're so small").
+			'min_area'      => 1.0,
 		],
 		'home'      => [
 			'name'          => 'Candle & jar',
@@ -300,6 +302,10 @@ class YeffoPrint_Sticker_Packs {
 		if ( ! $size_id || $quantity < 1 || ! class_exists( 'YeffoPrint_Sticker_Pricing' ) ) {
 			return null;
 		}
+		$min_area = self::COLLECTIONS[ self::collection_of( $design_key ) ]['min_area'] ?? null;
+		if ( null !== $min_area ) {
+			return YeffoPrint_Sticker_Pricing::calculate_small( (float) $design['w'], (float) $design['h'], (float) $min_area, $material_id, 'die_cut', (string) $design['shape'], $quantity, $quantity );
+		}
 		$breakdown = YeffoPrint_Sticker_Pricing::calculate( $size_id, (float) $design['w'], (float) $design['h'], $material_id, 'die_cut', (string) $design['shape'], $quantity, $quantity );
 		return is_wp_error( $breakdown ) ? null : $breakdown;
 	}
@@ -458,7 +464,7 @@ class YeffoPrint_Sticker_Packs {
 		$designs = [];
 		foreach ( self::DESIGNS as $key => $design ) {
 			$collection = self::collection_of( $key );
-			$designs[]  = array_merge( [ 'key' => $key, 'personal' => ! empty( self::COLLECTIONS[ $collection ]['personal_only'] ) ], $design, [ 'collection' => $collection, 'formula' => self::is_formula( $collection ) ] );
+			$designs[]  = array_merge( [ 'key' => $key, 'personal' => ! empty( self::COLLECTIONS[ $collection ]['personal_only'] ) ], $design, [ 'collection' => $collection, 'formula' => self::is_formula( $collection ), 'min_area' => self::COLLECTIONS[ $collection ]['min_area'] ?? null ] );
 		}
 
 		// The custom sticker formula, so the page prices formula packs the same way the server does.

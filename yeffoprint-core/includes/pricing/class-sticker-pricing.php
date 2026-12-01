@@ -366,6 +366,22 @@ class YeffoPrint_Sticker_Pricing {
 			return $size_base;
 		}
 
+		return self::breakdown_from_base( (float) $size_base, $material_id, $sticker_type, $shape, $quantity, $tier_quantity );
+	}
+
+	/**
+	 * The custom-size formula with its own minimum area, for small stickers
+	 * that shouldn't be charged as 4 sq in (vial-cap stickers on
+	 * /sticker-packs/, see YeffoPrint_Sticker_Packs::COLLECTIONS 'min_area').
+	 * Same breakdown shape as calculate().
+	 */
+	public static function calculate_small( float $width_in, float $height_in, float $min_area, int $material_id, string $sticker_type, string $shape, int $quantity, ?int $tier_quantity = null ): array {
+		$area = max( $width_in * $height_in, max( 0.0, $min_area ) );
+		$base = round( self::get_custom_base() + self::get_custom_rate_per_sq_in() * $area + 1e-9, 2 );
+		return self::breakdown_from_base( $base, $material_id, $sticker_type, $shape, $quantity, $tier_quantity );
+	}
+
+	private static function breakdown_from_base( float $size_base, int $material_id, string $sticker_type, string $shape, int $quantity, ?int $tier_quantity ): array {
 		$quantity      = max( 1, $quantity );
 		$tier_quantity = max( $quantity, $tier_quantity ?? $quantity );
 
