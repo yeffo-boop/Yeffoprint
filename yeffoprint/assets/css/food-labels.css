@@ -357,6 +357,47 @@
 	color: #6B2E00;
 }
 
+/* Statement sticker: offer (inside the overflow box) and the note once it's on. */
+.yp-fl__stmt-offer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 14px;
+	margin-top: 10px;
+	padding: 10px 12px;
+	background: #FFFFFF;
+	border: 1px solid #F3C4A0;
+	border-radius: 10px;
+	color: #3A2A22;
+}
+
+.yp-fl__stmt-text {
+	flex: 1 1 220px;
+	line-height: 1.45;
+}
+
+.yp-fl__stmt-text b:first-child {
+	display: block;
+}
+
+.yp-fl__stmt-offer .yp-fl-btn {
+	flex: 0 0 auto;
+}
+
+.yp-fl__stmt-note {
+	border: 1px solid #BFDCC4;
+	background: #F0F8F1;
+	border-radius: 12px;
+	padding: 10px 12px;
+	font-size: 0.875rem;
+	color: #1F4A26;
+	line-height: 1.45;
+}
+
+.yp-fl__piece.is-statement figcaption::after {
+	content: " · extra sticker";
+}
+
 /* ---------- Form ---------- */
 
 .yp-fl__form {

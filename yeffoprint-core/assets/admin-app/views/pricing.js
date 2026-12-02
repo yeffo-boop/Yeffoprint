@@ -147,6 +147,7 @@
 				'</div>' +
 
 				packPanelHtml( schema.sticker_packs ) +
+				foodPanelHtml( schema.food_labels ) +
 
 				'<button type="button" class="wp-block-button__link is-style-accent" data-yp-save>Save Pricing</button>';
 
@@ -212,6 +213,21 @@
 			'</div>';
 		}
 
+		// Food labels (/food-labels/): the statement sticker's discount.
+		function foodPanelHtml( food ) {
+			if ( ! food ) {
+				return '';
+			}
+			return '<div class="yp-panel">' +
+				'<div class="yp-panel__head"><h2>Food Labels</h2></div>' +
+				'<div class="yp-form__row">' +
+					'<div class="yp-field"><label for="yp-food-statement-off">Statement sticker discount (%)</label><input type="number" step="1" min="0" max="90" id="yp-food-statement-off" value="' + YP.escapeAttr( food.statement_discount ) + '" /></div>' +
+				'</div>' +
+				'<p class="yp-panel__hint">When a customer’s home kitchen statement won’t fit on their food label at 10-point, the page offers it on its own small sticker (matching colors and quantity). It’s priced by the custom sticker formula above, then this much off. It can’t be ordered on its own. Food labels use their own bulk tiers: ' +
+					YP.escapeHtml( ( food.tiers || [] ).map( function ( t ) { return t.threshold + '+ ' + t.value + '% off'; } ).join( ', ' ) ) + ' (the statement sticker doesn’t count toward them).</p>' +
+			'</div>';
+		}
+
 		function readPackPrices() {
 			var out = {};
 			viewEl.querySelectorAll( '[data-yp-pack]' ).forEach( function ( input ) {
@@ -244,6 +260,10 @@
 				},
 				sticker_packs: readPackPrices()
 			};
+			var foodOff = viewEl.querySelector( '#yp-food-statement-off' );
+			if ( foodOff ) {
+				body.food_labels = { statement_discount: Math.max( 0, Math.min( 90, parseFloat( foodOff.value ) || 0 ) ) };
+			}
 
 			refs.saveButton.disabled = true;
 			refs.saveButton.textContent = 'Saving…';

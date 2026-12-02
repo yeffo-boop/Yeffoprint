@@ -69,6 +69,7 @@ $yp_fl_img = static function ( $file ) {
 					<div class="yp-fl__flat" data-fl-flat></div>
 				</div>
 				<div class="yp-fl__overflow" data-fl-overflow role="alert" hidden></div>
+				<div class="yp-fl__stmt-note" data-fl-statement role="status" hidden></div>
 			</div>
 
 			<form class="yp-fl__form" data-fl-form novalidate>

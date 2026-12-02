@@ -70,6 +70,35 @@ class YeffoPrint_Food_Labels {
 		'lid'   => [ 'name' => 'Lid or seal',  'info' => false, 'sets' => [ 'lid' => [ 'lid' ], 'seal' => [ 'seal' ] ] ],
 	];
 
+	/**
+	 * Statement sticker: when the home kitchen statement won't fit on the
+	 * label at 10-point, the page offers to print it on its own small
+	 * sticker instead (Jeff, 2026-12-02). Same colors and quantity as the
+	 * labels, custom sticker formula less STATEMENT_DISCOUNT_DEFAULT %
+	 * (editable in the admin app's Pricing screen). It is never a product
+	 * of its own: it can only come with a food label set in the same
+	 * request, and leaves the cart with its labels (drop_orphan_statements()).
+	 *
+	 * The page picks the smallest of these sizes (inches, width x height)
+	 * that holds the statement at 10-point.
+	 */
+	public const STATEMENT_PIECE = 'statement';
+
+	public const STATEMENT_SIZES = [
+		[ 2, 0.75 ],
+		[ 2.5, 1 ],
+		[ 3, 1 ],
+		[ 3, 1.25 ],
+		[ 3.5, 1.5 ],
+		[ 4, 1.75 ],
+		[ 4, 2 ],
+	];
+
+	/** Pricing rule meta: the statement sticker's discount, percent. */
+	public const META_STATEMENT_DISCOUNT = '_yp_food_statement_sticker_discount';
+
+	public const STATEMENT_DISCOUNT_DEFAULT = 20.0;
+
 	public const STYLES = [
 		'farmhouse' => 'Farmhouse',
 		'trailhead' => 'Trailhead',
@@ -121,6 +150,83 @@ class YeffoPrint_Food_Labels {
 
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
+		// A statement sticker never stays in the cart without its labels.
+		add_action( 'woocommerce_cart_loaded_from_session', [ $this, 'drop_orphan_statements' ], 20 );
+		add_action( 'woocommerce_cart_item_removed', [ $this, 'drop_orphan_statements' ], 20, 0 );
+		add_action( 'woocommerce_check_cart_items', [ $this, 'drop_orphan_statements' ], 5, 0 );
+	}
+
+	/* ------------------------------------------------------------------
+	 * Statement sticker
+	 * ---------------------------------------------------------------- */
+
+	/** The statement sticker's discount off the custom sticker price, percent (0-90). */
+	public static function statement_discount(): float {
+		$rule_id = class_exists( 'YeffoPrint_Pricing_Rule' ) ? YeffoPrint_Pricing_Rule::get_active_rule_id() : 0;
+		$value   = $rule_id ? get_post_meta( $rule_id, self::META_STATEMENT_DISCOUNT, true ) : '';
+		return '' === $value ? self::STATEMENT_DISCOUNT_DEFAULT : max( 0.0, min( 90.0, (float) $value ) );
+	}
+
+	/** Saves the discount (admin app Pricing screen). */
+	public static function save_statement_discount( $percent ): void {
+		$rule_id = class_exists( 'YeffoPrint_Pricing_Rule' ) ? YeffoPrint_Pricing_Rule::get_active_rule_id() : 0;
+		if ( $rule_id && is_numeric( $percent ) ) {
+			update_post_meta( $rule_id, self::META_STATEMENT_DISCOUNT, max( 0.0, min( 90.0, round( (float) $percent, 2 ) ) ) );
+		}
+	}
+
+	/** True for a cart line (or its food data) that is a statement sticker. */
+	public static function is_statement( array $food ): bool {
+		return self::STATEMENT_PIECE === ( $food['piece'] ?? '' );
+	}
+
+	/** The statement sticker as a piece: name, size, shape. */
+	public static function statement_piece( float $w, float $h ): array {
+		return [ 'name' => __( 'Statement sticker', 'yeffoprint-core' ), 'w' => $w, 'h' => $h, 'shape' => 'rounded_square' ];
+	}
+
+	/** One of STATEMENT_SIZES, or null. */
+	private static function statement_size( $w, $h ): ?array {
+		foreach ( self::STATEMENT_SIZES as $size ) {
+			if ( abs( (float) $w - $size[0] ) < 0.001 && abs( (float) $h - $size[1] ) < 0.001 ) {
+				return $size;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Removes statement stickers whose food labels are no longer in the
+	 * cart (the customer removed them), so the sticker can't be bought on
+	 * its own. Keeps its quantity matched to its labels too.
+	 */
+	public function drop_orphan_statements( $cart = null ): void {
+		$cart = $cart instanceof \WC_Cart ? $cart : ( function_exists( 'WC' ) ? WC()->cart : null );
+		if ( ! $cart ) {
+			return;
+		}
+		$groups = [];
+		foreach ( $cart->get_cart_contents() as $item ) {
+			$food = (array) ( $item[ YeffoPrint_Cart_Item_Keys::FOOD_LABEL ] ?? [] );
+			if ( $food && ! self::is_statement( $food ) && ! empty( $food['group'] ) ) {
+				$groups[ $food['group'] ] = max( $groups[ $food['group'] ] ?? 0, (int) ( $item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 ) );
+			}
+		}
+		foreach ( $cart->get_cart_contents() as $key => $item ) {
+			$food = (array) ( $item[ YeffoPrint_Cart_Item_Keys::FOOD_LABEL ] ?? [] );
+			if ( ! $food || ! self::is_statement( $food ) ) {
+				continue;
+			}
+			$group = (string) ( $food['group'] ?? '' );
+			if ( '' === $group || empty( $groups[ $group ] ) ) {
+				$cart->remove_cart_item( $key );
+				continue;
+			}
+			if ( (int) ( $item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 ) !== $groups[ $group ] ) {
+				$cart->cart_contents[ $key ][ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] = $groups[ $group ];
+				$cart->cart_contents[ $key ]['quantity']                           = $groups[ $group ];
+			}
+		}
 	}
 
 	public function register_routes(): void {
@@ -228,6 +334,20 @@ class YeffoPrint_Food_Labels {
 
 	/** @return array<int, array{key: string, value: string}> */
 	public static function display_rows( array $food ): array {
+		if ( self::is_statement( $food ) ) {
+			$piece = self::statement_piece( (float) ( $food['statement_w'] ?? 0 ), (float) ( $food['statement_h'] ?? 0 ) );
+			return array_values( array_filter( [
+				[
+					'key'   => __( 'Food label', 'yeffoprint-core' ),
+					'value' => sprintf( /* translators: 1: label name, 2: size, 3: style */ __( '%1$s, %2$s, %3$s style', 'yeffoprint-core' ), $piece['name'], self::size_text( $piece ), self::STYLES[ $food['style'] ?? '' ] ?? '' ),
+				],
+				[ 'key' => __( 'Product', 'yeffoprint-core' ), 'value' => trim( ( $food['brand'] ?? '' ) . ' · ' . ( $food['product'] ?? '' ), ' ·' ) ],
+				[ 'key' => __( 'Home kitchen statement', 'yeffoprint-core' ), 'value' => (string) ( $food['statement'] ?? '' ) ],
+				[ 'key' => __( 'Goes with', 'yeffoprint-core' ), 'value' => __( 'The food labels in this order (the statement didn’t fit on them at 10-point)', 'yeffoprint-core' ) ],
+			], static function ( $row ) {
+				return '' !== trim( $row['value'] );
+			} ) );
+		}
 		$piece = self::PIECES[ $food['piece'] ?? '' ] ?? null;
 		if ( ! $piece ) {
 			return [];
@@ -257,6 +377,9 @@ class YeffoPrint_Food_Labels {
 			! empty( $food['best_by_blank'] ) ? __( 'Best by: blank line', 'yeffoprint-core' ) : ( ! empty( $food['best_by'] ) ? sprintf( /* translators: %s: date */ __( 'Best by %s', 'yeffoprint-core' ), $food['best_by'] ) : '' ),
 		] );
 		$add( __( 'Dates', 'yeffoprint-core' ), implode( ' · ', $dates ) );
+		if ( ! empty( $food['statement_sticker'] ) && ! empty( $food['info'] ) ) {
+			$add( __( 'Home kitchen statement', 'yeffoprint-core' ), __( 'On its own statement sticker', 'yeffoprint-core' ) );
+		}
 		if ( ! empty( $food['nutrition_id'] ) && 'back' === ( $food['piece'] ?? '' ) ) {
 			$add( __( 'Nutrition Facts', 'yeffoprint-core' ), __( 'Uploaded', 'yeffoprint-core' ) );
 		}
@@ -271,7 +394,7 @@ class YeffoPrint_Food_Labels {
 
 	/** Cart drawer title: "Food Label: Strawberry Jam (Jar wrap)". */
 	public static function title( array $food ): string {
-		$piece = self::PIECES[ $food['piece'] ?? '' ]['name'] ?? __( 'Label', 'yeffoprint-core' );
+		$piece = self::is_statement( $food ) ? __( 'Statement sticker', 'yeffoprint-core' ) : ( self::PIECES[ $food['piece'] ?? '' ]['name'] ?? __( 'Label', 'yeffoprint-core' ) );
 		$name  = trim( (string) ( $food['product'] ?? '' ) );
 		/* translators: 1: product name, 2: label name */
 		return '' !== $name ? sprintf( __( 'Food Label: %1$s (%2$s)', 'yeffoprint-core' ), $name, $piece ) : sprintf( __( 'Food Label (%s)', 'yeffoprint-core' ), $piece );
@@ -309,6 +432,7 @@ class YeffoPrint_Food_Labels {
 				'type'     => (float) ( YeffoPrint_Sticker_Pricing::get_type_adjustments()['die_cut'] ?? 0 ),
 				'shapes'   => YeffoPrint_Sticker_Pricing::get_shape_adjustments(),
 				'min_qty'  => self::min_quantity(),
+				'statement_discount' => self::statement_discount(),
 			];
 		}
 
@@ -339,6 +463,7 @@ class YeffoPrint_Food_Labels {
 			'allergens'  => self::ALLERGENS,
 			'units'      => self::UNITS,
 			'max'        => self::MAX,
+			'statement_sizes' => self::STATEMENT_SIZES,
 			'materials'  => $materials,
 			'formula'    => $formula,
 			'maker'      => $maker,
@@ -467,6 +592,22 @@ class YeffoPrint_Food_Labels {
 			}
 		}
 
+		// Statement sticker: only with a label set that carries the details
+		// and a statement, at one of the set sizes, never on its own.
+		$statement_size  = null;
+		$statement_files = null;
+		$sticker         = $request->get_param( 'statement_sticker' );
+		if ( is_array( $sticker ) && $sticker ) {
+			$statement_size = self::statement_size( $sticker['w'] ?? 0, $sticker['h'] ?? 0 );
+			if ( ! $info || '' === self::text( $request, 'statement' ) || ! $statement_size ) {
+				return self::error( 'statement_sticker', __( 'The statement sticker is only for a home kitchen statement that doesn’t fit on your label. Please refresh the page and try again.', 'yeffoprint-core' ) );
+			}
+			$statement_files = [ 'print' => absint( $sticker['print_id'] ?? 0 ), 'preview' => absint( $sticker['preview_id'] ?? 0 ) ];
+			if ( ! $statement_files['print'] || ! wp_attachment_is_image( $statement_files['print'] ) ) {
+				return self::error( 'artwork', __( 'Couldn’t create your label files. Please try again.', 'yeffoprint-core' ) );
+			}
+		}
+
 		$food = [
 			'container'     => $container_key,
 			'set'           => $set_key,
@@ -496,6 +637,7 @@ class YeffoPrint_Food_Labels {
 			'nutrition_id'  => $attachment( $request->get_param( 'nutrition_id' ) ),
 			'logo_id'       => $attachment( $request->get_param( 'logo_id' ) ),
 			'group'         => wp_generate_password( 10, false ),
+			'statement_sticker' => (bool) $statement_size,
 		];
 		if ( ! $info ) {
 			$food['net'] = '' !== $net ? $net : '';
@@ -522,6 +664,17 @@ class YeffoPrint_Food_Labels {
 			$added[] = $line;
 		}
 
+		if ( $statement_size ) {
+			$line = self::add_line( self::STATEMENT_PIECE, $quantity, $material_id, $food + [ 'piece' => self::STATEMENT_PIECE, 'statement_w' => $statement_size[0], 'statement_h' => $statement_size[1] ], $statement_files['print'], $statement_files['preview'] ?: $statement_files['print'], $proof );
+			if ( is_wp_error( $line ) ) {
+				foreach ( $added as $cart_key ) {
+					WC()->cart->remove_cart_item( $cart_key );
+				}
+				return $line;
+			}
+			$added[] = $line;
+		}
+
 		return rest_ensure_response( [
 			'success'      => true,
 			'added'        => count( $added ),
@@ -538,7 +691,8 @@ class YeffoPrint_Food_Labels {
 	 * @return string|\WP_Error
 	 */
 	private static function add_line( string $piece_key, int $quantity, int $material_id, array $food, int $print_id, int $preview_id, bool $proof ) {
-		$piece   = self::PIECES[ $piece_key ];
+		$statement = self::STATEMENT_PIECE === $piece_key;
+		$piece     = $statement ? self::statement_piece( (float) $food['statement_w'], (float) $food['statement_h'] ) : self::PIECES[ $piece_key ];
 		$size_id = class_exists( 'YeffoPrint_Sticker_Packs' ) ? YeffoPrint_Sticker_Packs::custom_size_id() : 0;
 		if ( ! $size_id ) {
 			return self::error( 'no_size', __( 'Food labels are not available right now.', 'yeffoprint-core' ), 503 );
@@ -551,9 +705,9 @@ class YeffoPrint_Food_Labels {
 		$instructions = implode( "\n", array_map( static function ( $row ) {
 			return $row['key'] . ': ' . $row['value'];
 		}, self::display_rows( $food ) ) );
-		foreach ( [ 'Shared kitchen' => 'shared', 'Storage' => 'storage', 'Home kitchen statement' => 'statement', 'Website' => 'website', 'QR code link' => 'qr_url' ] as $label => $field ) {
+		foreach ( $statement ? [] : [ 'Shared kitchen' => 'shared', 'Storage' => 'storage', 'Home kitchen statement' => 'statement', 'Website' => 'website', 'QR code link' => 'qr_url' ] as $label => $field ) {
 			if ( ! empty( $food[ $field ] ) ) {
-				$instructions .= "\n" . $label . ': ' . $food[ $field ];
+				$instructions .= "\n" . $label . ': ' . $food[ $field ] . ( 'statement' === $field && ! empty( $food['statement_sticker'] ) ? ' (printed on its own statement sticker, not on this label)' : '' );
 			}
 		}
 
@@ -577,7 +731,7 @@ class YeffoPrint_Food_Labels {
 			'preview_id'     => $preview_id,
 			'enhanced'       => false,
 		];
-		$uploads = array_values( array_unique( array_filter( [ $print_id, (int) $food['logo_id'], 'back' === $piece_key ? (int) $food['nutrition_id'] : 0 ] ) ) );
+		$uploads = array_values( array_unique( array_filter( [ $print_id, $statement ? 0 : (int) $food['logo_id'], 'back' === $piece_key ? (int) $food['nutrition_id'] : 0 ] ) ) );
 
 		update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::ORDER_TYPE, 'sticker' );
 		update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::SIZE_ID, $size_id );

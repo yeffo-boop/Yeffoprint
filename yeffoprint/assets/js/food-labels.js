@@ -78,8 +78,12 @@
 		shared: '', business: '', address: '', website: '', qr: false, statement: '', storage: '',
 		batch: '', made: '', bestBy: '', bestByBlank: false,
 		logoId: 0, logoImg: null, nutritionId: 0, nutritionImg: null,
-		material: 0, quantity: 100, proof: false, confirm: false, busy: false, view: '3d', flatPiece: ''
+		material: 0, quantity: 100, proof: false, confirm: false, busy: false, view: '3d', flatPiece: '',
+		// The home kitchen statement on its own small sticker, offered only when it won't fit on the label at 10-point.
+		statementSticker: false
 	};
+	var statementOffer = false;
+	var statementNote = '';
 	var dismissed = {};
 	var qrCache = {};
 
@@ -448,7 +452,7 @@
 			blocks.push( { segs: [ [ 'MADE BY: ', true ], [ [ f.business, f.address ].filter( Boolean ).join( ', ' ) ] ], color: ink, mark: 'maker' } );
 		}
 		if ( f.website && ! o.noWebsite ) { blocks.push( { segs: [ [ f.website, true ] ], color: ink, tight: true } ); }
-		if ( f.statement && ! o.noStatement ) { blocks.push( { segs: [ [ f.statement, true ] ], color: ink, mark: 'statement', minSize: PT10 } ); }
+		if ( f.statement && ! o.noStatement && ! f.statementOnSticker ) { blocks.push( { segs: [ [ f.statement, true ] ], color: ink, mark: 'statement', minSize: PT10 } ); }
 		if ( ! f.datesOnExtra && o.dates !== false ) {
 			var bits = [];
 			if ( f.batch ) { bits.push( 'BATCH ' + f.batch ); }
@@ -717,6 +721,73 @@
 		}
 	};
 
+	/* ---------------------------------------------------------------
+	 * Statement sticker: the home kitchen statement alone, at 10-point,
+	 * in the label's colors, when it won't fit on the label itself.
+	 * ------------------------------------------------------------- */
+
+	var STATEMENT_PAD = 11; // Text inset from the cut line, design units.
+	var measureCanvas = null;
+
+	function statementLines( ctx, text, w ) {
+		ctx.font = font( 600, PT10, SANS );
+		var lines = [], line = '';
+		String( text ).split( /\s+/ ).filter( Boolean ).forEach( function ( word ) {
+			var next = line ? line + ' ' + word : word;
+			if ( line && ctx.measureText( next ).width > w ) { lines.push( line ); line = word; } else { line = next; }
+			// A word wider than the line: break it.
+			while ( ctx.measureText( line ).width > w && line.length > 1 ) {
+				var cut = line.length - 1;
+				while ( cut > 1 && ctx.measureText( line.slice( 0, cut ) ).width > w ) { cut--; }
+				lines.push( line.slice( 0, cut ) );
+				line = line.slice( cut );
+			}
+		} );
+		if ( line ) { lines.push( line ); }
+		return lines;
+	}
+
+	/** The smallest sticker size ([w, h] inches) that holds the statement at 10-point, or null. */
+	function statementSize( text ) {
+		if ( ! text || ! opts.statement_sizes ) { return null; }
+		measureCanvas = measureCanvas || document.createElement( 'canvas' );
+		var ctx = measureCanvas.getContext( '2d' );
+		for ( var i = 0; i < opts.statement_sizes.length; i++ ) {
+			var sz = opts.statement_sizes[ i ];
+			var lines = statementLines( ctx, text, sz[ 0 ] * 100 - STATEMENT_PAD * 2 );
+			if ( lines.length * PT10 * 1.2 <= sz[ 1 ] * 100 - STATEMENT_PAD * 2 + 0.5 ) { return sz; }
+		}
+		return null;
+	}
+
+	/** Puts the statement sticker's size into opts.pieces so render() can draw it. */
+	function statementPiece( text ) {
+		var sz = statementSize( text );
+		if ( ! sz ) { return null; }
+		opts.pieces.statement = { key: 'statement', name: 'Statement sticker', w: sz[ 0 ], h: sz[ 1 ], shape: 'rounded_square' };
+		return opts.pieces.statement;
+	}
+
+	LAYOUTS.statement = function ( ctx, f, th ) {
+		var p = opts.pieces.statement, w = p.w * 100, h = p.h * 100;
+		ctx.fillStyle = th.bg;
+		ctx.fillRect( 0, 0, w, h );
+		ctx.strokeStyle = th.accent;
+		ctx.lineWidth = 0.8;
+		roundRect( ctx, 5, 5, w - 10, h - 10, 4 );
+		ctx.stroke();
+		var lines = statementLines( ctx, f.statement, w - STATEMENT_PAD * 2 );
+		var lh = PT10 * 1.2;
+		var y = ( h - lines.length * lh ) / 2 + PT10 * 0.95;
+		ctx.font = font( 600, PT10, SANS );
+		ctx.fillStyle = th.ink;
+		ctx.textAlign = 'center';
+		ctx.textBaseline = 'alphabetic';
+		lines.forEach( function ( ln, i ) { ctx.fillText( ln, w / 2, y + i * lh ); } );
+		ctx.textAlign = 'left';
+		return { overflow: lines.length * lh > h - STATEMENT_PAD * 2 + 0.5, marks: {} };
+	};
+
 	/** Draws one label of the set. Returns { canvas, overflow, marks }. */
 	function render( canvas, pieceKey, f, th, pxPerInch ) {
 		var p = opts.pieces[ pieceKey ];
@@ -795,6 +866,8 @@
 	function money( n ) { return '$' + Number( n ).toFixed( 2 ); }
 	function container() { return opts.containers[ state.container ]; }
 	function setPieces() { var c = opts && opts.containers[ state.container ]; return c ? c.sets[ state.set ] || [] : []; }
+	/** The set plus the statement sticker, when it's on. */
+	function orderPieces() { return setPieces().concat( state.statementSticker && opts.pieces.statement ? [ 'statement' ] : [] ); }
 	function needsInfo() { return !! container().info; }
 	function material() {
 		for ( var i = 0; i < opts.materials.length; i++ ) { if ( opts.materials[ i ].id === state.material ) { return opts.materials[ i ]; } }
@@ -812,6 +885,17 @@
 		( F.tiers || [] ).forEach( function ( t ) { if ( tierQty >= t.threshold ) { tier = t; } } );
 		var off = tier ? ( 'percent' === tier.type ? base * tier.value / 100 : Math.max( 0, base - tier.value ) ) : 0;
 		return Math.max( 0, base - off + ( m && m.adjust ? +m.adjust : 0 ) + ( F.type || 0 ) + ( ( F.shapes || {} )[ p.shape ] || 0 ) );
+	}
+
+	function statementDiscount() { return ( opts.formula && +opts.formula.statement_discount ) || 0; }
+	function containerWord() { return { jar: 'jar', pouch: 'pouch', box: 'box', lid: 'lid' }[ state.container ] || 'item'; }
+
+	/** The statement sticker's price each: custom sticker formula at the labels' tier, less its discount. */
+	function statementUnit() {
+		var p = opts.pieces.statement;
+		if ( ! p ) { return 0; }
+		var u = unitPrice( p, state.quantity * setPieces().length, material() );
+		return Math.round( u * ( 1 - statementDiscount() / 100 ) * 10000 ) / 10000;
 	}
 
 	function tierFor( qty ) {
@@ -889,18 +973,43 @@
 		loadQr( currentQr() ).then( function ( img ) {
 			if ( seq !== renderSeq ) { return; }
 			f.qrImg = img;
-			var pieces = setPieces();
-			if ( pieces.indexOf( state.flatPiece ) < 0 ) { state.flatPiece = pieces[ 0 ]; }
+			var setList = setPieces();
+
+			// Statement sticker: offered only when the 10-point statement is what
+			// makes the label overflow, and dropped again once it fits.
+			var canSticker = needsInfo() && !! f.statement && !! statementPiece( f.statement );
+			var scratch = document.createElement( 'canvas' );
+			var overflows = function ( onSticker ) {
+				var g = Object.assign( {}, f, { statementOnSticker: onSticker } );
+				return setList.some( function ( k ) { return render( scratch, k, g, th, 4 ).overflow; } );
+			};
+			var fitsOnLabel = ! overflows( false );
+			statementOffer = false;
+			if ( state.statementSticker && ( ! canSticker || fitsOnLabel ) ) {
+				state.statementSticker = false;
+				statementNote = canSticker ? 'Your home kitchen statement fits on the label now, so it’s back on the label and the statement sticker was taken off your order.' : '';
+			}
+			if ( state.statementSticker ) {
+				statementNote = '';
+			} else if ( canSticker && ! fitsOnLabel && ! overflows( true ) ) {
+				statementOffer = true;
+				statementNote = '';
+			}
+			f.statementOnSticker = state.statementSticker;
+
+			var pieces = setList.concat( state.statementSticker ? [ 'statement' ] : [] );
+			if ( setList.indexOf( state.flatPiece ) < 0 ) { state.flatPiece = setList[ 0 ]; }
 			var flat = $( '[data-fl-flat]' );
 			// One canvas per label, kept in order.
 			var have = flat.querySelectorAll( 'canvas' );
 			if ( have.length !== pieces.length ) {
 				flat.innerHTML = pieces.map( function ( k ) {
-					return '<figure class="yp-fl__piece"><canvas data-fl-canvas="' + k + '" role="img" aria-label="' + esc( opts.pieces[ k ].name ) + ' preview"></canvas><figcaption>' + esc( opts.pieces[ k ].name ) + ' · ' + esc( sizeText( opts.pieces[ k ] ) ) + '</figcaption></figure>';
+					return '<figure class="yp-fl__piece' + ( 'statement' === k ? ' is-statement' : '' ) + '"><canvas data-fl-canvas="' + k + '" role="img" aria-label="' + esc( opts.pieces[ k ].name ) + ' preview"></canvas><figcaption>' + esc( opts.pieces[ k ].name ) + ' · ' + esc( sizeText( opts.pieces[ k ] ) ) + '</figcaption></figure>';
 				} ).join( '' );
 			} else {
 				pieces.forEach( function ( k, i ) {
 					have[ i ].setAttribute( 'data-fl-canvas', k );
+					have[ i ].parentNode.classList.toggle( 'is-statement', 'statement' === k );
 					have[ i ].nextElementSibling.textContent = opts.pieces[ k ].name + ' · ' + sizeText( opts.pieces[ k ] );
 				} );
 			}
@@ -918,16 +1027,37 @@
 				c.style.height = ( p.h * ppi ) + 'px';
 				c.classList.toggle( 'is-circle', 'circle' === p.shape );
 				if ( res.overflow ) { lastOverflow.push( p.name ); }
+				if ( 'statement' === k ) { return; }
 				var tex = document.createElement( 'canvas' );
 				render( tex, k, f, th, Math.min( 300, 2400 / Math.max( p.w, p.h ) ) );
 				textures[ k ] = tex;
 			} );
-			update3d( pieces, textures );
+			update3d( setList, textures );
 			var warn = $( '[data-fl-overflow]' );
 			warn.hidden = ! lastOverflow.length;
-			if ( lastOverflow.length ) {
+			if ( lastOverflow.length && statementOffer ) {
+				var sp = opts.pieces.statement;
+				warn.innerHTML = '<strong>Your home kitchen statement doesn’t fit on the ' + esc( lastOverflow.join( ' and ' ).toLowerCase() ) + ' at 10-point</strong>, the size many states require. Shorten the other details, or print the statement on its own small sticker:' +
+					'<span class="yp-fl__stmt-offer">' +
+						'<span class="yp-fl__stmt-text"><b>Statement sticker, ' + esc( sizeText( sp ) ) + '</b> Just your statement at 10-point, in your label’s colors, one for each ' + esc( containerWord() ) + '. ' +
+						'<b>' + money( statementUnit() ) + ' each</b>' + ( statementDiscount() > 0 ? ' (' + num( statementDiscount() ) + '% off)' : '' ) + '</span>' +
+						'<button type="button" class="yp-fl-btn yp-fl-btn--accent" data-fl-statement-sticker="on">Add statement sticker</button>' +
+					'</span>';
+			} else if ( lastOverflow.length ) {
 				warn.innerHTML = '<strong>Too much text for the ' + esc( lastOverflow.join( ' and ' ).toLowerCase() ) + '.</strong> ' + ( 'pouch' === state.container && 'all' === state.set ? 'Pick <button type="button" class="yp-fl__link" data-fl-goto-set="front-back">Front + back</button> to give the details their own label, or shorten the text.' : 'Shorten the ingredients or other details so the text stays readable.' ) +
 					( state.statement.trim() ? ' Your home kitchen statement always prints at 10-point, the size many states require, so it needs more room than the other details.' : '' );
+			} else {
+				warn.innerHTML = '';
+			}
+			var info = $( '[data-fl-statement]' );
+			if ( info ) {
+				info.hidden = ! state.statementSticker && ! statementNote;
+				if ( state.statementSticker ) {
+					info.innerHTML = '<strong>Your statement prints on its own ' + esc( sizeText( opts.pieces.statement ) ) + ' sticker</strong> because it doesn’t fit on the label at 10-point. Same colors and quantity as your labels, ' + money( statementUnit() ) + ' each' + ( statementDiscount() > 0 ? ' (' + num( statementDiscount() ) + '% off)' : '' ) + '. ' +
+						'<button type="button" class="yp-fl__link" data-fl-statement-sticker="off">Remove it</button>';
+				} else if ( statementNote ) {
+					info.textContent = statementNote;
+				}
 			}
 			updatePrice();
 		} );
@@ -995,14 +1125,15 @@
 	}
 
 	function updatePrice() {
-		var pieces = setPieces();
+		var pieces = orderPieces();
 		var m = material();
 		var qty = state.quantity;
-		var all = qty * pieces.length;
+		var all = qty * setPieces().length; // The statement sticker doesn't count toward bulk tiers.
 		var rows = '', total = 0;
 		pieces.forEach( function ( k ) {
 			var p = opts.pieces[ k ];
-			var line = Math.round( unitPrice( p, all, m ) * qty * 100 ) / 100;
+			var each = 'statement' === k ? statementUnit() : unitPrice( p, all, m );
+			var line = Math.round( each * qty * 100 ) / 100;
 			total += line;
 			rows += '<div class="yp-fl__sum-row"><span>' + qty + ' × ' + esc( p.name ) + ' ' + esc( sizeText( p ) ) + '</span><b>' + money( line ) + '</b></div>';
 		} );
@@ -1012,7 +1143,7 @@
 		}
 		$( '[data-fl-sum-rows]' ).innerHTML = rows;
 		$( '[data-fl-total]' ).textContent = money( total );
-		$( '[data-fl-each]' ).textContent = qty > 0 ? money( total / qty ) + ' per ' + ( { jar: 'jar', pouch: 'pouch', box: 'box', lid: 'lid' }[ state.container ] || 'item' ) : '';
+		$( '[data-fl-each]' ).textContent = qty > 0 ? money( total / qty ) + ' per ' + containerWord() : '';
 		$$( '[data-fl-container]' ).forEach( function ( b ) {
 			var c = opts.containers[ b.getAttribute( 'data-fl-container' ) ];
 			var first = opts.pieces[ Object.values( c.sets )[ 0 ][ 0 ] ];
@@ -1294,6 +1425,11 @@
 			var v;
 			if ( ( v = t.getAttribute( 'data-fl-container' ) ) ) { setContainer( v ); return; }
 			if ( ( v = t.getAttribute( 'data-fl-set' ) ) ) { setSet( v ); return; }
+			if ( ( v = t.getAttribute( 'data-fl-statement-sticker' ) ) ) {
+				state.statementSticker = 'on' === v;
+				statementNote = '';
+				drawAll(); return;
+			}
 			if ( ( v = t.getAttribute( 'data-fl-goto-set' ) ) ) { setSet( v ); $( '[data-fl-sets]' ).scrollIntoView( { block: 'center', behavior: 'smooth' } ); return; }
 			if ( ( v = t.getAttribute( 'data-fl-style' ) ) ) {
 				state.style = v;
@@ -1438,6 +1574,9 @@
 		var f = values();
 		var th = THEMES[ state.style ];
 		var pieces = setPieces();
+		var withStatement = state.statementSticker && !! f.statement && !! statementPiece( f.statement );
+		f.statementOnSticker = withStatement;
+		var statementIds = null;
 		loadQr( currentQr() ).then( function ( img ) {
 			if ( currentQr() && ! img ) { throw new Error( 'Couldn’t make your QR code. Please check the website and try again.' ); }
 			f.qrImg = img;
@@ -1454,7 +1593,20 @@
 						return Promise.all( [ postUpload( blobs[ 0 ], 'food-label-' + k + '-print.png' ), blobs[ 1 ] ? postUpload( blobs[ 1 ], 'food-label-' + k + '-preview.png' ) : 0 ] );
 					} ).then( function ( r ) { ids.push( { piece: k, print_id: r[ 0 ], preview_id: r[ 1 ] || 0 } ); } );
 				} );
-			}, Promise.resolve() ).then( function () { return ids; } );
+			}, Promise.resolve() ).then( function () {
+				if ( ! withStatement ) { return ids; }
+				var print = document.createElement( 'canvas' );
+				var preview = document.createElement( 'canvas' );
+				render( print, 'statement', f, th, PRINT_DPI );
+				render( preview, 'statement', f, th, 200 );
+				return Promise.all( [ canvasBlob( print ), canvasBlob( preview ) ] ).then( function ( blobs ) {
+					if ( ! blobs[ 0 ] ) { throw new Error( 'Your browser couldn’t create the label file.' ); }
+					return Promise.all( [ postUpload( blobs[ 0 ], 'food-label-statement-print.png' ), blobs[ 1 ] ? postUpload( blobs[ 1 ], 'food-label-statement-preview.png' ) : 0 ] );
+				} ).then( function ( r ) {
+					statementIds = { w: opts.pieces.statement.w, h: opts.pieces.statement.h, print_id: r[ 0 ], preview_id: r[ 1 ] || 0 };
+					return ids;
+				} );
+			} );
 		} ).then( function ( ids ) {
 			var allergens = Object.keys( state.allergens ).filter( function ( k ) { return state.allergens[ k ]; } );
 			return fetch( cfg.restUrl + 'food-labels', {
@@ -1472,7 +1624,8 @@
 					batch: state.batch, made: state.made, best_by: state.bestByBlank ? '' : state.bestBy, best_by_blank: state.bestByBlank,
 					logo_id: state.logoId, nutrition_id: pieces.indexOf( 'back' ) >= 0 ? state.nutritionId : 0,
 					material_id: state.material, quantity: state.quantity, proof: state.proof, confirm: state.confirm,
-					pieces: ids
+					pieces: ids,
+					statement_sticker: statementIds
 				} )
 			} ).then( function ( r ) { return r.json().then( function ( d ) { return { ok: r.ok, data: d }; } ); } );
 		} ).then( function ( res ) {
