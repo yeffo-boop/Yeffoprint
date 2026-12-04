@@ -262,7 +262,9 @@ class YeffoPrint_Telegram_Chat_Orders {
 					'media' => $media,
 				] );
 			}
-			self::start( $chat_id, $connection_id, $media ? 0 : (int) ( $message['message_id'] ?? 0 ) );
+			// Several screenshots sent together arrive as separate updates, with /order on just one of
+			// them: wait a few seconds so the read sees the whole album, not only the first picture.
+			self::start( $chat_id, $connection_id, $media ? 0 : (int) ( $message['message_id'] ?? 0 ), false, $media ? self::DEBOUNCE : 0 );
 			return;
 		}
 		if ( '/cancel' === $command ) {
@@ -1271,7 +1273,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 	}
 
 	/** Jeff typed /order: (re)start the order for this chat. */
-	private static function start( int $chat_id, string $connection_id, int $command_message_id, bool $prints = false ): void {
+	private static function start( int $chat_id, string $connection_id, int $command_message_id, bool $prints = false, int $delay = 0 ): void {
 		self::delete_command( $connection_id, $chat_id, $command_message_id );
 
 		if ( '' === YeffoPrint_Email_Order_Reader::api_key() ) {
@@ -1295,7 +1297,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 			'prints_mode'    => $prints,
 		] );
 		self::send( $chat_id, __( 'Thanks! Give me a moment to put your order together.', 'yeffoprint-core' ) );
-		self::run_soon( $chat_id, 0 );
+		self::run_soon( $chat_id, $delay );
 	}
 
 	/* ---------- Running the read after the webhook has answered ---------- */
@@ -1860,10 +1862,27 @@ class YeffoPrint_Telegram_Chat_Orders {
 		return $intro . "\n\n" . implode( "\n", array_map( static function ( $line ) { return '• ' . $line; }, $missing ) );
 	}
 
+	/** The brands the custom design labels are for (a label's own brand, else the order's). */
+	private static function brands( array $result ): array {
+		$brands = [];
+		foreach ( $result['items'] as $item ) {
+			$brand = 'custom_design' === $item['kind'] ? trim( (string) ( $item['brand_name'] ?: $result['brand_name'] ) ) : '';
+			if ( '' !== $brand && ! in_array( strtolower( $brand ), array_map( 'strtolower', $brands ), true ) ) {
+				$brands[] = $brand;
+			}
+		}
+		return $brands;
+	}
+
 	private static function summary_text( array $result, array $context ): string {
 		$catalog   = YeffoPrint_Email_Order_Reader::catalog();
 		$sizes     = array_column( $catalog['sizes'], 'name', 'id' );
 		$materials = array_column( $catalog['materials'], 'name', 'id' );
+
+		// Direct feedback: two screenshots for two brands (Lonestar, PrizmSpec) came back as one
+		// brand. When the labels are for more than one, each line says which.
+		$brands  = self::brands( $result );
+		$several = count( $brands ) > 1;
 
 		$lines = [];
 		$count = 0;
@@ -1874,7 +1893,8 @@ class YeffoPrint_Telegram_Chat_Orders {
 			$what    = 'template' === $item['kind']
 				? $item['template_title'] . ( $item['fields'] ? ': ' . implode( ', ', $item['fields'] ) : '' )
 				: $item['compound_strength'];
-			$lines[] = sprintf( '• %d × %s (%s, %s)', $item['quantity'], $what, $sizes[ $item['size_id'] ] ?? '', $materials[ $item['material_id'] ] ?? '' );
+			$lines[] = sprintf( '• %d × %s (%s, %s)', $item['quantity'], $what, $sizes[ $item['size_id'] ] ?? '', $materials[ $item['material_id'] ] ?? '' )
+				. ( $several && 'custom_design' === $item['kind'] ? ' · ' . ( $item['brand_name'] ?: $result['brand_name'] ) : '' );
 		}
 		if ( $count ) {
 			/* translators: %s: e.g. "120 labels" */
@@ -1890,7 +1910,9 @@ class YeffoPrint_Telegram_Chat_Orders {
 			: __( 'the address on your account', 'yeffoprint-core' );
 
 		$extra = [];
-		if ( '' !== $result['brand_name'] ) {
+		if ( $several ) {
+			$extra[] = sprintf( __( 'Brands: %s', 'yeffoprint-core' ), implode( ', ', $brands ) );
+		} elseif ( '' !== $result['brand_name'] ) {
 			$extra[] = sprintf( __( 'Brand: %s', 'yeffoprint-core' ), $result['brand_name'] );
 		}
 		if ( ! empty( $result['reorder'] ) ) {
