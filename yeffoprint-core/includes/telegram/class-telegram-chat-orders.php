@@ -43,7 +43,8 @@
  *
  * Jeff types /cancel in the chat to stop the bot there.
  *
- * Only text is kept, only for chats where /order is possible (the
+ * Only text (plus the Telegram file id of a picture or PDF, see
+ * chat_input()) is kept, only for chats where /order is possible (the
  * feature switched on), for two weeks, so the reader has the list the
  * customer sent before Jeff typed /order.
  *
@@ -229,27 +230,39 @@ class YeffoPrint_Telegram_Chat_Orders {
 
 		$from     = is_array( $message['from'] ?? null ) ? $message['from'] : [];
 		$is_owner = (int) ( $from['id'] ?? 0 ) === (int) $connection['user_id'];
-		$text     = trim( (string) ( $message['text'] ?? $message['caption'] ?? '' ) );
-		if ( '' === $text ) {
-			$text = isset( $message['photo'] ) ? '[photo]' : ( isset( $message['document'] ) ? '[file]' : '' );
-		} elseif ( isset( $message['photo'] ) || isset( $message['document'] ) ) {
-			$text = '[' . ( isset( $message['photo'] ) ? 'photo' : 'file' ) . '] ' . $text;
-		}
+		$typed    = trim( (string) ( $message['text'] ?? $message['caption'] ?? '' ) );
+		$text     = self::with_media_tag( $message, $typed );
 		if ( '' === $text ) {
 			return;
 		}
 
-		$command = $is_owner ? strtolower( strtok( $text, " \n@" ) ?: '' ) : '';
+		// From the typed text or caption, so /order typed as a screenshot's caption still counts.
+		$command = $is_owner ? strtolower( strtok( $typed, " \n@" ) ?: '' ) : '';
 
 		// Direct request: "Will I be able to initiate a 3d print order from a chat with me as well?"
 		// /print (or /order prints) opens the 3D print list in the chat right away.
-		$args = strtolower( trim( (string) substr( $text, strlen( $command ) ) ) );
+		$args = strtolower( trim( (string) substr( $typed, strlen( $command ) ) ) );
 		if ( '/print' === $command || '/prints' === $command || ( '/order' === $command && preg_match( '/^(3\s*-?d|prints?|3d prints?)$/', $args ) ) ) {
 			self::start( $chat_id, $connection_id, (int) ( $message['message_id'] ?? 0 ), true );
 			return;
 		}
 		if ( '/order' === $command ) {
-			self::start( $chat_id, $connection_id, (int) ( $message['message_id'] ?? 0 ) );
+			// A screenshot sent with /order as its caption: keep the picture for the read, and
+			// leave that message in the chat (a plain /order is deleted) so the picture stays
+			// there for the customer and Telegram can still hand it over.
+			$media = self::media_of( $message );
+			if ( $media ) {
+				self::log( $chat_id, [
+					'id'    => (int) ( $message['message_id'] ?? 0 ),
+					'who'   => 'owner',
+					'name'  => '',
+					'user'  => '',
+					'time'  => (int) ( $message['date'] ?? time() ),
+					'text'  => '[' . $media['kind'] . ']' . ( '' !== $args ? ' ' . mb_substr( $args, 0, 4000 ) : '' ),
+					'media' => $media,
+				] );
+			}
+			self::start( $chat_id, $connection_id, $media ? 0 : (int) ( $message['message_id'] ?? 0 ) );
 			return;
 		}
 		if ( '/cancel' === $command ) {
@@ -260,19 +273,20 @@ class YeffoPrint_Telegram_Chat_Orders {
 
 		if ( ! $is_owner && ! $edited ) {
 			$open = self::session( $chat_id );
-			if ( $open && self::print_typed( $chat_id, $open, $text ) ) {
+			if ( $open && $typed === $text && self::print_typed( $chat_id, $open, $text ) ) {
 				return; // Lid text or how many for a 3D print, not part of the label list.
 			}
 		}
 
-		self::log( $chat_id, [
-			'id'   => (int) ( $message['message_id'] ?? 0 ),
-			'who'  => $is_owner ? 'owner' : 'customer',
-			'name' => $is_owner ? '' : trim( (string) ( $from['first_name'] ?? '' ) . ' ' . (string) ( $from['last_name'] ?? '' ) ),
-			'user' => $is_owner ? '' : (string) ( $from['username'] ?? '' ),
-			'time' => (int) ( $message['edit_date'] ?? $message['date'] ?? time() ),
-			'text' => mb_substr( $text, 0, 4000 ),
-		], $edited );
+		self::log( $chat_id, array_filter( [
+			'id'    => (int) ( $message['message_id'] ?? 0 ),
+			'who'   => $is_owner ? 'owner' : 'customer',
+			'name'  => $is_owner ? '' : trim( (string) ( $from['first_name'] ?? '' ) . ' ' . (string) ( $from['last_name'] ?? '' ) ),
+			'user'  => $is_owner ? '' : (string) ( $from['username'] ?? '' ),
+			'time'  => (int) ( $message['edit_date'] ?? $message['date'] ?? time() ),
+			'text'  => mb_substr( $text, 0, 4000 ),
+			'media' => self::media_of( $message ),
+		], static function ( $value ) { return null !== $value; } ), $edited );
 
 		$session = self::session( $chat_id );
 		if ( ! $session || $is_owner ) {
@@ -319,16 +333,17 @@ class YeffoPrint_Telegram_Chat_Orders {
 		if ( ! self::is_enabled() || $chat <= 0 || 'private' !== ( $message['chat']['type'] ?? 'private' ) ) {
 			return false;
 		}
-		$text = trim( (string) ( $message['text'] ?? $message['caption'] ?? '' ) );
+		$typed = trim( (string) ( $message['text'] ?? $message['caption'] ?? '' ) );
+		$text  = self::with_media_tag( $message, $typed );
 		if ( '' === $text ) {
 			return false;
 		}
 
 		$sid     = -$chat;
-		$command = strtolower( strtok( $text, " \n@" ) ?: '' );
+		$command = strtolower( strtok( $typed, " \n@" ) ?: '' );
 		$starts  = '/neworder' === $command
-			|| ( '/start' === $command && 'neworder' === strtolower( trim( substr( $text, 6 ) ) ) )
-			|| (bool) preg_match( '/^(new order|order labels|place an order|start an order|i want to order)\b/i', $text );
+			|| ( '/start' === $command && 'neworder' === strtolower( trim( substr( $typed, 6 ) ) ) )
+			|| (bool) preg_match( '/^(new order|order labels|place an order|start an order|i want to order)\b/i', $typed );
 
 		if ( $starts ) {
 			if ( '' === YeffoPrint_Email_Order_Reader::api_key() ) {
@@ -350,7 +365,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 			if ( self::orderable_prints() ) {
 				$buttons[] = [ [ 'text' => __( '🖨 Shop 3D prints', 'yeffoprint-core' ), 'callback_data' => 'tgco:pl:0' ] ];
 			}
-			self::send( $sid, __( "Great, let's start your order!\n\nFor labels, send me your list: what each label says (like “BPC-157 10mg”) and how many of each. One message or a few is fine. Or tap below for our ready-made designs or 3D prints:", 'yeffoprint-core' ), null, $buttons );
+			self::send( $sid, __( "Great, let's start your order!\n\nFor labels, send me your list: what each label says (like “BPC-157 10mg”) and how many of each. One message or a few is fine, and a screenshot or photo of your list works too. Or tap below for our ready-made designs or 3D prints:", 'yeffoprint-core' ), null, $buttons );
 			return true;
 		}
 
@@ -367,10 +382,10 @@ class YeffoPrint_Telegram_Chat_Orders {
 			self::send( $sid, __( 'Okay, I cancelled that order. Send /neworder any time to start again.', 'yeffoprint-core' ) );
 			return true;
 		}
-		if ( '/' === $text[0] ) {
+		if ( '' !== $typed && '/' === $typed[0] ) {
 			return false; // Other commands (/help, /orders…) still work mid-order.
 		}
-		if ( self::print_typed( $sid, $session, $text ) ) {
+		if ( $typed === $text && self::print_typed( $sid, $session, $text ) ) {
 			return true;
 		}
 		if ( self::asks_for_templates( $text ) ) {
@@ -383,14 +398,15 @@ class YeffoPrint_Telegram_Chat_Orders {
 		}
 
 		$from = is_array( $message['from'] ?? null ) ? $message['from'] : [];
-		self::log( $sid, [
-			'id'   => (int) ( $message['message_id'] ?? 0 ),
-			'who'  => 'customer',
-			'name' => trim( (string) ( $from['first_name'] ?? '' ) . ' ' . (string) ( $from['last_name'] ?? '' ) ),
-			'user' => (string) ( $from['username'] ?? '' ),
-			'time' => (int) ( $message['date'] ?? time() ),
-			'text' => mb_substr( $text, 0, 4000 ),
-		] );
+		self::log( $sid, array_filter( [
+			'id'    => (int) ( $message['message_id'] ?? 0 ),
+			'who'   => 'customer',
+			'name'  => trim( (string) ( $from['first_name'] ?? '' ) . ' ' . (string) ( $from['last_name'] ?? '' ) ),
+			'user'  => (string) ( $from['username'] ?? '' ),
+			'time'  => (int) ( $message['date'] ?? time() ),
+			'text'  => mb_substr( $text, 0, 4000 ),
+			'media' => self::media_of( $message ),
+		], static function ( $value ) { return null !== $value; } ) );
 		self::customer_said( $sid, $session, $text );
 		return true;
 	}
@@ -1354,13 +1370,15 @@ class YeffoPrint_Telegram_Chat_Orders {
 		}
 		$session = self::session( $chat_id ) ?: $session;
 
+		$input = self::chat_input( $chat_id, (int) ( $session['started'] ?? 0 ) );
 		try {
 			$result = YeffoPrint_Email_Order_Reader::read( [
 				'from_email' => $context['email'],
 				'from_name'  => $context['name'],
 				'subject'    => '',
 				'date'       => '',
-				'text'       => self::transcript( $chat_id ),
+				'text'       => $input['text'],
+				'files'      => $input['files'],
 				'earlier'    => '',
 			], 'telegram' );
 		} catch ( \RuntimeException $e ) {
@@ -1909,7 +1927,8 @@ class YeffoPrint_Telegram_Chat_Orders {
 	public static function reread_record( int $id ): bool {
 		$chat_id = (int) get_post_meta( $id, YeffoPrint_Email_Orders::META_TG_CHAT, true );
 		$context = self::customer_context( $chat_id );
-		$text    = self::get_log( $chat_id ) ? self::transcript( $chat_id ) : (string) get_post_field( 'post_content', $id );
+		$input   = self::get_log( $chat_id ) ? self::chat_input( $chat_id ) : [ 'text' => (string) get_post_field( 'post_content', $id ), 'files' => [] ];
+		$text    = $input['text'];
 		try {
 			$result = self::apply_context( YeffoPrint_Email_Order_Reader::read( [
 				'from_email' => $context['email'],
@@ -1917,6 +1936,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 				'subject'    => '',
 				'date'       => '',
 				'text'       => $text,
+				'files'      => $input['files'],
 				'earlier'    => '',
 			], 'telegram' ), $context );
 		} catch ( \RuntimeException $e ) {
@@ -1956,12 +1976,144 @@ class YeffoPrint_Telegram_Chat_Orders {
 		return is_array( $log ) ? $log : [];
 	}
 
-	private static function transcript( int $chat_id ): string {
+	/**
+	 * The chat as text. $numbers (log index => attachment number, from
+	 * chat_input()) turns "[photo]" into "[photo 2]" on the messages whose
+	 * picture goes to Claude with it.
+	 */
+	private static function transcript( int $chat_id, array $numbers = [] ): string {
 		$timezone = wp_timezone();
-		return implode( "\n", array_map( static function ( $entry ) use ( $timezone ) {
+		$lines    = [];
+		foreach ( self::get_log( $chat_id ) as $index => $entry ) {
 			$time = ( new \DateTimeImmutable( '@' . $entry['time'] ) )->setTimezone( $timezone )->format( 'M j g:ia' );
-			return '[' . $time . '] ' . ( 'owner' === $entry['who'] ? 'Owner' : 'Customer' ) . ': ' . $entry['text'];
-		}, self::get_log( $chat_id ) ) );
+			$text = (string) $entry['text'];
+			if ( isset( $numbers[ $index ] ) ) {
+				$text = (string) preg_replace( '/^\[(photo|file)\]/', '[$1 ' . $numbers[ $index ] . ']', $text );
+			}
+			$lines[] = '[' . $time . '] ' . ( 'owner' === $entry['who'] ? 'Owner' : 'Customer' ) . ': ' . $text;
+		}
+		return implode( "\n", $lines );
+	}
+
+	/* ---------- Screenshots and photos ---------- */
+
+	/**
+	 * Direct request: "Can the telegram bot take an order out of a
+	 * screenshot in a telegram chat someone's having with me? ... Would I
+	 * need to attach the screenshot or could it look back in the last few
+	 * messages?" It looks back: every picture or PDF in a connected chat is
+	 * logged with its Telegram file id (the bot can't fetch chat history
+	 * later, only what it saw arrive), and each read downloads the recent
+	 * ones and hands them to Claude beside the transcript. A screenshot
+	 * Jeff sends with /order as its caption counts too.
+	 */
+	private const MEDIA_WINDOW = 2 * DAY_IN_SECONDS;
+	private const MEDIA_MAX    = 5;
+	private const IMAGE_BYTES  = 3700000;  // Claude takes images up to 5 MB once base64-encoded.
+	private const PDF_BYTES    = 10000000;
+	private const IMAGE_TYPES  = [ 'image/jpeg', 'image/png', 'image/gif', 'image/webp' ];
+
+	/** The message's text with "[photo]" / "[file]" in front when it carries one, as the log keeps it. */
+	private static function with_media_tag( array $message, string $typed ): string {
+		$tag = isset( $message['photo'] ) ? '[photo]' : ( isset( $message['document'] ) ? '[file]' : '' );
+		return trim( $tag . ( '' !== $tag && '' !== $typed ? ' ' : '' ) . $typed );
+	}
+
+	/**
+	 * The picture or PDF on a message that Claude can read, or null.
+	 *
+	 * @return array{file:string, type:string, kind:string}|null
+	 */
+	private static function media_of( array $message ): ?array {
+		if ( ! empty( $message['photo'] ) && is_array( $message['photo'] ) ) {
+			$sizes = array_values( array_filter( $message['photo'], static function ( $size ) {
+				return is_array( $size ) && ! empty( $size['file_id'] ) && (int) ( $size['file_size'] ?? 0 ) <= self::IMAGE_BYTES;
+			} ) );
+			if ( ! $sizes ) {
+				return null;
+			}
+			$largest = end( $sizes ); // Telegram lists a photo's sizes smallest first.
+			return [ 'file' => (string) $largest['file_id'], 'type' => 'image/jpeg', 'kind' => 'photo' ];
+		}
+		$document = is_array( $message['document'] ?? null ) ? $message['document'] : null;
+		if ( $document && ! empty( $document['file_id'] ) ) {
+			$type = strtolower( (string) ( $document['mime_type'] ?? '' ) );
+			$max  = 'application/pdf' === $type ? self::PDF_BYTES : self::IMAGE_BYTES;
+			if ( ( in_array( $type, self::IMAGE_TYPES, true ) || 'application/pdf' === $type ) && (int) ( $document['file_size'] ?? 0 ) <= $max ) {
+				return [ 'file' => (string) $document['file_id'], 'type' => $type, 'kind' => 'file' ];
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * What a read sends Claude: the transcript, plus the newest pictures and
+	 * PDFs from the two days before $since (and anything after), downloaded
+	 * from Telegram now. One that can't be fetched just stays "[photo]".
+	 *
+	 * @return array{text:string, files:array<int, array{label:string, type:string, data:string}>}
+	 */
+	private static function chat_input( int $chat_id, int $since = 0 ): array {
+		$log    = self::get_log( $chat_id );
+		$cutoff = ( $since ?: time() ) - self::MEDIA_WINDOW;
+		$picked = [];
+		for ( $i = count( $log ) - 1; $i >= 0 && count( $picked ) < self::MEDIA_MAX; $i-- ) {
+			if ( ! empty( $log[ $i ]['media']['file'] ) && (int) $log[ $i ]['time'] >= $cutoff ) {
+				$picked[] = $i;
+			}
+		}
+		$picked = array_reverse( $picked );
+
+		$numbers = [];
+		$files   = [];
+		$client  = $picked ? self::client() : null;
+		$timezone = wp_timezone();
+		foreach ( $picked as $index ) {
+			$entry = $log[ $index ];
+			$media = $entry['media'];
+			$max   = 'application/pdf' === $media['type'] ? self::PDF_BYTES : self::IMAGE_BYTES;
+			$bytes = $client->download_file( (string) $media['file'], $max );
+			if ( null === $bytes ) {
+				continue;
+			}
+			$type = $media['type'];
+			if ( 'photo' === $media['kind'] ) {
+				$sniffed = self::image_type( $bytes );
+				$type    = $sniffed ?: $type;
+			}
+			$number            = count( $files ) + 1;
+			$numbers[ $index ] = $number;
+			$files[]           = [
+				'label' => sprintf(
+					'%s %d, sent by the %s at %s',
+					'photo' === $media['kind'] ? 'Photo' : 'File',
+					$number,
+					'owner' === $entry['who'] ? 'owner' : 'customer',
+					( new \DateTimeImmutable( '@' . $entry['time'] ) )->setTimezone( $timezone )->format( 'M j g:ia' )
+				),
+				'type'  => $type,
+				'data'  => base64_encode( $bytes ), // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+			];
+		}
+
+		return [ 'text' => self::transcript( $chat_id, $numbers ), 'files' => $files ];
+	}
+
+	/** Telegram re-encodes photos as JPEG, but check the bytes rather than trust that. */
+	private static function image_type( string $bytes ): string {
+		if ( 0 === strncmp( $bytes, "\xFF\xD8\xFF", 3 ) ) {
+			return 'image/jpeg';
+		}
+		if ( 0 === strncmp( $bytes, "\x89PNG", 4 ) ) {
+			return 'image/png';
+		}
+		if ( 0 === strncmp( $bytes, 'GIF8', 4 ) ) {
+			return 'image/gif';
+		}
+		if ( 0 === strncmp( $bytes, 'RIFF', 4 ) && 'WEBP' === substr( $bytes, 8, 4 ) ) {
+			return 'image/webp';
+		}
+		return '';
 	}
 
 	private static function session( int $chat_id ): ?array {
