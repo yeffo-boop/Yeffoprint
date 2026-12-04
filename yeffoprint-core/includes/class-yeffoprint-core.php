@@ -43,6 +43,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/lib/class-qr-code-gen.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/qr/class-qr-renderer.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-qr-controller.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-version-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/query/class-template-query.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/search/class-template-search.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/pricing/class-pricing-rule.php';
@@ -278,6 +279,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Template_Schema_Controller();
 		new YeffoPrint_Pricing_Controller();
 		new YeffoPrint_Qr_Controller();
+		new YeffoPrint_Version_Controller();
 		new YeffoPrint_Linked_Product();
 		new YeffoPrint_Web_Design_Package_Product();
 		new YeffoPrint_Cart_Pricing();
