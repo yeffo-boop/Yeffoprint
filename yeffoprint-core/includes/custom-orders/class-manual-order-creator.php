@@ -131,7 +131,7 @@ class YeffoPrint_Manual_Order_Creator {
 	 * @param array $payload {
 	 *     @type array  $customer      { @type int $id } OR { @type string $name, @type string $email }.
 	 *     @type array  $custom_design Optional — { brand_name, batch: [ { size_id, material_id, quantity,
-	 *                                 compound_strength } ], style_notes, instructions, waive_design_fee }.
+	 *                                 compound_strength } ], style_notes, instructions, waive_design_fee, customer_provided_design }.
 	 *                                 waive_design_fee: direct request — staff need to be able to waive
 	 *                                 the $25 design fee on some manual orders (VIP customer, goodwill,
 	 *                                 etc), which has no equivalent on the other two groups (neither has a
@@ -879,6 +879,9 @@ class YeffoPrint_Manual_Order_Creator {
 			update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::COMPOUND_STRENGTH, $group['batch'][0]['compound_strength'] );
 			update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::STYLE_NOTES, $group['style_notes'] );
 			update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::INSTRUCTIONS, $group['instructions'] );
+			if ( ! empty( $group['customer_provided_design'] ) ) {
+				update_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::CUSTOMER_PROVIDED_DESIGN, '1' );
+			}
 			return;
 		}
 
@@ -971,6 +974,9 @@ class YeffoPrint_Manual_Order_Creator {
 				'style_notes'      => sanitize_textarea_field( (string) ( $raw['style_notes'] ?? '' ) ),
 				'instructions'     => sanitize_textarea_field( (string) ( $raw['instructions'] ?? '' ) ),
 				'waive_design_fee' => ! empty( $raw['waive_design_fee'] ),
+				// The customer already has the final design (Telegram chat orders: "If they say existing
+				// no proof required"): marked like a print-ready upload, so it skips the proof once paid.
+				'customer_provided_design' => ! empty( $raw['customer_provided_design'] ),
 			] ];
 		}
 

@@ -1205,7 +1205,9 @@ class YeffoPrint_Telegram_Chat_Orders {
 	 * design ($25 fee)'." Asked with two buttons (callback tgco:d:new /
 	 * tgco:d:have) once the labels are settled, only when there are custom
 	 * design labels and Claude didn't already match a reorder of a design
-	 * they paid for here. The answer stays in the session ('design') through
+	 * they paid for here. "Existing" also skips the proof (Jeff: "If they say
+	 * existing no proof required"), like a print-ready upload on the site.
+	 * The answer stays in the session ('design') through
 	 * "Change something" and re-reads; a new /order asks again.
 	 */
 	private static function needs_design_answer( array $result ): bool {
@@ -1644,10 +1646,12 @@ class YeffoPrint_Telegram_Chat_Orders {
 					];
 				}, $custom ),
 				'waive_design_fee' => ! empty( $result['reorder'] ) || 'have' === ( $result['design'] ?? '' ),
+				// Jeff: "If they say existing no proof required."
+				'customer_provided_design' => empty( $result['reorder'] ) && 'have' === ( $result['design'] ?? '' ),
 				'instructions'     => ! empty( $result['reorder'] ) && $previous
 					? sprintf( 'Reorder: reuse the design from order %s (custom order #%d).', $previous['order_number'] ?: 'from ' . $previous['date'], $previous['custom_order_id'] )
 					: ( 'have' === ( $result['design'] ?? '' )
-						? 'Customer said in Telegram this is an existing design (printed before) or print-ready files, so no design fee. Check the chat for their files.'
+						? 'Customer said in Telegram this is an existing design (printed before) or print-ready files: no design fee and no proof. Check the chat for their files.'
 						: '' ),
 				'style_notes'      => '',
 			];
@@ -1993,7 +1997,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 		if ( ! empty( $result['reorder'] ) ) {
 			$extra[] = __( 'Reusing your last design, so there’s no design fee', 'yeffoprint-core' );
 		} elseif ( 'have' === ( $result['design'] ?? '' ) ) {
-			$extra[] = __( 'Design: existing or print-ready, no design fee', 'yeffoprint-core' );
+			$extra[] = __( 'Design: existing or print-ready, no design fee or proof', 'yeffoprint-core' );
 		} elseif ( 'new' === ( $result['design'] ?? '' ) ) {
 			/* translators: %s: the design fee */
 			$extra[] = sprintf( __( 'Design: new custom design, +%s design fee', 'yeffoprint-core' ), self::design_fee_text() );
