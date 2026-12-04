@@ -152,6 +152,35 @@ class YeffoPrint_Telegram_Client {
 		return ! is_wp_error( $response );
 	}
 
+	/**
+	 * Downloads a file someone sent (getFile, then the file URL), for
+	 * screenshots in a chat order (class-telegram-chat-orders.php).
+	 * Bots can only download files up to 20 MB; $max_bytes is lower.
+	 *
+	 * @return string|null the raw bytes, or null when it can't be fetched or is too big.
+	 */
+	public function download_file( string $file_id, int $max_bytes ): ?string {
+		$info = $this->call( 'getFile', [ 'file_id' => $file_id ] );
+		if ( is_wp_error( $info ) ) {
+			return null;
+		}
+		$path = (string) ( $info['result']['file_path'] ?? '' );
+		$size = (int) ( $info['result']['file_size'] ?? 0 );
+		if ( '' === $path || $size > $max_bytes ) {
+			return null;
+		}
+
+		$response = wp_remote_get( 'https://api.telegram.org/file/bot' . $this->token . '/' . $path, [
+			'timeout'             => 20,
+			'limit_response_size' => $max_bytes + 1,
+		] );
+		if ( is_wp_error( $response ) || 200 !== (int) wp_remote_retrieve_response_code( $response ) ) {
+			return null;
+		}
+		$body = (string) wp_remote_retrieve_body( $response );
+		return ( '' === $body || strlen( $body ) > $max_bytes ) ? null : $body;
+	}
+
 	/** @return array|\WP_Error */
 	public function get_me() {
 		return $this->call( 'getMe', [] );

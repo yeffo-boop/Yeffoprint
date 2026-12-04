@@ -95,6 +95,15 @@ class YeffoPrint_Telegram_Webhook_Controller {
 
 		$message = is_array( $update ) ? ( $update['message'] ?? $update['edited_message'] ?? null ) : null;
 
+		// A screenshot or PDF sent to the bot while a /neworder is open goes to that order;
+		// otherwise the FAQ bot has nothing to say about a picture.
+		if ( is_array( $message ) && ! empty( $message['chat']['id'] ) && ! isset( $message['text'] ) && ( isset( $message['photo'] ) || isset( $message['document'] ) ) ) {
+			if ( ! $this->is_rate_limited( (int) $message['chat']['id'] ) ) {
+				YeffoPrint_Telegram_Chat_Orders::handle_direct( $message );
+			}
+			return rest_ensure_response( [ 'ok' => true ] );
+		}
+
 		if ( ! is_array( $message ) || empty( $message['chat']['id'] ) || ! isset( $message['text'] ) || ! is_string( $message['text'] ) ) {
 			return rest_ensure_response( [ 'ok' => true ] ); // Not a text message this bot handles (photo, sticker, channel post, …).
 		}
