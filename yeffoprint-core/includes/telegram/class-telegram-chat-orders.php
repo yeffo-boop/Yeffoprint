@@ -485,6 +485,35 @@ class YeffoPrint_Telegram_Chat_Orders {
 			return;
 		}
 
+		if ( 'dq' === $action ) {
+			$client->answer_callback_query( $query_id );
+			self::send( $sid, __( 'Is this a design you already have, or a new one?', 'yeffoprint-core' ), null, self::design_keyboard() );
+			return;
+		}
+
+		if ( 'd' === $action ) {
+			$choice = (string) ( $parts[2] ?? '' );
+			if ( ! in_array( $choice, [ 'new', 'have' ], true ) ) {
+				$client->answer_callback_query( $query_id );
+				return;
+			}
+			$label = 'new' === $choice
+				/* translators: %s: the design fee */
+				? sprintf( __( 'New custom design (+%s design fee)', 'yeffoprint-core' ), self::design_fee_text() )
+				: __( 'Existing or print-ready design (no design fee)', 'yeffoprint-core' );
+			$session['design'] = $choice;
+			unset( $session['asked_design'] );
+			$client->answer_callback_query( $query_id );
+			$client->edit_message_text( $chat, (int) ( $message['message_id'] ?? 0 ), $label . ' ✓', $business );
+			self::log( $sid, [ 'id' => 0, 'who' => 'customer', 'name' => '', 'user' => '', 'time' => time(), 'text' => '(tapped design: ' . $label . ')' ] );
+			if ( 'confirming' === $session['stage'] ) {
+				$session['stage'] = 'collecting'; // Changing it from the summary shows the summary again.
+			}
+			self::save_session( $sid, $session );
+			self::advance( $sid, $session, false );
+			return;
+		}
+
 		if ( 'ok' === $action && 'confirming' === $session['stage'] ) {
 			$client->answer_callback_query( $query_id, __( 'Creating your order…', 'yeffoprint-core' ) );
 			$client->edit_message_text( $chat, (int) ( $message['message_id'] ?? 0 ), (string) ( $message['text'] ?? '' ) . "\n\n✅ " . __( 'Confirmed', 'yeffoprint-core' ), $business );
@@ -1169,6 +1198,41 @@ class YeffoPrint_Telegram_Chat_Orders {
 	}
 
 	/** Fills labels still missing a size or material with what the customer tapped (when it fits that label). */
+	/*
+	 * The $25 design fee. Direct request: "Maybe it should be a question the
+	 * bot asks, like 'is this an existing design you've had printed or are
+	 * you uploading a print ready design? (No $25 fee) or is it a new custom
+	 * design ($25 fee)'." Asked with two buttons (callback tgco:d:new /
+	 * tgco:d:have) once the labels are settled, only when there are custom
+	 * design labels and Claude didn't already match a reorder of a design
+	 * they paid for here. The answer stays in the session ('design') through
+	 * "Change something" and re-reads; a new /order asks again.
+	 */
+	private static function needs_design_answer( array $result ): bool {
+		if ( ! empty( $result['reorder'] ) || '' !== (string) ( $result['design'] ?? '' ) ) {
+			return false;
+		}
+		foreach ( $result['items'] as $item ) {
+			if ( 'custom_design' === $item['kind'] ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	private static function design_fee_text(): string {
+		$fee = class_exists( 'YeffoPrint_Pricing_Rule' ) ? (float) YeffoPrint_Pricing_Rule::get_custom_design_fee() : 25.0;
+		return self::money( $fee );
+	}
+
+	private static function design_keyboard(): array {
+		return [
+			[ [ 'text' => __( '♻️ Existing or print-ready design (no fee)', 'yeffoprint-core' ), 'callback_data' => 'tgco:d:have' ] ],
+			/* translators: %s: the design fee, e.g. $25.00 */
+			[ [ 'text' => sprintf( __( '🎨 New custom design (+%s design fee)', 'yeffoprint-core' ), self::design_fee_text() ), 'callback_data' => 'tgco:d:new' ] ],
+		];
+	}
+
 	private static function apply_picks( array $result, array $picks ): array {
 		if ( ! $picks ) {
 			return $result;
@@ -1210,6 +1274,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 		$context = self::customer_context( $chat_id );
 		$result  = self::apply_picks( (array) $session['result'], (array) ( $session['picks'] ?? [] ) );
 		$result['prints'] = array_values( (array) ( $session['prints'] ?? [] ) );
+		$result['design'] = (string) ( $session['design'] ?? '' );
 		$missing = self::missing( $result, $context );
 		$session['result'] = $result;
 
@@ -1241,6 +1306,11 @@ class YeffoPrint_Telegram_Chat_Orders {
 				$session['asked_material'] = true;
 				self::send( $chat_id, __( 'Tap a material', 'yeffoprint-core' ) . $missing['material_for'] . ':', null, self::keyboard( 'm', $missing['material'] ) );
 			}
+		} elseif ( ! $missing['text'] && self::needs_design_answer( $result ) ) {
+			if ( empty( $session['asked_design'] ) ) {
+				$session['asked_design'] = true;
+				self::send( $chat_id, __( 'Is this a design you already have, or a new one?', 'yeffoprint-core' ), null, self::design_keyboard() );
+			}
 		} elseif ( ! $missing['text'] ) {
 			$blocker = self::blocker( $result );
 			if ( '' !== $blocker ) {
@@ -1261,6 +1331,9 @@ class YeffoPrint_Telegram_Chat_Orders {
 			}
 			if ( $result['prints'] ) {
 				$buttons[] = [ [ 'text' => __( '🗑 Remove the 3D prints', 'yeffoprint-core' ), 'callback_data' => 'tgco:pr' ] ];
+			}
+			if ( '' !== $result['design'] && empty( $result['reorder'] ) ) {
+				$buttons[] = [ [ 'text' => __( '🎨 Change: new or existing design', 'yeffoprint-core' ), 'callback_data' => 'tgco:dq' ] ];
 			}
 			self::send( $chat_id, self::summary_text( $result, $context ), null, $buttons );
 			return;
@@ -1570,10 +1643,12 @@ class YeffoPrint_Telegram_Chat_Orders {
 						'brand_name'        => $item['brand_name'] && $item['brand_name'] !== $result['brand_name'] ? $item['brand_name'] : '',
 					];
 				}, $custom ),
-				'waive_design_fee' => ! empty( $result['reorder'] ),
+				'waive_design_fee' => ! empty( $result['reorder'] ) || 'have' === ( $result['design'] ?? '' ),
 				'instructions'     => ! empty( $result['reorder'] ) && $previous
 					? sprintf( 'Reorder: reuse the design from order %s (custom order #%d).', $previous['order_number'] ?: 'from ' . $previous['date'], $previous['custom_order_id'] )
-					: '',
+					: ( 'have' === ( $result['design'] ?? '' )
+						? 'Customer said in Telegram this is an existing design (printed before) or print-ready files, so no design fee. Check the chat for their files.'
+						: '' ),
 				'style_notes'      => '',
 			];
 		}
@@ -1917,6 +1992,11 @@ class YeffoPrint_Telegram_Chat_Orders {
 		}
 		if ( ! empty( $result['reorder'] ) ) {
 			$extra[] = __( 'Reusing your last design, so there’s no design fee', 'yeffoprint-core' );
+		} elseif ( 'have' === ( $result['design'] ?? '' ) ) {
+			$extra[] = __( 'Design: existing or print-ready, no design fee', 'yeffoprint-core' );
+		} elseif ( 'new' === ( $result['design'] ?? '' ) ) {
+			/* translators: %s: the design fee */
+			$extra[] = sprintf( __( 'Design: new custom design, +%s design fee', 'yeffoprint-core' ), self::design_fee_text() );
 		}
 		$extra[] = sprintf( __( 'Email: %s', 'yeffoprint-core' ), $result['customer']['email'] );
 		$extra[] = sprintf( __( 'Ship to: %s', 'yeffoprint-core' ), $ship );
