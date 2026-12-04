@@ -289,8 +289,15 @@ class YeffoPrint_Telegram_Chat_Orders {
 		], static function ( $value ) { return null !== $value; } ), $edited );
 
 		$session = self::session( $chat_id );
-		if ( ! $session || $is_owner ) {
-			return; // Only the customer's answers move an open order along.
+		if ( ! $session ) {
+			return;
+		}
+		// Jeff's own messages move an open order along too, the same as the customer's. Direct
+		// feedback: he tapped "Change something", typed "Prism material" himself, and the bot sat
+		// waiting for the customer. Before the order is open (or once it's created) his messages
+		// are only kept for the reader.
+		if ( $is_owner && ( $edited || ! in_array( $session['stage'], [ 'collecting', 'confirming' ], true ) ) ) {
+			return;
 		}
 		if ( in_array( $session['stage'], [ 'collecting', 'confirming' ], true ) && self::asks_for_templates( $text ) ) {
 			self::send_categories( $chat_id );
