@@ -3061,3 +3061,63 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	overflow: hidden;
 	cursor: pointer;
 }
+
+/* ---------- Customer designs (views/templates.js + views/customers.js) ---------- */
+.yp-chip--customer {
+	background: #fde6f3;
+	border-color: #f7b9dc;
+	color: #8a0053;
+	font-family: inherit;
+	font-weight: 700;
+}
+.yp-customer-design__chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	background: #fde6f3;
+	color: #8a0053;
+	border-radius: 999px;
+	padding: 0.3rem 0.4rem 0.3rem 0.9rem;
+}
+.yp-customer-design__chip span { opacity: 0.7; font-size: 0.85em; }
+.yp-customer-design__chip .yp-icon-button { color: inherit; min-width: 0; padding: 0 0.35rem; }
+.yp-customer-design__search { position: relative; }
+.yp-customer-design__search .yp-list-toolbar__search { width: 100%; }
+.yp-customer-design__results { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.35rem; }
+.yp-customer-design__result {
+	text-align: left;
+	background: #fff;
+	border: 1px solid var(--wp--preset--color--light-gray, #e7e5e1);
+	border-radius: 10px;
+	padding: 0.5rem 0.75rem;
+	cursor: pointer;
+	font: inherit;
+}
+.yp-customer-design__result:hover { border-color: currentColor; }
+.yp-customer-design__result span { color: #6b6b70; font-size: 0.85em; }
+.yp-customer-design__links { display: flex; flex-direction: column; gap: 0.4rem; margin-top: 0.75rem; }
+.yp-customer-design__links > div {
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+	background: var(--wp--preset--color--warm-white, #faf9f6);
+	border-radius: 10px;
+	padding: 0.45rem 0.7rem;
+	font-size: 0.85rem;
+}
+.yp-customer-design__links > div.is-main { background: #e0f5fd; }
+.yp-customer-design__links .k { font-weight: 700; white-space: nowrap; }
+.yp-customer-design__links code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yp-customer-designs .yp-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
+.yp-customer-designs__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.75rem; }
+.yp-customer-designs__card {
+	border: 1px solid var(--wp--preset--color--light-gray, #e7e5e1);
+	border-radius: 12px;
+	padding: 0.5rem;
+	background: var(--wp--preset--color--warm-white, #faf9f6);
+}
+.yp-customer-designs__art { border-radius: 8px; overflow: hidden; line-height: 0; margin-bottom: 0.4rem; min-height: 40px; }
+.yp-customer-designs__art svg { width: 100%; height: auto; display: block; }
+.yp-customer-designs__acts { display: flex; gap: 0.75rem; margin-top: 0.3rem; }
+[data-yp-shop-only][hidden],
+.yp-customer-design [hidden] { display: none !important; }

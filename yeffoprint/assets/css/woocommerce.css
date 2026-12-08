@@ -1585,3 +1585,62 @@
 	background: var(--wp--preset--color--magenta-deep) !important;
 	color: #fff !important;
 }
+
+/* ---------- My Account › My Designs (private customer designs) ---------- */
+.yp-my-designs__intro {
+	color: var(--wp--preset--color--charcoal);
+	margin-top: 0;
+}
+
+.yp-my-designs__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(min(100%, 280px), 1fr));
+	gap: 1rem;
+}
+
+.yp-my-design-card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+	padding: 1rem;
+	border-radius: var(--wp--custom--radius--card);
+	background: var(--wp--preset--color--white);
+	box-shadow: var(--wp--custom--shadow-elevation--low);
+}
+
+.yp-my-design-card__art {
+	display: block;
+	line-height: 0;
+	border-radius: var(--wp--custom--radius--control);
+	overflow: hidden;
+	background: var(--wp--preset--color--light-gray);
+}
+
+.yp-my-design-card__art svg,
+.yp-my-design-card__art img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.yp-my-design-card__body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.25rem;
+}
+
+.yp-my-design-card__title {
+	font-size: 1.05rem;
+}
+
+.yp-my-design-card__body span {
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-my-design-card__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 0.5rem;
+}

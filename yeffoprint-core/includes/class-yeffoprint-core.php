@@ -38,6 +38,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/post-types/class-print-meta.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/post-types/class-label-color-meta.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/post-types/class-label-svg.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/post-types/class-customer-template.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/post-types/class-vial-box-setup.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/schema/class-field-schema.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/lib/class-qr-code-gen.php';
@@ -273,6 +274,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Print_Meta();
 		new YeffoPrint_Label_Color_Meta();
 		new YeffoPrint_Label_Svg();
+		new YeffoPrint_Customer_Template();
 		new YeffoPrint_Vial_Box_Setup();
 		new YeffoPrint_Template_Query();
 		new YeffoPrint_Template_Search();

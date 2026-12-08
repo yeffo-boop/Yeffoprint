@@ -598,6 +598,540 @@
 		};
 	}
 
+	function openTemplateForm( template, opts ) {
+		opts = opts || {};
+		var sharedPreset = yeffoprintAdminApp.defaultFieldPreset || null;
+		var isEdit = !! template;
+		var meta = ( template && template.meta ) || {};
+		var featuredMediaUrl = isEdit && template._embedded && template._embedded[ 'wp:featuredmedia' ] && template._embedded[ 'wp:featuredmedia' ][ 0 ]
+			? template._embedded[ 'wp:featuredmedia' ][ 0 ].source_url
+			: '';
+
+		var drawer = document.createElement( 'div' );
+		drawer.className = 'yp-drawer yp-drawer--wide';
+		drawer.setAttribute( 'aria-hidden', 'true' );
+		drawer.innerHTML =
+			'<div class="yp-drawer__backdrop"></div>' +
+			'<div class="yp-drawer__panel" role="dialog" aria-modal="true" aria-label="' + ( isEdit ? 'Edit Template' : 'Add Template' ) + '">' +
+				'<div class="yp-drawer__header"><span>' + ( isEdit ? ( template.yp_customer ? 'Edit customer design' : 'Edit Template' ) : ( opts.customer ? 'New customer design' : 'Add Template' ) ) + '</span>' +
+					'<button type="button" class="yp-icon-button" data-yp-drawer-close aria-label="Close">&times;</button>' +
+				'</div>' +
+				'<div class="yp-drawer__body">' +
+					'<form class="yp-form" data-yp-form>' +
+						'<div data-yp-form-error></div>' +
+						'<div class="yp-field"><label for="yp-tpl-name">Name</label><input type="text" id="yp-tpl-name" required value="' + ( isEdit ? YP.escapeAttr( template.title.raw ) : '' ) + '" /></div>' +
+						customerPanelHtml() +
+						'<div class="yp-field"><label for="yp-tpl-desc">Description</label><textarea id="yp-tpl-desc" placeholder="Shown on the Template’s own page (optional)">' + ( isEdit ? YP.escapeHtml( template.content.raw ) : '' ) + '</textarea></div>' +
+						'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-tpl-active"' + ( ! isEdit || 'publish' === template.status ? ' checked' : '' ) + ' /><label for="yp-tpl-active" data-yp-active-label>Active (visible to customers)</label></div>' +
+						'<div class="yp-form__row" data-yp-shop-only>' +
+							'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-tpl-featured"' + ( meta[ META.featured ] ? ' checked' : '' ) + ' /><label for="yp-tpl-featured">Featured</label></div>' +
+							'<div class="yp-field"><label for="yp-tpl-popularity">Popularity score</label><input type="number" min="0" id="yp-tpl-popularity" value="' + ( meta[ META.popularity ] || 0 ) + '" /></div>' +
+						'</div>' +
+						'<div class="yp-field" data-yp-shop-only><label for="yp-tpl-badge">Badge</label><select id="yp-tpl-badge">' +
+							Object.keys( yeffoprintAdminApp.badges || {} ).map( function ( key ) {
+								return '<option value="' + YP.escapeAttr( key ) + '"' + ( ( meta[ META.badge ] || '' ) === key ? ' selected' : '' ) + '>' + YP.escapeHtml( yeffoprintAdminApp.badges[ key ] ) + '</option>';
+							} ).join( '' ) +
+						'</select></div>' +
+						'<div class="yp-field"><label for="yp-tpl-font">Preview font</label>' +
+							'<input type="text" id="yp-tpl-font" list="yp-tpl-font-list" placeholder="Default (site font)" value="' + YP.escapeAttr( meta[ META.previewFont ] || '' ) + '" />' +
+							'<datalist id="yp-tpl-font-list">' + ( yeffoprintAdminApp.previewFontSuggestions || [] ).map( function ( f ) { return '<option value="' + YP.escapeAttr( f ) + '"></option>'; } ).join( '' ) + '</datalist>' +
+							'<p class="yp-field__hint">Any Google Fonts family name — sets what the configurator renders the customer’s live text in.</p>' +
+						'</div>' +
+						'<div class="yp-field"><label>Artwork (featured image)</label>' +
+							'<p class="yp-field__hint">Rectangular, 15:7 (e.g. 900&times;420px) — Label View and the gallery card. Also what customization fields are drag-positioned against below.</p>' +
+							'<div class="yp-media-field">' +
+								'<div class="yp-media-field__preview" data-yp-art-preview>' + ( featuredMediaUrl ? '<img src="' + YP.escapeAttr( featuredMediaUrl ) + '" alt="" />' : '' ) + '</div>' +
+								'<div class="yp-media-field__buttons">' +
+									'<input type="hidden" data-yp-art-id value="' + ( isEdit ? template.featured_media || '' : '' ) + '" />' +
+									'<button type="button" class="wp-block-button__link is-style-outline" data-yp-art-select>Select image</button>' +
+									'<button type="button" class="yp-row-action" data-yp-art-remove ' + ( isEdit && template.featured_media ? '' : 'hidden' ) + '>Remove</button>' +
+								'</div>' +
+							'</div>' +
+						'</div>' +
+						'<div class="yp-panel">' +
+							'<div class="yp-panel__head"><h2>Label file (SVG)</h2></div>' +
+							'<div data-yp-svg-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
+						'</div>' +
+						'<div class="yp-panel">' +
+							'<div class="yp-panel__head"><h2>Vial Box file (SVG)</h2></div>' +
+							'<div data-yp-svg-box-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
+						'</div>' +
+						'<div class="yp-field" data-yp-shop-only><label>Vial mockup image</label>' +
+							'<p class="yp-field__hint">Square (e.g. 800&times;800px) for Vial View and the gallery card hover-swap.</p>' +
+							'<div class="yp-media-field">' +
+								'<div class="yp-media-field__preview" data-yp-vial-preview></div>' +
+								'<div class="yp-media-field__buttons">' +
+									'<input type="hidden" data-yp-vial-id value="' + ( meta[ META.vialMockup ] || '' ) + '" />' +
+									'<button type="button" class="wp-block-button__link is-style-outline" data-yp-vial-select>Select image</button>' +
+									'<button type="button" class="yp-row-action" data-yp-vial-remove ' + ( meta[ META.vialMockup ] ? '' : 'hidden' ) + '>Remove</button>' +
+								'</div>' +
+							'</div>' +
+						'</div>' +
+						'<div class="yp-panel">' +
+							'<div class="yp-panel__head"><h2>Compatible Sizes</h2></div>' +
+							'<div class="yp-admin-checklist" data-yp-sizes-checklist><p class="yp-field__hint">Loading&hellip;</p></div>' +
+						'</div>' +
+						'<div class="yp-panel">' +
+							'<div class="yp-panel__head"><h2>Compatible Materials</h2></div>' +
+							'<div class="yp-admin-checklist" data-yp-materials-checklist><p class="yp-field__hint">Loading&hellip;</p></div>' +
+						'</div>' +
+						'<div class="yp-panel">' +
+							'<div class="yp-panel__head"><h2>Customization Fields</h2></div>' +
+							'<div data-yp-field-schema-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
+						'</div>' +
+						'<div class="yp-panel">' +
+							'<div class="yp-panel__head"><h2>Color choices</h2></div>' +
+							'<p class="yp-field__hint" data-yp-color-choices-svg-note hidden>This template has an SVG file, so customers pick colors for its named parts instead. These choices are kept in case the file is removed.</p>' +
+							'<div data-yp-color-choices-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
+						'</div>' +
+						'<div class="yp-panel" data-yp-shop-only>' +
+							'<div class="yp-panel__head"><h2>Tags</h2></div>' +
+							'<p class="yp-field__hint">Drive the filters on the Shop Labels gallery page &mdash; Product Type is the main "peptide vial labels vs. other product labels" split; Style/Color/Material are finer facets.</p>' +
+							Object.keys( TAXONOMIES ).map( function ( taxonomy ) {
+								return (
+									'<div class="yp-field">' +
+										'<label>' + YP.escapeHtml( TAXONOMIES[ taxonomy ] ) + '</label>' +
+										'<div class="yp-admin-checklist" data-yp-taxonomy-checklist="' + taxonomy + '"><p class="yp-field__hint">Loading&hellip;</p></div>' +
+									'</div>'
+								);
+							} ).join( '' ) +
+						'</div>' +
+						'<div class="yp-form__actions">' +
+							'<button type="submit" class="wp-block-button__link is-style-accent" data-yp-save>' + ( isEdit ? 'Save changes' : ( opts.customer ? 'Save design' : 'Add template' ) ) + '</button>' +
+							'<button type="button" class="wp-block-button__link is-style-outline" data-yp-drawer-close>Cancel</button>' +
+						'</div>' +
+					'</form>' +
+				'</div>' +
+			'</div>';
+
+		document.body.appendChild( drawer );
+		YP.initDrawer( drawer );
+		YP.openDrawer( drawer );
+
+		var customerPicker = bindCustomerPicker( drawer, opts.customer || ( isEdit ? template.yp_customer : null ) || null );
+
+		// The field-schema editor widget is only ever created once, after
+		// the checklist/preset/gap-field data below has loaded — an
+		// editor created here as an immediate placeholder and replaced
+		// once data arrives would leave its document-level drag
+		// listeners (field-schema-editor.js's mousemove/touchmove
+		// handlers) attached forever, doubling up every time this drawer
+		// is reopened. Until then, an artwork pick just remembers the
+		// URL so the editor opens already pointed at it.
+		var fieldSchemaEditor = null;
+		var colorChoicesEditor = null;
+		var svgEditor = null;
+		var svgBoxEditor = null;
+		var pendingPreviewUrl = featuredMediaUrl;
+
+		YP.bindMediaPicker( {
+			title: 'Select artwork',
+			selectButton: drawer.querySelector( '[data-yp-art-select]' ),
+			removeButton: drawer.querySelector( '[data-yp-art-remove]' ),
+			idInput: drawer.querySelector( '[data-yp-art-id]' ),
+			preview: drawer.querySelector( '[data-yp-art-preview]' ),
+			onSelect: function ( attachment ) {
+				pendingPreviewUrl = attachment.url;
+				if ( fieldSchemaEditor && fieldSchemaEditor.setPreviewImage ) { fieldSchemaEditor.setPreviewImage( pendingPreviewUrl ); }
+				if ( colorChoicesEditor ) { colorChoicesEditor.setPreviewImage( pendingPreviewUrl ); }
+			},
+			onRemove: function () {
+				pendingPreviewUrl = '';
+				if ( fieldSchemaEditor && fieldSchemaEditor.setPreviewImage ) { fieldSchemaEditor.setPreviewImage( '' ); }
+				if ( colorChoicesEditor ) { colorChoicesEditor.setPreviewImage( '' ); }
+			}
+		} );
+		YP.bindMediaPicker( {
+			title: 'Select vial mockup',
+			selectButton: drawer.querySelector( '[data-yp-vial-select]' ),
+			removeButton: drawer.querySelector( '[data-yp-vial-remove]' ),
+			idInput: drawer.querySelector( '[data-yp-vial-id]' ),
+			preview: drawer.querySelector( '[data-yp-vial-preview]' )
+		} );
+
+		var vialId = parseInt( meta[ META.vialMockup ], 10 ) || 0;
+		if ( vialId ) {
+			YP.request( yeffoprintAdminApp.wpApiUrl + 'media/' + vialId )
+				.then( function ( attachment ) {
+					var preview = drawer.querySelector( '[data-yp-vial-preview]' );
+					if ( preview && attachment && attachment.source_url ) {
+						preview.innerHTML = '<img src="' + YP.escapeAttr( attachment.source_url ) + '" alt="" />';
+					}
+				} )
+				.catch( function () {} );
+		}
+
+		/* ---------- Load checklists, presets, and (if editing) the gap fields ---------- */
+
+		var saveButtonEl = drawer.querySelector( '[data-yp-save]' );
+		saveButtonEl.disabled = true;
+
+		var taxonomyKeys = Object.keys( TAXONOMIES );
+
+		var checklistPromises = [
+			YP.request( yeffoprintAdminApp.wpApiUrl + 'yp_size?status=publish&per_page=100&orderby=menu_order&order=asc' ),
+			YP.request( yeffoprintAdminApp.wpApiUrl + 'yp_material?status=publish&per_page=100&orderby=menu_order&order=asc' ),
+			YP.request( yeffoprintAdminApp.wpApiUrl + 'yp_field_preset?status=publish&per_page=100&orderby=title&order=asc' )
+		].concat( taxonomyKeys.map( function ( taxonomy ) {
+			return YP.request( yeffoprintAdminApp.wpApiUrl + taxonomy + '?per_page=100&orderby=name&order=asc' );
+		} ) ).concat( [
+			YP.request( yeffoprintAdminApp.wpApiUrl + 'yp_label_color?context=edit&status=publish&per_page=100&orderby=menu_order&order=asc' )
+		] );
+
+		Promise.all( checklistPromises ).then( function ( results ) {
+			var labelColors = results[ 3 + taxonomyKeys.length ] || [];
+			var sizes = results[ 0 ] || [];
+			var materials = results[ 1 ] || [];
+			var presetPosts = results[ 2 ] || [];
+			var taxonomyTerms = {};
+			taxonomyKeys.forEach( function ( taxonomy, index ) {
+				taxonomyTerms[ taxonomy ] = results[ 3 + index ] || [];
+			} );
+
+			var loadGap = isEdit
+				? YP.request( adminEndpoint( template.id ) ).then( function ( gap ) {
+					if ( gap.customer ) {
+						customerPicker.set( gap.customer );
+					}
+					customerPicker.setLinks( gap );
+					return gap;
+				} )
+				: Promise.resolve( { compatible_sizes: [], compatible_materials: [], field_schema: [], color_choices: yeffoprintAdminApp.defaultColorChoices || [], svg: null, svg_colorways: [] } );
+
+			var loadPresets = ( ! sharedPreset && presetPosts.length )
+				? Promise.all( presetPosts.map( function ( p ) {
+					return YP.request( yeffoprintAdminApp.restUrl + 'admin/field-preset/' + p.id ).then( function ( data ) {
+						return { id: p.id, name: p.title.rendered, fields: data.field_schema || [] };
+					} );
+				} ) )
+				: Promise.resolve( [] );
+
+			return Promise.all( [ loadGap, loadPresets ] ).then( function ( results2 ) {
+				renderChecklist( drawer.querySelector( '[data-yp-sizes-checklist]' ), sizes, results2[ 0 ].compatible_sizes, 'compat-size' );
+				renderChecklist( drawer.querySelector( '[data-yp-materials-checklist]' ), materials, results2[ 0 ].compatible_materials, 'compat-material' );
+
+				taxonomyKeys.forEach( function ( taxonomy ) {
+					var selectedTermIds = isEdit && Array.isArray( template[ taxonomy ] ) ? template[ taxonomy ] : [];
+					renderTermChecklist( drawer.querySelector( '[data-yp-taxonomy-checklist="' + taxonomy + '"]' ), taxonomyTerms[ taxonomy ], selectedTermIds, taxonomy );
+				} );
+
+				if ( sharedPreset ) {
+					renderSharedFieldsReadOnly( drawer.querySelector( '[data-yp-field-schema-container]' ), sharedPreset );
+					// Shape-compatible stand-in for the real editor's own
+					// return value (save()'s getFields() callback below
+					// doesn't know or care which one it's calling) — the
+					// server ignores whatever field_schema this sends for
+					// a Template anyway once a shared preset is active
+					// (class-admin-template-controller.php), so sending
+					// the correct, already-shared list back is just tidy,
+					// not load-bearing.
+					fieldSchemaEditor = { getFields: function () { return sharedPreset.fields; } };
+				} else {
+					fieldSchemaEditor = YP.createFieldSchemaEditor( {
+						container: drawer.querySelector( '[data-yp-field-schema-container]' ),
+						fields: results2[ 0 ].field_schema,
+						types: yeffoprintAdminApp.fieldSchema.types,
+						alignments: yeffoprintAdminApp.fieldSchema.alignments,
+						formattingRules: yeffoprintAdminApp.fieldSchema.formattingRules,
+						previewBehaviors: yeffoprintAdminApp.fieldSchema.previewBehaviors,
+						qrMinMaxChars: yeffoprintAdminApp.fieldSchema.qrMinMaxChars,
+						qrMaxChars: yeffoprintAdminApp.fieldSchema.qrMaxChars,
+						cornerStyleOptions: yeffoprintAdminApp.fieldSchema.cornerStyleOptions,
+						previewImageUrl: pendingPreviewUrl,
+						presets: results2[ 1 ],
+						i18n: {
+							empty: 'No customization fields yet. Add one below.',
+							noPreview: 'Set an artwork image above to preview and drag-position fields here.',
+							dragHint: 'Drag a label to reposition it on the artwork, or set exact percentages below. Click a label first, then use the arrow keys to nudge it precisely (hold Shift for bigger steps).',
+							insertPreset: 'Insert Preset',
+							selectPreset: '— Select a preset —'
+						}
+					} );
+				}
+
+				colorChoicesEditor = createColorChoicesEditor( {
+					container: drawer.querySelector( '[data-yp-color-choices-container]' ),
+					choices: results2[ 0 ].color_choices || [],
+					labelColors: labelColors,
+					previewUrl: pendingPreviewUrl
+				} );
+
+				var colorChoicesPanel = drawer.querySelector( '[data-yp-color-choices-container]' );
+				function showSvgMode( on ) {
+					drawer.querySelector( '[data-yp-color-choices-svg-note]' ).hidden = ! on;
+					colorChoicesPanel.hidden = on;
+				}
+				svgEditor = createSvgEditor( {
+					container: drawer.querySelector( '[data-yp-svg-container]' ),
+					svg: results2[ 0 ].svg || null,
+					colorways: results2[ 0 ].svg_colorways || [],
+					onChange: showSvgMode
+				} );
+				showSvgMode( svgEditor.hasSvg() );
+				svgBoxEditor = createSvgEditor( {
+					container: drawer.querySelector( '[data-yp-svg-box-container]' ),
+					svg: results2[ 0 ].svg_box || null,
+					box: true
+				} );
+
+				saveButtonEl.disabled = false;
+			} );
+		} ).catch( function ( error ) {
+			drawer.querySelector( '[data-yp-form-error]' ).innerHTML = '<p class="yp-form__error">Couldn’t load supporting data: ' + YP.escapeHtml( error.message ) + '</p>';
+		} );
+
+		function renderChecklist( container, records, selectedIds, name ) {
+			if ( ! records.length ) {
+				container.innerHTML = '<p class="yp-field__hint">None yet.</p>';
+				return;
+			}
+			container.innerHTML = records.map( function ( record ) {
+				var checked = selectedIds.indexOf( record.id ) !== -1;
+				return '<label><input type="checkbox" data-' + name + '="' + record.id + '"' + ( checked ? ' checked' : '' ) + ' /> ' + YP.escapeHtml( record.title.rendered ) + '</label>';
+			} ).join( '' );
+		}
+
+		/** Same shape as renderChecklist() above, but for taxonomy terms (which have a plain `name`, not a `title.rendered`). */
+		function renderTermChecklist( container, terms, selectedIds, taxonomy ) {
+			if ( ! terms.length ) {
+				container.innerHTML = '<p class="yp-field__hint">No terms yet — add one from the Shop Labels gallery filters, or via wp-admin.</p>';
+				return;
+			}
+			container.innerHTML = terms.map( function ( term ) {
+				var checked = selectedIds.indexOf( term.id ) !== -1;
+				return '<label><input type="checkbox" data-taxonomy-term="' + taxonomy + '" value="' + term.id + '"' + ( checked ? ' checked' : '' ) + ' /> ' + YP.escapeHtml( term.name ) + '</label>';
+			} ).join( '' );
+		}
+
+		drawer.querySelector( '[data-yp-form]' ).addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+			save( template, drawer, opts, customerPicker, function () { return fieldSchemaEditor.getFields(); }, function () { return colorChoicesEditor ? colorChoicesEditor.getChoices() : null; }, function () { return Object.assign( {}, svgEditor ? svgEditor.getPayload() : {}, svgBoxEditor ? svgBoxEditor.getPayload() : {} ); } );
+		} );
+	}
+
+	function save( existing, drawer, opts, customerPicker, getFields, getColorChoices, getSvg ) {
+		var form = drawer.querySelector( '[data-yp-form]' );
+		var errorEl = drawer.querySelector( '[data-yp-form-error]' );
+		var saveButton = drawer.querySelector( '[data-yp-save]' );
+		var name = drawer.querySelector( '#yp-tpl-name' ).value.trim();
+
+		if ( ! name ) {
+			errorEl.innerHTML = '<p class="yp-form__error">Name is required.</p>';
+			return;
+		}
+
+		errorEl.innerHTML = '';
+		saveButton.disabled = true;
+		saveButton.textContent = 'Saving…';
+
+		var coreBody = {
+			title: name,
+			content: drawer.querySelector( '#yp-tpl-desc' ).value,
+			status: drawer.querySelector( '#yp-tpl-active' ).checked ? 'publish' : 'draft',
+			featured_media: parseInt( drawer.querySelector( '[data-yp-art-id]' ).value, 10 ) || 0,
+			meta: {}
+		};
+		coreBody.meta[ META.featured ] = drawer.querySelector( '#yp-tpl-featured' ).checked;
+		coreBody.meta[ META.popularity ] = parseInt( drawer.querySelector( '#yp-tpl-popularity' ).value, 10 ) || 0;
+		coreBody.meta[ META.badge ] = drawer.querySelector( '#yp-tpl-badge' ).value;
+		coreBody.meta[ META.previewFont ] = drawer.querySelector( '#yp-tpl-font' ).value;
+		coreBody.meta[ META.vialMockup ] = parseInt( drawer.querySelector( '[data-yp-vial-id]' ).value, 10 ) || 0;
+
+		Object.keys( TAXONOMIES ).forEach( function ( taxonomy ) {
+			coreBody[ taxonomy ] = Array.prototype.map.call(
+				drawer.querySelectorAll( '[data-taxonomy-term="' + taxonomy + '"]:checked' ),
+				function ( el ) { return parseInt( el.value, 10 ); }
+			);
+		} );
+
+		// A new template whose first save half-failed already exists: retry
+		// updates it instead of creating a second copy.
+		if ( ! existing && drawer.dataset.savedId ) {
+			existing = { id: parseInt( drawer.dataset.savedId, 10 ) };
+		}
+		var coreUrl = existing ? endpoint( '/' + existing.id ) : endpoint();
+
+		YP.request( coreUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( coreBody ) } )
+			.then( function ( saved ) {
+				drawer.dataset.savedId = saved.id;
+				var gapBody = {
+					compatible_sizes: Array.prototype.map.call( drawer.querySelectorAll( '[data-compat-size]:checked' ), function ( el ) { return parseInt( el.getAttribute( 'data-compat-size' ), 10 ); } ),
+					compatible_materials: Array.prototype.map.call( drawer.querySelectorAll( '[data-compat-material]:checked' ), function ( el ) { return parseInt( el.getAttribute( 'data-compat-material' ), 10 ); } ),
+					field_schema: getFields(),
+					customer_id: customerPicker.get() ? customerPicker.get().id : 0
+				};
+				var colorChoices = getColorChoices();
+				if ( colorChoices ) {
+					gapBody.color_choices = colorChoices;
+				}
+				Object.assign( gapBody, getSvg ? getSvg() : {} );
+				return YP.request( adminEndpoint( saved.id ), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( gapBody ) } );
+			} )
+			.then( function ( savedGap ) {
+				YP.closeDrawer( drawer );
+				if ( opts.onSaved ) {
+					opts.onSaved( savedGap );
+				}
+			} )
+			.catch( function ( error ) {
+				saveButton.disabled = false;
+				saveButton.textContent = existing ? 'Save changes' : ( opts.customer ? 'Save design' : 'Add template' );
+				errorEl.innerHTML = '<p class="yp-form__error">Couldn’t save: ' + YP.escapeHtml( error.message ) + '</p>';
+			} );
+	}
+
+
+	/* ---------- Customer designs (YeffoPrint_Customer_Template) ---------- */
+
+	/**
+	 * Direct request (2026-12-08): attach a customer's own custom design
+	 * to their account so they can reorder it. A template with a
+	 * "Belongs to" customer is hidden from the shop; only that customer
+	 * sees it (My Account › My Designs) and can order it.
+	 */
+	function customerPanelHtml() {
+		return '<div class="yp-panel yp-customer-design" data-yp-customer-panel>' +
+			'<div class="yp-panel__head"><h2>Belongs to customer</h2></div>' +
+			'<p class="yp-field__hint" data-yp-customer-hint></p>' +
+			'<div data-yp-customer-picked></div>' +
+			'<div class="yp-customer-design__search" data-yp-customer-search-wrap>' +
+				'<input type="text" class="yp-list-toolbar__search" data-yp-customer-search placeholder="Search customers by name or email&hellip;" aria-label="Search customers" autocomplete="off" />' +
+				'<div class="yp-customer-design__results" data-yp-customer-results></div>' +
+			'</div>' +
+			'<div data-yp-customer-links></div>' +
+		'</div>';
+	}
+
+	function bindCustomerPicker( drawer, initial ) {
+		var current = initial && initial.id ? initial : null;
+		var shortUrl = '';
+		var myDesignsUrl = yeffoprintAdminApp.myDesignsUrl || '';
+		var panel = drawer.querySelector( '[data-yp-customer-panel]' );
+		var searchEl = panel.querySelector( '[data-yp-customer-search]' );
+		var resultsEl = panel.querySelector( '[data-yp-customer-results]' );
+		var timer = null;
+		var token = 0;
+
+		function copyButton( text ) {
+			return '<button type="button" class="yp-row-action" data-yp-copy="' + YP.escapeAttr( text ) + '">Copy</button>';
+		}
+
+		function render() {
+			var name = current ? ( current.name || current.email ) : '';
+			panel.querySelector( '[data-yp-customer-hint]' ).textContent = current
+				? 'Private design: hidden from the shop, search and Google. Only ' + name + ' sees it, in My Account › My Designs, and only they can order it.'
+				: 'Leave empty for a normal shop template. Pick a customer to make this their private design that only they can see and reorder.';
+			panel.querySelector( '[data-yp-customer-picked]' ).innerHTML = current
+				? '<span class="yp-customer-design__chip"><strong>' + YP.escapeHtml( name ) + '</strong>' +
+					( current.email && current.email !== name ? ' <span>' + YP.escapeHtml( current.email ) + '</span>' : '' ) +
+					' <button type="button" class="yp-icon-button" data-yp-customer-clear aria-label="Remove customer">&times;</button></span>'
+				: '';
+			panel.querySelector( '[data-yp-customer-search-wrap]' ).hidden = !! current;
+			panel.querySelector( '[data-yp-customer-links]' ).innerHTML = current
+				? '<div class="yp-customer-design__links">' +
+					( shortUrl ? '<div class="is-main"><span class="k">Short link to send them</span><code>' + YP.escapeHtml( shortUrl.replace( /^https?:\/\/(www\.)?/, '' ) ) + '</code>' + copyButton( shortUrl ) + '</div>' : '<p class="yp-field__hint">A short link to send them (yeffodesign.com/d/…) shows here after you save.</p>' ) +
+					( myDesignsUrl ? '<div><span class="k">All their designs</span><code>' + YP.escapeHtml( myDesignsUrl.replace( /^https?:\/\/(www\.)?/, '' ) ) + '</code>' + copyButton( myDesignsUrl ) + '</div>' : '' ) +
+				'</div>'
+				: '';
+			drawer.querySelectorAll( '[data-yp-shop-only]' ).forEach( function ( el ) { el.hidden = !! current; } );
+			var activeLabel = drawer.querySelector( '[data-yp-active-label]' );
+			if ( activeLabel ) {
+				activeLabel.textContent = current ? 'Active (the customer can order it)' : 'Active (visible to customers)';
+			}
+			var clear = panel.querySelector( '[data-yp-customer-clear]' );
+			if ( clear ) {
+				clear.addEventListener( 'click', function () {
+					current = null;
+					render();
+					searchEl.focus();
+				} );
+			}
+			panel.querySelectorAll( '[data-yp-copy]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					var text = button.getAttribute( 'data-yp-copy' );
+					( navigator.clipboard ? navigator.clipboard.writeText( text ) : Promise.reject() ).then( function () {
+						button.textContent = 'Copied';
+					} ).catch( function () {
+						window.prompt( 'Copy this link:', text );
+					} );
+				} );
+			} );
+		}
+
+		function search() {
+			var term = searchEl.value.trim();
+			var mine = ++token;
+			if ( term.length < 2 ) {
+				resultsEl.innerHTML = '';
+				return;
+			}
+			resultsEl.innerHTML = '<p class="yp-field__hint">Searching&hellip;</p>';
+			YP.request( yeffoprintAdminApp.restUrl + 'admin/customers?per_page=8&search=' + encodeURIComponent( term ) ).then( function ( data ) {
+				if ( mine !== token ) {
+					return;
+				}
+				var customers = ( data && data.customers ) || [];
+				resultsEl.innerHTML = customers.length
+					? customers.map( function ( c ) {
+						return '<button type="button" class="yp-customer-design__result" data-yp-pick="' + c.id + '"><strong>' + YP.escapeHtml( c.name || c.email ) + '</strong> <span>' + YP.escapeHtml( c.email ) + ' &middot; ' + c.order_count + ' orders</span></button>';
+					} ).join( '' )
+					: '<p class="yp-field__hint">No customer accounts match. They need an account on the site first.</p>';
+				resultsEl.querySelectorAll( '[data-yp-pick]' ).forEach( function ( button ) {
+					button.addEventListener( 'click', function () {
+						var id = parseInt( button.getAttribute( 'data-yp-pick' ), 10 );
+						customers.forEach( function ( c ) {
+							if ( c.id === id ) {
+								current = { id: c.id, name: c.name, email: c.email };
+							}
+						} );
+						searchEl.value = '';
+						resultsEl.innerHTML = '';
+						render();
+					} );
+				} );
+			} ).catch( function ( error ) {
+				resultsEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+			} );
+		}
+
+		searchEl.addEventListener( 'input', function () {
+			window.clearTimeout( timer );
+			timer = window.setTimeout( search, 250 );
+		} );
+		searchEl.addEventListener( 'keydown', function ( event ) {
+			if ( 'Enter' === event.key ) {
+				event.preventDefault();
+			}
+		} );
+
+		render();
+
+		return {
+			get: function () { return current; },
+			set: function ( customer ) { current = customer && customer.id ? customer : null; render(); },
+			setLinks: function ( gap ) {
+				myDesignsUrl = gap.my_designs_url || myDesignsUrl;
+				shortUrl = gap.short_url || '';
+				render();
+			}
+		};
+	}
+
+	/**
+	 * Opens the Template drawer from anywhere in the app (the Customers
+	 * drawer's "Custom designs" card). `id` 0 = new; opts.customer
+	 * presets the owner; opts.onSaved runs after a save.
+	 */
+	YP.openTemplateForm = function ( id, opts ) {
+		if ( ! id ) {
+			openTemplateForm( null, opts );
+			return Promise.resolve();
+		}
+		return YP.request( endpoint( '/' + id + '?context=edit&_embed=1' ) ).then( function ( template ) {
+			openTemplateForm( template, opts );
+		} );
+	};
+
 	YP.views.templates = function ( viewEl ) {
 		var allTemplates = [];
 		var categoryTerms = [];
@@ -618,6 +1152,9 @@
 				'<div class="yp-list-toolbar__filters">' +
 					'<input type="text" class="yp-list-toolbar__search" data-yp-search placeholder="Search templates&hellip;" aria-label="Search templates" />' +
 					'<select class="yp-list-toolbar__select" data-yp-category-filter aria-label="Filter by category"><option value="">All categories</option></select>' +
+					'<select class="yp-list-toolbar__select" data-yp-kind aria-label="Shop or customer designs">' +
+						'<option value="">Shop + customer designs</option><option value="shop">Shop templates</option><option value="customer">Customer designs</option>' +
+					'</select>' +
 					'<select class="yp-list-toolbar__select" data-yp-sort aria-label="Sort templates">' +
 						Object.keys( SORTS ).map( function ( key ) {
 							return '<option value="' + key + '">Sort: ' + YP.escapeHtml( SORTS[ key ] ) + '</option>';
@@ -635,6 +1172,7 @@
 		var searchEl = viewEl.querySelector( '[data-yp-search]' );
 		var categoryEl = viewEl.querySelector( '[data-yp-category-filter]' );
 		var sortEl = viewEl.querySelector( '[data-yp-sort]' );
+		var kindEl = viewEl.querySelector( '[data-yp-kind]' );
 
 		/**
 		 * Every Template, not just the first 100 — the list is growing
@@ -751,7 +1289,13 @@
 			var query = ( searchEl.value || '' ).trim().toLowerCase();
 			var category = categoryEl.value;
 			var filtered = templates.filter( function ( t ) {
-				if ( query && t.title.raw.toLowerCase().indexOf( query ) === -1 ) {
+				if ( query && t.title.raw.toLowerCase().indexOf( query ) === -1 && ! ( t.yp_customer && ( ( t.yp_customer.name || '' ) + ' ' + ( t.yp_customer.email || '' ) ).toLowerCase().indexOf( query ) !== -1 ) ) {
+					return false;
+				}
+				if ( 'shop' === kindEl.value && t.yp_customer ) {
+					return false;
+				}
+				if ( 'customer' === kindEl.value && ! t.yp_customer ) {
 					return false;
 				}
 				if ( UNCATEGORIZED === category ) {
@@ -785,19 +1329,30 @@
 							( thumb ? '<img class="yp-swatch" src="' + YP.escapeAttr( thumb ) + '" alt="" style="border-radius: var(--wp--custom--radius--control);" />' : '<span class="yp-swatch" style="border-radius: var(--wp--custom--radius--control);"></span>' ) +
 							YP.escapeHtml( template.title.raw ) +
 						'</div></td>' +
-						'<td>' + ( categories.length ? categories.map( function ( name ) { return '<span class="yp-chip">' + YP.escapeHtml( name ) + '</span>'; } ).join( ' ' ) : '&mdash;' ) + '</td>' +
+						'<td>' + ( template.yp_customer ? '<span class="yp-chip yp-chip--customer" title="Private customer design">For ' + YP.escapeHtml( template.yp_customer.name || template.yp_customer.email ) + '</span> ' : '' ) + ( categories.length ? categories.map( function ( name ) { return '<span class="yp-chip">' + YP.escapeHtml( name ) + '</span>'; } ).join( ' ' ) : '&mdash;' ) + '</td>' +
 						'<td>' + ( badgeLabel ? '<span class="yp-chip">' + YP.escapeHtml( badgeLabel ) + '</span>' : '&mdash;' ) + '</td>' +
 						'<td>' + ( isFeatured ? '<span class="yp-pill yp-pill--good">Featured</span>' : '&mdash;' ) + '</td>' +
 						'<td><span class="yp-chip">' + popularity + '</span></td>' +
 						'<td><span class="yp-pill ' + ( isPublished ? 'yp-pill--good' : 'yp-pill--neutral' ) + '">' + ( isPublished ? 'Active' : 'Draft' ) + '</span></td>' +
 						'<td class="yp-row-actions">' +
-							'<button type="button" class="yp-row-action" data-yp-edit="' + template.id + '">Edit</button>' +
+							( template.yp_customer && template.yp_customer.short_url ? '<button type="button" class="yp-row-action" data-yp-copy-link="' + YP.escapeAttr( template.yp_customer.short_url ) + '">Copy link</button>' : '' ) +
+						'<button type="button" class="yp-row-action" data-yp-edit="' + template.id + '">Edit</button>' +
 							'<button type="button" class="yp-row-action" data-yp-delete="' + template.id + '">Delete</button>' +
 						'</td>' +
 					'</tr>'
 				);
 			} ).join( '' );
 
+			rowsEl.querySelectorAll( '[data-yp-copy-link]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					var text = button.getAttribute( 'data-yp-copy-link' );
+					( navigator.clipboard ? navigator.clipboard.writeText( text ) : Promise.reject() ).then( function () {
+						button.textContent = 'Copied';
+					} ).catch( function () {
+						window.prompt( 'Copy this link:', text );
+					} );
+				} );
+			} );
 			rowsEl.querySelectorAll( '[data-yp-edit]' ).forEach( function ( button ) {
 				button.addEventListener( 'click', function () { openForm( findById( button.getAttribute( 'data-yp-edit' ) ) ); } );
 			} );
@@ -944,371 +1499,7 @@
 		/* ---------- Add/Edit drawer ---------- */
 
 		function openForm( template ) {
-			var isEdit = !! template;
-			var meta = ( template && template.meta ) || {};
-			var featuredMediaUrl = isEdit && template._embedded && template._embedded[ 'wp:featuredmedia' ] && template._embedded[ 'wp:featuredmedia' ][ 0 ]
-				? template._embedded[ 'wp:featuredmedia' ][ 0 ].source_url
-				: '';
-
-			var drawer = document.createElement( 'div' );
-			drawer.className = 'yp-drawer yp-drawer--wide';
-			drawer.setAttribute( 'aria-hidden', 'true' );
-			drawer.innerHTML =
-				'<div class="yp-drawer__backdrop"></div>' +
-				'<div class="yp-drawer__panel" role="dialog" aria-modal="true" aria-label="' + ( isEdit ? 'Edit Template' : 'Add Template' ) + '">' +
-					'<div class="yp-drawer__header"><span>' + ( isEdit ? 'Edit Template' : 'Add Template' ) + '</span>' +
-						'<button type="button" class="yp-icon-button" data-yp-drawer-close aria-label="Close">&times;</button>' +
-					'</div>' +
-					'<div class="yp-drawer__body">' +
-						'<form class="yp-form" data-yp-form>' +
-							'<div data-yp-form-error></div>' +
-							'<div class="yp-field"><label for="yp-tpl-name">Name</label><input type="text" id="yp-tpl-name" required value="' + ( isEdit ? YP.escapeAttr( template.title.raw ) : '' ) + '" /></div>' +
-							'<div class="yp-field"><label for="yp-tpl-desc">Description</label><textarea id="yp-tpl-desc" placeholder="Shown on the Template’s own page (optional)">' + ( isEdit ? YP.escapeHtml( template.content.raw ) : '' ) + '</textarea></div>' +
-							'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-tpl-active"' + ( ! isEdit || 'publish' === template.status ? ' checked' : '' ) + ' /><label for="yp-tpl-active">Active (visible to customers)</label></div>' +
-							'<div class="yp-form__row">' +
-								'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-tpl-featured"' + ( meta[ META.featured ] ? ' checked' : '' ) + ' /><label for="yp-tpl-featured">Featured</label></div>' +
-								'<div class="yp-field"><label for="yp-tpl-popularity">Popularity score</label><input type="number" min="0" id="yp-tpl-popularity" value="' + ( meta[ META.popularity ] || 0 ) + '" /></div>' +
-							'</div>' +
-							'<div class="yp-field"><label for="yp-tpl-badge">Badge</label><select id="yp-tpl-badge">' +
-								Object.keys( yeffoprintAdminApp.badges || {} ).map( function ( key ) {
-									return '<option value="' + YP.escapeAttr( key ) + '"' + ( ( meta[ META.badge ] || '' ) === key ? ' selected' : '' ) + '>' + YP.escapeHtml( yeffoprintAdminApp.badges[ key ] ) + '</option>';
-								} ).join( '' ) +
-							'</select></div>' +
-							'<div class="yp-field"><label for="yp-tpl-font">Preview font</label>' +
-								'<input type="text" id="yp-tpl-font" list="yp-tpl-font-list" placeholder="Default (site font)" value="' + YP.escapeAttr( meta[ META.previewFont ] || '' ) + '" />' +
-								'<datalist id="yp-tpl-font-list">' + ( yeffoprintAdminApp.previewFontSuggestions || [] ).map( function ( f ) { return '<option value="' + YP.escapeAttr( f ) + '"></option>'; } ).join( '' ) + '</datalist>' +
-								'<p class="yp-field__hint">Any Google Fonts family name — sets what the configurator renders the customer’s live text in.</p>' +
-							'</div>' +
-							'<div class="yp-field"><label>Artwork (featured image)</label>' +
-								'<p class="yp-field__hint">Rectangular, 15:7 (e.g. 900&times;420px) — Label View and the gallery card. Also what customization fields are drag-positioned against below.</p>' +
-								'<div class="yp-media-field">' +
-									'<div class="yp-media-field__preview" data-yp-art-preview>' + ( featuredMediaUrl ? '<img src="' + YP.escapeAttr( featuredMediaUrl ) + '" alt="" />' : '' ) + '</div>' +
-									'<div class="yp-media-field__buttons">' +
-										'<input type="hidden" data-yp-art-id value="' + ( isEdit ? template.featured_media || '' : '' ) + '" />' +
-										'<button type="button" class="wp-block-button__link is-style-outline" data-yp-art-select>Select image</button>' +
-										'<button type="button" class="yp-row-action" data-yp-art-remove ' + ( isEdit && template.featured_media ? '' : 'hidden' ) + '>Remove</button>' +
-									'</div>' +
-								'</div>' +
-							'</div>' +
-							'<div class="yp-panel">' +
-								'<div class="yp-panel__head"><h2>Label file (SVG)</h2></div>' +
-								'<div data-yp-svg-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
-							'</div>' +
-							'<div class="yp-panel">' +
-								'<div class="yp-panel__head"><h2>Vial Box file (SVG)</h2></div>' +
-								'<div data-yp-svg-box-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
-							'</div>' +
-							'<div class="yp-field"><label>Vial mockup image</label>' +
-								'<p class="yp-field__hint">Square (e.g. 800&times;800px) for Vial View and the gallery card hover-swap.</p>' +
-								'<div class="yp-media-field">' +
-									'<div class="yp-media-field__preview" data-yp-vial-preview></div>' +
-									'<div class="yp-media-field__buttons">' +
-										'<input type="hidden" data-yp-vial-id value="' + ( meta[ META.vialMockup ] || '' ) + '" />' +
-										'<button type="button" class="wp-block-button__link is-style-outline" data-yp-vial-select>Select image</button>' +
-										'<button type="button" class="yp-row-action" data-yp-vial-remove ' + ( meta[ META.vialMockup ] ? '' : 'hidden' ) + '>Remove</button>' +
-									'</div>' +
-								'</div>' +
-							'</div>' +
-							'<div class="yp-panel">' +
-								'<div class="yp-panel__head"><h2>Compatible Sizes</h2></div>' +
-								'<div class="yp-admin-checklist" data-yp-sizes-checklist><p class="yp-field__hint">Loading&hellip;</p></div>' +
-							'</div>' +
-							'<div class="yp-panel">' +
-								'<div class="yp-panel__head"><h2>Compatible Materials</h2></div>' +
-								'<div class="yp-admin-checklist" data-yp-materials-checklist><p class="yp-field__hint">Loading&hellip;</p></div>' +
-							'</div>' +
-							'<div class="yp-panel">' +
-								'<div class="yp-panel__head"><h2>Customization Fields</h2></div>' +
-								'<div data-yp-field-schema-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
-							'</div>' +
-							'<div class="yp-panel">' +
-								'<div class="yp-panel__head"><h2>Color choices</h2></div>' +
-								'<p class="yp-field__hint" data-yp-color-choices-svg-note hidden>This template has an SVG file, so customers pick colors for its named parts instead. These choices are kept in case the file is removed.</p>' +
-								'<div data-yp-color-choices-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
-							'</div>' +
-							'<div class="yp-panel">' +
-								'<div class="yp-panel__head"><h2>Tags</h2></div>' +
-								'<p class="yp-field__hint">Drive the filters on the Shop Labels gallery page &mdash; Product Type is the main "peptide vial labels vs. other product labels" split; Style/Color/Material are finer facets.</p>' +
-								Object.keys( TAXONOMIES ).map( function ( taxonomy ) {
-									return (
-										'<div class="yp-field">' +
-											'<label>' + YP.escapeHtml( TAXONOMIES[ taxonomy ] ) + '</label>' +
-											'<div class="yp-admin-checklist" data-yp-taxonomy-checklist="' + taxonomy + '"><p class="yp-field__hint">Loading&hellip;</p></div>' +
-										'</div>'
-									);
-								} ).join( '' ) +
-							'</div>' +
-							'<div class="yp-form__actions">' +
-								'<button type="submit" class="wp-block-button__link is-style-accent" data-yp-save>' + ( isEdit ? 'Save changes' : 'Add template' ) + '</button>' +
-								'<button type="button" class="wp-block-button__link is-style-outline" data-yp-drawer-close>Cancel</button>' +
-							'</div>' +
-						'</form>' +
-					'</div>' +
-				'</div>';
-
-			document.body.appendChild( drawer );
-			YP.initDrawer( drawer );
-			YP.openDrawer( drawer );
-
-			// The field-schema editor widget is only ever created once, after
-			// the checklist/preset/gap-field data below has loaded — an
-			// editor created here as an immediate placeholder and replaced
-			// once data arrives would leave its document-level drag
-			// listeners (field-schema-editor.js's mousemove/touchmove
-			// handlers) attached forever, doubling up every time this drawer
-			// is reopened. Until then, an artwork pick just remembers the
-			// URL so the editor opens already pointed at it.
-			var fieldSchemaEditor = null;
-			var colorChoicesEditor = null;
-			var svgEditor = null;
-			var svgBoxEditor = null;
-			var pendingPreviewUrl = featuredMediaUrl;
-
-			YP.bindMediaPicker( {
-				title: 'Select artwork',
-				selectButton: drawer.querySelector( '[data-yp-art-select]' ),
-				removeButton: drawer.querySelector( '[data-yp-art-remove]' ),
-				idInput: drawer.querySelector( '[data-yp-art-id]' ),
-				preview: drawer.querySelector( '[data-yp-art-preview]' ),
-				onSelect: function ( attachment ) {
-					pendingPreviewUrl = attachment.url;
-					if ( fieldSchemaEditor && fieldSchemaEditor.setPreviewImage ) { fieldSchemaEditor.setPreviewImage( pendingPreviewUrl ); }
-					if ( colorChoicesEditor ) { colorChoicesEditor.setPreviewImage( pendingPreviewUrl ); }
-				},
-				onRemove: function () {
-					pendingPreviewUrl = '';
-					if ( fieldSchemaEditor && fieldSchemaEditor.setPreviewImage ) { fieldSchemaEditor.setPreviewImage( '' ); }
-					if ( colorChoicesEditor ) { colorChoicesEditor.setPreviewImage( '' ); }
-				}
-			} );
-			YP.bindMediaPicker( {
-				title: 'Select vial mockup',
-				selectButton: drawer.querySelector( '[data-yp-vial-select]' ),
-				removeButton: drawer.querySelector( '[data-yp-vial-remove]' ),
-				idInput: drawer.querySelector( '[data-yp-vial-id]' ),
-				preview: drawer.querySelector( '[data-yp-vial-preview]' )
-			} );
-
-			var vialId = parseInt( meta[ META.vialMockup ], 10 ) || 0;
-			if ( vialId ) {
-				YP.request( yeffoprintAdminApp.wpApiUrl + 'media/' + vialId )
-					.then( function ( attachment ) {
-						var preview = drawer.querySelector( '[data-yp-vial-preview]' );
-						if ( preview && attachment && attachment.source_url ) {
-							preview.innerHTML = '<img src="' + YP.escapeAttr( attachment.source_url ) + '" alt="" />';
-						}
-					} )
-					.catch( function () {} );
-			}
-
-			/* ---------- Load checklists, presets, and (if editing) the gap fields ---------- */
-
-			var saveButtonEl = drawer.querySelector( '[data-yp-save]' );
-			saveButtonEl.disabled = true;
-
-			var taxonomyKeys = Object.keys( TAXONOMIES );
-
-			var checklistPromises = [
-				YP.request( yeffoprintAdminApp.wpApiUrl + 'yp_size?status=publish&per_page=100&orderby=menu_order&order=asc' ),
-				YP.request( yeffoprintAdminApp.wpApiUrl + 'yp_material?status=publish&per_page=100&orderby=menu_order&order=asc' ),
-				YP.request( yeffoprintAdminApp.wpApiUrl + 'yp_field_preset?status=publish&per_page=100&orderby=title&order=asc' )
-			].concat( taxonomyKeys.map( function ( taxonomy ) {
-				return YP.request( yeffoprintAdminApp.wpApiUrl + taxonomy + '?per_page=100&orderby=name&order=asc' );
-			} ) ).concat( [
-				YP.request( yeffoprintAdminApp.wpApiUrl + 'yp_label_color?context=edit&status=publish&per_page=100&orderby=menu_order&order=asc' )
-			] );
-
-			Promise.all( checklistPromises ).then( function ( results ) {
-				var labelColors = results[ 3 + taxonomyKeys.length ] || [];
-				var sizes = results[ 0 ] || [];
-				var materials = results[ 1 ] || [];
-				var presetPosts = results[ 2 ] || [];
-				var taxonomyTerms = {};
-				taxonomyKeys.forEach( function ( taxonomy, index ) {
-					taxonomyTerms[ taxonomy ] = results[ 3 + index ] || [];
-				} );
-
-				var loadGap = isEdit
-					? YP.request( adminEndpoint( template.id ) )
-					: Promise.resolve( { compatible_sizes: [], compatible_materials: [], field_schema: [], color_choices: yeffoprintAdminApp.defaultColorChoices || [], svg: null, svg_colorways: [] } );
-
-				var loadPresets = ( ! sharedPreset && presetPosts.length )
-					? Promise.all( presetPosts.map( function ( p ) {
-						return YP.request( yeffoprintAdminApp.restUrl + 'admin/field-preset/' + p.id ).then( function ( data ) {
-							return { id: p.id, name: p.title.rendered, fields: data.field_schema || [] };
-						} );
-					} ) )
-					: Promise.resolve( [] );
-
-				return Promise.all( [ loadGap, loadPresets ] ).then( function ( results2 ) {
-					renderChecklist( drawer.querySelector( '[data-yp-sizes-checklist]' ), sizes, results2[ 0 ].compatible_sizes, 'compat-size' );
-					renderChecklist( drawer.querySelector( '[data-yp-materials-checklist]' ), materials, results2[ 0 ].compatible_materials, 'compat-material' );
-
-					taxonomyKeys.forEach( function ( taxonomy ) {
-						var selectedTermIds = isEdit && Array.isArray( template[ taxonomy ] ) ? template[ taxonomy ] : [];
-						renderTermChecklist( drawer.querySelector( '[data-yp-taxonomy-checklist="' + taxonomy + '"]' ), taxonomyTerms[ taxonomy ], selectedTermIds, taxonomy );
-					} );
-
-					if ( sharedPreset ) {
-						renderSharedFieldsReadOnly( drawer.querySelector( '[data-yp-field-schema-container]' ), sharedPreset );
-						// Shape-compatible stand-in for the real editor's own
-						// return value (save()'s getFields() callback below
-						// doesn't know or care which one it's calling) — the
-						// server ignores whatever field_schema this sends for
-						// a Template anyway once a shared preset is active
-						// (class-admin-template-controller.php), so sending
-						// the correct, already-shared list back is just tidy,
-						// not load-bearing.
-						fieldSchemaEditor = { getFields: function () { return sharedPreset.fields; } };
-					} else {
-						fieldSchemaEditor = YP.createFieldSchemaEditor( {
-							container: drawer.querySelector( '[data-yp-field-schema-container]' ),
-							fields: results2[ 0 ].field_schema,
-							types: yeffoprintAdminApp.fieldSchema.types,
-							alignments: yeffoprintAdminApp.fieldSchema.alignments,
-							formattingRules: yeffoprintAdminApp.fieldSchema.formattingRules,
-							previewBehaviors: yeffoprintAdminApp.fieldSchema.previewBehaviors,
-							qrMinMaxChars: yeffoprintAdminApp.fieldSchema.qrMinMaxChars,
-							qrMaxChars: yeffoprintAdminApp.fieldSchema.qrMaxChars,
-							cornerStyleOptions: yeffoprintAdminApp.fieldSchema.cornerStyleOptions,
-							previewImageUrl: pendingPreviewUrl,
-							presets: results2[ 1 ],
-							i18n: {
-								empty: 'No customization fields yet. Add one below.',
-								noPreview: 'Set an artwork image above to preview and drag-position fields here.',
-								dragHint: 'Drag a label to reposition it on the artwork, or set exact percentages below. Click a label first, then use the arrow keys to nudge it precisely (hold Shift for bigger steps).',
-								insertPreset: 'Insert Preset',
-								selectPreset: '— Select a preset —'
-							}
-						} );
-					}
-
-					colorChoicesEditor = createColorChoicesEditor( {
-						container: drawer.querySelector( '[data-yp-color-choices-container]' ),
-						choices: results2[ 0 ].color_choices || [],
-						labelColors: labelColors,
-						previewUrl: pendingPreviewUrl
-					} );
-
-					var colorChoicesPanel = drawer.querySelector( '[data-yp-color-choices-container]' );
-					function showSvgMode( on ) {
-						drawer.querySelector( '[data-yp-color-choices-svg-note]' ).hidden = ! on;
-						colorChoicesPanel.hidden = on;
-					}
-					svgEditor = createSvgEditor( {
-						container: drawer.querySelector( '[data-yp-svg-container]' ),
-						svg: results2[ 0 ].svg || null,
-						colorways: results2[ 0 ].svg_colorways || [],
-						onChange: showSvgMode
-					} );
-					showSvgMode( svgEditor.hasSvg() );
-					svgBoxEditor = createSvgEditor( {
-						container: drawer.querySelector( '[data-yp-svg-box-container]' ),
-						svg: results2[ 0 ].svg_box || null,
-						box: true
-					} );
-
-					saveButtonEl.disabled = false;
-				} );
-			} ).catch( function ( error ) {
-				drawer.querySelector( '[data-yp-form-error]' ).innerHTML = '<p class="yp-form__error">Couldn’t load supporting data: ' + YP.escapeHtml( error.message ) + '</p>';
-			} );
-
-			function renderChecklist( container, records, selectedIds, name ) {
-				if ( ! records.length ) {
-					container.innerHTML = '<p class="yp-field__hint">None yet.</p>';
-					return;
-				}
-				container.innerHTML = records.map( function ( record ) {
-					var checked = selectedIds.indexOf( record.id ) !== -1;
-					return '<label><input type="checkbox" data-' + name + '="' + record.id + '"' + ( checked ? ' checked' : '' ) + ' /> ' + YP.escapeHtml( record.title.rendered ) + '</label>';
-				} ).join( '' );
-			}
-
-			/** Same shape as renderChecklist() above, but for taxonomy terms (which have a plain `name`, not a `title.rendered`). */
-			function renderTermChecklist( container, terms, selectedIds, taxonomy ) {
-				if ( ! terms.length ) {
-					container.innerHTML = '<p class="yp-field__hint">No terms yet — add one from the Shop Labels gallery filters, or via wp-admin.</p>';
-					return;
-				}
-				container.innerHTML = terms.map( function ( term ) {
-					var checked = selectedIds.indexOf( term.id ) !== -1;
-					return '<label><input type="checkbox" data-taxonomy-term="' + taxonomy + '" value="' + term.id + '"' + ( checked ? ' checked' : '' ) + ' /> ' + YP.escapeHtml( term.name ) + '</label>';
-				} ).join( '' );
-			}
-
-			drawer.querySelector( '[data-yp-form]' ).addEventListener( 'submit', function ( event ) {
-				event.preventDefault();
-				save( template, drawer, function () { return fieldSchemaEditor.getFields(); }, function () { return colorChoicesEditor ? colorChoicesEditor.getChoices() : null; }, function () { return Object.assign( {}, svgEditor ? svgEditor.getPayload() : {}, svgBoxEditor ? svgBoxEditor.getPayload() : {} ); } );
-			} );
-		}
-
-		function save( existing, drawer, getFields, getColorChoices, getSvg ) {
-			var form = drawer.querySelector( '[data-yp-form]' );
-			var errorEl = drawer.querySelector( '[data-yp-form-error]' );
-			var saveButton = drawer.querySelector( '[data-yp-save]' );
-			var name = drawer.querySelector( '#yp-tpl-name' ).value.trim();
-
-			if ( ! name ) {
-				errorEl.innerHTML = '<p class="yp-form__error">Name is required.</p>';
-				return;
-			}
-
-			errorEl.innerHTML = '';
-			saveButton.disabled = true;
-			saveButton.textContent = 'Saving…';
-
-			var coreBody = {
-				title: name,
-				content: drawer.querySelector( '#yp-tpl-desc' ).value,
-				status: drawer.querySelector( '#yp-tpl-active' ).checked ? 'publish' : 'draft',
-				featured_media: parseInt( drawer.querySelector( '[data-yp-art-id]' ).value, 10 ) || 0,
-				meta: {}
-			};
-			coreBody.meta[ META.featured ] = drawer.querySelector( '#yp-tpl-featured' ).checked;
-			coreBody.meta[ META.popularity ] = parseInt( drawer.querySelector( '#yp-tpl-popularity' ).value, 10 ) || 0;
-			coreBody.meta[ META.badge ] = drawer.querySelector( '#yp-tpl-badge' ).value;
-			coreBody.meta[ META.previewFont ] = drawer.querySelector( '#yp-tpl-font' ).value;
-			coreBody.meta[ META.vialMockup ] = parseInt( drawer.querySelector( '[data-yp-vial-id]' ).value, 10 ) || 0;
-
-			Object.keys( TAXONOMIES ).forEach( function ( taxonomy ) {
-				coreBody[ taxonomy ] = Array.prototype.map.call(
-					drawer.querySelectorAll( '[data-taxonomy-term="' + taxonomy + '"]:checked' ),
-					function ( el ) { return parseInt( el.value, 10 ); }
-				);
-			} );
-
-			// A new template whose first save half-failed already exists: retry
-			// updates it instead of creating a second copy.
-			if ( ! existing && drawer.dataset.savedId ) {
-				existing = { id: parseInt( drawer.dataset.savedId, 10 ) };
-			}
-			var coreUrl = existing ? endpoint( '/' + existing.id ) : endpoint();
-
-			YP.request( coreUrl, { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( coreBody ) } )
-				.then( function ( saved ) {
-					drawer.dataset.savedId = saved.id;
-					var gapBody = {
-						compatible_sizes: Array.prototype.map.call( drawer.querySelectorAll( '[data-compat-size]:checked' ), function ( el ) { return parseInt( el.getAttribute( 'data-compat-size' ), 10 ); } ),
-						compatible_materials: Array.prototype.map.call( drawer.querySelectorAll( '[data-compat-material]:checked' ), function ( el ) { return parseInt( el.getAttribute( 'data-compat-material' ), 10 ); } ),
-						field_schema: getFields()
-					};
-					var colorChoices = getColorChoices();
-					if ( colorChoices ) {
-						gapBody.color_choices = colorChoices;
-					}
-					Object.assign( gapBody, getSvg ? getSvg() : {} );
-					return YP.request( adminEndpoint( saved.id ), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( gapBody ) } );
-				} )
-				.then( function () {
-					YP.closeDrawer( drawer );
-					load();
-				} )
-				.catch( function ( error ) {
-					saveButton.disabled = false;
-					saveButton.textContent = existing ? 'Save changes' : 'Add template';
-					errorEl.innerHTML = '<p class="yp-form__error">Couldn’t save: ' + YP.escapeHtml( error.message ) + '</p>';
-				} );
+			openTemplateForm( template, { onSaved: load } );
 		}
 
 		viewEl.querySelector( '[data-yp-add]' ).addEventListener( 'click', function () { openForm( null ); } );
@@ -1316,6 +1507,7 @@
 		searchEl.addEventListener( 'input', function () { renderRows( allTemplates ); } );
 		categoryEl.addEventListener( 'change', function () { renderRows( allTemplates ); } );
 		sortEl.addEventListener( 'change', function () { renderRows( allTemplates ); } );
+		kindEl.addEventListener( 'change', function () { renderRows( allTemplates ); } );
 
 		load();
 	};

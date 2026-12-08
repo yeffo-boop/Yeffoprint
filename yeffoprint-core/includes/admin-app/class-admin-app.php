@@ -239,6 +239,8 @@ class YeffoPrint_Admin_App {
 			// Templates screen reads it.
 			'defaultColorChoices'    => YeffoPrint_Label_Color_Meta::default_choices(),
 			'defaultFieldPreset'     => YeffoPrint_Field_Schema::ensure_global_preset() ? YeffoPrint_Field_Schema::default_preset() : null,
+			// Customer designs (views/templates.js "Belongs to customer").
+			'myDesignsUrl'           => function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'my-designs' ) : home_url( '/my-account/my-designs/' ),
 			// Custom Orders' status filter dropdown (Phase 6) needs this
 			// before any order has loaded — same "list screen needs it
 			// before the first detail response could carry it" reasoning

@@ -128,7 +128,8 @@
 	function init() {
 		var url = yeffoprintConfigurator.restUrl + 'templates/' + yeffoprintConfigurator.templateId + '/configurator';
 
-		fetch( url )
+		// Private customer designs are only served to their signed-in owner.
+		fetch( url, yeffoprintConfigurator.privateDesign ? { headers: { 'X-WP-Nonce': yeffoprintConfigurator.nonce } } : undefined )
 			.then( function ( response ) {
 				if ( ! response.ok ) {
 					throw new Error( 'not-ok' );

@@ -223,6 +223,7 @@
 					'<button type="button" class="ypn-btn" data-yp-reset-password>Send password reset email</button>' +
 				'</div>' +
 				'<div data-yp-customer-status></div>' +
+				designsPanelHtml( customer ) +
 				'<div class="yp-panel">' +
 					'<div class="yp-panel__head"><h2>Recent Orders</h2></div>' +
 					ordersBody +
@@ -243,6 +244,7 @@
 			} );
 
 			bindNoteActions( customer, bodyEl );
+			bindDesignActions( customer, drawer, bodyEl );
 
 			var statusEl = bodyEl.querySelector( '[data-yp-customer-status]' );
 
@@ -306,6 +308,64 @@
 					button.disabled = false;
 					button.textContent = 'Save';
 					bodyEl.querySelector( '[data-yp-edit-error]' ).innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+				} );
+			} );
+		}
+
+		/**
+		 * Custom designs: private templates that belong to this customer
+		 * (YeffoPrint_Customer_Template). Direct request (2026-12-08):
+		 * attach a customer's own design so they can reorder it easily.
+		 */
+		function designsPanelHtml( customer ) {
+			var designs = customer.designs || [];
+			var who = YP.escapeHtml( customer.first_name || customer.name || 'this customer' );
+			return '<div class="yp-panel yp-customer-designs">' +
+				'<div class="yp-panel__head"><h2>Custom designs</h2><button type="button" class="ypn-btn" data-yp-add-design>+ Add a design</button></div>' +
+				'<p class="yp-panel__hint">Their own label designs as SVG templates. Only ' + who + ' sees these (My Account › My Designs) and can order them; the Production view makes the print PDFs.</p>' +
+				( designs.length
+					? '<div class="yp-customer-designs__grid">' + designs.map( function ( d ) {
+						return '<div class="yp-customer-designs__card">' +
+							'<div class="yp-customer-designs__art">' + ( d.preview || '<span class="yp-field__hint">No SVG yet</span>' ) + '</div>' +
+							'<strong>' + YP.escapeHtml( d.title ) + '</strong>' +
+							( 'publish' !== d.status ? ' <span class="yp-pill yp-pill--neutral">Draft</span>' : '' ) +
+							'<div class="yp-customer-designs__acts">' +
+								( d.short_url && 'publish' === d.status ? '<button type="button" class="yp-row-action" data-yp-copy-design="' + YP.escapeAttr( d.short_url ) + '" title="' + YP.escapeAttr( d.short_url ) + '">Copy link</button>' : '' ) +
+								'<button type="button" class="yp-row-action" data-yp-edit-design="' + d.id + '">Edit</button>' +
+							'</div>' +
+						'</div>';
+					} ).join( '' ) + '</div>'
+					: '<p class="yp-field__hint">No custom designs yet.</p>' ) +
+			'</div>';
+		}
+
+		function bindDesignActions( customer, drawer, bodyEl ) {
+			var reload = function () { loadCustomerDetail( customer.id, drawer ); };
+			var owner = { id: customer.id, name: [ customer.first_name, customer.last_name ].join( ' ' ).trim() || customer.name, email: customer.email };
+			var addButton = bodyEl.querySelector( '[data-yp-add-design]' );
+			if ( addButton ) {
+				addButton.addEventListener( 'click', function () {
+					if ( ! YP.openTemplateForm ) {
+						return;
+					}
+					YP.openTemplateForm( 0, { customer: owner, onSaved: reload } );
+				} );
+			}
+			bodyEl.querySelectorAll( '[data-yp-edit-design]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					YP.openTemplateForm( parseInt( button.getAttribute( 'data-yp-edit-design' ), 10 ), { onSaved: reload } ).catch( function ( error ) {
+						window.alert( 'Couldn’t open that design: ' + error.message );
+					} );
+				} );
+			} );
+			bodyEl.querySelectorAll( '[data-yp-copy-design]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					var text = button.getAttribute( 'data-yp-copy-design' );
+					( navigator.clipboard ? navigator.clipboard.writeText( text ) : Promise.reject() ).then( function () {
+						button.textContent = 'Copied';
+					} ).catch( function () {
+						window.prompt( 'Copy this link:', text );
+					} );
 				} );
 			} );
 		}
