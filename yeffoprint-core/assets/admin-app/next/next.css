@@ -4003,3 +4003,66 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 		max-height: 56px;
 	}
 }
+
+/* Design notes flagged before printing. */
+.ypn-ds__notes {
+	margin: 0 0 16px;
+	padding: 12px 14px;
+	border: 1px solid #f5c26b;
+	border-radius: 12px;
+	background: #fff8e6;
+	font-size: 13px;
+	color: #5c3d00;
+}
+
+.ypn-ds__notes ul {
+	margin: 8px 0 0;
+	padding: 0;
+	list-style: none;
+	display: grid;
+	gap: 4px;
+}
+
+.ypn-ds__notes li span {
+	font-weight: 600;
+}
+
+.ypn-ds__notejump {
+	padding: 0;
+	border: 0;
+	background: none;
+	font: inherit;
+	font-weight: 800;
+	color: inherit;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.ypn-ds__noteflag {
+	padding: 2px 8px;
+	border-radius: 999px;
+	background: #fff1cc;
+	color: #7a5200;
+	font-size: 11px;
+	font-weight: 800;
+}
+
+.ypn-ds__row.has-notes {
+	box-shadow: inset 3px 0 0 #f0a400;
+}
+
+.ypn-ds__row.has-notes .ypn-ds__note {
+	background: #fff1cc;
+	color: #5c3d00;
+}
+
+.ypn-ds__row.is-flash {
+	background: #fff1cc;
+	transition: background 0.3s;
+}
+
+.ypn-ds__toastnotes {
+	margin: 6px 0 8px;
+	padding-left: 18px;
+	text-align: left;
+}

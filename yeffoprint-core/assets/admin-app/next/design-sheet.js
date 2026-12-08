@@ -28,7 +28,10 @@
  * across the media width, one file per material (direct request:
  * "a print ready file with the correct label quantity of each already
  * done"). Sheet width, gap and margins are set once under Sheet setup
- * and kept on this computer.
+ * and kept on this computer. Labels with design notes are listed at the
+ * top, flagged on their batch and row, and Print sheet asks to confirm
+ * they've been checked first (direct request: "make sure if there are
+ * special design notes, that its flagged ... before I just print").
  *
  * The order page's "Production view" button opens this in its own
  * narrow window; app.js hides the app header here (`.ypn-bare`).
@@ -217,6 +220,13 @@
 		group.image = group.labels[ 0 ].image_url;
 	}
 
+	/** A label's design notes / special instructions ("make the 10mg bigger"), or []. */
+	function notesOf( label ) {
+		return ( label.fields || [] ).filter( function ( f ) {
+			return ( 'textarea' === f.type || NOTE_RE.test( f.label ) ) && String( f.display || '' ).trim();
+		} );
+	}
+
 	/* ---------- Drawing ---------- */
 
 	function swatch( hex ) {
@@ -342,7 +352,7 @@
 
 	function rowHtml( group, label, state ) {
 		var done = !! state.designed[ label.key ];
-		var cls = 'ypn-ds__row' + ( done ? ' is-done' : '' ) + ( label.key === state.nextKey ? ' is-next' : '' );
+		var cls = 'ypn-ds__row' + ( done ? ' is-done' : '' ) + ( label.key === state.nextKey ? ' is-next' : '' ) + ( notesOf( label ).length ? ' has-notes' : '' );
 		var cells = group.columns.map( function ( c ) {
 			var f = fieldOf( label, c.label ) || {};
 			return '<span class="ypn-ds__cell" data-col="' + escAttr( c.label ) + '">' + swatch( f.value ) + copyable( shortDisplay( f ) ) + '</span>';
@@ -393,6 +403,7 @@
 			'<header class="ypn-ds__bh">' +
 				'<div class="ypn-ds__bt"><b>' + ( index + 1 ) + '. ' + esc( group.name ) + '</b>' +
 					'<span>' + group.labels.length + ( 1 === group.labels.length ? ' label' : ' labels' ) + ' · ' + group.pieces.toLocaleString() + ' pcs</span>' +
+					( group.labels.some( function ( l ) { return notesOf( l ).length; } ) ? '<span class="ypn-ds__noteflag" title="Read the design notes before printing">⚠ Design notes</span>' : '' ) +
 					'<span class="ypn-ds__mbar"><i style="width:' + ( done / group.labels.length * 100 ) + '%"></i></span><span>' + done + '/' + group.labels.length + '</span>' +
 				'</div>' +
 				'<div class="ypn-ds__btools">' +
@@ -539,6 +550,7 @@
 					'<div class="ypn-ds__body">' +
 						// Add-on orders going in the same box (next.js).
 						( YP.next && YP.next.linkedOrdersHtml ? YP.next.linkedOrdersHtml( order, 'sheet' ) : '' ) +
+						notesBannerHtml( labels ) +
 						( labels.length
 							? ( labels.length === done ? '<div class="ypn-ds__alldone">All ' + labels.length + ' labels designed. Nice work.</div>' : '' ) +
 								state.groups.map( function ( g, i ) { return groupHtml( g, i, state ); } ).join( '' )
@@ -549,6 +561,26 @@
 				'<div class="ypn-ds__toast" data-ypn-ds-toast hidden></div>';
 			window.scrollTo( 0, scrollY );
 			fillThumbs();
+		}
+
+		/** Every label with design notes, listed before anything is printed. */
+		function notesBannerHtml( labels ) {
+			var noted = labels.filter( function ( l ) { return notesOf( l ).length; } );
+			if ( ! noted.length ) {
+				return '';
+			}
+			return '<div class="ypn-ds__notes" role="note">' +
+				'<b>⚠ ' + noted.length + ( 1 === noted.length ? ' label has' : ' labels have' ) + ' design notes.</b> Check these before printing the sheet, in case one needs something custom.' +
+				'<ul>' + noted.map( function ( l ) {
+					return '<li><button type="button" class="ypn-ds__notejump" data-ypn-ds-jump="' + escAttr( l.key ) + '">#' + l.n + ' ' + esc( shortName( l ) ) + '</button> ' +
+						notesOf( l ).map( function ( f ) { return '<span>' + esc( f.display ) + '</span>'; } ).join( ' ' ) + '</li>';
+				} ).join( '' ) + '</ul>' +
+			'</div>';
+		}
+
+		function shortName( label ) {
+			var first = ( label.fields || [] ).filter( function ( f ) { return 'color_choice' !== f.type && f.display && ! NOTE_RE.test( f.label ); } )[ 0 ];
+			return first ? first.display : label.name;
 		}
 
 		/* ---------- Label pictures + print files ---------- */
@@ -670,9 +702,22 @@
 			}, 'Making label ' + label.n + '’s PDF' );
 		}
 
+		var pendingSheet = null;
+
 		/** One sheet PDF per material (each prints on its own media). */
-		function sheets( labels, nameExtra ) {
+		function sheets( labels, nameExtra, notesChecked ) {
 			var printable = labels.filter( state.printable );
+			var noted = printable.filter( function ( l ) { return notesOf( l ).length; } );
+			if ( noted.length && ! notesChecked ) {
+				// Direct request: flag special design notes before printing the whole sheet.
+				pendingSheet = function () { sheets( labels, nameExtra, true ); };
+				toast( '<b>⚠ ' + noted.length + ( 1 === noted.length ? ' label on this sheet has' : ' labels on this sheet have' ) + ' design notes:</b><ul class="ypn-ds__toastnotes">' +
+					noted.map( function ( l ) {
+						return '<li>#' + l.n + ' ' + esc( shortName( l ) ) + ': ' + notesOf( l ).map( function ( f ) { return esc( f.display ); } ).join( ' · ' ) + '</li>';
+					} ).join( '' ) + '</ul>' +
+					'<button type="button" class="ypn-ds__undo" data-ypn-ds-printanyway>Checked, print sheet</button>', 60000 );
+				return;
+			}
 			var sized = printable.filter( function ( l ) { return l.print.width_in; } );
 			var skipped = labels.length - sized.length;
 			if ( ! sized.length ) {
@@ -896,6 +941,24 @@
 				var pdfLabel = labelByKey( pdfBtn.getAttribute( 'data-ypn-ds-pdf' ) );
 				if ( pdfLabel ) {
 					oneLabelPdf( pdfLabel );
+				}
+				return;
+			}
+			if ( t.closest( '[data-ypn-ds-printanyway]' ) ) {
+				var go = pendingSheet;
+				pendingSheet = null;
+				if ( go ) {
+					go();
+				}
+				return;
+			}
+			var jump = t.closest( '[data-ypn-ds-jump]' );
+			if ( jump ) {
+				var row = viewEl.querySelector( '.ypn-ds__row[data-key="' + jump.getAttribute( 'data-ypn-ds-jump' ).replace( /"/g, '' ) + '"]' );
+				if ( row ) {
+					row.scrollIntoView( { block: 'center', behavior: 'smooth' } );
+					row.classList.add( 'is-flash' );
+					setTimeout( function () { row.classList.remove( 'is-flash' ); }, 1600 );
 				}
 				return;
 			}
