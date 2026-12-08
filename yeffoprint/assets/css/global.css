@@ -2328,3 +2328,186 @@ body.home .yp-footer__columns {
 		white-space: nowrap;
 	}
 }
+
+/* ---------- "Ordering your label again?" banner (customer designs) ----------
+   Shown to signed-in customers with a saved design, under the title strip on
+   Custom Labels and the hero on Label Templates (YeffoPrint_Customer_Template). */
+.yp-mine-banner {
+	padding: 1.25rem 1rem 0;
+}
+
+.yp-mine-banner.is-custom {
+	padding-top: 1.5rem;
+}
+
+.yp-mine-banner__inner {
+	max-width: 1200px;
+	margin: 0 auto;
+	padding: 1.25rem 1.25rem 1rem;
+	border-radius: var(--wp--custom--radius--card, 16px);
+	border-left: 5px solid var(--wp--preset--color--magenta);
+	background: var(--wp--preset--color--white);
+	color: var(--wp--preset--color--near-black);
+	box-shadow: var(--wp--custom--shadow-elevation--low, 0 2px 10px rgba(0, 0, 0, 0.08));
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr);
+	gap: 1rem 2rem;
+	align-items: start;
+}
+
+.yp-mine-banner__tag {
+	display: inline-block;
+	padding: 0.1rem 0.55rem;
+	border-radius: 999px;
+	background: #fce7f3;
+	color: var(--wp--preset--color--magenta-deep);
+	font-size: 0.7rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+}
+
+.yp-mine-banner__title {
+	margin: 0.4rem 0 0.25rem;
+	font-size: 1.4rem;
+	line-height: 1.2;
+	color: var(--wp--preset--color--near-black);
+}
+
+.yp-mine-banner__text {
+	margin: 0;
+	color: var(--wp--preset--color--charcoal);
+	font-size: 0.95rem;
+}
+
+.yp-mine-banner__list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: grid;
+	gap: 0.75rem;
+}
+
+.yp-mine-banner__item {
+	display: flex;
+	align-items: center;
+	gap: 1rem;
+	padding: 0.6rem;
+	border-radius: var(--wp--custom--radius--control, 10px);
+	background: var(--wp--preset--color--warm-white);
+}
+
+.yp-mine-banner__art {
+	flex: 0 0 140px;
+	display: block;
+	line-height: 0;
+	border-radius: 6px;
+	overflow: hidden;
+	background: var(--wp--preset--color--light-gray);
+}
+
+.yp-mine-banner__art svg,
+.yp-mine-banner__art img {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.yp-mine-banner__body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+	min-width: 0;
+}
+
+.yp-mine-banner__name {
+	font-size: 1.05rem;
+}
+
+.yp-mine-banner__meta {
+	font-size: 0.85rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-mine-banner__actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 0.4rem;
+}
+
+.yp-mine-banner__btn {
+	display: inline-block;
+	padding: 0.5rem 1rem;
+	border-radius: 999px;
+	border: 2px solid var(--wp--preset--color--near-black);
+	background: var(--wp--preset--color--near-black);
+	color: #fff;
+	font-weight: 600;
+	font-size: 0.9rem;
+	text-decoration: none;
+	line-height: 1.2;
+}
+
+.yp-mine-banner__btn:hover,
+.yp-mine-banner__btn:focus-visible {
+	background: var(--wp--preset--color--magenta-deep);
+	border-color: var(--wp--preset--color--magenta-deep);
+	color: #fff;
+}
+
+.yp-mine-banner__btn.is-outline {
+	background: transparent;
+	color: var(--wp--preset--color--near-black);
+}
+
+.yp-mine-banner__btn.is-outline:hover,
+.yp-mine-banner__btn.is-outline:focus-visible {
+	color: #fff;
+}
+
+.yp-mine-banner__foot {
+	grid-column: 1 / -1;
+	margin: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.25rem 1.25rem;
+	font-size: 0.9rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-mine-banner__foot a {
+	color: var(--wp--preset--color--magenta-deep);
+	font-weight: 600;
+}
+
+@media (max-width: 781px) {
+	.yp-mine-banner__inner {
+		grid-template-columns: 1fr;
+	}
+
+	.yp-mine-banner__item {
+		flex-direction: column;
+		align-items: stretch;
+	}
+
+	.yp-mine-banner__art {
+		flex-basis: auto;
+	}
+}
+
+/* Labels menu: "My Designs" link, only rendered for owners. */
+.yp-header__nav .yp-header__mine > a.wp-block-navigation-item__content::after {
+	content: "Yours";
+	display: inline-block;
+	margin-left: 0.45rem;
+	padding: 0.05rem 0.4rem;
+	border-radius: 999px;
+	background: #e0f5fd;
+	color: var(--wp--preset--color--cyan-deep);
+	font-size: 0.65rem;
+	font-weight: 700;
+	letter-spacing: 0.04em;
+	text-transform: uppercase;
+	vertical-align: 0.1em;
+}

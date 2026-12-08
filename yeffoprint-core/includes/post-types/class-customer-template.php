@@ -52,6 +52,12 @@ class YeffoPrint_Customer_Template {
 		// My Account › My Designs (endpoint registered in class-account-endpoints.php).
 		add_action( 'woocommerce_account_my-designs_endpoint', [ $this, 'render_my_designs' ] );
 		add_filter( 'woocommerce_account_menu_items', [ $this, 'menu_item_only_with_designs' ], 20 );
+
+		// Steer owners to their design from the usual label pages (Jeff 2026-12-08:
+		// customers with a saved design almost always reorder just that).
+		add_filter( 'render_block_yeffoprint/work-strip', [ $this, 'banner_after_strip' ], 10, 2 );
+		add_filter( 'render_block_yeffoprint/page-hero', [ $this, 'banner_after_strip' ], 10, 2 );
+		add_filter( 'render_block_core/navigation-link', [ $this, 'menu_link_before_templates' ], 10, 2 );
 	}
 
 	/* ---------- Data ---------- */
@@ -327,6 +333,127 @@ class YeffoPrint_Customer_Template {
 			<?php
 		}
 		echo '</div></div>';
+	}
+
+	/* ---------- "Your saved design" banner + Labels menu link ---------- */
+
+	/** Designs of the signed-in visitor, cached for the request (null = not checked yet). */
+	private ?array $mine = null;
+
+	private function mine(): array {
+		if ( null === $this->mine ) {
+			$this->mine = is_user_logged_in() ? self::get_for_customer( get_current_user_id() ) : [];
+		}
+		return $this->mine;
+	}
+
+	private static function my_designs_url(): string {
+		return function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'my-designs' ) : home_url( '/my-account/my-designs/' );
+	}
+
+	/**
+	 * After the title strip on Custom Labels (work-strip page "custom") and
+	 * the hero on Label Templates (page-hero page "shop"): a card with the
+	 * visitor's own designs and Order buttons. The form below stays usable.
+	 */
+	public function banner_after_strip( string $content, array $block ): string {
+		$page = (string) ( $block['attrs']['page'] ?? '' );
+		$want = 'yeffoprint/work-strip' === ( $block['blockName'] ?? '' ) ? 'custom' : 'shop';
+		if ( $page !== $want || ! $this->mine() ) {
+			return $content;
+		}
+		return $content . $this->banner_html( 'custom' === $page );
+	}
+
+	private function banner_html( bool $on_custom_form ): string {
+		$user_id = get_current_user_id();
+		$ids     = array_slice( $this->mine(), 0, 3 );
+		$more    = count( $this->mine() ) - count( $ids );
+
+		ob_start();
+		?>
+		<section class="yp-mine-banner<?php echo $on_custom_form ? ' is-custom' : ''; ?>" aria-labelledby="yp-mine-banner-title">
+			<div class="yp-mine-banner__inner">
+				<div class="yp-mine-banner__head">
+					<span class="yp-mine-banner__tag"><?php esc_html_e( 'Saved to your account', 'yeffoprint-core' ); ?></span>
+					<h2 id="yp-mine-banner-title" class="yp-mine-banner__title">
+						<?php echo esc_html( 1 === count( $this->mine() ) ? __( 'Ordering your label again?', 'yeffoprint-core' ) : __( 'Ordering your labels again?', 'yeffoprint-core' ) ); ?>
+					</h2>
+					<p class="yp-mine-banner__text">
+						<?php
+						echo esc_html(
+							$on_custom_form
+								? _n( 'Your design is already set up. Just fill in the details, with no design fee and no proof to wait for.', 'Your designs are already set up. Just fill in the details, with no design fee and no proof to wait for.', count( $this->mine() ), 'yeffoprint-core' )
+								: _n( 'Your own design is saved here. Just fill in the details and order.', 'Your own designs are saved here. Just fill in the details and order.', count( $this->mine() ), 'yeffoprint-core' )
+						);
+						?>
+					</p>
+				</div>
+				<ul class="yp-mine-banner__list">
+					<?php
+					foreach ( $ids as $id ) :
+						$preview = self::preview_markup( $id );
+						$thumb   = $preview ? '' : get_the_post_thumbnail_url( $id, 'medium' );
+						$last    = self::last_order_line( $id, $user_id );
+						?>
+						<li class="yp-mine-banner__item">
+							<a class="yp-mine-banner__art" href="<?php echo esc_url( get_permalink( $id ) ); ?>" aria-hidden="true" tabindex="-1">
+								<?php
+								if ( $preview ) {
+									echo $preview; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- sanitized on upload (YeffoPrint_Label_Svg::analyze), text escaped in filled_markup().
+								} elseif ( $thumb ) {
+									echo '<img src="' . esc_url( $thumb ) . '" alt="" />';
+								}
+								?>
+							</a>
+							<div class="yp-mine-banner__body">
+								<strong class="yp-mine-banner__name"><?php echo esc_html( get_the_title( $id ) ); ?></strong>
+								<?php if ( $last ) : ?>
+									<span class="yp-mine-banner__meta">
+										<?php
+										/* translators: %s: date */
+										echo esc_html( sprintf( __( 'Last ordered %s', 'yeffoprint-core' ), $last['date'] ) );
+										?>
+									</span>
+								<?php endif; ?>
+								<div class="yp-mine-banner__actions">
+									<a class="yp-mine-banner__btn" href="<?php echo esc_url( get_permalink( $id ) ); ?>"><?php esc_html_e( 'Order labels', 'yeffoprint-core' ); ?></a>
+									<?php if ( $last ) : ?>
+										<a class="yp-mine-banner__btn is-outline" href="<?php echo esc_url( $last['url'] ); ?>"><?php esc_html_e( 'Repeat last order', 'yeffoprint-core' ); ?></a>
+									<?php endif; ?>
+								</div>
+							</div>
+						</li>
+					<?php endforeach; ?>
+				</ul>
+				<p class="yp-mine-banner__foot">
+					<a href="<?php echo esc_url( self::my_designs_url() ); ?>">
+						<?php
+						echo esc_html(
+							$more > 0
+								/* translators: %d: number of other designs */
+								? sprintf( _n( 'See %d more in My Designs', 'See %d more in My Designs', $more, 'yeffoprint-core' ), $more )
+								: __( 'My Designs', 'yeffoprint-core' )
+						);
+						?>
+					</a>
+					<?php if ( $on_custom_form ) : ?>
+						<span><?php esc_html_e( 'Need a different label? Keep going below.', 'yeffoprint-core' ); ?></span>
+					<?php endif; ?>
+				</p>
+			</div>
+		</section>
+		<?php
+		return (string) ob_get_clean();
+	}
+
+	/** Header Labels menu: "My Designs" above Label Templates, only for owners. */
+	public function menu_link_before_templates( string $content, array $block ): string {
+		if ( '/shop-labels/' !== ( $block['attrs']['url'] ?? '' ) || 'Label Templates' !== ( $block['attrs']['label'] ?? '' ) || ! $this->mine() ) {
+			return $content;
+		}
+		$link = '<li class="wp-block-navigation-item wp-block-navigation-link yp-header__mine"><a class="wp-block-navigation-item__content" href="' . esc_url( self::my_designs_url() ) . '"><span class="wp-block-navigation-item__label">' . esc_html__( 'My Designs', 'yeffoprint-core' ) . '</span></a></li>';
+		return $link . $content;
 	}
 
 	/* ---------- Hiding ---------- */
