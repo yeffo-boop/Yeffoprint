@@ -164,6 +164,7 @@
 			colors: colorsFor( svgData, values ),
 			values: values,
 			placeholders: {},
+			hideEmpty: true,
 			font: svgData.preview_font || '',
 			qrUrl: function ( text ) {
 				return qrSvgs[ text ] ? svgDataUrl( qrSvgs[ text ] ) : '';
