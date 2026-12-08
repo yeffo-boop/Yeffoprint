@@ -2295,3 +2295,36 @@ body.home .yp-footer__columns {
 	color: var(--wp--preset--color--charcoal);
 	font-size: 0.8rem;
 }
+
+/* Mid widths (782-1179px: iPhone Duo open, small laptops, tablets
+   landscape): the full nav plus the 1.5x logo + tagline didn't fit, so
+   the links wrapped onto two rows. Tighter logo and links keep one row. */
+@media (min-width: 782px) and (max-width: 1179px) {
+	.yp-header__logo .yp-brand-lockup {
+		gap: 0.6rem;
+	}
+
+	.yp-header__logo .yp-brand-lockup__mark {
+		width: 1.8rem;
+		height: 2rem;
+	}
+
+	.yp-header__logo .yp-brand-lockup__word {
+		font-size: 1.3rem;
+	}
+
+	.yp-header__logo .yp-brand-lockup__tagline {
+		display: none;
+	}
+
+	.yp-header__nav ul.wp-block-navigation__container {
+		gap: 0.1rem;
+		flex-wrap: nowrap;
+	}
+
+	.yp-header__nav a.wp-block-navigation-item__content {
+		padding-inline: 0.5rem;
+		font-size: 0.8125rem;
+		white-space: nowrap;
+	}
+}

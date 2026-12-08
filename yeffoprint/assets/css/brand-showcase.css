@@ -940,9 +940,36 @@ body.home .yp-search-bar {
 	display: none;
 }
 
+/* Slim header like the mockup: smaller logo, no hairline under it. */
+body.home header.wp-block-template-part {
+	background: transparent;
+}
+
+body.home .yp-header {
+	padding-block: 1rem;
+}
+
+body.home .yp-header__logo .yp-brand-lockup {
+	gap: 0.7rem;
+}
+
+body.home .yp-header__logo .yp-brand-lockup__mark {
+	width: 1.8rem;
+	height: 2rem;
+}
+
+body.home .yp-header__logo .yp-brand-lockup__word {
+	font-size: 1.35rem;
+}
+
+body.home .yp-header__logo .yp-brand-lockup__tagline {
+	font-size: 0.75rem;
+	margin-top: 0;
+}
+
 body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) {
 	background: linear-gradient(180deg, rgba(6, 8, 22, 0.55), rgba(6, 8, 22, 0));
-	border-bottom-color: transparent !important;
+	border-bottom: 0 !important;
 	backdrop-filter: none;
 	-webkit-backdrop-filter: none;
 	box-shadow: none;
@@ -1046,7 +1073,7 @@ body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-icon-button 
 	margin: 0 auto;
 	display: flex;
 	align-items: flex-end;
-	padding: calc(var(--yp-header-height, 90px) + 4rem) clamp(1.25rem, 4vw, 3.5rem) 9rem;
+	padding: calc(var(--yp-header-height, 90px) + 4rem) clamp(1.25rem, 4vw, 3.5rem) 7.5rem;
 }
 
 .yp-hh-slide__copy {
@@ -1170,7 +1197,7 @@ body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-icon-button 
 	position: absolute;
 	z-index: 3;
 	right: max(clamp(1.25rem, 4vw, 3.5rem), calc((100% - 1440px) / 2 + 3.5rem));
-	bottom: 9rem;
+	bottom: 7.5rem;
 	width: 280px;
 	display: flex;
 	flex-direction: column;
@@ -1306,8 +1333,12 @@ body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-icon-button 
 }
 
 /* --- Grid --- */
+.yp-home-main > * {
+	margin-block-start: 0;
+}
+
 .yp-hg {
-	padding: 5.5rem clamp(1rem, 4vw, 3.5rem) 5rem;
+	padding: 3.5rem clamp(1rem, 4vw, 3.5rem) 5rem;
 }
 
 .yp-hg__wrap {
@@ -1538,7 +1569,7 @@ body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-icon-button 
 	}
 
 	.yp-hg {
-		padding: 3.5rem 1rem 3rem;
+		padding: 2.5rem 1rem 3rem;
 	}
 
 	.yp-hg__quote {
