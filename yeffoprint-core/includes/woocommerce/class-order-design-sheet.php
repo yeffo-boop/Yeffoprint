@@ -68,7 +68,7 @@ class YeffoPrint_Order_Design_Sheet {
 					if ( 'qr_code' === $field['type'] ) {
 						$url = trim( (string) $field['value'] );
 						if ( '' !== $url ) {
-							$qr_codes[] = [ 'label' => (string) $field['label'], 'url' => $url ];
+							$qr_codes[] = self::qr_entry( (string) $field['label'], $url );
 						}
 						continue;
 					}
@@ -86,7 +86,7 @@ class YeffoPrint_Order_Design_Sheet {
 				// its own meta, with no QR field to carry it.
 				$row_qr = 'custom' === $line['kind'] ? trim( (string) $item->get_meta( '_yp_qr_url_snapshot' ) ) : '';
 				if ( '' !== $row_qr && ! in_array( $row_qr, array_column( $qr_codes, 'url' ), true ) ) {
-					$qr_codes[] = [ 'label' => __( 'QR code', 'yeffoprint-core' ), 'url' => $row_qr ];
+					$qr_codes[] = self::qr_entry( __( 'QR code', 'yeffoprint-core' ), $row_qr );
 				}
 
 				$labels[] = [
@@ -114,6 +114,12 @@ class YeffoPrint_Order_Design_Sheet {
 			'labels'      => $labels,
 			'other_items' => self::other_items( $order, $covered ),
 		];
+	}
+
+	/** One QR code for the screen, with the customer's uploaded COA when the link opens one (class-coa-links.php). */
+	private static function qr_entry( string $label, string $url ): array {
+		$coa = class_exists( 'YeffoPrint_Coa_Links' ) ? YeffoPrint_Coa_Links::for_qr_url( $url ) : null;
+		return $coa ? [ 'label' => $label, 'url' => $url, 'coa' => $coa ] : [ 'label' => $label, 'url' => $url ];
 	}
 
 	/**

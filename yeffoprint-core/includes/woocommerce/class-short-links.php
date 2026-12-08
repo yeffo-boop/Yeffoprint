@@ -443,7 +443,7 @@ class YeffoPrint_Short_Links {
 			$this->page( __( 'QR code turned off', 'yeffoprint-core' ), '<p class="lede">' . esc_html__( 'This QR code has been turned off.', 'yeffoprint-core' ) . '</p>', 410 );
 		}
 		if ( ! self::is_active( $post ) && ! $owner ) {
-			$this->page( __( 'Almost ready', 'yeffoprint-core' ), '<p class="lede">' . esc_html__( 'This QR code starts working once its sticker order is paid.', 'yeffoprint-core' ) . '</p>', 200 );
+			$this->page( __( 'Almost ready', 'yeffoprint-core' ), '<p class="lede">' . esc_html__( 'This QR code starts working once its order is paid.', 'yeffoprint-core' ) . '</p>', 200 );
 		}
 
 		if ( ! $owner ) {
@@ -452,6 +452,10 @@ class YeffoPrint_Short_Links {
 
 		$target = (string) get_post_meta( $post->ID, self::META_TARGET, true );
 		$mode   = (string) get_post_meta( $post->ID, self::META_MODE, true );
+		// An uploaded file (a COA, class-coa-links.php) opens straight away.
+		if ( 'file' === $mode && class_exists( 'YeffoPrint_Coa_Links' ) && YeffoPrint_Coa_Links::serve( $post ) ) {
+			exit;
+		}
 		if ( 'link' === $mode && '' !== $target ) {
 			wp_redirect( $target, 302, 'YeffoDesign' ); // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- the customer's own link is the whole point.
 			exit;
@@ -610,8 +614,8 @@ class YeffoPrint_Short_Links {
 		] );
 	}
 
-	/** Signed in (cookie + REST nonce) and allowed to edit this link. */
-	public function can_write( \WP_REST_Request $request ) {
+	/** Signed in (cookie + REST nonce) and allowed to edit this link. Static so class-coa-links.php's routes can use it too. */
+	public static function can_write( \WP_REST_Request $request ) {
 		if ( ! is_user_logged_in() ) {
 			return new \WP_Error( 'rest_forbidden', __( 'Please sign in to change your QR links.', 'yeffoprint-core' ), [ 'status' => 401 ] );
 		}
@@ -639,6 +643,7 @@ class YeffoPrint_Short_Links {
 			'disabled'    => '1' === get_post_meta( $post->ID, self::META_DISABLED, true ),
 			'printed'     => (int) get_post_meta( $post->ID, self::META_ORDER, true ) > 0,
 			'vial'        => array_merge( $v, [ 'report_file' => $v['report_id'] ? (string) wp_get_attachment_url( $v['report_id'] ) : '' ] ),
+			'file'        => class_exists( 'YeffoPrint_Coa_Links' ) ? YeffoPrint_Coa_Links::public_info( $post->ID ) : null,
 			'created'     => get_post_time( 'c', true, $post ),
 		];
 	}
@@ -723,6 +728,13 @@ class YeffoPrint_Short_Links {
 		}
 
 		$mode = (string) $request->get_param( 'mode' );
+		// Back to an uploaded COA file, when the link has one (class-coa-links.php).
+		if ( 'file' === $mode && class_exists( 'YeffoPrint_Coa_Links' ) ) {
+			if ( ! YeffoPrint_Coa_Links::file_info( $post->ID ) ) {
+				return new \WP_Error( 'yeffoprint_short_link_no_file', __( 'Please upload your COA file first.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			update_post_meta( $post->ID, self::META_MODE, 'file' );
+		}
 		if ( in_array( $mode, [ 'link', 'vial' ], true ) ) {
 			if ( 'link' === $mode ) {
 				$raw    = (string) $request->get_param( 'target' );
@@ -858,6 +870,11 @@ class YeffoPrint_Short_Links {
 				break;
 			case 'yp_sl_goes':
 				$target = (string) get_post_meta( $post_id, self::META_TARGET, true );
+				$file   = class_exists( 'YeffoPrint_Coa_Links' ) ? YeffoPrint_Coa_Links::file_info( $post_id ) : null;
+				if ( $file && 'file' === get_post_meta( $post_id, self::META_MODE, true ) ) {
+					echo esc_html( sprintf( /* translators: %s: file name */ __( 'COA file: %s', 'yeffoprint-core' ), $file['name'] ) );
+					break;
+				}
 				echo 'link' === get_post_meta( $post_id, self::META_MODE, true ) && $target
 					? '<a href="' . esc_url( $target ) . '" target="_blank" rel="noopener nofollow">' . esc_html( wp_html_excerpt( $target, 60, '…' ) ) . '</a>'
 					: esc_html__( 'Vial page', 'yeffoprint-core' );

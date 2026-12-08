@@ -1,0 +1,168 @@
+/* "Upload your COA" under label QR boxes (assets/js/coa-upload.js). */
+
+.yp-coa {
+	margin-top: 8px;
+	font-size: 0.875rem;
+}
+
+.yp-coa__offer {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+}
+
+.yp-coa__or {
+	color: var(--wp--preset--color--charcoal);
+	font-size: 0.8125rem;
+}
+
+.yp-coa__upload {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 12px;
+	border: 1.5px dashed var(--wp--preset--color--cyan-deep, #0a7ea4);
+	border-radius: 999px;
+	background: transparent;
+	color: var(--wp--preset--color--cyan-deep, #0a7ea4);
+	font: inherit;
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.yp-coa__upload:hover {
+	background: rgba(0, 174, 239, 0.08);
+}
+
+.yp-coa__upload:focus-visible,
+.yp-coa__btn:focus-visible {
+	outline: 2px solid var(--wp--preset--color--cyan-deep, #0a7ea4);
+	outline-offset: 2px;
+}
+
+.yp-coa__offer small {
+	flex-basis: 100%;
+	color: var(--wp--preset--color--charcoal);
+	font-size: 0.75rem;
+}
+
+.yp-coa__card {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 10px 12px;
+	padding: 10px 12px;
+	border: 1.5px solid #14a37f;
+	border-radius: 12px;
+	background: #f0faf6;
+}
+
+.yp-coa__icon {
+	flex: none;
+	display: grid;
+	place-items: center;
+	width: 38px;
+	height: 46px;
+	border-radius: 6px;
+	background: #fff;
+	border: 1px solid #cfe9df;
+	color: #c62828;
+	font-size: 0.6875rem;
+	font-weight: 800;
+	letter-spacing: 0.04em;
+}
+
+.yp-coa__info {
+	flex: 1 1 180px;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 1px;
+	line-height: 1.35;
+}
+
+.yp-coa__info > b {
+	color: #0f7a5f;
+	font-size: 0.8125rem;
+}
+
+.yp-coa__name {
+	color: var(--wp--preset--color--near-black);
+	font-weight: 600;
+	overflow-wrap: anywhere;
+}
+
+.yp-coa__link {
+	color: var(--wp--preset--color--charcoal);
+	font-size: 0.75rem;
+}
+
+.yp-coa__actions {
+	display: flex;
+	gap: 6px;
+}
+
+.yp-coa__btn {
+	padding: 5px 11px;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: 8px;
+	background: #fff;
+	color: var(--wp--preset--color--near-black);
+	font: inherit;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	text-decoration: none;
+	cursor: pointer;
+}
+
+.yp-coa__btn:hover {
+	border-color: var(--wp--preset--color--near-black);
+}
+
+.yp-coa__btn.is-quiet {
+	border-color: transparent;
+	background: transparent;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-coa__note {
+	margin: 6px 0 0;
+	color: var(--wp--preset--color--charcoal);
+	font-size: 0.75rem;
+}
+
+.yp-coa__error {
+	margin: 6px 0 0;
+	color: #b3261e;
+	font-weight: 600;
+}
+
+.yp-coa__busy {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	margin: 0;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-coa__spin {
+	width: 14px;
+	height: 14px;
+	border: 2px solid var(--wp--preset--color--light-gray);
+	border-top-color: var(--wp--preset--color--cyan-deep, #0a7ea4);
+	border-radius: 50%;
+	animation: yp-coa-spin 0.8s linear infinite;
+}
+
+@keyframes yp-coa-spin {
+	to {
+		transform: rotate(360deg);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.yp-coa__spin {
+		animation: none;
+	}
+}

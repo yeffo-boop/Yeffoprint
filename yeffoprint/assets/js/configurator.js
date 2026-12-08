@@ -1199,6 +1199,8 @@
 			var input = fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' );
 			if ( input ) {
 				input.value = activeVariant().values[ field.id ] || '';
+				// Lets helpers on the box follow along (coa-upload.js's "COA attached" card).
+				input.dispatchEvent( new Event( 'yp-sync' ) );
 			}
 			updateCounter( field.id );
 			if ( 'color' === field.type ) {

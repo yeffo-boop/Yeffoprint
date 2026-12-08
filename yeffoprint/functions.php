@@ -106,6 +106,30 @@ function yeffoprint_register_label_proofing(): void {
 		'yeffoprintLabelProofing',
 		class_exists( 'YeffoPrint_Compound_List' ) ? YeffoPrint_Compound_List::storefront_payload() : [ 'enabled' => false, 'compounds' => [] ]
 	);
+	// "Upload your COA" next to every label QR box (coa-upload.js,
+	// class-coa-links.php). Same two pages, so it rides along here.
+	if ( class_exists( 'YeffoPrint_Coa_Links' ) ) {
+		wp_enqueue_style(
+			'yeffoprint-coa-upload',
+			get_theme_file_uri( 'assets/css/coa-upload.css' ),
+			[ 'yeffoprint-global' ],
+			yeffoprint_asset_version( 'assets/css/coa-upload.css' )
+		);
+		wp_enqueue_script(
+			'yeffoprint-coa-upload',
+			get_theme_file_uri( 'assets/js/coa-upload.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/coa-upload.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		wp_localize_script( 'yeffoprint-coa-upload', 'yeffoprintCoa', [
+			'restUrl'  => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
+			'homeUrl'  => trailingslashit( home_url() ),
+			'host'     => (string) wp_parse_url( home_url(), PHP_URL_HOST ),
+			'loggedIn' => is_user_logged_in(),
+		] );
+	}
 }
 
 /**

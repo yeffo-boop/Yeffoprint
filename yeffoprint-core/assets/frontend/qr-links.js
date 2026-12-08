@@ -46,6 +46,9 @@
 	}
 
 	function opensText( l ) {
+		if ( 'file' === l.mode && l.file ) {
+			return 'Opens your COA: ' + l.file.name;
+		}
 		if ( 'link' === l.mode && l.target ) {
 			return 'Opens ' + l.target.replace( /^https?:\/\//, '' ).slice( 0, 48 );
 		}
@@ -131,8 +134,25 @@
 		box.querySelector( 'input[name="label"]' ).focus();
 	}
 
-	function modeChoice( id, mode, target ) {
+	function sizeText( bytes ) {
+		return bytes >= 1048576 ? ( bytes / 1048576 ).toFixed( 1 ) + ' MB' : Math.max( 1, Math.round( ( bytes || 0 ) / 1024 ) ) + ' KB';
+	}
+
+	/** COA file (class-coa-links.php): shown when the link has one, or to swap it. */
+	function fileChoice( id, mode, file ) {
+		if ( ! file ) {
+			return '';
+		}
+		return '<label><input type="radio" name="mode-' + id + '" value="file"' + ( 'file' === mode ? ' checked' : '' ) + '> My COA file <small>(opens the file you uploaded)</small></label>' +
+			'<div class="yp-ql__target" data-ql-filebox>' +
+				'<p class="yp-ql__file">Current file: <b>' + esc( file.name ) + '</b> <small>(' + sizeText( file.size ) + ( file.uploaded ? ', uploaded ' + esc( new Date( file.uploaded ).toLocaleDateString() ) : '' ) + ')</small></p>' +
+				field( 'Replace the file', '<input type="file" name="coa_file" accept=".pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg">', 'PDF, PNG or JPG up to 10 MB. Saves right away, and the printed QR code opens the new file.' ) +
+			'</div>';
+	}
+
+	function modeChoice( id, mode, target, file ) {
 		return '<fieldset class="yp-ql__mode"><legend>What should the QR code open?</legend>' +
+			fileChoice( id, mode, file ) +
 			'<label><input type="radio" name="mode-' + id + '" value="vial"' + ( 'vial' === mode ? ' checked' : '' ) + '> A vial page <small>(batch, dates, test report, vials left)</small></label>' +
 			'<label><input type="radio" name="mode-' + id + '" value="link"' + ( 'link' === mode ? ' checked' : '' ) + '> My own link <small>(a test report, spreadsheet or website)</small></label>' +
 			'<div class="yp-ql__target" data-ql-target><input type="url" name="target" inputmode="url" placeholder="https://" value="' + esc( target ) + '"></div>' +
@@ -143,8 +163,11 @@
 		var checked = scope.querySelector( '.yp-ql__mode input[type="radio"]:checked' );
 		var isLink = checked && 'link' === checked.value;
 		scope.querySelector( '[data-ql-target]' ).hidden = ! isLink;
+		var isFile = checked && 'file' === checked.value;
+		var fileBox = scope.querySelector( '[data-ql-filebox]' );
+		if ( fileBox ) { fileBox.hidden = ! isFile; }
 		var vial = scope.querySelector( '[data-ql-vial]' );
-		if ( vial ) { vial.hidden = isLink; }
+		if ( vial ) { vial.hidden = isLink || isFile; }
 	}
 
 	function field( label, input, hint ) {
@@ -171,7 +194,7 @@
 
 		box.innerHTML = '<form class="yp-ql__card" data-ql-edit-form="' + esc( code ) + '">' +
 			field( 'Name (just for you)', input( 'label', l.label, 60, 'BPC-157 batch 2411' ) ) +
-			modeChoice( id, 'link' === l.mode ? 'link' : 'vial', l.target ) +
+			modeChoice( id, 'file' === l.mode && l.file ? 'file' : ( 'link' === l.mode ? 'link' : 'vial' ), l.target, l.file ) +
 			'<div data-ql-vial>' +
 				'<h4>Vial page</h4>' +
 				'<div class="yp-ql__grid">' +
@@ -259,6 +282,19 @@
 		} ).catch( function ( e ) { note( form, e.message, true ); } );
 	}
 
+	function uploadCoa( form, file ) {
+		var code = form.getAttribute( 'data-ql-edit-form' );
+		var fd = new FormData();
+		fd.append( 'file', file, file.name );
+		note( form, 'Uploading your COA…' );
+		api( 'short-links/' + code + '/file', { method: 'POST', body: fd } ).then( function ( d ) {
+			replace( d.link );
+			render();
+			openEditor( code );
+			note( root.querySelector( '[data-ql-edit-form="' + code + '"]' ), 'COA replaced. Your printed QR code now opens the new file.' );
+		} ).catch( function ( e ) { note( form, e.message, true ); } );
+	}
+
 	function uploadReport( form, file ) {
 		var code = form.getAttribute( 'data-ql-edit-form' );
 		var fd = new FormData();
@@ -311,6 +347,7 @@
 		var t = e.target;
 		if ( t.matches( '.yp-ql__mode input[type="radio"]' ) ) { syncMode( t.closest( 'form' ) ); }
 		if ( 'report_file' === t.name && t.files && t.files[ 0 ] ) { uploadReport( t.closest( 'form' ), t.files[ 0 ] ); }
+		if ( 'coa_file' === t.name && t.files && t.files[ 0 ] ) { uploadCoa( t.closest( 'form' ), t.files[ 0 ] ); }
 	} );
 
 	root.addEventListener( 'submit', function ( e ) {

@@ -655,13 +655,17 @@ class YeffoPrint_Order_Item_Meta {
 		$png_url = add_query_arg( [ 'text' => rawurlencode( $url ), 'format' => 'png', 'download' => 1 ], rest_url( 'yeffoprint-core/v1/qr' ) );
 		$pdf_url = add_query_arg( [ 'text' => rawurlencode( $url ), 'format' => 'pdf', 'download' => 1 ], rest_url( 'yeffoprint-core/v1/qr' ) );
 
+		// A COA the customer uploaded (class-coa-links.php): link the file itself too.
+		$coa = class_exists( 'YeffoPrint_Coa_Links' ) ? YeffoPrint_Coa_Links::for_qr_url( $url ) : null;
+
 		return sprintf(
-			'%s &mdash; <a href="%s">%s</a> / <a href="%s">%s</a>',
+			'%s &mdash; <a href="%s">%s</a> / <a href="%s">%s</a>%s',
 			esc_html( $url ),
 			esc_url( $png_url ),
 			esc_html__( 'Download PNG', 'yeffoprint-core' ),
 			esc_url( $pdf_url ),
-			esc_html__( 'Download PDF', 'yeffoprint-core' )
+			esc_html__( 'Download PDF', 'yeffoprint-core' ),
+			$coa ? ' &mdash; <a href="' . esc_url( $coa['url'] ) . '" target="_blank" rel="noopener">' . esc_html( sprintf( /* translators: %s: file name */ __( 'COA: %s', 'yeffoprint-core' ), $coa['name'] ) ) . '</a>' : ''
 		);
 	}
 
