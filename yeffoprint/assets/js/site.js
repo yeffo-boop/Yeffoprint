@@ -442,6 +442,131 @@
 		start();
 	}
 
+	/* ---------- Homepage full-screen hero (patterns/home-hero.php) ---------- */
+
+	function initHomeHero() {
+		var hero = document.querySelector( '[data-yp-home-hero]' );
+		if ( ! hero ) {
+			return;
+		}
+
+		var slides = Array.prototype.slice.call( hero.querySelectorAll( '[data-yp-hh-slide]' ) );
+		var tabs = Array.prototype.slice.call( hero.querySelectorAll( '[data-yp-hh-tab]' ) );
+		if ( slides.length < 2 ) {
+			return;
+		}
+
+		var INTERVAL_MS = 7000;
+		var reducedMotion = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+		var current = 0;
+		var timer = null;
+
+		hero.style.setProperty( '--yp-hh-interval', INTERVAL_MS + 'ms' );
+
+		function show( index ) {
+			current = ( index + slides.length ) % slides.length;
+			slides.forEach( function ( slide, i ) {
+				var on = i === current;
+				slide.classList.toggle( 'is-active', on );
+				if ( on ) {
+					slide.removeAttribute( 'aria-hidden' );
+				} else {
+					slide.setAttribute( 'aria-hidden', 'true' );
+				}
+			} );
+			tabs.forEach( function ( tab, i ) {
+				tab.classList.toggle( 'is-active', i === current );
+				tab.classList.toggle( 'is-done', i < current );
+				tab.setAttribute( 'aria-current', i === current ? 'true' : 'false' );
+			} );
+			// Restart the progress bar animation on the new tab.
+			hero.classList.remove( 'is-playing' );
+			void hero.offsetWidth;
+			if ( timer ) {
+				hero.classList.add( 'is-playing' );
+			}
+		}
+
+		function stop() {
+			if ( timer ) {
+				window.clearInterval( timer );
+				timer = null;
+			}
+			hero.classList.remove( 'is-playing' );
+		}
+
+		function start() {
+			if ( reducedMotion || timer ) {
+				return;
+			}
+			timer = window.setInterval( function () {
+				show( current + 1 );
+			}, INTERVAL_MS );
+			hero.classList.remove( 'is-paused' );
+			show( current );
+		}
+
+		function pick( index ) {
+			stop();
+			show( index );
+			start();
+		}
+
+		tabs.forEach( function ( tab, i ) {
+			tab.addEventListener( 'click', function () {
+				pick( i );
+			} );
+		} );
+
+		var prev = hero.querySelector( '[data-yp-hh-prev]' );
+		var next = hero.querySelector( '[data-yp-hh-next]' );
+		if ( prev ) {
+			prev.addEventListener( 'click', function () {
+				pick( current - 1 );
+			} );
+		}
+		if ( next ) {
+			next.addEventListener( 'click', function () {
+				pick( current + 1 );
+			} );
+		}
+
+		// Swipe on phones.
+		var touchX = null;
+		hero.addEventListener( 'touchstart', function ( e ) {
+			touchX = e.touches[ 0 ].clientX;
+		}, { passive: true } );
+		hero.addEventListener( 'touchend', function ( e ) {
+			if ( null === touchX ) {
+				return;
+			}
+			var dx = e.changedTouches[ 0 ].clientX - touchX;
+			touchX = null;
+			if ( Math.abs( dx ) > 50 ) {
+				pick( current + ( dx < 0 ? 1 : -1 ) );
+			}
+		}, { passive: true } );
+
+		// Pause while the pointer or keyboard focus is on the copy, so a
+		// reader isn't moved on mid-sentence.
+		hero.addEventListener( 'focusin', stop );
+		hero.addEventListener( 'focusout', function ( event ) {
+			if ( ! hero.contains( event.relatedTarget ) ) {
+				start();
+			}
+		} );
+		document.addEventListener( 'visibilitychange', function () {
+			if ( document.hidden ) {
+				stop();
+			} else {
+				start();
+			}
+		} );
+
+		show( 0 );
+		start();
+	}
+
 	/* ---------- Mobile nav modal class ---------- */
 
 	/**
@@ -542,6 +667,7 @@
 		initSplashScreen();
 		initReferralCopy();
 		initPromoRotator();
+		initHomeHero();
 		initMobileNavModalClass();
 	} );
 } )();
