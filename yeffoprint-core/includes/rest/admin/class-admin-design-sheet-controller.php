@@ -43,6 +43,8 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 			[
 				'designed' => (object) YeffoPrint_Order_Design_Sheet::designed( $order ),
 				'qr_svgs'  => (object) YeffoPrint_Order_Design_Sheet::qr_svgs( $sheet['labels'] ),
+				// SVG template files, once each, for the live label previews + print PDFs.
+				'label_svgs' => (object) YeffoPrint_Order_Design_Sheet::label_svgs( $sheet['labels'] ),
 			]
 		) );
 	}

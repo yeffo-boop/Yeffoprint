@@ -9,7 +9,8 @@
  *     values: { 'compound-name': 'BPC-157' },
  *     placeholders: { 'compound-name': 'Compound Name' },
  *     font: 'Inter',            // Template's preview font, used as a fallback
- *     qrUrl: function ( text ) { return '...png'; }
+ *     qrUrl: function ( text ) { return '...png'; },
+ *     hideEmpty: true           // Blank spots print nothing (production view)
  *   } );
  *   label.setColors( {...} ); label.setValues( {...} ); label.highlight( 'stripe-1' );
  *
@@ -129,7 +130,10 @@
 			slotEls.forEach( function ( slot ) {
 				var filled = fillSlot( slot.template, slotFields, state.values, state.placeholders );
 				slot.el.textContent = filled.text;
-				slot.el.style.opacity = filled.anyValue ? '' : ( filled.text ? '0.45' : '0' );
+				// hideEmpty (production view + print files): a spot the
+				// customer left blank prints nothing, not even its fixed
+				// words ("LOT", "EXP"), so optional lines simply drop off.
+				slot.el.style.opacity = filled.anyValue ? '' : ( filled.text && ! options.hideEmpty ? '0.45' : '0' );
 				fit( slot );
 			} );
 

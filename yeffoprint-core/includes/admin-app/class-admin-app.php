@@ -324,10 +324,19 @@ class YeffoPrint_Admin_App {
 				yeffoprint_core_asset_version( 'assets/admin-app/next/next.js' ),
 				[ 'strategy' => 'defer' ]
 			);
+			// Production view label pictures + print PDFs, drawn with the
+			// site's own SVG label renderer (label-svg.js).
+			wp_enqueue_script(
+				'yeffoprint-admin-app-label-print',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/label-print.js',
+				[ 'yeffoprint-label-svg' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/label-print.js' ),
+				[ 'strategy' => 'defer' ]
+			);
 			wp_enqueue_script(
 				'yeffoprint-admin-app-design-sheet',
 				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/design-sheet.js',
-				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next' ],
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next', 'yeffoprint-admin-app-label-print' ],
 				yeffoprint_core_asset_version( 'assets/admin-app/next/design-sheet.js' ),
 				[ 'strategy' => 'defer' ]
 			);
