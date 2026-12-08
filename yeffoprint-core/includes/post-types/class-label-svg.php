@@ -91,8 +91,69 @@ class YeffoPrint_Label_Svg {
 		'qr'         => 'qr-code',
 	];
 
+	/** Bumped when stored part colors need repairing again (see maybe_repair_part_colors()). */
+	private const REPAIR_OPTION = 'yeffoprint_label_svg_part_colors_repaired';
+
 	public function __construct() {
 		add_action( 'init', [ $this, 'register_script' ] );
+		add_action( 'init', [ $this, 'maybe_repair_part_colors' ], 30 );
+	}
+
+	/**
+	 * One-time repair (2026-12-08): re-saving a template's stored SVG
+	 * (e.g. to add LOT/EXP spots) used to reset every part's starting
+	 * color to black, because the stored markup already paints parts
+	 * with var(--yp-part,#HEX), which analyze() didn't read. The markup
+	 * kept the real colors as those fallbacks, so each part's starting
+	 * color is put back from them.
+	 */
+	public function maybe_repair_part_colors(): void {
+		if ( get_option( self::REPAIR_OPTION ) ) {
+			return;
+		}
+		update_option( self::REPAIR_OPTION, 1, true );
+
+		$template_ids = get_posts( [
+			'post_type'      => 'yp_template',
+			'post_status'    => 'any',
+			'posts_per_page' => -1,
+			'fields'         => 'ids',
+		] );
+		foreach ( $template_ids as $template_id ) {
+			foreach ( array_keys( self::VARIANTS ) as $variant ) {
+				self::repair_part_colors( (int) $template_id, $variant );
+			}
+		}
+	}
+
+	/** Sets each part's starting color to the fallback its markup carries. Returns true when something changed. */
+	public static function repair_part_colors( int $template_id, string $variant = '' ): bool {
+		$data = self::get( $template_id, $variant );
+		if ( ! $data || empty( $data['parts'] ) ) {
+			return false;
+		}
+		$changed = false;
+		foreach ( $data['parts'] as &$part ) {
+			$colors = self::markup_fallbacks( (string) $data['markup'], (string) $part['key'] );
+			$hex    = self::most_common( $colors );
+			if ( $hex && strtoupper( (string) ( $part['default'] ?? '' ) ) !== $hex ) {
+				$part['default'] = $hex;
+				$changed         = true;
+			}
+		}
+		unset( $part );
+		if ( $changed ) {
+			update_post_meta( $template_id, self::meta_key( $variant ), wp_slash( $data ) );
+		}
+		return $changed;
+	}
+
+	/** Every var(--yp-<key>,#HEX) fallback in the markup, as #RRGGBB. */
+	private static function markup_fallbacks( string $markup, string $key ): array {
+		if ( ! preg_match_all( '/var\(\s*--yp-' . preg_quote( $key, '/' ) . '\s*,\s*(#[0-9a-f]{3,6})\s*\)/i', $markup, $m ) ) {
+			return [];
+		}
+		return array_values( array_filter( array_map( [ __CLASS__, 'to_hex' ], $m[1] ) ) );
 	}
 
 	/** Shared label scripts, used by the product page (theme) and the admin app. */
@@ -752,6 +813,12 @@ class YeffoPrint_Label_Svg {
 					}
 				}
 				$hex = self::to_hex( $value );
+				// Already-processed markup (a stored file sent back after
+				// an edit) paints with var(--yp-part,#HEX): the fallback is
+				// the real starting color, not "no color".
+				if ( ! $hex && preg_match( '/^var\(\s*--yp-[a-z0-9_-]+\s*,\s*(#[0-9a-f]{3,6})\s*\)$/i', trim( $value ), $vm ) ) {
+					$hex = self::to_hex( $vm[1] );
+				}
 				if ( $hex ) {
 					$found[]        = $hex;
 					$style[ $prop ] = 'var(--yp-' . $key . ',@@)';
