@@ -940,6 +940,14 @@ body.home .yp-search-bar {
 	display: none;
 }
 
+/* Scrolled down the dark homepage: dark glass instead of the white bar. */
+body.home .yp-header.is-scrolled:not(:has(.is-menu-open)) {
+	background: rgba(11, 13, 24, 0.78);
+	backdrop-filter: blur(16px) saturate(1.3);
+	-webkit-backdrop-filter: blur(16px) saturate(1.3);
+	box-shadow: 0 8px 24px -12px rgba(0, 0, 0, 0.6);
+}
+
 /* Slim header like the mockup: smaller logo, no hairline under it. */
 body.home header.wp-block-template-part {
 	background: transparent;
@@ -967,7 +975,7 @@ body.home .yp-header__logo .yp-brand-lockup__tagline {
 	margin-top: 0;
 }
 
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) {
+body.home .yp-header:not(:has(.is-menu-open)) {
 	background: linear-gradient(180deg, rgba(6, 8, 22, 0.55), rgba(6, 8, 22, 0));
 	border-bottom: 0 !important;
 	backdrop-filter: none;
@@ -975,24 +983,24 @@ body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) {
 	box-shadow: none;
 }
 
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-brand-lockup__word,
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-brand-lockup__tagline {
+body.home .yp-header:not(:has(.is-menu-open)) .yp-brand-lockup__word,
+body.home .yp-header:not(:has(.is-menu-open)) .yp-brand-lockup__tagline {
 	color: #fff;
 }
 
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > a.wp-block-navigation-item__content,
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > .wp-block-navigation__submenu-icon,
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__responsive-container-open {
+body.home .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > a.wp-block-navigation-item__content,
+body.home .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > .wp-block-navigation__submenu-icon,
+body.home .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__responsive-container-open {
 	color: #fff !important;
 }
 
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > a.wp-block-navigation-item__content:hover,
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .has-child:hover,
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .has-child:focus-within {
+body.home .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > a.wp-block-navigation-item__content:hover,
+body.home .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .has-child:hover,
+body.home .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .has-child:focus-within {
 	background: rgba(255, 255, 255, 0.14) !important;
 }
 
-body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-icon-button {
+body.home .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 	background: rgba(255, 255, 255, 0.1);
 	border-color: rgba(255, 255, 255, 0.3);
 	color: #fff !important;
