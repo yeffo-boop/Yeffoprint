@@ -25,7 +25,10 @@
  * customer's text in the design's own spots, their color picks on each
  * part. Each one has a print-ready PDF (art + bleed + CutContour cut
  * line), and "Print sheet" lays out every label times its quantity
- * across the media width, one file per material (direct request:
+ * across the media width in ONE file, each material starting on its own
+ * page (direct requests: "all of them with the correct quantities in one
+ * file", "to save time and vinyl"; see label-print.js sheetPdf for the
+ * packing). Original request:
  * "a print ready file with the correct label quantity of each already
  * done"). Sheet width, gap and margins are set once under Sheet setup
  * and kept on this computer. Labels with design notes are listed at the
@@ -69,7 +72,9 @@
 	/* ---------- Print sheet setup (kept on this computer) ---------- */
 
 	var PRINT_KEY = 'ypnSheetPrint';
-	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gap: 0.125, length: 0, corner: 0.0625 };
+	// Rounded corner radius is kept in mm (Jeff cuts 2mm corners). The old
+	// inch 'corner' key is ignored so the new 2mm default takes over.
+	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gap: 0.125, length: 0, cornerMm: 2, turn: 1 };
 
 	function printSettings() {
 		var saved = {};
@@ -87,6 +92,10 @@
 
 	function storePrintSettings( settings ) {
 		try { window.localStorage.setItem( PRINT_KEY, JSON.stringify( settings ) ); } catch ( e ) {}
+	}
+
+	function cornerIn( s ) {
+		return s.cornerMm / 25.4;
 	}
 
 	function inches( v ) {
@@ -542,7 +551,7 @@
 						'</div>' +
 						( labels.some( state.printable )
 							? '<div class="ypn-ds__print">' +
-								'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-ds-sheetall title="Every label × its quantity, with cut lines, one file per material">Print sheet · all labels</button>' +
+								'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-ds-sheetall title="Every label × its quantity, with cut lines, one file, a page per material">Print sheet · all labels</button>' +
 								setupHtml() +
 							'</div>'
 							: '' ) +
@@ -681,7 +690,7 @@
 			busy = true;
 			toast( esc( label ) + '…', 600000 );
 			work().then( function ( msg ) {
-				toast( msg || 'Downloaded.', 4000 );
+				toast( msg || 'Downloaded.', msg && msg.length > 90 ? 10000 : 4000 );
 			} ).catch( function ( error ) {
 				toast( 'Couldn’t make the file: ' + esc( error.message ), 8000 );
 			} ).then( function () {
@@ -696,7 +705,7 @@
 			}
 			var s = printSettings();
 			runPrint( function () {
-				return printer.labelPdf( printItem( label ), { qrSvgs: state.svgs, cornerIn: s.corner } ).then( function ( blob ) {
+				return printer.labelPdf( printItem( label ), { qrSvgs: state.svgs, cornerIn: cornerIn( s ) } ).then( function ( blob ) {
 					saveBlob( blob, fileBase() + '-label-' + label.n + '-cut.pdf' );
 				} );
 			}, 'Making label ' + label.n + '’s PDF' );
@@ -704,7 +713,7 @@
 
 		var pendingSheet = null;
 
-		/** One sheet PDF per material (each prints on its own media). */
+		/** One sheet PDF for every label; each material starts its own page (its own media). */
 		function sheets( labels, nameExtra, notesChecked ) {
 			var printable = labels.filter( state.printable );
 			var noted = printable.filter( function ( l ) { return notesOf( l ).length; } );
@@ -724,39 +733,38 @@
 				toast( 'None of these labels has an SVG template file and a measured size, so there’s nothing to lay out.', 6000 );
 				return;
 			}
-			var byMaterial = {};
 			var order = [];
 			sized.forEach( function ( l ) {
 				var m = l.material || 'labels';
-				if ( ! byMaterial[ m ] ) {
-					byMaterial[ m ] = [];
+				if ( order.indexOf( m ) < 0 ) {
 					order.push( m );
 				}
-				byMaterial[ m ].push( l );
 			} );
 			var s = printSettings();
 			var pieces = sized.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
 			runPrint( function () {
-				var chain = Promise.resolve();
-				order.forEach( function ( material ) {
-					chain = chain.then( function () {
-						return printer.sheetPdf( byMaterial[ material ].map( printItem ), {
-							sheetWidthIn: s.width,
-							marginIn: s.margin,
-							gapIn: s.gap,
-							maxLengthIn: s.length,
-							cornerIn: s.corner,
-							qrSvgs: state.svgs,
-							onProgress: function ( done, total ) {
-								toast( 'Drawing ' + esc( material ) + ' labels… ' + done + ' of ' + total, 600000 );
-							}
-						} ).then( function ( blob ) {
-							saveBlob( blob, fileBase() + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + ( order.length > 1 || ! nameExtra ? '-' + slug( material ) : '' ) + '-sheet.pdf' );
-						} );
-					} );
+				var items = sized.map( function ( l ) {
+					return Object.assign( printItem( l ), { section: l.material || 'labels' } );
 				} );
-				return chain.then( function () {
-					return pieces.toLocaleString() + ' labels laid out' + ( order.length > 1 ? ' in ' + order.length + ' files (one per material)' : '' ) + '.' +
+				return printer.sheetPdf( items, {
+					sheetWidthIn: s.width,
+					marginIn: s.margin,
+					gapIn: s.gap,
+					maxLengthIn: s.length,
+					cornerIn: cornerIn( s ),
+					turnToFit: !! s.turn,
+					qrSvgs: state.svgs,
+					onProgress: function ( done, total ) {
+						toast( 'Drawing labels… ' + done + ' of ' + total, 600000 );
+					}
+				} ).then( function ( result ) {
+					saveBlob( result.blob, fileBase() + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + '-sheet.pdf' );
+					var pageNote = order.length > 1 ?
+						' One file, ' + result.pages + ' pages: ' + result.sections.map( function ( sec ) {
+							return esc( sec.name ) + ' ' + ( sec.first === sec.last ? 'p.' + sec.first : 'pp.' + sec.first + '–' + sec.last ) + ' (' + sec.length.toFixed( 1 ) + '")';
+						} ).join( ', ' ) + '. Load each material for its pages.' :
+						' ' + result.length.toFixed( 1 ) + '" of ' + esc( order[ 0 ] ) + ( result.pages > 1 ? ' on ' + result.pages + ' pages' : '' ) + '.';
+					return pieces.toLocaleString() + ' labels laid out.' + pageNote +
 						( skipped ? ' ' + skipped + ( 1 === skipped ? ' label was' : ' labels were' ) + ' left off (no SVG file or no size).' : '' );
 				} );
 			}, 'Making the print sheet' );
@@ -774,8 +782,9 @@
 					input( 'margin', 'Margin', '0.0625', 'in, around the edge' ) +
 					input( 'gap', 'Gap', '0.0625', 'in, between cut lines' ) +
 					input( 'length', 'Max length', '1', 'in, 0 = one long page' ) +
-					input( 'corner', 'Rounded corners', '0.0625', 'in radius, when the customer picked Rounded' ) +
+					input( 'cornerMm', 'Rounded corners', '0.5', 'mm radius, when the customer picked Rounded' ) +
 				'</div>' +
+				'<label class="ypn-ds__turn"><input type="checkbox" data-ypn-ds-set="turn"' + ( s.turn ? ' checked' : '' ) + '> Turn labels sideways when more fit across (saves vinyl)</label>' +
 				'<p class="yp-field__hint">Saved on this computer. Cut lines are a CutContour spot color for VersaWorks.</p>' +
 			'</details>';
 		}
@@ -1037,7 +1046,7 @@
 		viewEl.addEventListener( 'change', function ( e ) {
 			if ( e.target.matches( '[data-ypn-ds-set]' ) ) {
 				var settings = printSettings();
-				var v = parseFloat( e.target.value );
+				var v = 'checkbox' === e.target.type ? ( e.target.checked ? 1 : 0 ) : parseFloat( e.target.value );
 				settings[ e.target.getAttribute( 'data-ypn-ds-set' ) ] = isFinite( v ) && v >= 0 ? v : 0;
 				storePrintSettings( settings );
 				var sum = viewEl.querySelector( '[data-ypn-ds-setup] summary' );

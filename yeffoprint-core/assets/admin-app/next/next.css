@@ -3930,6 +3930,15 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	font-size: 13px;
 }
 
+.ypn-ds__turn {
+	display: flex;
+	align-items: center;
+	gap: 6px;
+	margin-top: 8px;
+	font-size: 12px;
+	font-weight: 600;
+}
+
 .ypn-ds__set em {
 	font-style: normal;
 	color: var(--ypn-mute);
