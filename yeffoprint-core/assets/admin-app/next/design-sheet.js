@@ -72,9 +72,11 @@
 	/* ---------- Print sheet setup (kept on this computer) ---------- */
 
 	var PRINT_KEY = 'ypnSheetPrint';
-	// Rounded corner radius is kept in mm (Jeff cuts 2mm corners). The old
-	// inch 'corner' key is ignored so the new 2mm default takes over.
-	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gap: 0.125, length: 0, cornerMm: 2, turn: 1 };
+	// Corner radius and gap are kept in mm (Jeff cuts 2mm corners and needs
+	// at least 3mm between cut lines to cut sheets down by hand). The old
+	// inch 'gap'/'corner' keys are ignored so these defaults take over.
+	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gapMm: 3.2, length: 0, cornerMm: 2 };
+	var MIN_GAP_MM = 3;
 
 	function printSettings() {
 		var saved = {};
@@ -87,6 +89,7 @@
 		if ( out.width <= 0 ) {
 			out.width = PRINT_DEFAULTS.width;
 		}
+		out.gapMm = Math.max( MIN_GAP_MM, out.gapMm );
 		return out;
 	}
 
@@ -749,10 +752,9 @@
 				return printer.sheetPdf( items, {
 					sheetWidthIn: s.width,
 					marginIn: s.margin,
-					gapIn: s.gap,
+					gapIn: s.gapMm / 25.4,
 					maxLengthIn: s.length,
 					cornerIn: cornerIn( s ),
-					turnToFit: !! s.turn,
 					qrSvgs: state.svgs,
 					onProgress: function ( done, total ) {
 						toast( 'Drawing labels… ' + done + ' of ' + total, 600000 );
@@ -780,11 +782,10 @@
 				'<div class="ypn-ds__sets">' +
 					input( 'width', 'Media width', '0.1', 'in, printable width' ) +
 					input( 'margin', 'Margin', '0.0625', 'in, around the edge' ) +
-					input( 'gap', 'Gap', '0.0625', 'in, between cut lines' ) +
+					input( 'gapMm', 'Gap', '0.1', 'mm between cut lines (3mm minimum)' ) +
 					input( 'length', 'Max length', '1', 'in, 0 = one long page' ) +
 					input( 'cornerMm', 'Rounded corners', '0.5', 'mm radius, when the customer picked Rounded' ) +
 				'</div>' +
-				'<label class="ypn-ds__turn"><input type="checkbox" data-ypn-ds-set="turn"' + ( s.turn ? ' checked' : '' ) + '> Turn labels sideways when more fit across (saves vinyl)</label>' +
 				'<p class="yp-field__hint">Saved on this computer. Cut lines are a CutContour spot color for VersaWorks.</p>' +
 			'</details>';
 		}
@@ -1046,9 +1047,13 @@
 		viewEl.addEventListener( 'change', function ( e ) {
 			if ( e.target.matches( '[data-ypn-ds-set]' ) ) {
 				var settings = printSettings();
-				var v = 'checkbox' === e.target.type ? ( e.target.checked ? 1 : 0 ) : parseFloat( e.target.value );
+				var v = parseFloat( e.target.value );
 				settings[ e.target.getAttribute( 'data-ypn-ds-set' ) ] = isFinite( v ) && v >= 0 ? v : 0;
 				storePrintSettings( settings );
+				if ( 'gapMm' === e.target.getAttribute( 'data-ypn-ds-set' ) && ! ( v >= MIN_GAP_MM ) ) {
+					e.target.value = MIN_GAP_MM;
+					toast( 'The gap between cut lines is at least ' + MIN_GAP_MM + 'mm.', 4000 );
+				}
 				var sum = viewEl.querySelector( '[data-ypn-ds-setup] summary' );
 				if ( sum ) {
 					sum.textContent = 'Sheet setup · ' + inches( printSettings().width ) + ' wide';

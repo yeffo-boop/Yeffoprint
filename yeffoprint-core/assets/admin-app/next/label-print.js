@@ -363,9 +363,7 @@
 	}
 
 	/**
-	 * pages: [ { w, h (inches), trim: [x,y,w,h] | null, draws: [ { img, x, y, w, h, clip: [x,y,w,h], turn } ], cuts: [ path… ] } ]
- * A draw with turn: true is the same art turned 90° clockwise: x/y/w/h
- * still describe the art as drawn unturned, and it fills a box h wide, w tall.
+	 * pages: [ { w, h (inches), trim: [x,y,w,h] | null, draws: [ { img, x, y, w, h, clip: [x,y,w,h] } ], cuts: [ path… ] } ]
 	 * images: [ { data: Uint8Array (JPEG), w, h } ]
 	 */
 	function pdf( pages, images ) {
@@ -407,12 +405,7 @@
 				if ( d.clip ) {
 					content += X( d.clip[ 0 ] ) + ' ' + Y( d.clip[ 1 ] + d.clip[ 3 ] ) + ' ' + num( d.clip[ 2 ] * 72 ) + ' ' + num( d.clip[ 3 ] * 72 ) + ' re W n ';
 				}
-				if ( d.turn ) {
-					// Image bottom-left -> box top-left, image width runs down the page.
-					content += '0 ' + num( -d.w * 72 ) + ' ' + num( d.h * 72 ) + ' 0 ' + X( d.x ) + ' ' + Y( d.y ) + ' cm /Im' + d.img + ' Do Q\n';
-				} else {
-					content += num( d.w * 72 ) + ' 0 0 ' + num( d.h * 72 ) + ' ' + X( d.x ) + ' ' + Y( d.y + d.h ) + ' cm /Im' + d.img + ' Do Q\n';
-				}
+				content += num( d.w * 72 ) + ' 0 0 ' + num( d.h * 72 ) + ' ' + X( d.x ) + ' ' + Y( d.y + d.h ) + ' cm /Im' + d.img + ' Do Q\n';
 			} );
 			var cut = '';
 			page.cuts.forEach( function ( path ) {
@@ -480,18 +473,17 @@
 	/**
 	 * Every label repeated its quantity, in ONE PDF.
 	 * opts: { sheetWidthIn, marginIn, gapIn, maxLengthIn (0 = one long page), cornerIn,
-	 *         turnToFit (turn a size sideways when more fit per inch of media), qrSvgs, onProgress(done, total) }
+	 *         qrSvgs, onProgress(done, total) }
 	 * items[].copies: optional list of value sets, one per printed copy
 	 * (a batch number counting up on every printed label).
 	 * items[].section: labels with different sections (materials) never
 	 * share a page; each section starts a new page, in first-seen order.
 	 * Resolves { blob, pages, length (inches of media), sections: [ { name, first, last, length } ] }.
 	 *
-	 * Packing, to save vinyl ("to save time and vinyl"): within a section
-	 * labels go tallest first into the lowest spot they fit (skyline), so
-	 * short labels fill in beside tall ones; with turnToFit a size is
-	 * turned 90° when that puts more on each inch of media and its copies
-	 * fill at least one row sideways.
+	 * Packing, to save vinyl ("to save time and vinyl"): every label faces
+	 * the same way (Jeff cuts sheets down to ship) and sits in straight
+	 * rows; within a section the tallest sizes go first and same sizes stay
+	 * together, so rows stay full and easy to cut apart.
 	 */
 	function sheetPdf( items, opts ) {
 		opts = opts || {};
@@ -502,31 +494,7 @@
 		var b = BLEED_IN;
 		var usable = W - 2 * margin;
 
-		function fitsAcross( w ) {
-			return w <= usable + 1e-6 ? Math.floor( ( usable + gap + 1e-6 ) / ( w + gap ) ) : 0;
-		}
-		// Labels per inch of media length for a w × h cell.
-		function density( w, h ) {
-			return fitsAcross( w ) / ( h + gap );
-		}
-		function turned( it ) {
-			if ( ! opts.turnToFit || Math.abs( it.width_in - it.height_in ) < 1e-6 ) {
-				return false;
-			}
-			// A few copies fit in beside other labels anyway; only turn a
-			// size when it fills at least one whole row sideways.
-			var copies = it.copies && it.copies.length ? it.copies.length : it.quantity;
-			if ( copies < fitsAcross( it.height_in ) ) {
-				return false;
-			}
-			var flat = density( it.width_in, it.height_in );
-			var side = density( it.height_in, it.width_in );
-			return side > flat * 1.02;
-		}
-
-		var tooWide = items.filter( function ( it ) {
-			return it.width_in > usable + 1e-6 && ( ! opts.turnToFit || it.height_in > usable + 1e-6 );
-		} );
+		var tooWide = items.filter( function ( it ) { return it.width_in > usable + 1e-6; } );
 		if ( tooWide.length ) {
 			return Promise.reject( new Error( 'A ' + tooWide[ 0 ].width_in + '" label is wider than the ' + W + '" sheet (less margins).' ) );
 		}
@@ -534,9 +502,7 @@
 		// One art per different label (or per copy when its values differ).
 		var jobs = [];
 		items.forEach( function ( it, i ) {
-			var turn = turned( it ) || it.width_in > usable + 1e-6;
-			var base = { item: it, order: i, section: String( it.section || '' ), turn: turn,
-				w: turn ? it.height_in : it.width_in, h: turn ? it.width_in : it.height_in };
+			var base = { item: it, order: i, section: String( it.section || '' ), w: it.width_in, h: it.height_in };
 			if ( it.copies && it.copies.length ) {
 				it.copies.forEach( function ( values ) { jobs.push( Object.assign( {}, base, { values: values, count: 1 } ) ); } );
 			} else {
@@ -571,8 +537,7 @@
 			var pages = [];
 			var sections = [];
 			var page = null;
-			var sky = null, bottom = 0;
-			var U = usable + gap; // every label takes its size + one gap
+			var x = 0, y = 0, rowH = 0, bottom = 0;
 			function closePage() {
 				if ( page ) {
 					page.h = page.draws.length ? bottom + margin : 2 * margin;
@@ -582,56 +547,10 @@
 				closePage();
 				page = { w: W, h: 0, trim: null, draws: [], cuts: [] };
 				pages.push( page );
-				sky = [ { x: 0, w: U, y: 0 } ];
+				x = margin;
+				y = margin;
+				rowH = 0;
 				bottom = 0;
-			}
-			// Skyline packing: each label goes in the lowest spot it fits
-			// (leftmost on a tie), so short labels fill in beside tall ones.
-			function spot( cw ) {
-				var best = null;
-				sky.forEach( function ( seg ) {
-					var x0 = seg.x;
-					if ( x0 + cw > U + 1e-6 ) {
-						return;
-					}
-					var top = 0;
-					sky.forEach( function ( o ) {
-						if ( o.x < x0 + cw - 1e-6 && o.x + o.w > x0 + 1e-6 ) {
-							top = Math.max( top, o.y );
-						}
-					} );
-					if ( ! best || top < best.y - 1e-6 ) {
-						best = { x: x0, y: top };
-					}
-				} );
-				return best;
-			}
-			function fill( x0, cw, y1 ) {
-				var next = [];
-				sky.forEach( function ( o ) {
-					var end = o.x + o.w;
-					if ( end <= x0 + 1e-6 || o.x >= x0 + cw - 1e-6 ) {
-						next.push( o );
-						return;
-					}
-					if ( o.x < x0 - 1e-6 ) {
-						next.push( { x: o.x, w: x0 - o.x, y: o.y } );
-					}
-					if ( end > x0 + cw + 1e-6 ) {
-						next.push( { x: x0 + cw, w: end - x0 - cw, y: o.y } );
-					}
-				} );
-				next.push( { x: x0, w: cw, y: y1 } );
-				next.sort( function ( p, q ) { return p.x - q.x; } );
-				sky = [];
-				next.forEach( function ( o ) {
-					var last = sky[ sky.length - 1 ];
-					if ( last && Math.abs( last.y - o.y ) < 1e-6 && Math.abs( last.x + last.w - o.x ) < 1e-6 ) {
-						last.w += o.w;
-					} else {
-						sky.push( o );
-					}
-				} );
 			}
 			// Bleed past the cut, but never into the next label's cut.
 			var spill = Math.min( b, gap / 2 );
@@ -646,21 +565,22 @@
 				list.forEach( function ( job ) {
 					var it = job.item, w = job.w, h = job.h;
 					for ( var n = 0; n < job.count; n++ ) {
-						var at = spot( w + gap );
-						if ( page.draws.length && margin + at.y + h > maxLen - margin + 1e-6 ) {
-							newPage();
-							at = spot( w + gap );
+						if ( x > margin && x + w > W - margin + 1e-6 ) {
+							x = margin;
+							y += rowH + gap;
+							rowH = 0;
 						}
-						var x = margin + at.x, y = margin + at.y;
-						fill( at.x, w + gap, at.y + h + gap );
+						if ( page.draws.length && y + h > maxLen - margin + 1e-6 ) {
+							newPage();
+						}
 						page.draws.push( {
 							img: job.img,
-							turn: job.turn,
-							// Art box as drawn unturned (see pdf()).
-							x: x - b, y: y - b, w: ( job.turn ? h : w ) + 2 * b, h: ( job.turn ? w : h ) + 2 * b,
+							x: x - b, y: y - b, w: w + 2 * b, h: h + 2 * b,
 							clip: [ x - spill, y - spill, w + 2 * spill, h + 2 * spill ]
 						} );
 						page.cuts.push( cutPath( it.shape, x, y, w, h, cornerOf( it, opts ) ) );
+						x += w + gap;
+						rowH = Math.max( rowH, h );
 						bottom = Math.max( bottom, y + h );
 					}
 				} );
