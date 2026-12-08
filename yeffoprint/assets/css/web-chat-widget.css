@@ -1,161 +1,282 @@
 /*
- * On-site chat widget (web-chat-widget.js's own docblock explains why
- * this is its own small anchored panel rather than the .yp-drawer
- * primitive global.css already defines). z-index sits above the sticky
- * header (900) but below .yp-drawer (1000) on purpose — if a customer
- * opens the cart/search drawer while this is open, its backdrop should
- * naturally cover the widget rather than fight it for the top layer.
+ * On-site chat widget (web-chat-widget.js explains why this is its own
+ * small anchored panel rather than the .yp-drawer primitive).
+ *
+ * Dark theme (2026-12-08): matches the full-screen homepage / dark pages
+ * (dark-pages.css): ink background, glass panel with blur, Fraunces
+ * serif title, yellow accent. Always dark, on light pages too, so it
+ * reads as the same YeffoBot everywhere. The launcher is the YeffoBot
+ * robot with its CMYK ring (assets/images/yeffobot-launcher.webp).
+ *
+ * z-index sits above the sticky header (900) but below .yp-drawer (1000)
+ * on purpose: a cart/search drawer's backdrop should cover the widget.
  */
 
-.yp-chat-widget {
-	position: fixed;
-	right: var(--wp--preset--spacing--sm);
-	bottom: var(--wp--preset--spacing--sm);
-	z-index: 950;
+@font-face {
+	font-family: "Fraunces";
+	src: url("../fonts/fraunces.woff2") format("woff2");
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
 }
 
+.yp-chat-widget {
+	--yp-chat-ink: #0b0d18;
+	--yp-chat-glass: rgba(14, 16, 32, 0.9);
+	--yp-chat-card: rgba(255, 255, 255, 0.06);
+	--yp-chat-line: rgba(255, 255, 255, 0.1);
+	--yp-chat-text: #f4f1ea;
+	--yp-chat-muted: rgba(255, 255, 255, 0.62);
+	--yp-chat-cream: #f1ebdf;
+	--yp-chat-yellow: #ffe600;
+	--yp-chat-serif: "Fraunces", Georgia, "Times New Roman", serif;
+	--yp-chat-ring: conic-gradient(from 200deg, #00d4ff, #b44cff, #ff2d8a, #ff7a3d, #ffe600, #7bdc6a, #00d4ff);
+
+	position: fixed;
+	right: 1.25rem;
+	bottom: 1.25rem;
+	z-index: 950;
+	font-family: var(--wp--preset--font-family--body);
+	color: var(--yp-chat-text);
+}
+
+/* ---------- Launcher ---------- */
+
 .yp-chat-fab {
-	width: 56px;
-	height: 56px;
+	position: relative;
+	width: 64px;
+	height: 64px;
+	padding: 0;
 	border-radius: 50%;
 	border: none;
-	background: var(--wp--custom--gradient-brand);
-	color: var(--wp--preset--color--white);
-	box-shadow: var(--wp--custom--shadow-elevation--high);
+	background: var(--yp-chat-ink);
+	color: var(--yp-chat-text);
+	box-shadow:
+		0 10px 28px -8px rgba(0, 0, 0, 0.55),
+		0 0 22px -6px rgba(180, 76, 255, 0.55);
 	cursor: pointer;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	transition: transform 150ms ease;
+	transition: transform 180ms ease, box-shadow 180ms ease;
+	-webkit-tap-highlight-color: transparent;
 }
 
 .yp-chat-fab:hover {
-	transform: scale(1.05);
+	transform: translateY(-2px) scale(1.04);
+	box-shadow:
+		0 14px 32px -8px rgba(0, 0, 0, 0.6),
+		0 0 30px -4px rgba(0, 212, 255, 0.55);
 }
 
-.yp-chat-fab svg,
-.yp-chat-fab__icon-open {
+.yp-chat-fab:focus-visible {
+	outline: 2px solid var(--yp-chat-yellow);
+	outline-offset: 3px;
+}
+
+.yp-chat-fab__icon-open,
+.yp-chat-fab__icon-close {
 	position: absolute;
-	transition: opacity 120ms ease, transform 120ms ease;
+	inset: 0;
+	transition: opacity 160ms ease, transform 160ms ease;
 }
 
-.yp-chat-fab svg {
-	width: 24px;
-	height: 24px;
-}
-
-/* The mascot's own face — direct request, giving the launcher a real
-   face instead of a generic chat-bubble icon. Filled to the edges of
-   the circular button (object-fit: cover crops rather than letterboxes
-   the source image's slightly-taller-than-square canvas) and nudged up
-   a couple pixels since the mascot's own head sits above center in its
-   source art — centering the crop as-is would push the face down
-   toward the antenna/body instead of framing it. */
 .yp-chat-fab__icon-open {
 	width: 100%;
 	height: 100%;
 	border-radius: 50%;
-	object-fit: cover;
-	object-position: center -4px;
+	display: block;
 }
 
+/* Close state: same CMYK ring as the robot art, drawn around an X. */
 .yp-chat-fab__icon-close {
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 50%;
+	background: var(--yp-chat-ring);
 	opacity: 0;
-	transform: scale(0.7);
+	transform: rotate(-60deg) scale(0.7);
+}
+
+.yp-chat-fab__icon-close::before {
+	content: "";
+	position: absolute;
+	inset: 3px;
+	border-radius: 50%;
+	background: var(--yp-chat-ink);
+}
+
+.yp-chat-fab__icon-close svg {
+	position: relative;
+	width: 22px;
+	height: 22px;
 }
 
 .yp-chat-widget.is-open .yp-chat-fab__icon-open {
 	opacity: 0;
-	transform: scale(0.7);
+	transform: rotate(60deg) scale(0.7);
 }
 
 .yp-chat-widget.is-open .yp-chat-fab__icon-close {
 	opacity: 1;
-	transform: scale(1);
+	transform: none;
 }
+
+/* ---------- Panel ---------- */
 
 .yp-chat-panel {
 	position: absolute;
 	right: 0;
-	bottom: calc(56px + var(--wp--preset--spacing--xs));
-	width: min(360px, calc(100vw - 2 * var(--wp--preset--spacing--sm)));
-	height: min(520px, calc(100vh - 140px));
-	background: var(--wp--preset--color--white);
-	border-radius: var(--wp--custom--radius--card);
-	box-shadow: var(--wp--custom--shadow-elevation--high);
+	bottom: calc(64px + 0.75rem);
+	width: min(380px, calc(100vw - 2.5rem));
+	height: min(580px, calc(100vh - 140px));
+	height: min(580px, calc(100dvh - 140px));
+	background: var(--yp-chat-glass);
+	-webkit-backdrop-filter: blur(20px) saturate(1.3);
+	backdrop-filter: blur(20px) saturate(1.3);
+	border: 1px solid var(--yp-chat-line);
+	border-radius: 22px;
+	box-shadow: 0 28px 60px -20px rgba(0, 0, 0, 0.75);
 	display: flex;
 	flex-direction: column;
 	overflow: hidden;
+	transform-origin: bottom right;
+	animation: yp-chat-pop 220ms ease both;
 }
 
-/* The [hidden] attribute's UA default (display: none) has lower specificity
- * than the class rule above and loses to it, so the panel stays visible —
- * and toggling `panel.hidden` in JS has no visual effect — without this. */
+/* [hidden]'s UA display:none loses to the class rule above without this. */
 .yp-chat-panel[hidden] {
 	display: none;
 }
 
+@keyframes yp-chat-pop {
+	from {
+		opacity: 0;
+		transform: translateY(8px) scale(0.97);
+	}
+	to {
+		opacity: 1;
+		transform: none;
+	}
+}
+
 .yp-chat-panel__header {
+	position: relative;
 	flex-shrink: 0;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	padding: 0.9rem 1rem;
-	background: var(--wp--custom--gradient-navy);
-	color: var(--wp--preset--color--warm-white);
-	font-family: var(--wp--preset--font-family--heading);
-	font-weight: 700;
+	gap: 0.75rem;
+	padding: 1rem 1rem 0.9rem;
+	border-bottom: 1px solid var(--yp-chat-line);
+	background:
+		radial-gradient(120% 140% at 0% 0%, rgba(0, 212, 255, 0.14), transparent 55%),
+		radial-gradient(120% 140% at 100% 0%, rgba(255, 45, 138, 0.14), transparent 55%);
 }
 
-.yp-chat-panel__header .yp-icon-button {
-	width: 1.85rem;
-	height: 1.85rem;
-	background: transparent;
-	border-color: rgba(255, 255, 255, 0.3);
-	color: var(--wp--preset--color--warm-white) !important;
+/* Thin CMYK line under the header, echoing the robot's ring. */
+.yp-chat-panel__header::after {
+	content: "";
+	position: absolute;
+	left: 0;
+	right: 0;
+	bottom: -1px;
+	height: 2px;
+	background: linear-gradient(90deg, #00d4ff, #b44cff, #ff2d8a, #ffe600);
+	opacity: 0.7;
 }
 
 .yp-chat-panel__title {
 	display: flex;
 	align-items: center;
-	gap: 0.55rem;
+	gap: 0.7rem;
+	min-width: 0;
 }
 
 .yp-chat-panel__avatar {
-	width: 1.85rem;
-	height: 1.85rem;
-	border-radius: 50%;
-	object-fit: cover;
-	object-position: center -1px;
-	background: rgba(255, 255, 255, 0.15);
+	position: relative;
+	width: 2.6rem;
+	height: 2.6rem;
 	flex-shrink: 0;
+}
+
+.yp-chat-panel__avatar img {
+	width: 100%;
+	height: 100%;
+	border-radius: 50%;
+	display: block;
+}
+
+.yp-chat-panel__avatar::after {
+	content: "";
+	position: absolute;
+	right: 0;
+	bottom: 1px;
+	width: 0.65rem;
+	height: 0.65rem;
+	border-radius: 50%;
+	background: #3ddc84;
+	border: 2px solid #11132a;
+}
+
+.yp-chat-panel__name {
+	display: block;
+	font-family: var(--yp-chat-serif);
+	font-size: 1.2rem;
+	font-weight: 600;
+	line-height: 1.1;
+	letter-spacing: -0.01em;
+	color: #fff;
+}
+
+.yp-chat-panel__status {
+	display: block;
+	margin-top: 0.15rem;
+	font-size: 0.74rem;
+	color: var(--yp-chat-muted);
+}
+
+.yp-chat-panel__close {
+	flex-shrink: 0;
+	width: 2rem;
+	height: 2rem;
+	border-radius: 50%;
+	border: 1px solid var(--yp-chat-line);
+	background: rgba(255, 255, 255, 0.05);
+	color: var(--yp-chat-text);
+	font-size: 1.2rem;
+	line-height: 1;
+	cursor: pointer;
+	display: flex;
+	align-items: center;
+	justify-content: center;
+	transition: background 150ms ease;
+}
+
+.yp-chat-panel__close:hover {
+	background: rgba(255, 255, 255, 0.12);
 }
 
 .yp-chat-panel__body {
 	flex: 1;
 	overflow-y: auto;
+	overscroll-behavior: contain;
 	padding: 1rem;
 	display: flex;
 	flex-direction: column;
-	gap: 0.6rem;
-	background: var(--wp--preset--color--warm-white);
+	gap: 0.65rem;
+	scrollbar-width: thin;
+	scrollbar-color: rgba(255, 255, 255, 0.18) transparent;
 }
 
-/**
- * A message row pairs a bubble with its avatar (bot only — a user
- * message has nothing to show next to it, so its row is just the
- * bubble) — direct request, giving bot replies a real face instead of
- * a plain bubble under a text-only header. `max-width` moved here from
- * the bubble itself so it constrains the row (avatar + bubble
- * together) against the panel width; the bubble's own `min-width: 0`
- * is what actually lets its text wrap instead of overflowing once it's
- * a flex child rather than the width-constrained element directly.
- */
+/* ---------- Messages ---------- */
+
 .yp-chat-message-row {
 	display: flex;
 	align-items: flex-end;
-	gap: 0.4rem;
-	max-width: 85%;
+	gap: 0.45rem;
+	max-width: 88%;
 }
 
 .yp-chat-message-row--bot {
@@ -168,99 +289,229 @@
 }
 
 .yp-chat-message__avatar {
-	width: 22px;
-	height: 22px;
+	width: 24px;
+	height: 24px;
 	border-radius: 50%;
-	object-fit: cover;
-	object-position: center -1px;
-	background: var(--wp--preset--color--light-gray);
 	flex-shrink: 0;
 }
 
 .yp-chat-message {
 	min-width: 0;
-	padding: 0.55rem 0.8rem;
-	border-radius: var(--wp--custom--radius--input);
+	padding: 0.6rem 0.85rem;
+	border-radius: 16px;
 	font-size: 0.88rem;
-	line-height: 1.45;
-	word-wrap: break-word;
-}
-
-.yp-chat-message a {
-	color: inherit;
-	text-decoration: underline;
+	line-height: 1.5;
+	overflow-wrap: anywhere;
 }
 
 .yp-chat-message--bot {
-	background: var(--wp--preset--color--white);
-	border: 1px solid var(--wp--preset--color--light-gray);
-	color: var(--wp--preset--color--near-black);
-	border-bottom-left-radius: 4px;
+	background: var(--yp-chat-card);
+	border: 1px solid var(--yp-chat-line);
+	color: var(--yp-chat-text);
+	border-bottom-left-radius: 5px;
 }
 
 .yp-chat-message--user {
-	background: var(--wp--preset--color--near-black);
-	color: var(--wp--preset--color--warm-white);
-	border-bottom-right-radius: 4px;
+	background: var(--yp-chat-cream);
+	color: #14162a;
+	border-bottom-right-radius: 5px;
+}
+
+.yp-chat-message a {
+	color: var(--yp-chat-yellow);
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+.yp-chat-message--user a {
+	color: inherit;
 }
 
 .yp-chat-message--typing {
-	color: var(--wp--preset--color--charcoal);
-	font-weight: 700;
-	letter-spacing: 0.1em;
+	display: inline-flex;
+	gap: 0.3rem;
+	padding: 0.8rem 0.95rem;
 }
+
+.yp-chat-message--typing span {
+	width: 6px;
+	height: 6px;
+	border-radius: 50%;
+	background: var(--yp-chat-muted);
+	animation: yp-chat-dot 1s infinite ease-in-out;
+}
+
+.yp-chat-message--typing span:nth-child(2) {
+	animation-delay: 0.15s;
+}
+
+.yp-chat-message--typing span:nth-child(3) {
+	animation-delay: 0.3s;
+}
+
+@keyframes yp-chat-dot {
+	0%, 80%, 100% {
+		opacity: 0.35;
+		transform: none;
+	}
+	40% {
+		opacity: 1;
+		transform: translateY(-3px);
+	}
+}
+
+/* ---------- Quick replies ---------- */
+
+.yp-chat-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	padding-left: calc(24px + 0.45rem);
+}
+
+.yp-chat-chip {
+	padding: 0.4rem 0.75rem;
+	border-radius: 999px;
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	background: transparent;
+	color: var(--yp-chat-text);
+	font: inherit;
+	font-size: 0.8rem;
+	line-height: 1.2;
+	cursor: pointer;
+	transition: border-color 150ms ease, background 150ms ease, color 150ms ease;
+}
+
+.yp-chat-chip:hover,
+.yp-chat-chip:focus-visible {
+	border-color: var(--yp-chat-yellow);
+	color: var(--yp-chat-yellow);
+	background: rgba(255, 230, 0, 0.06);
+	outline: none;
+}
+
+/* ---------- Composer ---------- */
 
 .yp-chat-panel__form {
 	flex-shrink: 0;
 	display: flex;
+	align-items: center;
 	gap: 0.5rem;
-	padding: 0.75rem;
-	border-top: 1px solid var(--wp--preset--color--light-gray);
-	background: var(--wp--preset--color--white);
+	margin: 0 0.75rem 0.75rem;
+	padding: 0.3rem 0.3rem 0.3rem 0.95rem;
+	border: 1px solid var(--yp-chat-line);
+	border-radius: 999px;
+	background: rgba(255, 255, 255, 0.06);
+	transition: border-color 150ms ease;
 }
 
-.yp-chat-panel__form input {
+.yp-chat-panel__form:focus-within {
+	border-color: rgba(255, 230, 0, 0.6);
+}
+
+.yp-chat-widget .yp-chat-panel__form input[type="text"] {
 	flex: 1;
 	min-width: 0;
-	font-family: var(--wp--preset--font-family--body);
-	font-size: 0.88rem;
-	padding: 0.6rem 0.8rem;
-	border: 1.5px solid var(--wp--preset--color--light-gray);
-	border-radius: var(--wp--custom--radius--input);
-	background: var(--wp--preset--color--warm-white);
-	color: var(--wp--preset--color--near-black);
+	width: auto;
+	height: auto;
+	margin: 0;
+	font-family: inherit;
+	font-size: 16px; /* 16px stops iPhone Safari zooming in on focus */
+	line-height: 1.3;
+	/* !important: WooCommerce/theme form styles paint text inputs white. */
+	padding: 0.45rem 0 !important;
+	border: 0 !important;
+	border-radius: 0 !important;
+	background: transparent !important;
+	box-shadow: none !important;
+	color: var(--yp-chat-text) !important;
 }
 
-.yp-chat-panel__form input:focus {
+.yp-chat-widget .yp-chat-panel__form input::placeholder {
+	color: var(--yp-chat-muted);
+}
+
+.yp-chat-widget .yp-chat-panel__form input:focus {
 	outline: none;
-	border-color: var(--wp--preset--color--near-black);
 }
 
 .yp-chat-panel__form button {
-	width: 2.6rem;
+	width: 2.4rem;
+	height: 2.4rem;
 	flex-shrink: 0;
 	border: none;
-	border-radius: var(--wp--custom--radius--control);
-	background: var(--wp--preset--color--near-black);
-	color: var(--wp--preset--color--warm-white);
+	border-radius: 50%;
+	background: var(--yp-chat-yellow);
+	color: #14162a;
 	cursor: pointer;
 	display: flex;
 	align-items: center;
 	justify-content: center;
+	transition: transform 150ms ease;
+}
+
+.yp-chat-panel__form button:hover {
+	transform: scale(1.06);
 }
 
 .yp-chat-panel__form button svg {
-	width: 16px;
-	height: 16px;
+	width: 17px;
+	height: 17px;
 }
+
+.yp-chat-panel__foot {
+	flex-shrink: 0;
+	margin: -0.35rem 0 0.6rem;
+	text-align: center;
+	font-size: 0.7rem;
+	color: var(--yp-chat-muted);
+}
+
+.yp-chat-panel__foot a {
+	color: inherit;
+	text-decoration: underline;
+	text-underline-offset: 2px;
+}
+
+/* Homepage hero: keep its slide arrows/tabs clear of the launcher. */
+.yp-hh .yp-hh-ctrl {
+	padding-right: calc(64px + 2.25rem);
+}
+
+/* ---------- Phone ---------- */
 
 @media (max-width: 480px) {
 	.yp-chat-widget {
-		right: var(--wp--preset--spacing--xs);
-		bottom: var(--wp--preset--spacing--xs);
+		right: 0.85rem;
+		bottom: 0.85rem;
 	}
 
+	.yp-chat-fab {
+		width: 58px;
+		height: 58px;
+	}
+
+	.yp-hh .yp-hh-ctrl {
+		padding-right: calc(58px + 1.75rem);
+	}
+
+	/* Near-full-screen sheet: the launcher turns into the close button
+	   below it, so the panel stops just above it. */
 	.yp-chat-panel {
-		width: calc(100vw - 2 * var(--wp--preset--spacing--xs));
+		position: fixed;
+		left: 0.6rem;
+		right: 0.6rem;
+		bottom: calc(58px + 1.5rem);
+		width: auto;
+		height: calc(100vh - 58px - 3.5rem);
+		height: calc(100dvh - 58px - 3.5rem);
+		max-height: 640px;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.yp-chat-panel,
+	.yp-chat-message--typing span {
+		animation: none;
 	}
 }

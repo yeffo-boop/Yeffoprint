@@ -238,17 +238,36 @@ add_action( 'wp_enqueue_scripts', function () {
 		);
 
 		wp_localize_script( 'yeffoprint-web-chat-widget', 'yeffoprintWebChat', [
-			'restUrl'  => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'restUrl'      => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
 			// guest_or_nonced_write() (class-rest-security.php) only ever
 			// checks this for a logged-in request — sent unconditionally
 			// since a guest visitor can start chatting, then log in
 			// (My Account, a different tab) without a page reload.
-			'nonce'    => wp_create_nonce( 'wp_rest' ),
-			'greeting' => __( "Hi! I'm YeffoBot. Ask about sizes, materials, shipping, or check an order — or just say hi.", 'yeffoprint' ),
-			// Direct request: give the widget an actual face instead of a
-			// generic chat-bubble icon — the FAB, panel header, and every
-			// bot reply all use this same mascot image as their avatar.
-			'mascotUrl' => esc_url_raw( get_theme_file_uri( 'assets/images/yeffobot-mascot.png' ) ),
+			'nonce'        => wp_create_nonce( 'wp_rest' ),
+			'greeting'     => __( "Hi! I'm YeffoBot. Ask me about labels, stickers, food labels, 3D prints, web design or YeffoHealth, or send your order number and email to check an order.", 'yeffoprint' ),
+			'status'       => __( 'Online · answers right away', 'yeffoprint' ),
+			// The robot launcher Jeff sent 2026-12-08 (with its CMYK ring),
+			// and the same robot cropped inside the ring for small avatars.
+			'mascotUrl'    => esc_url_raw( get_theme_file_uri( 'assets/images/yeffobot-launcher.webp' ) ),
+			'avatarUrl'    => esc_url_raw( get_theme_file_uri( 'assets/images/yeffobot-avatar.webp' ) ),
+			// Starter buttons under the greeting. Each sends `text` as if
+			// typed, so it must match a keyword in class-telegram-faq.php.
+			'quickReplies' => [
+				[ 'label' => __( '📦 Track my order', 'yeffoprint' ), 'text' => __( 'Where is my order?', 'yeffoprint' ) ],
+				[ 'label' => __( '🏷️ Label prices', 'yeffoprint' ), 'text' => __( 'How much do labels cost?', 'yeffoprint' ) ],
+				[ 'label' => __( '✨ Stickers', 'yeffoprint' ), 'text' => __( 'Tell me about stickers', 'yeffoprint' ) ],
+				[ 'label' => __( '🍯 Food labels', 'yeffoprint' ), 'text' => __( 'Tell me about food labels', 'yeffoprint' ) ],
+				[ 'label' => __( '🖨️ 3D prints', 'yeffoprint' ), 'text' => __( 'Tell me about 3D prints', 'yeffoprint' ) ],
+				[ 'label' => __( '💻 Web design', 'yeffoprint' ), 'text' => __( 'Tell me about web design', 'yeffoprint' ) ],
+				[ 'label' => __( '🚚 Shipping', 'yeffoprint' ), 'text' => __( 'How much is shipping?', 'yeffoprint' ) ],
+				[ 'label' => __( '❓ Everything else', 'yeffoprint' ), 'text' => __( 'What can you help with?', 'yeffoprint' ) ],
+			],
+			// "Prefer a person?" links under the chat box (same as the footer).
+			'contact'      => [
+				'telegram' => 'https://t.me/senoryeffo',
+				'whatsapp' => 'https://wa.me/12538304840',
+				'page'     => esc_url_raw( home_url( '/contact/' ) ),
+			],
 		] );
 	}
 
