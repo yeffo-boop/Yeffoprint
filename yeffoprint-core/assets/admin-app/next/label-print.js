@@ -12,7 +12,7 @@
  *
  *   YPLabelPrint.image( svgData, values, { widthPx, qrSvgs } )   -> Promise<canvas>
  *   YPLabelPrint.labelPdf( item, opts )                         -> Promise<Blob>  one label, cut line
- *   YPLabelPrint.sheetPdf( items, opts )                        -> Promise<Blob>  every label × its quantity
+ *   YPLabelPrint.sheetPdf( items, opts )                        -> Promise<{ blob, pages, length, sections }>  every label × its quantity, one file
  *
  * An item is { svg, values, width_in, height_in, shape, copies, quantity }.
  *
@@ -28,6 +28,7 @@
 	'use strict';
 
 	var BLEED_IN = 0.0625;
+	var CORNER_IN = 2 / 25.4; // Jeff's usual 2mm rounded corner.
 	var STROKE_PT = 0.25;
 	var PPI = 600;
 
@@ -451,7 +452,7 @@
 	/* ---------- Public: one label, and a whole sheet ---------- */
 
 	function cornerOf( item, opts ) {
-		return 'rounded' === item.corner ? ( opts.cornerIn || 0.0625 ) : 0;
+		return 'rounded' === item.corner ? ( opts.cornerIn || CORNER_IN ) : 0;
 	}
 
 	/** One copy of one label: page = label + bleed, TrimBox = finished size. */
@@ -470,10 +471,19 @@
 	}
 
 	/**
-	 * Every label repeated its quantity, in rows across the media width.
-	 * opts: { sheetWidthIn, marginIn, gapIn, maxLengthIn (0 = one long page), cornerIn, qrSvgs, onProgress(done, total) }
+	 * Every label repeated its quantity, in ONE PDF.
+	 * opts: { sheetWidthIn, marginIn, gapIn, maxLengthIn (0 = one long page), cornerIn,
+	 *         qrSvgs, onProgress(done, total) }
 	 * items[].copies: optional list of value sets, one per printed copy
 	 * (a batch number counting up on every printed label).
+	 * items[].section: labels with different sections (materials) never
+	 * share a page; each section starts a new page, in first-seen order.
+	 * Resolves { blob, pages, length (inches of media), sections: [ { name, first, last, length } ] }.
+	 *
+	 * Packing, to save vinyl ("to save time and vinyl"): every label faces
+	 * the same way (Jeff cuts sheets down to ship) and sits in straight
+	 * rows; within a section the tallest sizes go first and same sizes stay
+	 * together, so rows stay full and easy to cut apart.
 	 */
 	function sheetPdf( items, opts ) {
 		opts = opts || {};
@@ -482,19 +492,21 @@
 		var gap = Math.max( 0, opts.gapIn || 0 );
 		var maxLen = opts.maxLengthIn > 0 ? Math.min( 200, opts.maxLengthIn ) : 200;
 		var b = BLEED_IN;
+		var usable = W - 2 * margin;
 
-		var tooWide = items.filter( function ( it ) { return it.width_in > W - 2 * margin; } );
+		var tooWide = items.filter( function ( it ) { return it.width_in > usable + 1e-6; } );
 		if ( tooWide.length ) {
 			return Promise.reject( new Error( 'A ' + tooWide[ 0 ].width_in + '" label is wider than the ' + W + '" sheet (less margins).' ) );
 		}
 
 		// One art per different label (or per copy when its values differ).
 		var jobs = [];
-		items.forEach( function ( it ) {
+		items.forEach( function ( it, i ) {
+			var base = { item: it, order: i, section: String( it.section || '' ), w: it.width_in, h: it.height_in };
 			if ( it.copies && it.copies.length ) {
-				it.copies.forEach( function ( values ) { jobs.push( { item: it, values: values, count: 1 } ); } );
+				it.copies.forEach( function ( values ) { jobs.push( Object.assign( {}, base, { values: values, count: 1 } ) ); } );
 			} else {
-				jobs.push( { item: it, values: it.values, count: it.quantity } );
+				jobs.push( Object.assign( {}, base, { values: it.values, count: it.quantity } ) );
 			}
 		} );
 
@@ -516,43 +528,72 @@
 		} );
 
 		return chain.then( function () {
+			var sectionOrder = [];
+			jobs.forEach( function ( job ) {
+				if ( sectionOrder.indexOf( job.section ) < 0 ) {
+					sectionOrder.push( job.section );
+				}
+			} );
 			var pages = [];
+			var sections = [];
 			var page = null;
-			var x = 0, y = 0, rowH = 0;
+			var x = 0, y = 0, rowH = 0, bottom = 0;
+			function closePage() {
+				if ( page ) {
+					page.h = page.draws.length ? bottom + margin : 2 * margin;
+				}
+			}
 			function newPage() {
+				closePage();
 				page = { w: W, h: 0, trim: null, draws: [], cuts: [] };
 				pages.push( page );
 				x = margin;
 				y = margin;
 				rowH = 0;
+				bottom = 0;
 			}
-			newPage();
 			// Bleed past the cut, but never into the next label's cut.
 			var spill = Math.min( b, gap / 2 );
-			jobs.forEach( function ( job ) {
-				var it = job.item, w = it.width_in, h = it.height_in;
-				for ( var n = 0; n < job.count; n++ ) {
-					if ( x > margin && x + w > W - margin + 1e-6 ) {
-						x = margin;
-						y += rowH + gap;
-						rowH = 0;
+			sectionOrder.forEach( function ( name ) {
+				newPage();
+				var first = pages.length;
+				var list = jobs.filter( function ( j ) { return j.section === name; } );
+				// Tallest first, same sizes together, otherwise keep the order.
+				list.sort( function ( p, q ) {
+					return ( q.h - p.h ) || ( q.w - p.w ) || ( p.order - q.order );
+				} );
+				list.forEach( function ( job ) {
+					var it = job.item, w = job.w, h = job.h;
+					for ( var n = 0; n < job.count; n++ ) {
+						if ( x > margin && x + w > W - margin + 1e-6 ) {
+							x = margin;
+							y += rowH + gap;
+							rowH = 0;
+						}
+						if ( page.draws.length && y + h > maxLen - margin + 1e-6 ) {
+							newPage();
+						}
+						page.draws.push( {
+							img: job.img,
+							x: x - b, y: y - b, w: w + 2 * b, h: h + 2 * b,
+							clip: [ x - spill, y - spill, w + 2 * spill, h + 2 * spill ]
+						} );
+						page.cuts.push( cutPath( it.shape, x, y, w, h, cornerOf( it, opts ) ) );
+						x += w + gap;
+						rowH = Math.max( rowH, h );
+						bottom = Math.max( bottom, y + h );
 					}
-					if ( y > margin && y + h > maxLen - margin + 1e-6 ) {
-						page.h = y - gap + margin;
-						newPage();
-					}
-					page.draws.push( {
-						img: job.img,
-						x: x - b, y: y - b, w: w + 2 * b, h: h + 2 * b,
-						clip: [ x - spill, y - spill, w + 2 * spill, h + 2 * spill ]
-					} );
-					page.cuts.push( cutPath( it.shape, x, y, w, h, cornerOf( it, opts ) ) );
-					x += w + gap;
-					rowH = Math.max( rowH, h );
+				} );
+				closePage();
+				var last = pages.length;
+				var len = 0;
+				for ( var k = first - 1; k < last; k++ ) {
+					len += pages[ k ].h;
 				}
+				sections.push( { name: name, first: first, last: last, length: len } );
 			} );
-			page.h = y + rowH + margin;
-			return pdf( pages, images );
+			var total = sections.reduce( function ( a, s ) { return a + s.length; }, 0 );
+			return { blob: pdf( pages, images ), pages: pages.length, length: total, sections: sections };
 		} );
 	}
 

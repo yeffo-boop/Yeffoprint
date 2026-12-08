@@ -686,6 +686,11 @@ class YeffoPrint_Label_Svg {
 				continue; // Other at-rules aren't needed for a static label.
 			}
 			$scoped = implode( ',', array_map( static function ( $selector ) use ( $scope ) {
+				// Re-saving a file that was already scoped (stored markup sent
+				// back after an edit) must not stack a second scope: the root
+				// gets a new yp-svg-* class, so the old prefix would match
+				// nothing and every class style would be lost.
+				$selector = preg_replace( '/^(\s*\.yp-svg-[0-9a-f]{8}\s+)+/', '', $selector );
 				return '.' . $scope . ' ' . trim( $selector );
 			}, explode( ',', $selectors ) ) );
 			$out .= $scoped . '{' . $body . '}';
