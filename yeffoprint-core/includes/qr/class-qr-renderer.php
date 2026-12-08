@@ -29,7 +29,8 @@ class YeffoPrint_Qr_Renderer {
 	/**
 	 * @return string|\WP_Error Raw PNG bytes.
 	 */
-	public static function render_png( string $text, int $module_px = 10, int $ecl = YeffoPrint_QrCodeGen_Ecc::MEDIUM ) {
+	public static function render_png( string $text, int $module_px = 10, int $ecl = YeffoPrint_QrCodeGen_Ecc::MEDIUM, int $margin = self::MARGIN_MODULES ) {
+		$margin = max( 0, min( self::MARGIN_MODULES, $margin ) );
 		if ( ! function_exists( 'imagecreatetruecolor' ) ) {
 			return new \WP_Error( 'yeffoprint_qr_no_gd', __( 'QR code rendering is unavailable on this server (the GD image library is missing).', 'yeffoprint-core' ) );
 		}
@@ -40,7 +41,7 @@ class YeffoPrint_Qr_Renderer {
 		}
 
 		$module_px = max( 1, $module_px );
-		$modules   = $qr->size + 2 * self::MARGIN_MODULES;
+		$modules   = $qr->size + 2 * $margin;
 		$px        = $modules * $module_px;
 
 		$im    = imagecreatetruecolor( $px, $px );
@@ -53,8 +54,8 @@ class YeffoPrint_Qr_Renderer {
 				if ( ! $qr->get_module( $x, $y ) ) {
 					continue;
 				}
-				$px0 = ( self::MARGIN_MODULES + $x ) * $module_px;
-				$py0 = ( self::MARGIN_MODULES + $y ) * $module_px;
+				$px0 = ( $margin + $x ) * $module_px;
+				$py0 = ( $margin + $y ) * $module_px;
 				imagefilledrectangle( $im, $px0, $py0, $px0 + $module_px - 1, $py0 + $module_px - 1, $black );
 			}
 		}
@@ -77,18 +78,19 @@ class YeffoPrint_Qr_Renderer {
 	 *
 	 * @return string|\WP_Error SVG markup.
 	 */
-	public static function render_svg( string $text, int $ecl = YeffoPrint_QrCodeGen_Ecc::MEDIUM ) {
+	public static function render_svg( string $text, int $ecl = YeffoPrint_QrCodeGen_Ecc::MEDIUM, int $margin = self::MARGIN_MODULES ) {
+		$margin = max( 0, min( self::MARGIN_MODULES, $margin ) );
 		$qr = self::encode( $text, $ecl );
 		if ( is_wp_error( $qr ) ) {
 			return $qr;
 		}
 
-		$modules = $qr->size + 2 * self::MARGIN_MODULES;
+		$modules = $qr->size + 2 * $margin;
 		$path    = '';
 		for ( $y = 0; $y < $qr->size; $y++ ) {
 			for ( $x = 0; $x < $qr->size; $x++ ) {
 				if ( $qr->get_module( $x, $y ) ) {
-					$path .= 'M' . ( $x + self::MARGIN_MODULES ) . ' ' . ( $y + self::MARGIN_MODULES ) . 'h1v1h-1z';
+					$path .= 'M' . ( $x + $margin ) . ' ' . ( $y + $margin ) . 'h1v1h-1z';
 				}
 			}
 		}
