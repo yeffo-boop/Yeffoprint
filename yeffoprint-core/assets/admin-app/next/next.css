@@ -3495,6 +3495,19 @@ body.yp-next .ypn-note-add textarea {
 	word-break: break-all;
 }
 
+.ypn-ds__qrcoa {
+	align-self: flex-start;
+	font-size: 12px;
+	font-weight: 700;
+	color: #14A37F;
+	text-decoration: none;
+	word-break: break-all;
+}
+
+.ypn-ds__qrcoa:hover {
+	text-decoration: underline;
+}
+
 .ypn-ds__qrbtns {
 	display: flex;
 	flex-wrap: wrap;

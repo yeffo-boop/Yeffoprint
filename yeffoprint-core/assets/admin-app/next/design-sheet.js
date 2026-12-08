@@ -311,6 +311,7 @@
 			'<div class="ypn-ds__qrinfo">' +
 				'<span class="ypn-ds__qrlbl">' + esc( qr.label || 'QR code' ) + '</span>' +
 				copyable( qr.url, 'ypn-ds__qrlink' ) +
+				( qr.coa ? '<a class="ypn-ds__qrcoa" href="' + escAttr( qr.coa.url ) + '" target="_blank" rel="noopener" title="Opens the COA this QR code links to">COA: ' + esc( qr.coa.name ) + '</a>' : '' ) +
 				'<span class="ypn-ds__qrbtns">' +
 					'<a class="ypn-btn" href="' + escAttr( qrUrl( qr.url, 'png', filename ) ) + '" download>PNG</a>' +
 					( svg ? '<button type="button" class="ypn-btn" data-ypn-ds-qrsvg="' + escAttr( qr.url ) + '" data-name="' + escAttr( filename ) + '">SVG</button>' : '' ) +
