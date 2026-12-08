@@ -57,6 +57,9 @@
 		return { text: text.replace( /\s{2,}/g, ' ' ).trim(), anyValue: anyValue };
 	}
 
+	/** A wrap box only breaks the line when one line would shrink below this. */
+	var WRAP_BELOW = 0.8;
+
 	function mount( container, payload, options ) {
 		options = options || {};
 		container.innerHTML = uniqueIds( payload.markup );
@@ -85,9 +88,16 @@
 		// A fit box belongs to the slot whose template uses that {name}.
 		Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-box]' ), function ( box ) {
 			var name = box.getAttribute( 'data-yp-box' );
+			// `box-compound-wrap`: the same fit box, but a long value may
+			// break onto a second line instead of shrinking all the way.
+			var wrap = /-wrap$/.test( name );
+			if ( wrap ) {
+				name = name.replace( /-wrap$/, '' );
+			}
 			slotEls.forEach( function ( slot ) {
 				if ( ! slot.box && slot.template.indexOf( '{' + name + '}' ) !== -1 ) {
 					slot.box = box;
+					slot.wrap = wrap;
 				}
 			} );
 		} );
@@ -114,6 +124,9 @@
 			if ( ! slot.baseSize ) {
 				return;
 			}
+			if ( slot.wrap && null != slot.text && el.firstElementChild ) {
+				el.textContent = slot.text; // Undo an earlier two-line break before measuring again.
+			}
 			el.style.fontSize = slot.baseSize + 'px';
 			var t = el.getBoundingClientRect();
 			var b = slot.box.getBoundingClientRect();
@@ -124,12 +137,91 @@
 			if ( ratio < 1 ) {
 				el.style.fontSize = Math.max( slot.baseSize * 0.2, slot.baseSize * ratio * 0.98 ) + 'px';
 			}
+			if ( slot.wrap && ratio < WRAP_BELOW ) {
+				wrapTwoLines( slot, ratio );
+			}
+		}
+
+		/*
+		 * Long names (2026-12-08, Jeff): rather than shrinking a long
+		 * compound to a sliver, shrink it a little and break it onto a
+		 * second line at the space (or / or -) nearest the middle. The
+		 * two lines are centered in the fit box; only kept when they
+		 * come out bigger than the one shrunk line.
+		 */
+		function wrapTwoLines( slot, oneLineRatio ) {
+			var el = slot.el;
+			var text = el.textContent;
+			var cut = breakPoint( text );
+			if ( cut < 0 ) {
+				return;
+			}
+			var lines = [ text.slice( 0, cut ).trim(), text.slice( cut ).trim() ];
+			var oneLineSize = parseFloat( el.style.fontSize ) || slot.baseSize;
+			var x = el.getAttribute( 'x' ) || '0';
+			var box = slot.box.getBBox();
+			var cy = box.y + box.height / 2;
+			var lead = 1.08;
+
+			el.textContent = '';
+			var spans = lines.map( function ( line ) {
+				var span = document.createElementNS( 'http://www.w3.org/2000/svg', 'tspan' );
+				span.setAttribute( 'x', x );
+				span.textContent = line;
+				el.appendChild( span );
+				return span;
+			} );
+			var place = function ( size ) {
+				el.style.fontSize = size + 'px';
+				// Cap height ~0.72em: center both lines' ink on the box.
+				var first = cy - ( lead * size + 0.72 * size ) / 2 + 0.72 * size;
+				spans[ 0 ].setAttribute( 'y', first );
+				spans[ 1 ].setAttribute( 'y', first + lead * size );
+			};
+
+			var size = Math.min( slot.baseSize, box.height / ( lead + 0.95 ) );
+			place( size );
+			var t = el.getBoundingClientRect();
+			var b = slot.box.getBoundingClientRect();
+			var ratio = Math.min( 1, b.width / t.width );
+			if ( ratio < 1 ) {
+				size = size * ratio * 0.98;
+				place( size );
+			}
+			if ( size <= oneLineSize * 1.05 ) {
+				// Two lines don't help: back to the single shrunk line.
+				el.textContent = text;
+				el.style.fontSize = oneLineSize + 'px';
+			}
+		}
+
+		function breakPoint( text ) {
+			// Nearest the middle; a space beats a / or - a few letters closer.
+			var best = -1;
+			var bestScore = Infinity;
+			var mid = text.length / 2;
+			for ( var i = 1; i < text.length - 1; i++ ) {
+				var ch = text.charAt( i );
+				var at = -1;
+				if ( ' ' === ch && ! /[\/+&-]/.test( text.charAt( i + 1 ) ) ) {
+					at = i; // "CJC-1295 / | Ipamorelin": a joiner stays on line one.
+				} else if ( /[\/-]/.test( ch ) && ' ' !== text.charAt( i + 1 ) && ' ' !== text.charAt( i - 1 ) ) {
+					at = i + 1; // "Tesamorelin/|Ipamorelin" with no spaces.
+				}
+				var score = at > 0 ? Math.abs( at - mid ) + ( ' ' === ch ? 0 : 3 ) : Infinity;
+				if ( score < bestScore ) {
+					best = at;
+					bestScore = score;
+				}
+			}
+			return best;
 		}
 
 		function renderSlots() {
 			slotEls.forEach( function ( slot ) {
 				var filled = fillSlot( slot.template, slotFields, state.values, state.placeholders );
 				slot.el.textContent = filled.text;
+				slot.text = filled.text;
 				// hideEmpty (production view + print files): a spot the
 				// customer left blank prints nothing, not even its fixed
 				// words ("LOT", "EXP"), so optional lines simply drop off.

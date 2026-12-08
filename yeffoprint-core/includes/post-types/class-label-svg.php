@@ -19,6 +19,8 @@
  *    Fields id in braces. Mixed text works: `LOT {batch} · EXP {exp}`.
  *  - Optional fit box: a rectangle named `box-compound` (etc). The
  *    slot's text shrinks to stay inside it. The box itself never shows.
+ *    Name it `box-compound-wrap` and a long value breaks onto a second
+ *    line (centered in the box) instead of shrinking to a sliver.
  *  - Optional QR spot: a rectangle named `qr`.
  *  - Anything else prints exactly as drawn (gradients, shading, logos).
  *
