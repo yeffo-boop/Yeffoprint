@@ -63,8 +63,12 @@ class YeffoPrint_Qr_Controller {
 		$format = (string) $request->get_param( 'format' );
 		$format = in_array( $format, [ 'png', 'pdf', 'svg' ], true ) ? $format : 'png';
 
+		// Quiet zone in modules (default 4, the ISO size). Label templates
+		// ask for 1 so the white square around the code stays slim.
+		$margin = null === $request->get_param( 'margin' ) ? 4 : min( 4, absint( $request->get_param( 'margin' ) ) );
+
 		if ( 'svg' === $format ) {
-			$data = YeffoPrint_Qr_Renderer::render_svg( $text );
+			$data = YeffoPrint_Qr_Renderer::render_svg( $text, YeffoPrint_QrCodeGen_Ecc::MEDIUM, $margin );
 			$mime = 'image/svg+xml';
 			$ext  = 'svg';
 		} elseif ( 'pdf' === $format ) {
@@ -76,7 +80,7 @@ class YeffoPrint_Qr_Controller {
 		} else {
 			$module_px = absint( $request->get_param( 'module_px' ) );
 			$module_px = $module_px > 0 ? min( 40, max( 2, $module_px ) ) : 10;
-			$data      = YeffoPrint_Qr_Renderer::render_png( $text, $module_px );
+			$data      = YeffoPrint_Qr_Renderer::render_png( $text, $module_px, YeffoPrint_QrCodeGen_Ecc::MEDIUM, $margin );
 			$mime      = 'image/png';
 			$ext       = 'png';
 		}

@@ -119,6 +119,18 @@
 		document.head.appendChild( link );
 	}
 
+	/**
+	 * The server draws codes with the full 4-module quiet zone (right for
+	 * downloads). On a label, keep just 1 module of white around it so
+	 * the code doesn't sit in a big white square.
+	 */
+	function slimQr( svg ) {
+		return String( svg ).replace( /viewBox="0 0 (\d+) \1"/, function ( all, n ) {
+			n = +n;
+			return n > 8 ? 'viewBox="3 3 ' + ( n - 6 ) + ' ' + ( n - 6 ) + '"' : all;
+		} );
+	}
+
 	function svgDataUrl( markup ) {
 		return 'data:image/svg+xml;base64,' + window.btoa( unescape( encodeURIComponent( markup ) ) );
 	}
@@ -168,7 +180,7 @@
 			hideEmpty: true,
 			font: svgData.preview_font || '',
 			qrUrl: function ( text ) {
-				return qrSvgs[ text ] ? svgDataUrl( qrSvgs[ text ] ) : '';
+				return qrSvgs[ text ] ? svgDataUrl( slimQr( qrSvgs[ text ] ) ) : '';
 			}
 		} );
 		if ( ! label ) {

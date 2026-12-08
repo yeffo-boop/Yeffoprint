@@ -1988,7 +1988,7 @@
 			placeholders: svgPlaceholders(),
 			font: schema.preview_font || '',
 			qrUrl: function ( text ) {
-				return yeffoprintConfigurator.restUrl + 'qr?format=png&text=' + encodeURIComponent( text );
+				return yeffoprintConfigurator.restUrl + 'qr?format=png&margin=1&text=' + encodeURIComponent( text );
 			}
 		};
 		var main = window.YPLabelSvg.mount( stageEl.querySelector( '[data-yp-stage-svg]' ), svgData, mountOptions );
@@ -2207,7 +2207,7 @@
 				placeholders: svgPlaceholders(),
 				font: schema.preview_font || '',
 				qrUrl: function ( text ) {
-					return yeffoprintConfigurator.restUrl + 'qr?format=png&text=' + encodeURIComponent( text );
+					return yeffoprintConfigurator.restUrl + 'qr?format=png&margin=1&text=' + encodeURIComponent( text );
 				}
 			} );
 			if ( ! live ) {
