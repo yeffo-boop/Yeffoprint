@@ -19,7 +19,8 @@
  *    Fields id in braces. Mixed text works: `LOT {batch} · EXP {exp}`.
  *  - Optional fit box: a rectangle named `box-compound` (etc). The
  *    slot's text shrinks to stay inside it. The box itself never shows.
- *  - Optional QR spot: a rectangle named `qr`.
+ *  - Optional QR spot: a rectangle named `qr`. A layer named `qr-hide`
+ *    is hidden whenever a QR code is shown (art the code replaces).
  *  - Anything else prints exactly as drawn (gradients, shading, logos).
  *
  * The upload is sanitized here (allow-listed elements/attributes, no
@@ -455,6 +456,10 @@ class YeffoPrint_Label_Svg {
 				$el->setAttribute( 'data-yp-qr', '1' );
 				$el->setAttribute( 'style', 'fill:none;stroke:none' );
 				$qr = true;
+			} elseif ( 'qr-hide' === $special ) {
+				// Art that steps aside when the customer adds a QR code
+				// (e.g. a sample barcode where the code goes).
+				$el->setAttribute( 'data-yp-qr-hide', '1' );
 			} elseif ( 0 === strpos( $special, 'box-' ) ) {
 				$el->setAttribute( 'data-yp-box', substr( $special, 4 ) );
 				$el->setAttribute( 'style', 'fill:none;stroke:none' );
@@ -550,6 +555,9 @@ class YeffoPrint_Label_Svg {
 		$name = self::normalize_name( $name );
 		if ( 'qr' === $name || 'box-qr' === $name ) {
 			return 'qr';
+		}
+		if ( 'qr-hide' === $name ) {
+			return 'qr-hide';
 		}
 		return preg_match( '/^box-[a-z0-9_-]+$/', $name ) ? $name : '';
 	}

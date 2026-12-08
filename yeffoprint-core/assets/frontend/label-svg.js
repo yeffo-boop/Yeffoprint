@@ -140,12 +140,17 @@
 			if ( qrImage ) {
 				var qrField = slotFields.qr || null;
 				var qrText = qrField ? String( state.values[ qrField ] || '' ).trim() : '';
-				if ( qrText.length >= 4 && options.qrUrl ) {
-					qrImage.setAttribute( 'href', options.qrUrl( qrText ) );
+				var qrHref = qrText.length >= 4 && options.qrUrl ? options.qrUrl( qrText ) : '';
+				if ( qrHref ) {
+					qrImage.setAttribute( 'href', qrHref );
 					qrImage.style.display = '';
 				} else {
 					qrImage.style.display = 'none';
 				}
+				// Art the QR code replaces steps aside only while a code shows.
+				Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-qr-hide]' ), function ( el ) {
+					el.style.display = qrHref ? 'none' : '';
+				} );
 			}
 		}
 
