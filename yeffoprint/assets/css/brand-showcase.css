@@ -892,3 +892,730 @@ a.yp-bs-card:hover {
 	aspect-ratio: 1;
 	border-radius: 12px;
 }
+
+/* =====================================================================
+   Full-screen homepage (2026-12-08, Jeff picked mockup "A v3",
+   mockups/homepage-fullscreen/): patterns/home-hero.php slides through
+   full-bleed photos under a see-through header, patterns/home-grid.php
+   is the photo grid + reviews row under it. site.js initHomeHero().
+   ===================================================================== */
+
+@font-face {
+	font-family: "Fraunces";
+	src: url("../fonts/fraunces.woff2") format("woff2");
+	font-weight: 100 900;
+	font-style: normal;
+	font-display: swap;
+}
+
+.yp-home-main {
+	--yp-hh-ink: #0b0d18;
+	--yp-hh-serif: "Fraunces", Georgia, "Times New Roman", serif;
+	padding-inline: 0 !important;
+	background: var(--yp-hh-ink);
+	color: #fff;
+}
+
+/* Slide up under the see-through header (its height is published by
+   site.js initHeaderScroll()). Beats global.css's
+   `.wp-site-blocks > main { margin-block-start: 0 !important }`. */
+.wp-site-blocks > main.yp-home-main {
+	margin-block-start: calc(-1 * var(--yp-header-height, 0px)) !important;
+}
+
+.yp-home-main > .yp-away-card {
+	margin: 1.5rem auto 0;
+	max-width: 1200px;
+}
+
+/* Dark page behind the sections so no light strip shows before the footer. */
+body.home .wp-site-blocks {
+	background: #0b0d18;
+}
+
+/* --- Header over the hero (homepage only): clear until you scroll --- */
+body.home .yp-search-bar {
+	display: none;
+}
+
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) {
+	background: linear-gradient(180deg, rgba(6, 8, 22, 0.55), rgba(6, 8, 22, 0));
+	border-bottom-color: transparent !important;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+	box-shadow: none;
+}
+
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-brand-lockup__word,
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-brand-lockup__tagline {
+	color: #fff;
+}
+
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > a.wp-block-navigation-item__content,
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > .wp-block-navigation__submenu-icon,
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__responsive-container-open {
+	color: #fff !important;
+}
+
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > a.wp-block-navigation-item__content:hover,
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .has-child:hover,
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .wp-block-navigation__container > .has-child:focus-within {
+	background: rgba(255, 255, 255, 0.14) !important;
+}
+
+body.home .yp-header:not(.is-scrolled):not(:has(.is-menu-open)) .yp-icon-button {
+	background: rgba(255, 255, 255, 0.1);
+	border-color: rgba(255, 255, 255, 0.3);
+	color: #fff !important;
+	backdrop-filter: blur(10px);
+	-webkit-backdrop-filter: blur(10px);
+}
+
+/* --- Hero --- */
+.yp-hh {
+	position: relative;
+	min-height: 100vh;
+	min-height: 100svh;
+	overflow: hidden;
+	background: var(--yp-hh-ink);
+	isolation: isolate;
+}
+
+.yp-hh *,
+.yp-hh-slide * {
+	box-sizing: border-box;
+}
+
+.yp-hh-slide {
+	position: absolute;
+	inset: 0;
+	display: flex;
+	opacity: 0;
+	visibility: hidden;
+	transition: opacity 700ms ease, visibility 0s linear 700ms;
+}
+
+.yp-hh-slide.is-active {
+	position: relative;
+	min-height: 100vh;
+	min-height: 100svh;
+	opacity: 1;
+	visibility: visible;
+	transition: opacity 700ms ease;
+	z-index: 1;
+}
+
+.yp-hh-slide__bg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+	object-position: 60% 50%;
+	transform: scale(1.04);
+	transition: transform 8s ease-out;
+}
+
+.yp-hh-slide.is-active .yp-hh-slide__bg {
+	transform: scale(1);
+}
+
+.yp-hh-slide__shade {
+	position: absolute;
+	inset: 0;
+	background:
+		linear-gradient(90deg, rgba(6, 8, 22, 0.92) 0%, rgba(6, 8, 22, 0.5) 45%, rgba(6, 8, 22, 0.05) 78%),
+		linear-gradient(0deg, rgba(6, 8, 22, 0.9), rgba(6, 8, 22, 0) 42%);
+}
+
+.yp-hh-slide--promo .yp-hh-slide__shade {
+	background:
+		linear-gradient(90deg, color-mix(in srgb, var(--yp-hh-tint) 96%, transparent) 0%, color-mix(in srgb, var(--yp-hh-tint) 78%, transparent) 45%, color-mix(in srgb, var(--yp-hh-tint) 15%, transparent) 82%),
+		radial-gradient(ellipse at 80% 15%, var(--yp-hh-glow), transparent 60%),
+		linear-gradient(0deg, color-mix(in srgb, var(--yp-hh-tint) 92%, transparent), transparent 42%);
+}
+
+.yp-hh-slide__in {
+	position: relative;
+	z-index: 2;
+	width: 100%;
+	max-width: 1440px;
+	margin: 0 auto;
+	display: flex;
+	align-items: flex-end;
+	padding: calc(var(--yp-header-height, 90px) + 4rem) clamp(1.25rem, 4vw, 3.5rem) 9rem;
+}
+
+.yp-hh-slide__copy {
+	max-width: 760px;
+	padding-right: 340px;
+	box-sizing: content-box;
+}
+
+.yp-hh-eyebrow {
+	display: block;
+	margin: 0;
+	font: 600 0.75rem/1.3 var(--wp--preset--font-family--heading);
+	letter-spacing: 0.22em;
+	text-transform: uppercase;
+	color: rgba(255, 255, 255, 0.85);
+}
+
+.yp-hh-slide--promo .yp-hh-eyebrow {
+	color: var(--yp-hh-hi);
+}
+
+.yp-hh-title {
+	margin: 1.25rem 0 1.5rem;
+	font-family: var(--yp-hh-serif);
+	font-weight: 400;
+	font-size: clamp(3.25rem, 7vw, 6.5rem);
+	line-height: 0.95;
+	letter-spacing: -0.03em;
+	color: #fff;
+}
+
+.yp-hh-title em {
+	font-style: italic;
+	color: var(--yp-hh-hi, #ffe600);
+}
+
+.yp-hh-title em.yp-hh-grad {
+	background: linear-gradient(90deg, #00aeef, #ec008c 55%, #ffe600);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+	padding-right: 0.08em;
+}
+
+.yp-hh-lede {
+	max-width: 540px;
+	margin: 0 0 2rem;
+	font-size: 1.15rem;
+	line-height: 1.55;
+	color: rgba(255, 255, 255, 0.88);
+}
+
+.yp-hh-ctas {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.yp-hh-btn {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.6rem;
+	padding: 0.85rem 1.5rem;
+	border-radius: 999px;
+	font: 600 0.95rem/1.2 var(--wp--preset--font-family--body);
+	text-decoration: none !important;
+	color: #fff !important;
+	border: 1px solid transparent;
+	transition: transform 150ms ease, box-shadow 150ms ease;
+}
+
+.yp-hh-btn:hover {
+	transform: translateY(-1px);
+}
+
+.yp-hh-btn--mag {
+	background: linear-gradient(135deg, #c2007a, #8e2a8f 70%, #4a4fa8);
+	box-shadow: 0 10px 30px -8px rgba(236, 0, 140, 0.6);
+}
+
+.yp-hh-btn--yel {
+	background: #ffe600;
+	color: #111 !important;
+}
+
+.yp-hh-btn--ghost {
+	border-color: rgba(255, 255, 255, 0.45);
+	background: rgba(255, 255, 255, 0.04);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
+}
+
+.yp-hh-btn--promo {
+	background: var(--yp-hh-accent);
+	color: var(--yp-hh-accent-ink) !important;
+	box-shadow: 0 10px 30px -8px color-mix(in srgb, var(--yp-hh-accent) 70%, transparent);
+}
+
+.yp-hh-code {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.6rem;
+	padding: 0.7rem 1.1rem;
+	border-radius: 12px;
+	border: 2px dashed var(--yp-hh-hi);
+	background: var(--yp-hh-code-bg);
+	color: var(--yp-hh-code-ink);
+	font: 700 1rem/1 var(--wp--preset--font-family--mono);
+	letter-spacing: 0.04em;
+}
+
+.yp-hh-code small {
+	font: 600 0.65rem/1 var(--wp--preset--font-family--heading);
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+	opacity: 0.6;
+}
+
+.yp-hh-stats {
+	position: absolute;
+	z-index: 3;
+	right: max(clamp(1.25rem, 4vw, 3.5rem), calc((100% - 1440px) / 2 + 3.5rem));
+	bottom: 9rem;
+	width: 280px;
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+	pointer-events: none;
+}
+
+.yp-hh-stat,
+.yp-hg-tile__chip,
+.yp-hh-arrow {
+	background: rgba(16, 18, 34, 0.42);
+	border: 1px solid rgba(255, 255, 255, 0.16);
+	backdrop-filter: blur(18px) saturate(1.3);
+	-webkit-backdrop-filter: blur(18px) saturate(1.3);
+}
+
+.yp-hh-stat {
+	border-radius: 20px;
+	padding: 1.1rem 1.3rem;
+}
+
+.yp-hh-stat b {
+	display: block;
+	font: 400 2rem/1 var(--yp-hh-serif);
+}
+
+.yp-hh-stat small {
+	font-size: 0.75rem;
+	color: rgba(255, 255, 255, 0.75);
+}
+
+.yp-hh-ctrl {
+	position: absolute;
+	z-index: 3;
+	left: 0;
+	right: 0;
+	bottom: 2.5rem;
+	max-width: 1440px;
+	margin: 0 auto;
+	padding: 0 clamp(1.25rem, 4vw, 3.5rem);
+	display: flex;
+	align-items: center;
+	gap: 1.5rem;
+}
+
+.yp-hh-tabs {
+	flex: 1;
+	display: flex;
+	gap: 0.9rem;
+}
+
+.yp-hh-tab {
+	flex: 1;
+	min-width: 0;
+	padding: 0.5rem 0;
+	background: none;
+	border: 0;
+	color: #fff;
+	text-align: left;
+	cursor: pointer;
+	opacity: 0.6;
+	font: 600 0.7rem/1.2 var(--wp--preset--font-family--heading);
+	letter-spacing: 0.16em;
+	text-transform: uppercase;
+}
+
+.yp-hh-tab.is-active,
+.yp-hh-tab:hover {
+	opacity: 1;
+}
+
+.yp-hh-tab i {
+	display: block;
+	height: 3px;
+	margin-bottom: 0.65rem;
+	border-radius: 2px;
+	background: rgba(255, 255, 255, 0.25);
+	overflow: hidden;
+}
+
+.yp-hh-tab i span {
+	display: block;
+	height: 100%;
+	width: 0;
+	background: #ffe600;
+}
+
+.yp-hh-tab.is-done i span {
+	width: 100%;
+	background: rgba(255, 255, 255, 0.7);
+}
+
+.yp-hh-tab.is-active i span {
+	width: 100%;
+}
+
+.yp-hh.is-playing .yp-hh-tab.is-active i span {
+	animation: yp-hh-progress var(--yp-hh-interval, 7000ms) linear forwards;
+}
+
+.yp-hh.is-paused .yp-hh-tab.is-active i span {
+	animation-play-state: paused;
+}
+
+@keyframes yp-hh-progress {
+	from { width: 0; }
+	to { width: 100%; }
+}
+
+.yp-hh-tab__label {
+	display: block;
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.yp-hh-arrows {
+	display: flex;
+	gap: 0.6rem;
+}
+
+.yp-hh-arrow {
+	width: 46px;
+	height: 46px;
+	border-radius: 50%;
+	color: #fff;
+	font-size: 1.1rem;
+	cursor: pointer;
+}
+
+.yp-hh-arrow:hover {
+	background: rgba(255, 255, 255, 0.16);
+}
+
+/* --- Grid --- */
+.yp-hg {
+	padding: 5.5rem clamp(1rem, 4vw, 3.5rem) 5rem;
+}
+
+.yp-hg__wrap {
+	max-width: 1328px;
+	margin: 0 auto;
+}
+
+.yp-hg__head {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-end;
+	gap: 1rem;
+	margin-bottom: 1.75rem;
+}
+
+.yp-hg__eyebrow {
+	color: #ffe600;
+}
+
+.yp-hg__title {
+	margin: 0.6rem 0 0;
+	font: 400 clamp(2.25rem, 4vw, 3.4rem)/1 var(--yp-hh-serif);
+	letter-spacing: -0.03em;
+	color: #fff;
+}
+
+.yp-hg__grid {
+	display: grid;
+	grid-template-columns: 1.25fr 1fr 1fr;
+	grid-template-rows: 330px 330px 260px;
+	gap: 1rem;
+}
+
+.yp-hg-tile {
+	position: relative;
+	display: flex;
+	align-items: flex-end;
+	padding: 1.6rem;
+	border-radius: 24px;
+	overflow: hidden;
+	border: 1px solid rgba(255, 255, 255, 0.08);
+	background: #141733;
+	color: #fff !important;
+	text-decoration: none !important;
+	isolation: isolate;
+}
+
+.yp-hg-tile__bg {
+	position: absolute;
+	inset: 0;
+	width: 100%;
+	height: 100%;
+	max-width: none;
+	object-fit: cover;
+	z-index: -2;
+	transition: transform 500ms ease;
+}
+
+.yp-hg-tile:hover .yp-hg-tile__bg {
+	transform: scale(1.04);
+}
+
+.yp-hg-tile__shade {
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background: linear-gradient(0deg, rgba(6, 8, 22, 0.92), rgba(6, 8, 22, 0.05) 62%);
+}
+
+.yp-hg-tile__chip {
+	position: absolute;
+	top: 1.2rem;
+	right: 1.2rem;
+	padding: 0.5rem 0.85rem;
+	border-radius: 999px;
+	font: 600 0.8rem/1 var(--wp--preset--font-family--body);
+}
+
+.yp-hg-tile__body {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+
+.yp-hg-tile__title {
+	font: 400 2rem/1.02 var(--yp-hh-serif);
+	letter-spacing: -0.02em;
+}
+
+.yp-hg-tile__line {
+	max-width: 380px;
+	font-size: 0.9rem;
+	color: rgba(255, 255, 255, 0.8);
+}
+
+.yp-hg-tile--big {
+	grid-row: span 2;
+	background: #0d0f3a;
+}
+
+.yp-hg-tile--big .yp-hg-tile__bg {
+	height: 70%;
+	object-position: 50% 40%;
+}
+
+.yp-hg-tile--big .yp-hg-tile__shade {
+	background: linear-gradient(0deg, #0b0d24 32%, rgba(11, 13, 36, 0) 62%);
+}
+
+.yp-hg-tile--big .yp-hg-tile__title {
+	font-size: clamp(2.2rem, 3.4vw, 3.2rem);
+}
+
+.yp-hg-tile--wide {
+	grid-column: span 2;
+	background: var(--yp-hh-ink);
+}
+
+.yp-hg-tile--wide .yp-hg-tile__bg {
+	left: 30%;
+	width: 70%;
+	object-position: 50% 55%;
+}
+
+.yp-hg-tile--wide .yp-hg-tile__shade {
+	background: linear-gradient(90deg, var(--yp-hh-ink) 30%, rgba(11, 13, 24, 0.6) 45%, rgba(6, 8, 22, 0) 70%);
+}
+
+.yp-hg-tile--prints {
+	background: radial-gradient(circle at 70% 30%, #3a2a7a, #0e1030 70%);
+}
+
+.yp-hg-tile--prints .yp-hg-tile__shade {
+	display: none;
+}
+
+.yp-hg-tile__cube {
+	position: absolute;
+	top: 2.2rem;
+	right: 2rem;
+	width: 120px;
+	height: 120px;
+	color: #ffe600;
+}
+
+.yp-hg__reviews {
+	display: grid;
+	grid-template-columns: 1.2fr 1fr 1fr;
+	gap: 1rem;
+	margin-top: 2.5rem;
+}
+
+.yp-hg-rev {
+	margin: 0;
+	padding: 1.6rem;
+	border-radius: 22px;
+	border: 1px solid rgba(255, 255, 255, 0.12);
+	background: rgba(255, 255, 255, 0.04);
+}
+
+.yp-hg-rev--sum b {
+	display: block;
+	margin-top: 0.5rem;
+	font: 400 4rem/1 var(--yp-hh-serif);
+}
+
+.yp-hg-rev small,
+.yp-hg-rev figcaption {
+	font-size: 0.85rem;
+	color: rgba(255, 255, 255, 0.65);
+}
+
+.yp-hg-rev__stars {
+	color: #ffe600;
+	letter-spacing: 0.1em;
+}
+
+.yp-hg-rev blockquote {
+	margin: 0.6rem 0 0.8rem;
+	padding: 0;
+	border: 0;
+	font: 400 1.3rem/1.3 var(--yp-hh-serif);
+	color: #fff;
+}
+
+/* --- Tablets --- */
+@media (max-width: 1100px) {
+	.yp-hh-slide__copy {
+		padding-right: 0;
+	}
+
+	.yp-hh-stats {
+		display: none;
+	}
+}
+
+/* --- Phones --- */
+@media (max-width: 700px) {
+	.yp-hh-slide__in {
+		padding: calc(var(--yp-header-height, 70px) + 3rem) 1.25rem 6.5rem;
+	}
+
+	.yp-hh-title {
+		font-size: clamp(2.75rem, 13vw, 3.5rem);
+	}
+
+	.yp-hh-lede {
+		font-size: 1rem;
+		margin-bottom: 1.5rem;
+	}
+
+	.yp-hh-code {
+		font-size: 0.9rem;
+	}
+
+	.yp-hh-ctrl {
+		bottom: 1.6rem;
+		padding: 0 1.25rem;
+	}
+
+	.yp-hh-arrows,
+	.yp-hh-tab__label {
+		display: none;
+	}
+
+	.yp-hh-tabs {
+		gap: 0.5rem;
+	}
+
+	.yp-hg {
+		padding: 3.5rem 1rem 3rem;
+	}
+
+	.yp-hg__quote {
+		display: none;
+	}
+
+	.yp-hg__grid {
+		grid-template-columns: 1fr 1fr;
+		grid-template-rows: none;
+		grid-auto-rows: 210px;
+		gap: 0.65rem;
+	}
+
+	.yp-hg-tile {
+		padding: 1rem;
+		border-radius: 18px;
+	}
+
+	.yp-hg-tile--big,
+	.yp-hg-tile--wide,
+	.yp-hg-tile--prints {
+		grid-column: span 2;
+	}
+
+	.yp-hg-tile__title {
+		font-size: 1.4rem;
+	}
+
+	.yp-hg-tile--big .yp-hg-tile__title {
+		font-size: 2.1rem;
+	}
+
+	.yp-hg-tile__line {
+		display: none;
+	}
+
+	.yp-hg-tile--big .yp-hg-tile__line,
+	.yp-hg-tile--wide .yp-hg-tile__line,
+	.yp-hg-tile--prints .yp-hg-tile__line {
+		display: block;
+		font-size: 0.8rem;
+	}
+
+	.yp-hg-tile__chip {
+		top: 0.75rem;
+		right: 0.75rem;
+		font-size: 0.7rem;
+		padding: 0.4rem 0.65rem;
+	}
+
+	.yp-hg-tile--wide .yp-hg-tile__bg {
+		left: 0;
+		width: 100%;
+	}
+
+	.yp-hg-tile--wide .yp-hg-tile__shade {
+		background: linear-gradient(0deg, rgba(6, 8, 22, 0.92), rgba(6, 8, 22, 0.05) 62%);
+	}
+
+	.yp-hg-tile__cube {
+		width: 70px;
+		height: 70px;
+		top: 1.2rem;
+		right: 1.2rem;
+	}
+
+	.yp-hg__reviews {
+		grid-template-columns: 1fr;
+	}
+
+	.yp-hg-rev--sum b {
+		font-size: 3rem;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.yp-hh-slide,
+	.yp-hh-slide__bg,
+	.yp-hg-tile__bg {
+		transition: none;
+	}
+}
