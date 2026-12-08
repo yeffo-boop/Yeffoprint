@@ -64,17 +64,69 @@
 		return div.innerHTML;
 	}
 
+	var HISTORY_KEY = 'yp_web_chat_history';
+	var OPEN_KEY = 'yp_web_chat_open';
+	var HISTORY_MAX = 40;
+
+	/** sessionStorage helpers: the conversation follows the visitor from page to page in this tab, and is gone when the tab closes. */
+	function loadHistory() {
+		try {
+			var parsed = JSON.parse( window.sessionStorage.getItem( HISTORY_KEY ) || '[]' );
+			return Array.isArray( parsed ) ? parsed : [];
+		} catch ( error ) {
+			return [];
+		}
+	}
+
+	function saveHistory( history ) {
+		try {
+			window.sessionStorage.setItem( HISTORY_KEY, JSON.stringify( history.slice( -HISTORY_MAX ) ) );
+		} catch ( error ) {
+			// Storage full or disabled: the chat just won't follow to the next page.
+		}
+	}
+
+	function rememberOpen( open ) {
+		try {
+			window.sessionStorage.setItem( OPEN_KEY, open ? '1' : '0' );
+		} catch ( error ) {
+			// Nothing to remember it in.
+		}
+	}
+
+	function wasOpen() {
+		try {
+			return '1' === window.sessionStorage.getItem( OPEN_KEY );
+		} catch ( error ) {
+			return false;
+		}
+	}
+
 	var URL_PATTERN = /(https?:\/\/[^\s<]+)/g;
 
-	/** Plain-text bot replies (never HTML) rendered safely: escape everything first, then turn already-escaped URLs into real links — never the other way around. */
+	/**
+	 * Plain-text bot replies (never HTML) rendered safely: escape
+	 * everything first, then turn already-escaped URLs into real links.
+	 * Links show without "https://" so they read cleanly in a bubble;
+	 * links to this site open in the same tab (the chat follows along,
+	 * see loadHistory), anything else in a new one.
+	 */
 	function formatReply( text ) {
 		return escapeHtml( text )
 			.replace( /\n/g, '<br>' )
 			.replace( URL_PATTERN, function ( url ) {
-				// escapeHtml() already turned a trailing "&" (a query string
-				// separator) into "&amp;" — fine to keep as the link's own
-				// href/text, browsers resolve the entity either way.
-				return '<a href="' + url + '" target="_blank" rel="noopener noreferrer">' + url + '</a>';
+				var trail = '';
+				var trailMatch = url.match( /[.,!?;:)]+$/ );
+				if ( trailMatch ) {
+					trail = trailMatch[ 0 ];
+					url = url.slice( 0, -trail.length );
+				}
+
+				var label = url.replace( /^https?:\/\/(www\.)?/, '' ).replace( /\/$/, '' );
+				var sameSite = 0 === url.indexOf( window.location.origin + '/' ) || url === window.location.origin;
+				var attrs = sameSite ? '' : ' target="_blank" rel="noopener noreferrer"';
+
+				return '<a href="' + url + '"' + attrs + '>' + label + '</a>' + trail;
 			} );
 	}
 
@@ -82,29 +134,46 @@
 		var sessionId = getSessionId();
 		var isOpen = false;
 		var isSending = false;
+		var history = loadHistory();
+		var mascot = yeffoprintWebChat.mascotUrl;
+		var avatarUrl = yeffoprintWebChat.avatarUrl || mascot;
+		var contact = yeffoprintWebChat.contact || {};
+
+		var footLinks = [];
+		if ( contact.telegram ) {
+			footLinks.push( '<a href="' + escapeHtml( contact.telegram ) + '" target="_blank" rel="noopener noreferrer">Telegram</a>' );
+		}
+		if ( contact.whatsapp ) {
+			footLinks.push( '<a href="' + escapeHtml( contact.whatsapp ) + '" target="_blank" rel="noopener noreferrer">WhatsApp</a>' );
+		}
+		if ( contact.page ) {
+			footLinks.push( '<a href="' + escapeHtml( contact.page ) + '">Contact page</a>' );
+		}
 
 		var root = document.createElement( 'div' );
 		root.className = 'yp-chat-widget';
 		root.innerHTML =
 			'<button type="button" class="yp-chat-fab" aria-expanded="false" aria-label="Chat with YeffoBot">' +
-				'<img class="yp-chat-fab__icon-open" src="' + yeffoprintWebChat.mascotUrl + '" alt="" aria-hidden="true" />' +
-				'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true" class="yp-chat-fab__icon-close"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2" stroke-linecap="round"/></svg>' +
+				'<img class="yp-chat-fab__icon-open" src="' + mascot + '" alt="" aria-hidden="true" width="64" height="64" />' +
+				'<span class="yp-chat-fab__icon-close" aria-hidden="true"><svg viewBox="0 0 24 24" fill="none"><path d="M6 6l12 12M18 6L6 18" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"/></svg></span>' +
 			'</button>' +
-			'<div class="yp-chat-panel" hidden>' +
+			'<div class="yp-chat-panel" hidden role="dialog" aria-label="YeffoBot chat">' +
 				'<div class="yp-chat-panel__header">' +
 					'<span class="yp-chat-panel__title">' +
-						'<img class="yp-chat-panel__avatar" src="' + yeffoprintWebChat.mascotUrl + '" alt="" aria-hidden="true" />' +
-						'YeffoBot' +
+						'<span class="yp-chat-panel__avatar"><img src="' + avatarUrl + '" alt="" aria-hidden="true" /></span>' +
+						'<span><span class="yp-chat-panel__name">YeffoBot</span>' +
+						'<span class="yp-chat-panel__status">' + escapeHtml( yeffoprintWebChat.status || 'Online · answers right away' ) + '</span></span>' +
 					'</span>' +
-					'<button type="button" class="yp-icon-button" data-yp-chat-close aria-label="Close chat">&times;</button>' +
+					'<button type="button" class="yp-chat-panel__close" data-yp-chat-close aria-label="Close chat">&times;</button>' +
 				'</div>' +
 				'<div class="yp-chat-panel__body" data-yp-chat-messages role="log" aria-live="polite"></div>' +
 				'<form class="yp-chat-panel__form" data-yp-chat-form>' +
-					'<input type="text" data-yp-chat-input placeholder="Ask a question…" autocomplete="off" maxlength="1000" />' +
+					'<input type="text" data-yp-chat-input placeholder="Ask YeffoBot anything…" autocomplete="off" maxlength="1000" aria-label="Your message" />' +
 					'<button type="submit" aria-label="Send">' +
-						'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M21.5 4.5L2.7 11.8c-1.2.5-1.2 1.2-.2 1.5l4.8 1.5 1.8 5.6c.2.6.4.8.9.8.4 0 .6-.2.9-.5l2.2-2.1 4.6 3.4c.8.5 1.4.2 1.6-.8l3-14c.3-1.2-.4-1.7-1.4-1.2z" fill="currentColor"/></svg>' +
+						'<svg viewBox="0 0 24 24" fill="none" aria-hidden="true"><path d="M5 12h13M13 6l6 6-6 6" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/></svg>' +
 					'</button>' +
 				'</form>' +
+				( footLinks.length ? '<div class="yp-chat-panel__foot">Prefer a person? ' + footLinks.join( ' · ' ) + '</div>' : '' ) +
 			'</div>';
 
 		document.body.appendChild( root );
@@ -115,13 +184,7 @@
 		var form = root.querySelector( '[data-yp-chat-form]' );
 		var input = root.querySelector( '[data-yp-chat-input]' );
 
-		/**
-		 * A bot message row gets a small mascot avatar next to its bubble
-		 * — direct request to give the widget a real face rather than
-		 * plain bubbles under a text-only "YeffoBot" header. A user
-		 * message has no avatar to show (it's not from the bot), so its
-		 * row is just the bubble, right-aligned by the row's own class.
-		 */
+		/** A bot row gets the small YeffoBot avatar next to its bubble; a user row is just the bubble. */
 		function buildMessageRow( who, html ) {
 			var row = document.createElement( 'div' );
 			row.className = 'yp-chat-message-row yp-chat-message-row--' + who;
@@ -129,7 +192,7 @@
 			if ( 'bot' === who ) {
 				var avatar = document.createElement( 'img' );
 				avatar.className = 'yp-chat-message__avatar';
-				avatar.src = yeffoprintWebChat.mascotUrl;
+				avatar.src = avatarUrl;
 				avatar.alt = '';
 				row.appendChild( avatar );
 			}
@@ -142,12 +205,82 @@
 			return row;
 		}
 
-		function addMessage( who, html ) {
-			messagesEl.appendChild( buildMessageRow( who, html ) );
+		function scrollToEnd() {
 			messagesEl.scrollTop = messagesEl.scrollHeight;
 		}
 
-		function open() {
+		/** `text` is always plain text; bot text gets links via formatReply(). */
+		function addMessage( who, text, skipSave ) {
+			var row = buildMessageRow( who, 'bot' === who ? formatReply( text ) : escapeHtml( text ) );
+			messagesEl.appendChild( row );
+
+			// A long new reply: show its start, not its end, so the visitor
+			// reads it from the top instead of scrolling back up.
+			if ( 'bot' === who && ! skipSave && row.offsetHeight > messagesEl.clientHeight - 40 ) {
+				messagesEl.scrollTop = row.offsetTop - messagesEl.offsetTop - 12;
+			} else {
+				scrollToEnd();
+			}
+
+			if ( ! skipSave ) {
+				history.push( { who: who, text: String( text ) } );
+				saveHistory( history );
+			}
+		}
+
+		/** Starter quick replies under the greeting; tapping one sends its text like a typed message. */
+		function addQuickReplies() {
+			var replies = yeffoprintWebChat.quickReplies || [];
+			if ( ! replies.length ) {
+				return;
+			}
+
+			var wrap = document.createElement( 'div' );
+			wrap.className = 'yp-chat-chips';
+			wrap.setAttribute( 'data-yp-chat-chips', '' );
+
+			replies.forEach( function ( reply ) {
+				var chip = document.createElement( 'button' );
+				chip.type = 'button';
+				chip.className = 'yp-chat-chip';
+				chip.textContent = reply.label;
+				chip.addEventListener( 'click', function () {
+					send( reply.text || reply.label );
+				} );
+				wrap.appendChild( chip );
+			} );
+
+			messagesEl.appendChild( wrap );
+			scrollToEnd();
+		}
+
+		function removeQuickReplies() {
+			var chips = messagesEl.querySelector( '[data-yp-chat-chips]' );
+			if ( chips ) {
+				chips.remove();
+			}
+		}
+
+		function renderHistory() {
+			if ( ! history.length ) {
+				addMessage( 'bot', yeffoprintWebChat.greeting );
+				addQuickReplies();
+				return;
+			}
+
+			history.forEach( function ( item ) {
+				if ( item && ( 'bot' === item.who || 'user' === item.who ) ) {
+					addMessage( item.who, item.text, true );
+				}
+			} );
+
+			// Only the greeting so far: the visitor hasn't asked anything yet.
+			if ( 1 === history.length ) {
+				addQuickReplies();
+			}
+		}
+
+		function open( skipFocus ) {
 			if ( isOpen ) {
 				return;
 			}
@@ -155,12 +288,18 @@
 			panel.hidden = false;
 			root.classList.add( 'is-open' );
 			fab.setAttribute( 'aria-expanded', 'true' );
+			rememberOpen( true );
 
 			if ( ! messagesEl.childElementCount ) {
-				addMessage( 'bot', escapeHtml( yeffoprintWebChat.greeting ) );
+				renderHistory();
 			}
+			scrollToEnd();
 
-			window.setTimeout( function () { input.focus(); }, 50 );
+			// Not on a page load that re-opens the chat: focusing would pop
+			// the phone keyboard up over the page the visitor just opened.
+			if ( ! skipFocus ) {
+				window.setTimeout( function () { input.focus(); }, 50 );
+			}
 		}
 
 		function close() {
@@ -171,6 +310,7 @@
 			panel.hidden = true;
 			root.classList.remove( 'is-open' );
 			fab.setAttribute( 'aria-expanded', 'false' );
+			rememberOpen( false );
 			fab.focus();
 		}
 
@@ -186,23 +326,22 @@
 			}
 		} );
 
-		form.addEventListener( 'submit', function ( event ) {
-			event.preventDefault();
-
-			var text = input.value.trim();
+		function send( text ) {
+			text = String( text || '' ).trim();
 			if ( ! text || isSending ) {
 				return;
 			}
 
-			addMessage( 'user', escapeHtml( text ) );
+			removeQuickReplies();
+			addMessage( 'user', text );
 			input.value = '';
 			isSending = true;
 
-			var typingRow = buildMessageRow( 'bot', '' );
+			var typingRow = buildMessageRow( 'bot', '<span></span><span></span><span></span>' );
 			typingRow.querySelector( '.yp-chat-message' ).classList.add( 'yp-chat-message--typing' );
-			typingRow.querySelector( '.yp-chat-message' ).textContent = '…';
+			typingRow.querySelector( '.yp-chat-message' ).setAttribute( 'aria-label', 'YeffoBot is typing' );
 			messagesEl.appendChild( typingRow );
-			messagesEl.scrollTop = messagesEl.scrollHeight;
+			scrollToEnd();
 
 			fetch( yeffoprintWebChat.restUrl + 'web-chat/message', {
 				method: 'POST',
@@ -219,16 +358,28 @@
 				} )
 				.then( function ( data ) {
 					typingRow.remove();
-					addMessage( 'bot', formatReply( data.reply ) );
+					addMessage( 'bot', data.reply );
 				} )
 				.catch( function ( error ) {
 					typingRow.remove();
-					addMessage( 'bot', escapeHtml( error.message || 'Something went wrong — try again in a moment.' ) );
+					addMessage( 'bot', error.message || 'Something went wrong. Try again in a moment.', true );
 				} )
 				.finally( function () {
 					isSending = false;
 				} );
+		}
+
+		form.addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+			send( input.value );
 		} );
+
+		// Was open on the last page in this tab: keep it open here too
+		// (not on phones, where the open chat covers most of the page).
+		var roomy = ! window.matchMedia || window.matchMedia( '(min-width: 481px)' ).matches;
+		if ( roomy && wasOpen() && history.length ) {
+			open( true );
+		}
 	}
 
 	if ( 'loading' === document.readyState ) {
