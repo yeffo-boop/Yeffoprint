@@ -99,7 +99,7 @@ class YeffoPrint_Cart_Controller {
 		$template_id = absint( $request->get_param( 'template_id' ) );
 		$template    = get_post( $template_id );
 
-		if ( ! $template || 'yp_template' !== $template->post_type || 'publish' !== $template->post_status ) {
+		if ( ! $template || 'yp_template' !== $template->post_type || 'publish' !== $template->post_status || ! YeffoPrint_Customer_Template::can_access( $template->ID ) ) {
 			return new \WP_Error( 'yeffoprint_invalid_template', __( 'This design is not available.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 

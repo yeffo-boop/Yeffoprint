@@ -86,6 +86,12 @@ if ( $seo ) {
 	</noscript>
 	<div class="yp-configurator__intro">
 		<h1 class="yp-configurator__title" data-yp-title><?php echo esc_html( $title ); ?></h1>
+		<?php if ( $post_id && class_exists( 'YeffoPrint_Customer_Template' ) && YeffoPrint_Customer_Template::is_customer_design( (int) $post_id ) ) : ?>
+			<p class="yp-configurator__private">
+				<span class="yp-configurator__private-tag"><?php esc_html_e( 'Your design · private', 'yeffoprint' ); ?></span>
+				<a href="<?php echo esc_url( function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'my-designs' ) : home_url( '/my-account/my-designs/' ) ); ?>"><?php esc_html_e( 'All my designs', 'yeffoprint' ); ?></a>
+			</p>
+		<?php endif; ?>
 		<?php echo $post_id && function_exists( 'yeffoprint_render_rating_jump' ) ? yeffoprint_render_rating_jump( 'template:' . (int) $post_id ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside the helper. ?>
 	</div>
 	<div class="yp-configurator__status" role="status" aria-live="polite"><?php esc_html_e( 'Loading design…', 'yeffoprint' ); ?></div>

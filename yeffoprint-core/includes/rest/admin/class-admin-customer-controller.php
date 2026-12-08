@@ -137,6 +137,17 @@ class YeffoPrint_Admin_Customer_Controller {
 				'billing'       => $this->address_payload( $user->ID, 'billing' ),
 				'shipping'      => $this->address_payload( $user->ID, 'shipping' ),
 				'notes'         => YeffoPrint_Customer_Notes::get_notes( $user->user_email ),
+				// Customer designs: private templates only this customer sees.
+				'designs'       => array_map( static function ( int $template_id ): array {
+					return [
+						'id'      => $template_id,
+						'title'   => html_entity_decode( get_the_title( $template_id ), ENT_QUOTES, 'UTF-8' ),
+						'status'  => get_post_status( $template_id ),
+						'preview' => YeffoPrint_Customer_Template::preview_markup( $template_id ),
+						'url'     => (string) get_permalink( $template_id ),
+						'short_url' => YeffoPrint_Customer_Template::short_url( $template_id ),
+					];
+				}, YeffoPrint_Customer_Template::get_for_customer( $user->ID, false ) ),
 				'recent_orders' => array_map( static function ( \WC_Order $order ): array {
 					return [
 						'id'           => $order->get_id(),

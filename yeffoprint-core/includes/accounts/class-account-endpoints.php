@@ -27,6 +27,9 @@ defined( 'ABSPATH' ) || exit;
 class YeffoPrint_Account_Endpoints {
 
 	private const ENDPOINTS = [
+		// Private customer designs (YeffoPrint_Customer_Template renders it;
+		// the menu item only shows for customers who have one).
+		'my-designs'    => 'My Designs',
 		'saved-designs' => 'Saved Designs',
 		'rewards'       => 'Rewards',
 		'proofs'        => 'Proofs',

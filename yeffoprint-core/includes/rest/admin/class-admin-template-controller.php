@@ -99,6 +99,12 @@ class YeffoPrint_Admin_Template_Controller {
 
 		$params = $request->get_json_params() ?: [];
 
+		// Checked before anything is written, so a bad pick saves nothing.
+		$customer_id = absint( $params['customer_id'] ?? 0 );
+		if ( $customer_id && ! get_userdata( $customer_id ) ) {
+			return new \WP_Error( 'yeffoprint_customer_not_found', __( 'That customer account could not be found.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+
 		$compatible_sizes = is_array( $params['compatible_sizes'] ?? null )
 			? array_map( 'absint', $params['compatible_sizes'] )
 			: [];
@@ -146,6 +152,12 @@ class YeffoPrint_Admin_Template_Controller {
 			YeffoPrint_Label_Svg::update_colorways( $post_id, $params['svg_colorways'] );
 		}
 
+		// Customer design owner: a user ID, or 0 for a normal shop template.
+		// Only when sent, so an older admin tab never clears it.
+		if ( array_key_exists( 'customer_id', $params ) ) {
+			YeffoPrint_Customer_Template::set_owner( $post_id, $customer_id );
+		}
+
 		// Only when sent, so an older admin tab without the Color choices
 		// editor never wipes them.
 		if ( array_key_exists( 'color_choices', $params ) ) {
@@ -181,6 +193,10 @@ class YeffoPrint_Admin_Template_Controller {
 			'svg'                  => $this->svg_payload( $post_id ),
 			'svg_box'              => $this->svg_payload( $post_id, 'box' ),
 			'svg_colorways'        => YeffoPrint_Label_Svg::get_colorways( $post_id ),
+			// Customer design: who it belongs to ({id,name,email}) or null.
+			'customer'             => YeffoPrint_Customer_Template::owner_summary( $post_id ),
+			'short_url'            => YeffoPrint_Customer_Template::short_url( $post_id ),
+			'my_designs_url'       => function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'my-designs' ) : home_url( '/my-account/my-designs/' ),
 		];
 	}
 

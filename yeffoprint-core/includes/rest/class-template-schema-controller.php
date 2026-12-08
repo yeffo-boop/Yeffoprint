@@ -59,7 +59,7 @@ class YeffoPrint_Template_Schema_Controller {
 		$template_id = absint( $request->get_param( 'id' ) );
 		$template    = get_post( $template_id );
 
-		if ( ! $template || 'yp_template' !== $template->post_type || 'publish' !== $template->post_status ) {
+		if ( ! $template || 'yp_template' !== $template->post_type || 'publish' !== $template->post_status || ! YeffoPrint_Customer_Template::can_access( $template->ID ) ) {
 			return new \WP_Error(
 				'yeffoprint_template_not_found',
 				__( 'This design is not available.', 'yeffoprint-core' ),

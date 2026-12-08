@@ -373,6 +373,9 @@ add_action( 'wp_enqueue_scripts', function () {
 		wp_localize_script( 'yeffoprint-configurator', 'yeffoprintConfigurator', [
 			'restUrl'     => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
 			'templateId'  => get_the_ID(),
+			// A customer's private design: its configurator data is only
+			// served to the signed-in owner, so that request sends the nonce.
+			'privateDesign' => class_exists( 'YeffoPrint_Customer_Template' ) && YeffoPrint_Customer_Template::is_customer_design( (int) get_the_ID() ),
 			// Required for the ?reorder= flow (class-order-item-controller.php
 			// requires a logged-in request) and sent on every cart/add call
 			// too — guests aren't checked (class-rest-security.php), but a
