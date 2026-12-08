@@ -102,7 +102,7 @@ class YeffoPrint_Telegram_Client {
 	 * fetch itself because they aren't public — e.g. Dose Tracker
 	 * feedback screenshots (class-tracker-feedback.php).
 	 */
-	public function send_photo_file( int $chat_id, string $path, string $caption = '', ?array $inline_keyboard = null ): bool {
+	public function send_photo_file( int $chat_id, string $path, string $caption = '', ?array $inline_keyboard = null, string $business_connection_id = '' ): bool {
 		if ( '' === $this->token || ! is_readable( $path ) ) {
 			return false;
 		}
@@ -111,6 +111,9 @@ class YeffoPrint_Telegram_Client {
 			'chat_id' => (string) $chat_id,
 			'caption' => $caption,
 		];
+		if ( '' !== $business_connection_id ) {
+			$fields['business_connection_id'] = $business_connection_id; // Telegram chat orders: sent as Jeff.
+		}
 		if ( $inline_keyboard ) {
 			$fields['reply_markup'] = (string) wp_json_encode( [ 'inline_keyboard' => $inline_keyboard ] );
 		}

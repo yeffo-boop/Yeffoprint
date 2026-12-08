@@ -35,6 +35,13 @@ class YeffoPrint_Customer_Template {
 	/** Short link code: yeffodesign.com/d/CODE opens the design's order page. */
 	public const META_CODE = '_yp_design_code';
 
+	/**
+	 * What the customer calls it when they order ("the Peptydes label"),
+	 * comma-separated if they use more than one name. Jeff 2026-12-08:
+	 * a Telegram or email order that names it should land on this design.
+	 */
+	public const META_NAME = '_yp_design_name';
+
 	// Letters and digits that can't be confused with each other (no 0/O, 1/I/L).
 	private const ALPHABET = '23456789ABCDEFGHJKMNPQRSTUVWXYZ';
 
@@ -78,6 +85,106 @@ class YeffoPrint_Customer_Template {
 		} else {
 			delete_post_meta( $template_id, self::META );
 		}
+	}
+
+	public static function order_name( int $template_id ): string {
+		return (string) get_post_meta( $template_id, self::META_NAME, true );
+	}
+
+	public static function set_order_name( int $template_id, string $name ): void {
+		$name = mb_substr( trim( preg_replace( '/\s+/', ' ', sanitize_text_field( $name ) ) ), 0, 80 );
+		if ( '' === $name ) {
+			delete_post_meta( $template_id, self::META_NAME );
+		} else {
+			update_post_meta( $template_id, self::META_NAME, $name );
+		}
+	}
+
+	/**
+	 * The customers' own published designs, as the order reader sees them
+	 * (YeffoPrint_Email_Order_Reader): only the people the order is from,
+	 * so nobody else's private design is ever offered.
+	 *
+	 * @param int[] $user_ids
+	 * @return array[] { id, title, order_names[], customer_email, size_ids, material_ids, label_fields[] }
+	 */
+	public static function reader_catalog( array $user_ids ): array {
+		$out = [];
+		foreach ( array_unique( array_filter( array_map( 'intval', $user_ids ) ) ) as $user_id ) {
+			$user = get_userdata( $user_id );
+			if ( ! $user ) {
+				continue;
+			}
+			foreach ( self::get_for_customer( $user_id ) as $template_id ) {
+				$fields = [];
+				foreach ( YeffoPrint_Field_Schema::get( $template_id ) as $field ) {
+					if ( is_array( $field ) && ! empty( $field['id'] ) && in_array( $field['type'] ?? 'text', [ 'text', 'textarea', 'qr_code' ], true ) ) {
+						$fields[] = array_filter( [
+							'id'       => (string) $field['id'],
+							'label'    => (string) ( $field['label'] ?? '' ),
+							'required' => ! empty( $field['required'] ),
+						] );
+					}
+				}
+				$out[] = [
+					'id'             => $template_id,
+					'title'          => get_the_title( $template_id ),
+					'order_names'    => array_values( array_filter( array_map( 'trim', explode( ',', self::order_name( $template_id ) ) ) ) ),
+					'customer_email' => strtolower( $user->user_email ),
+					'size_ids'       => array_values( array_map( 'absint', (array) get_post_meta( $template_id, YeffoPrint_Template_Meta::COMPATIBLE_SIZES, true ) ) ),
+					'material_ids'   => array_values( array_map( 'absint', (array) get_post_meta( $template_id, YeffoPrint_Template_Meta::COMPATIBLE_MATERIALS, true ) ) ),
+					'label_fields'   => $fields,
+				];
+			}
+		}
+		return $out;
+	}
+
+	/** A PNG of the design (made by the admin app on save), for the Telegram bot to show. Path relative to uploads. */
+	public const META_PICTURE = '_yp_design_picture';
+
+	public static function picture_path( int $template_id ): string {
+		$rel     = (string) get_post_meta( $template_id, self::META_PICTURE, true );
+		$uploads = wp_upload_dir( null, false );
+		$path    = '' !== $rel && empty( $uploads['error'] ) ? trailingslashit( $uploads['basedir'] ) . $rel : '';
+		return '' !== $path && is_readable( $path ) ? $path : '';
+	}
+
+	/**
+	 * Saves the picture from a data:image/png;base64 URL (max 3 MB). The
+	 * file name is random, so it can't be guessed from the design id.
+	 *
+	 * @return true|\WP_Error
+	 */
+	public static function save_picture( int $template_id, string $data_url ) {
+		if ( ! preg_match( '#^data:image/png;base64,([A-Za-z0-9+/=]+)$#', $data_url, $m ) ) {
+			return new \WP_Error( 'yeffoprint_design_picture', __( 'The design picture must be a PNG.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		$png = base64_decode( $m[1], true ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode
+		if ( false === $png || strlen( $png ) > 3 * MB_IN_BYTES || 0 !== strpos( $png, "\x89PNG" ) ) {
+			return new \WP_Error( 'yeffoprint_design_picture', __( 'The design picture could not be read.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		$uploads = wp_upload_dir( null, false );
+		if ( ! empty( $uploads['error'] ) ) {
+			return new \WP_Error( 'yeffoprint_design_picture', (string) $uploads['error'], [ 'status' => 500 ] );
+		}
+		$dir = trailingslashit( $uploads['basedir'] ) . 'yeffoprint-designs';
+		if ( ! wp_mkdir_p( $dir ) ) {
+			return new \WP_Error( 'yeffoprint_design_picture', __( 'The design picture could not be saved.', 'yeffoprint-core' ), [ 'status' => 500 ] );
+		}
+		if ( ! file_exists( $dir . '/index.html' ) ) {
+			file_put_contents( $dir . '/index.html', '' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		}
+		$rel = 'yeffoprint-designs/' . $template_id . '-' . wp_generate_password( 16, false ) . '.png';
+		if ( false === file_put_contents( trailingslashit( $uploads['basedir'] ) . $rel, $png ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+			return new \WP_Error( 'yeffoprint_design_picture', __( 'The design picture could not be saved.', 'yeffoprint-core' ), [ 'status' => 500 ] );
+		}
+		$old = self::picture_path( $template_id );
+		update_post_meta( $template_id, self::META_PICTURE, $rel );
+		if ( '' !== $old ) {
+			wp_delete_file( $old );
+		}
+		return true;
 	}
 
 	/* ---------- Short links: yeffodesign.com/d/CODE ---------- */

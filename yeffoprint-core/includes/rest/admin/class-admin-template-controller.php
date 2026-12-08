@@ -44,6 +44,14 @@ class YeffoPrint_Admin_Template_Controller {
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 		] );
 
+		// A picture of a customer design, drawn by the admin app after a
+		// save, for the Telegram bot to show (YeffoPrint_Customer_Template).
+		register_rest_route( self::NAMESPACE, '/admin/template/(?P<id>\d+)/picture', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'save_picture' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+
 		register_rest_route( self::NAMESPACE, '/admin/template/(?P<id>\d+)', [
 			[
 				'methods'             => \WP_REST_Server::READABLE,
@@ -88,6 +96,20 @@ class YeffoPrint_Admin_Template_Controller {
 		}
 
 		return rest_ensure_response( $this->template_payload( $post_id ) );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public function save_picture( \WP_REST_Request $request ) {
+		$post_id = $this->validate_template( (int) $request['id'] );
+		if ( is_wp_error( $post_id ) ) {
+			return $post_id;
+		}
+		if ( ! YeffoPrint_Customer_Template::is_customer_design( $post_id ) ) {
+			return new \WP_Error( 'yeffoprint_not_customer_design', __( 'Only customer designs keep a picture.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		$params = $request->get_json_params() ?: [];
+		$saved  = YeffoPrint_Customer_Template::save_picture( $post_id, (string) ( $params['png'] ?? '' ) );
+		return is_wp_error( $saved ) ? $saved : rest_ensure_response( [ 'saved' => true ] );
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */
@@ -157,6 +179,11 @@ class YeffoPrint_Admin_Template_Controller {
 		if ( array_key_exists( 'customer_id', $params ) ) {
 			YeffoPrint_Customer_Template::set_owner( $post_id, $customer_id );
 		}
+		// The name the customer orders it by ("the Peptydes label"), for the
+		// Telegram / email order reader.
+		if ( array_key_exists( 'design_name', $params ) ) {
+			YeffoPrint_Customer_Template::set_order_name( $post_id, is_string( $params['design_name'] ) ? $params['design_name'] : '' );
+		}
 
 		// Only when sent, so an older admin tab without the Color choices
 		// editor never wipes them.
@@ -196,6 +223,8 @@ class YeffoPrint_Admin_Template_Controller {
 			// Customer design: who it belongs to ({id,name,email}) or null.
 			'customer'             => YeffoPrint_Customer_Template::owner_summary( $post_id ),
 			'short_url'            => YeffoPrint_Customer_Template::short_url( $post_id ),
+			'design_name'          => YeffoPrint_Customer_Template::order_name( $post_id ),
+			'has_design_picture'   => '' !== YeffoPrint_Customer_Template::picture_path( $post_id ),
 			'my_designs_url'       => function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( 'my-designs' ) : home_url( '/my-account/my-designs/' ),
 		];
 	}

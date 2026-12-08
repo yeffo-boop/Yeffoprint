@@ -958,7 +958,8 @@
 					compatible_sizes: Array.prototype.map.call( drawer.querySelectorAll( '[data-compat-size]:checked' ), function ( el ) { return parseInt( el.getAttribute( 'data-compat-size' ), 10 ); } ),
 					compatible_materials: Array.prototype.map.call( drawer.querySelectorAll( '[data-compat-material]:checked' ), function ( el ) { return parseInt( el.getAttribute( 'data-compat-material' ), 10 ); } ),
 					field_schema: getFields(),
-					customer_id: customerPicker.get() ? customerPicker.get().id : 0
+					customer_id: customerPicker.get() ? customerPicker.get().id : 0,
+					design_name: customerPicker.get() ? customerPicker.getName() : ''
 				};
 				var colorChoices = getColorChoices();
 				if ( colorChoices ) {
@@ -969,6 +970,7 @@
 			} )
 			.then( function ( savedGap ) {
 				YP.closeDrawer( drawer );
+				savePicture( drawer.dataset.savedId, savedGap );
 				if ( opts.onSaved ) {
 					opts.onSaved( savedGap );
 				}
@@ -984,6 +986,24 @@
 	/* ---------- Customer designs (YeffoPrint_Customer_Template) ---------- */
 
 	/**
+	 * Jeff 2026-12-08: the Telegram bot shows customers a picture of their
+	 * own design to confirm it's the right one. The server can't draw SVG,
+	 * so after a customer design is saved the app draws it (same renderer
+	 * as the print files, sample text, LOT/EXP left blank) and stores a PNG.
+	 * Quiet on failure: the bot just skips the picture.
+	 */
+	function savePicture( id, gap ) {
+		if ( ! id || ! gap || ! gap.customer || ! gap.svg || ! window.YPLabelPrint ) {
+			return;
+		}
+		var svgData = { markup: gap.svg.markup, width: gap.svg.width, height: gap.svg.height, slot_fields: gap.svg.slot_fields || {}, parts: gap.svg.parts || [] };
+		var values = { 'compound-name': SVG_SAMPLE[ 'compound-name' ], 'strength-mg-or-iu': '10mg' };
+		window.YPLabelPrint.image( svgData, values, { widthPx: 1200, background: '#ffffff' } ).then( function ( canvas ) {
+			return YP.request( adminEndpoint( id ) + '/picture', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( { png: canvas.toDataURL( 'image/png' ) } ) } );
+		} ).catch( function () {} );
+	}
+
+	/**
 	 * Direct request (2026-12-08): attach a customer's own custom design
 	 * to their account so they can reorder it. A template with a
 	 * "Belongs to" customer is hidden from the shop; only that customer
@@ -997,6 +1017,11 @@
 			'<div class="yp-customer-design__search" data-yp-customer-search-wrap>' +
 				'<input type="text" class="yp-list-toolbar__search" data-yp-customer-search placeholder="Search customers by name or email&hellip;" aria-label="Search customers" autocomplete="off" />' +
 				'<div class="yp-customer-design__results" data-yp-customer-results></div>' +
+			'</div>' +
+			'<div class="yp-field" data-yp-design-name-wrap hidden>' +
+				'<label for="yp-tpl-design-name">Name they order it by</label>' +
+				'<input type="text" id="yp-tpl-design-name" data-yp-design-name maxlength="40" placeholder="e.g. Peptydes" />' +
+				'<p class="yp-field__hint">When this customer asks for “the Peptydes label” on Telegram or by email, the order reader picks this design. Give their 3mL and 10mL versions the same name; the size picks which one. Separate other names they use with commas.</p>' +
 			'</div>' +
 			'<div data-yp-customer-links></div>' +
 		'</div>';
@@ -1027,6 +1052,7 @@
 					' <button type="button" class="yp-icon-button" data-yp-customer-clear aria-label="Remove customer">&times;</button></span>'
 				: '';
 			panel.querySelector( '[data-yp-customer-search-wrap]' ).hidden = !! current;
+			panel.querySelector( '[data-yp-design-name-wrap]' ).hidden = ! current;
 			panel.querySelector( '[data-yp-customer-links]' ).innerHTML = current
 				? '<div class="yp-customer-design__links">' +
 					( shortUrl ? '<div class="is-main"><span class="k">Short link to send them</span><code>' + YP.escapeHtml( shortUrl.replace( /^https?:\/\/(www\.)?/, '' ) ) + '</code>' + copyButton( shortUrl ) + '</div>' : '<p class="yp-field__hint">A short link to send them (yeffodesign.com/d/…) shows here after you save.</p>' ) +
@@ -1109,7 +1135,9 @@
 		return {
 			get: function () { return current; },
 			set: function ( customer ) { current = customer && customer.id ? customer : null; render(); },
+			getName: function () { return panel.querySelector( '[data-yp-design-name]' ).value.trim(); },
 			setLinks: function ( gap ) {
+				panel.querySelector( '[data-yp-design-name]' ).value = gap.design_name || '';
 				myDesignsUrl = gap.my_designs_url || myDesignsUrl;
 				shortUrl = gap.short_url || '';
 				render();

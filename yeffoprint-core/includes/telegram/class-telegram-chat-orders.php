@@ -606,7 +606,12 @@ class YeffoPrint_Telegram_Chat_Orders {
 		foreach ( $categories as $id => $name ) {
 			$buttons[] = [ 'text' => $name, 'callback_data' => 'tgco:tc:' . $id . ':0' ];
 		}
-		self::send( $chat_id, __( 'Which kind of label?', 'yeffoprint-core' ), null, array_chunk( $buttons, 2 ) );
+		$rows = array_chunk( $buttons, 2 );
+		// A linked customer with their own private designs sees those first.
+		if ( self::own_designs( $chat_id ) ) {
+			array_unshift( $rows, [ [ 'text' => __( '⭐ Your designs', 'yeffoprint-core' ), 'callback_data' => 'tgco:tm' ] ] );
+		}
+		self::send( $chat_id, __( 'Which kind of label?', 'yeffoprint-core' ), null, $rows );
 	}
 
 	/** tgco:tl (categories), tgco:tc:TERM:PAGE (that category's templates), tgco:t:ID (picked). */
@@ -616,6 +621,16 @@ class YeffoPrint_Telegram_Chat_Orders {
 
 		if ( 'tl' === $action ) {
 			self::send_categories( $chat_id );
+			return;
+		}
+
+		if ( 'tm' === $action ) {
+			$buttons = [];
+			foreach ( array_slice( self::own_designs( $chat_id ), 0, 20 ) as $design_id ) {
+				$buttons[] = [ [ 'text' => mb_strimwidth( get_the_title( $design_id ), 0, 40, '…' ), 'callback_data' => 'tgco:t:' . $design_id ] ];
+			}
+			$buttons[] = [ [ 'text' => __( 'Shop templates', 'yeffoprint-core' ), 'callback_data' => 'tgco:tl' ] ];
+			self::send( $chat_id, __( 'Pick your design:', 'yeffoprint-core' ), null, $buttons );
 			return;
 		}
 
@@ -646,18 +661,68 @@ class YeffoPrint_Telegram_Chat_Orders {
 		if ( ! $template || 'yp_template' !== $template->post_type || 'publish' !== $template->post_status ) {
 			return;
 		}
+		// Someone's private design: only from the chat linked to that account.
+		if ( YeffoPrint_Customer_Template::is_customer_design( $template->ID ) && ! in_array( $template->ID, self::own_designs( $chat_id ), true ) ) {
+			return;
+		}
 		self::client()->edit_message_text( $chat, (int) ( $message['message_id'] ?? 0 ), __( 'Template', 'yeffoprint-core' ) . ': ' . $template->post_title . ' ✓', $business );
 		self::log( $chat_id, [ 'id' => 0, 'who' => 'customer', 'name' => '', 'user' => '', 'time' => time(), 'text' => '(picked template: ' . $template->post_title . ')' ] );
 
 		$session['stage'] = 'collecting';
 		self::save_session( $chat_id, $session );
-		$link = get_permalink( $template );
+		$link = YeffoPrint_Customer_Template::is_customer_design( $template->ID ) ? YeffoPrint_Customer_Template::short_url( $template->ID ) : get_permalink( $template );
+		if ( YeffoPrint_Customer_Template::is_customer_design( $template->ID ) ) {
+			self::send_design_picture( $chat_id, $template->ID, $session );
+		}
 		self::send( $chat_id, sprintf(
 			/* translators: 1: template title, 2: its page on the site */
 			__( "%1\$s, great choice! What should each label say, and how many of each? For example “BPC-157 10mg, 100”.%2\$s", 'yeffoprint-core' ),
 			$template->post_title,
 			$link ? "\n\n" . sprintf( __( 'See it here: %s', 'yeffoprint-core' ), $link ) : ''
 		) );
+	}
+
+	/* ---------- Customer designs (YeffoPrint_Customer_Template) ---------- */
+
+	/** The private designs of the account this chat is linked to (none when not linked). @return int[] */
+	private static function own_designs( int $chat_id ): array {
+		$user_id = YeffoPrint_Telegram_Account_Link::get_user_id_for_chat( abs( $chat_id ) );
+		return $user_id ? YeffoPrint_Customer_Template::get_for_customer( (int) $user_id ) : [];
+	}
+
+	/**
+	 * Jeff 2026-12-08: "maybe the telegram bot can send a screenshot of
+	 * their custom label to confirm with them it's the right one". Before
+	 * the order summary, a picture of each of the customer's own designs
+	 * the order uses (once per design per order).
+	 */
+	private static function send_design_pictures( int $chat_id, array &$session, array $result ): void {
+		$own = self::own_designs( $chat_id );
+		foreach ( array_unique( array_map( static function ( $item ) { return (int) ( $item['template_id'] ?? 0 ); }, $result['items'] ) ) as $template_id ) {
+			if ( $template_id && in_array( $template_id, $own, true ) ) {
+				self::send_design_picture( $chat_id, $template_id, $session );
+			}
+		}
+	}
+
+	private static function send_design_picture( int $chat_id, int $template_id, array &$session ): void {
+		$sent = (array) ( $session['design_pictures'] ?? [] );
+		$path = YeffoPrint_Customer_Template::picture_path( $template_id );
+		if ( in_array( $template_id, $sent, true ) || '' === $path ) {
+			return;
+		}
+		$connection = $chat_id > 0 ? (string) ( $session['connection_id'] ?? '' ) : '';
+		if ( $chat_id > 0 && '' === $connection ) {
+			return;
+		}
+		/* translators: %s: the design's name */
+		$caption = sprintf( __( 'Your %s label 👆 Is this the right one?', 'yeffoprint-core' ), get_the_title( $template_id ) );
+		if ( self::client()->send_photo_file( abs( $chat_id ), $path, $caption, null, $connection ) ) {
+			$sent[]                     = $template_id;
+			$session['design_pictures'] = $sent;
+			self::save_session( $chat_id, $session );
+			self::log( $chat_id, [ 'id' => 0, 'who' => 'owner', 'name' => '', 'user' => '', 'time' => time(), 'text' => '[photo of the customer’s own design: ' . get_the_title( $template_id ) . ']' ] );
+		}
 	}
 
 	/* ---------- 3D print picker ---------- */
@@ -1337,6 +1402,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 			if ( '' !== $result['design'] && empty( $result['reorder'] ) ) {
 				$buttons[] = [ [ 'text' => __( '🎨 Change: new or existing design', 'yeffoprint-core' ), 'callback_data' => 'tgco:dq' ] ];
 			}
+			self::send_design_pictures( $chat_id, $session, $result );
 			self::send( $chat_id, self::summary_text( $result, $context ), null, $buttons );
 			return;
 		}
@@ -1458,6 +1524,8 @@ class YeffoPrint_Telegram_Chat_Orders {
 		try {
 			$result = YeffoPrint_Email_Order_Reader::read( [
 				'from_email' => $context['email'],
+				// Linked account only: offers the customer's own private designs.
+				'verified_user_id' => (int) $context['user_id'],
 				'from_name'  => $context['name'],
 				'subject'    => '',
 				'date'       => '',
@@ -2045,6 +2113,8 @@ class YeffoPrint_Telegram_Chat_Orders {
 		try {
 			$result = self::apply_context( YeffoPrint_Email_Order_Reader::read( [
 				'from_email' => $context['email'],
+				// Linked account only: offers the customer's own private designs.
+				'verified_user_id' => (int) $context['user_id'],
 				'from_name'  => $context['name'],
 				'subject'    => '',
 				'date'       => '',
