@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "yeffoprint/page-band",
+	"title": "Page closing band",
+	"category": "theme",
+	"description": "Dark gradient call-to-action band at the end of a dark page.",
+	"attributes": {
+		"page": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false
+	},
+	"render": "file:./render.php",
+	"textdomain": "yeffoprint"
+}

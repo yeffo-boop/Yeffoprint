@@ -1,7 +1,12 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"1040px"}} -->
-<main class="wp-block-group">
+<!-- wp:group {"tagName":"main","className":"yp-dark-main","layout":{"type":"default"}} -->
+<main class="wp-block-group yp-dark-main">
+
+	<!-- wp:yeffoprint/page-hero {"page":"health"} /-->
+
+	<!-- wp:group {"className":"yp-dark-body","layout":{"type":"constrained","contentSize":"1200px"}} -->
+	<div class="wp-block-group yp-dark-body">
 
 	<!-- wp:html -->
 	<div class="yp-health">
@@ -12,12 +17,6 @@
 			<a class="yp-health__play-banner-get" href="https://play.google.com/store/apps/details?id=com.yeffohealth.app">Get</a>
 			<button type="button" class="yp-health__play-banner-close" aria-label="Dismiss">×</button>
 		</div>
-
-		<section class="yp-health__hero">
-			<p class="yp-eyebrow-label">Free tools</p>
-			<h1>YeffoHealth</h1>
-			<p class="yp-health__lede">Simple tools for people who mix and track their own peptides and medications. Free to use, on your phone or computer.</p>
-		</section>
 
 		<section class="yp-health__apps" aria-label="YeffoHealth apps">
 			<a class="yp-health__app yp-health__app--tracker" href="/tracker/">
@@ -61,6 +60,11 @@
 
 	</div>
 	<!-- /wp:html -->
+
+	</div>
+	<!-- /wp:group -->
+
+	<!-- wp:yeffoprint/page-band {"page":"health"} /-->
 
 </main>
 <!-- /wp:group -->

@@ -1118,6 +1118,8 @@ add_action( 'init', function () {
 	register_block_type( get_theme_file_path( 'blocks/print-card' ) );
 	register_block_type( get_theme_file_path( 'blocks/showcase' ) );
 	register_block_type( get_theme_file_path( 'blocks/legal-document' ) );
+	register_block_type( get_theme_file_path( 'blocks/page-hero' ) );
+	register_block_type( get_theme_file_path( 'blocks/page-band' ) );
 } );
 
 /**
@@ -1550,6 +1552,43 @@ function yeffoprint_enqueue_brand_showcase() {
 	);
 }
 add_action( 'wp_enqueue_scripts', 'yeffoprint_enqueue_brand_showcase', 20 );
+
+/**
+ * Dark storefront pages (Shop Labels, Stickers, 3D Prints, Web Design,
+ * YeffoHealth, Contact): the yeffoprint/page-hero block calls this while
+ * the template renders, which in a block theme is before <head> and
+ * <body> are printed, so the body class and stylesheet still land.
+ */
+function yeffoprint_mark_dark_page(): void {
+	$GLOBALS['yeffoprint_dark_page'] = true;
+	if ( did_action( 'wp_enqueue_scripts' ) ) {
+		yeffoprint_enqueue_dark_pages();
+	}
+}
+
+function yeffoprint_is_dark_page(): bool {
+	return ! empty( $GLOBALS['yeffoprint_dark_page'] );
+}
+
+function yeffoprint_enqueue_dark_pages(): void {
+	if ( ! yeffoprint_is_dark_page() ) {
+		return;
+	}
+	wp_enqueue_style(
+		'yeffoprint-dark-pages',
+		get_theme_file_uri( 'assets/css/dark-pages.css' ),
+		[ 'yeffoprint-global' ],
+		yeffoprint_asset_version( 'assets/css/dark-pages.css' )
+	);
+}
+add_action( 'wp_enqueue_scripts', 'yeffoprint_enqueue_dark_pages', 30 );
+
+add_filter( 'body_class', function ( array $classes ): array {
+	if ( yeffoprint_is_dark_page() ) {
+		$classes[] = 'yp-dark-page';
+	}
+	return $classes;
+} );
 
 /**
  * A product render from assets/images/showcase/ (3D renders of real

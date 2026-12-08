@@ -1,20 +1,18 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"1200px"}} -->
-<main class="wp-block-group">
+<!-- wp:group {"tagName":"main","className":"yp-dark-main","layout":{"type":"default"}} -->
+<main class="wp-block-group yp-dark-main">
 
-	<!-- wp:group {"className":"yp-section","layout":{"type":"constrained"}} -->
-	<div class="wp-block-group yp-section">
-		<!-- wp:heading {"level":1} -->
-		<h1 class="wp-block-heading">Shop Labels</h1>
-		<!-- /wp:heading -->
-		<!-- wp:paragraph -->
-		<p>The full gallery — no forced starting point. Pick a category to narrow it down; size and quantity are set once you're customizing.</p>
-		<!-- /wp:paragraph -->
-	</div>
-	<!-- /wp:group -->
+	<!-- wp:yeffoprint/page-hero {"page":"shop"} /-->
+
+	<!-- wp:group {"className":"yp-dark-body","layout":{"type":"constrained","contentSize":"1200px"}} -->
+	<div class="wp-block-group yp-dark-body">
 
 	<!-- wp:pattern {"slug":"yeffoprint/product-type-browse"} /-->
+
+	<!-- wp:html -->
+	<div id="yp-all-designs" class="yp-dark-anchor"></div>
+	<!-- /wp:html -->
 
 	<!-- wp:yeffoprint/gallery-heading /-->
 
@@ -35,6 +33,11 @@
 	<!-- /wp:query -->
 
 	<!-- wp:pattern {"slug":"yeffoprint/recently-viewed"} /-->
+
+	</div>
+	<!-- /wp:group -->
+
+	<!-- wp:yeffoprint/page-band {"page":"shop"} /-->
 
 </main>
 <!-- /wp:group -->

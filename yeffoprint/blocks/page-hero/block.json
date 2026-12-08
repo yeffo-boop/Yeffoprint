@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "yeffoprint/page-hero",
+	"title": "Page Hero (full-bleed photo)",
+	"category": "theme",
+	"description": "Full-bleed photo hero with a serif headline and glass stat cards, under the see-through header. Turns the whole page dark.",
+	"attributes": {
+		"page": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false
+	},
+	"render": "file:./render.php",
+	"textdomain": "yeffoprint"
+}
