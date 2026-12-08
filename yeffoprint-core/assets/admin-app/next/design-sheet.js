@@ -20,6 +20,16 @@
  * (/admin/order/{id}/designed, class-order-design-sheet.php), so it
  * survives closing the window and shows on any computer or phone.
  *
+ * Template labels whose Template has an SVG file are drawn exactly like
+ * the site's live preview (label-print.js + label-svg.js): the
+ * customer's text in the design's own spots, their color picks on each
+ * part. Each one has a print-ready PDF (art + bleed + CutContour cut
+ * line), and "Print sheet" lays out every label times its quantity
+ * across the media width, one file per material (direct request:
+ * "a print ready file with the correct label quantity of each already
+ * done"). Sheet width, gap and margins are set once under Sheet setup
+ * and kept on this computer.
+ *
  * The order page's "Production view" button opens this in its own
  * narrow window; app.js hides the app header here (`.ypn-bare`).
  */
@@ -51,6 +61,33 @@
 
 	function storeHide( on ) {
 		try { window.localStorage.setItem( HIDE_KEY, on ? '1' : '0' ); } catch ( e ) {}
+	}
+
+	/* ---------- Print sheet setup (kept on this computer) ---------- */
+
+	var PRINT_KEY = 'ypnSheetPrint';
+	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gap: 0.125, length: 0, corner: 0.0625 };
+
+	function printSettings() {
+		var saved = {};
+		try { saved = JSON.parse( window.localStorage.getItem( PRINT_KEY ) || '{}' ) || {}; } catch ( e ) {}
+		var out = {};
+		Object.keys( PRINT_DEFAULTS ).forEach( function ( k ) {
+			var v = parseFloat( saved[ k ] );
+			out[ k ] = isFinite( v ) && v >= 0 ? v : PRINT_DEFAULTS[ k ];
+		} );
+		if ( out.width <= 0 ) {
+			out.width = PRINT_DEFAULTS.width;
+		}
+		return out;
+	}
+
+	function storePrintSettings( settings ) {
+		try { window.localStorage.setItem( PRINT_KEY, JSON.stringify( settings ) ); } catch ( e ) {}
+	}
+
+	function inches( v ) {
+		return ( Math.round( v * 1000 ) / 1000 ) + '"';
 	}
 
 	/** Opens the production view in its own narrow window (falls back to this tab). */
@@ -295,6 +332,14 @@
 		'</div>';
 	}
 
+	/** The label's picture, or a placeholder filled in once it's drawn (fillThumbs). */
+	function thumbHtml( label, state ) {
+		var url = state.thumbs[ state.thumbKey( label ) ];
+		return url
+			? '<img src="' + escAttr( url ) + '" alt="Label ' + label.n + ' preview">'
+			: '<span class="ypn-ds__artwait" data-ypn-ds-thumb="' + escAttr( label.key ) + '">Drawing…</span>';
+	}
+
 	function rowHtml( group, label, state ) {
 		var done = !! state.designed[ label.key ];
 		var cls = 'ypn-ds__row' + ( done ? ' is-done' : '' ) + ( label.key === state.nextKey ? ' is-next' : '' );
@@ -313,12 +358,20 @@
 		var qrs = ! group.sharedQr && ( label.qr_codes || [] ).length
 			? qrListHtml( label.qr_codes, 'order-' + slug( state.order.number ) + '-label-' + label.n + '-qr', state )
 			: '';
+		var art = '';
+		if ( state.printable( label ) ) {
+			art = '<div class="ypn-ds__art">' +
+				'<button type="button" class="ypn-ds__artimg' + ( state.artBig[ label.key ] ? ' is-big' : '' ) + '" data-ypn-ds-artzoom="' + escAttr( label.key ) + '" title="' + ( state.artBig[ label.key ] ? 'Smaller' : 'Bigger' ) + '">' + thumbHtml( label, state ) + '</button>' +
+				'<button type="button" class="ypn-btn" data-ypn-ds-pdf="' + escAttr( label.key ) + '" title="This label with its cut line, one copy">Print PDF</button>' +
+			'</div>';
+		}
 		return '<div class="' + cls + '" data-key="' + escAttr( label.key ) + '">' +
 			'<button type="button" class="ypn-ds__ck" role="checkbox" aria-checked="' + ( done ? 'true' : 'false' ) + '" aria-label="Designed" data-ypn-ds-check="' + escAttr( label.key ) + '"></button>' +
 			'<span class="ypn-ds__n">' + label.n + '</span>' +
 			'<span class="ypn-ds__cells">' + cells + '</span>' +
 			'<span class="ypn-ds__q">' + Number( label.quantity ).toLocaleString() + '</span>' +
 			( ex ? '<span class="ypn-ds__ex">' + ex + '</span>' : '' ) +
+			art +
 			qrs +
 		'</div>';
 	}
@@ -330,7 +383,9 @@
 		var collapsed = all && ! open;
 		var hiddenDone = state.hideDone && ! all ? done : 0;
 		var rows = group.labels.filter( function ( l ) { return ! ( state.hideDone && ! all && state.designed[ l.key ] ); } );
-		var preview = previewHtml( group );
+		var firstPrintable = group.labels.filter( state.printable )[ 0 ];
+		var preview = firstPrintable ? thumbHtml( firstPrintable, state ) : previewHtml( group );
+		var noSvg = ! firstPrintable && group.labels.some( function ( l ) { return 'template' === l.kind; } );
 		var layout = group.columns.length ? columnLayout( group ) : null;
 		var cols = group.columns.length ? group.columns.map( function ( c ) { return '<span>' + esc( c.label ) + '</span>'; } ).join( '' ) : '<span>Label</span>';
 
@@ -345,6 +400,7 @@
 						? '<button type="button" class="ypn-btn" data-ypn-ds-open>All designed ✓ · Show</button>'
 						: '<button type="button" class="ypn-btn" data-ypn-ds-copylist>Copy list</button>' +
 							'<button type="button" class="ypn-btn ypn-ds__wide" data-ypn-ds-csv>CSV</button>' +
+							( firstPrintable ? '<button type="button" class="ypn-btn" data-ypn-ds-sheet title="Every label in this batch × its quantity, with cut lines">Print sheet</button>' : '' ) +
 							( all ? '' : '<button type="button" class="ypn-btn ypn-ds__wide" data-ypn-ds-all>Check all</button>' ) ) +
 				'</div>' +
 			'</header>' +
@@ -352,6 +408,7 @@
 				'<div class="ypn-ds__bb">' +
 					'<div class="ypn-ds__setup"><h4>Set up once</h4>' +
 						( preview ? '<div class="ypn-ds__pv">' + preview + '</div>' : '' ) +
+						( noSvg ? '<p class="ypn-ds__nosvg">This template has no SVG file yet, so there’s no exact preview or print file. Upload one in Catalog › Templates.</p>' : '' ) +
 						'<dl>' +
 							( group.size ? '<dt>Size</dt><dd>' + copyable( group.size ) + '</dd>' : '' ) +
 							( group.material ? '<dt>Material</dt><dd>' + copyable( group.material ) + '</dd>' : '' ) +
@@ -402,7 +459,16 @@
 			return;
 		}
 
-		var state = { order: null, groups: [], other: [], designed: {}, svgs: {}, qrBig: {}, hideDone: storedHide(), open: {}, nextKey: null };
+		var state = { order: null, groups: [], other: [], designed: {}, svgs: {}, qrBig: {}, hideDone: storedHide(), open: {}, nextKey: null, labelSvgs: {}, thumbs: {}, artBig: {}, setupOpen: false };
+		var printer = window.YPLabelPrint && window.YPLabelSvg ? window.YPLabelPrint : null;
+
+		/** A template label with an SVG file and a known size: drawable and printable. */
+		state.printable = function ( label ) {
+			return !! ( printer && label.print && state.labelSvgs[ label.print.svg ] );
+		};
+		state.thumbKey = function ( label ) {
+			return label.key + '|' + JSON.stringify( label.print ? label.print.values : {} );
+		};
 		var saving = Promise.resolve();
 		var toastTimer;
 		var lastChecked = [];
@@ -420,6 +486,7 @@
 				state.other = results[ 1 ].other_items || [];
 				state.designed = results[ 1 ].designed || {};
 				state.svgs = results[ 1 ].qr_svgs || {};
+				state.labelSvgs = results[ 1 ].label_svgs || {};
 				draw();
 			} ).catch( function ( error ) {
 				if ( quiet ) {
@@ -462,6 +529,12 @@
 							'<span class="ypn-ds__bar"><i style="width:' + ( labels.length ? done / labels.length * 100 : 0 ) + '%"></i></span>' +
 							'<label class="ypn-ds__hide"><input type="checkbox" data-ypn-ds-hide' + ( state.hideDone ? ' checked' : '' ) + '> Hide designed</label>' +
 						'</div>' +
+						( labels.some( state.printable )
+							? '<div class="ypn-ds__print">' +
+								'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-ds-sheetall title="Every label × its quantity, with cut lines, one file per material">Print sheet · all labels</button>' +
+								setupHtml() +
+							'</div>'
+							: '' ) +
 					'</div>' +
 					'<div class="ypn-ds__body">' +
 						// Add-on orders going in the same box (next.js).
@@ -475,6 +548,191 @@
 				'</div>' +
 				'<div class="ypn-ds__toast" data-ypn-ds-toast hidden></div>';
 			window.scrollTo( 0, scrollY );
+			fillThumbs();
+		}
+
+		/* ---------- Label pictures + print files ---------- */
+
+		function labelByKey( key ) {
+			return allLabels().filter( function ( l ) { return l.key === key; } )[ 0 ];
+		}
+
+		var drawing = false;
+		/** Draws missing label pictures one at a time (a big order stays responsive). */
+		function fillThumbs() {
+			if ( drawing || ! printer ) {
+				return;
+			}
+			var spot = viewEl.querySelector( '[data-ypn-ds-thumb]' );
+			if ( ! spot ) {
+				return;
+			}
+			var label = labelByKey( spot.getAttribute( 'data-ypn-ds-thumb' ) );
+			if ( ! label || ! state.printable( label ) ) {
+				spot.removeAttribute( 'data-ypn-ds-thumb' );
+				fillThumbs();
+				return;
+			}
+			drawing = true;
+			var tk = state.thumbKey( label );
+			printer.image( state.labelSvgs[ label.print.svg ], label.print.values, { widthPx: 720, qrSvgs: state.svgs } ).then( function ( canvas ) {
+				return new Promise( function ( resolve ) {
+					canvas.toBlob( function ( blob ) { resolve( blob ? URL.createObjectURL( blob ) : '' ); }, 'image/png' );
+				} );
+			} ).then( function ( url ) {
+				state.thumbs[ tk ] = url;
+			} ).catch( function () {
+				state.thumbs[ tk ] = '';
+			} ).then( function () {
+				drawing = false;
+				Array.prototype.forEach.call( viewEl.querySelectorAll( '[data-ypn-ds-thumb="' + label.key.replace( /"/g, '' ) + '"]' ), function ( el ) {
+					el.outerHTML = state.thumbs[ tk ]
+						? '<img src="' + escAttr( state.thumbs[ tk ] ) + '" alt="Label ' + label.n + ' preview">'
+						: '<span class="ypn-ds__artwait is-error">Couldn’t draw</span>';
+				} );
+				fillThumbs();
+			} );
+		}
+
+		/** "A-001 to A-020" on a label of 20: each printed copy gets its own number. */
+		function copiesFor( label ) {
+			var qty = label.quantity;
+			var batch = ( label.fields || [] ).filter( function ( f ) { return f.id && /batch|lot/i.test( f.label ); } )[ 0 ];
+			var raw = batch ? String( label.print.values[ batch.id ] || '' ) : '';
+			var m = /^(.*?)(\d+)(\D*) to (.*?)(\d+)(\D*)$/.exec( raw );
+			if ( ! m || qty < 2 || m[ 1 ] !== m[ 4 ] || m[ 3 ] !== m[ 6 ] ) {
+				return null;
+			}
+			var first = parseInt( m[ 2 ], 10 );
+			var last = parseInt( m[ 5 ], 10 );
+			var step = ( last - first ) / ( qty - 1 );
+			if ( step < 1 || step !== Math.floor( step ) || qty > 2000 ) {
+				return null;
+			}
+			var copies = [];
+			for ( var i = 0; i < qty; i++ ) {
+				var n = String( first + i * step );
+				while ( n.length < m[ 2 ].length ) {
+					n = '0' + n;
+				}
+				var values = Object.assign( {}, label.print.values );
+				values[ batch.id ] = m[ 1 ] + n + m[ 3 ];
+				copies.push( values );
+			}
+			return copies;
+		}
+
+		function printItem( label ) {
+			var p = label.print;
+			return {
+				svgData: state.labelSvgs[ p.svg ],
+				values: p.values,
+				width_in: p.width_in,
+				height_in: p.height_in,
+				shape: p.shape,
+				corner: p.corner,
+				quantity: label.quantity,
+				copies: copiesFor( label )
+			};
+		}
+
+		function fileBase() {
+			return 'order-' + slug( state.order.number );
+		}
+
+		var busy = false;
+		function runPrint( work, label ) {
+			if ( busy ) {
+				toast( 'Still making the last file…' );
+				return;
+			}
+			busy = true;
+			toast( esc( label ) + '…', 600000 );
+			work().then( function ( msg ) {
+				toast( msg || 'Downloaded.', 4000 );
+			} ).catch( function ( error ) {
+				toast( 'Couldn’t make the file: ' + esc( error.message ), 8000 );
+			} ).then( function () {
+				busy = false;
+			} );
+		}
+
+		function oneLabelPdf( label ) {
+			if ( ! label.print.width_in ) {
+				toast( 'This label’s size has no measurements, so it can’t be cut. Set its print size in Catalog › Sizes.', 6000 );
+				return;
+			}
+			var s = printSettings();
+			runPrint( function () {
+				return printer.labelPdf( printItem( label ), { qrSvgs: state.svgs, cornerIn: s.corner } ).then( function ( blob ) {
+					saveBlob( blob, fileBase() + '-label-' + label.n + '-cut.pdf' );
+				} );
+			}, 'Making label ' + label.n + '’s PDF' );
+		}
+
+		/** One sheet PDF per material (each prints on its own media). */
+		function sheets( labels, nameExtra ) {
+			var printable = labels.filter( state.printable );
+			var sized = printable.filter( function ( l ) { return l.print.width_in; } );
+			var skipped = labels.length - sized.length;
+			if ( ! sized.length ) {
+				toast( 'None of these labels has an SVG template file and a measured size, so there’s nothing to lay out.', 6000 );
+				return;
+			}
+			var byMaterial = {};
+			var order = [];
+			sized.forEach( function ( l ) {
+				var m = l.material || 'labels';
+				if ( ! byMaterial[ m ] ) {
+					byMaterial[ m ] = [];
+					order.push( m );
+				}
+				byMaterial[ m ].push( l );
+			} );
+			var s = printSettings();
+			var pieces = sized.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
+			runPrint( function () {
+				var chain = Promise.resolve();
+				order.forEach( function ( material ) {
+					chain = chain.then( function () {
+						return printer.sheetPdf( byMaterial[ material ].map( printItem ), {
+							sheetWidthIn: s.width,
+							marginIn: s.margin,
+							gapIn: s.gap,
+							maxLengthIn: s.length,
+							cornerIn: s.corner,
+							qrSvgs: state.svgs,
+							onProgress: function ( done, total ) {
+								toast( 'Drawing ' + esc( material ) + ' labels… ' + done + ' of ' + total, 600000 );
+							}
+						} ).then( function ( blob ) {
+							saveBlob( blob, fileBase() + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + ( order.length > 1 || ! nameExtra ? '-' + slug( material ) : '' ) + '-sheet.pdf' );
+						} );
+					} );
+				} );
+				return chain.then( function () {
+					return pieces.toLocaleString() + ' labels laid out' + ( order.length > 1 ? ' in ' + order.length + ' files (one per material)' : '' ) + '.' +
+						( skipped ? ' ' + skipped + ( 1 === skipped ? ' label was' : ' labels were' ) + ' left off (no SVG file or no size).' : '' );
+				} );
+			}, 'Making the print sheet' );
+		}
+
+		function setupHtml() {
+			var s = printSettings();
+			var input = function ( key, label, step, hint ) {
+				return '<label class="ypn-ds__set"><span>' + label + '</span><input type="number" min="0" step="' + step + '" value="' + s[ key ] + '" data-ypn-ds-set="' + key + '"><em>' + hint + '</em></label>';
+			};
+			return '<details class="ypn-ds__setup-print"' + ( state.setupOpen ? ' open' : '' ) + ' data-ypn-ds-setup>' +
+				'<summary>Sheet setup · ' + inches( s.width ) + ' wide</summary>' +
+				'<div class="ypn-ds__sets">' +
+					input( 'width', 'Media width', '0.1', 'in, printable width' ) +
+					input( 'margin', 'Margin', '0.0625', 'in, around the edge' ) +
+					input( 'gap', 'Gap', '0.0625', 'in, between cut lines' ) +
+					input( 'length', 'Max length', '1', 'in, 0 = one long page' ) +
+					input( 'corner', 'Rounded corners', '0.0625', 'in radius, when the customer picked Rounded' ) +
+				'</div>' +
+				'<p class="yp-field__hint">Saved on this computer. Cut lines are a CutContour spot color for VersaWorks.</p>' +
+			'</details>';
 		}
 
 		function toast( html, ms ) {
@@ -626,6 +884,25 @@
 				}
 				return;
 			}
+			var artZoom = t.closest( '[data-ypn-ds-artzoom]' );
+			if ( artZoom ) {
+				var artKey = artZoom.getAttribute( 'data-ypn-ds-artzoom' );
+				state.artBig[ artKey ] = ! state.artBig[ artKey ];
+				artZoom.classList.toggle( 'is-big', state.artBig[ artKey ] );
+				return;
+			}
+			var pdfBtn = t.closest( '[data-ypn-ds-pdf]' );
+			if ( pdfBtn ) {
+				var pdfLabel = labelByKey( pdfBtn.getAttribute( 'data-ypn-ds-pdf' ) );
+				if ( pdfLabel ) {
+					oneLabelPdf( pdfLabel );
+				}
+				return;
+			}
+			if ( t.closest( '[data-ypn-ds-sheetall]' ) ) {
+				sheets( allLabels(), '' );
+				return;
+			}
 			var ck = t.closest( '[data-ypn-ds-check]' );
 			if ( ck ) {
 				var key = ck.getAttribute( 'data-ypn-ds-check' );
@@ -658,6 +935,10 @@
 				copy( groupRows( group ).map( function ( r ) { return r.join( '\t' ); } ).join( '\n' ) );
 				return;
 			}
+			if ( t.closest( '[data-ypn-ds-sheet]' ) && ( group = groupOf( t ) ) ) {
+				sheets( group.labels, group.name );
+				return;
+			}
 			if ( t.closest( '[data-ypn-ds-csv]' ) && ( group = groupOf( t ) ) ) {
 				downloadCsv( group );
 				return;
@@ -684,7 +965,24 @@
 			}
 		} );
 
+		viewEl.addEventListener( 'toggle', function ( e ) {
+			if ( e.target.matches && e.target.matches( '[data-ypn-ds-setup]' ) ) {
+				state.setupOpen = e.target.open;
+			}
+		}, true );
+
 		viewEl.addEventListener( 'change', function ( e ) {
+			if ( e.target.matches( '[data-ypn-ds-set]' ) ) {
+				var settings = printSettings();
+				var v = parseFloat( e.target.value );
+				settings[ e.target.getAttribute( 'data-ypn-ds-set' ) ] = isFinite( v ) && v >= 0 ? v : 0;
+				storePrintSettings( settings );
+				var sum = viewEl.querySelector( '[data-ypn-ds-setup] summary' );
+				if ( sum ) {
+					sum.textContent = 'Sheet setup · ' + inches( printSettings().width ) + ' wide';
+				}
+				return;
+			}
 			if ( e.target.matches( '[data-ypn-ds-hide]' ) ) {
 				state.hideDone = e.target.checked;
 				storeHide( state.hideDone );

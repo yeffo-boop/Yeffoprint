@@ -19,6 +19,19 @@
  * in qr_svgs(), so the screen shows each code with PNG/SVG/PDF downloads
  * (direct request: "a one stop shop screen so I don't need to flip
  * around").
+ *
+ * Template labels whose Template has an SVG file (YeffoPrint_Label_Svg)
+ * also carry what it takes to draw them exactly like the site's live
+ * preview: the template's file key (print.svg), the label's raw field
+ * values (customer text + color picks by field id), and the finished
+ * size and cut shape. The files themselves come once per template in
+ * label_svgs(). The screen draws each label with label-svg.js and makes
+ * the print-ready PDF (art + 1/16" bleed + CutContour cut line, and a
+ * sheet with every label repeated its ordered quantity) in the browser
+ * (direct request: "a view of what each label should look like using
+ * the same preview as the site" + "the final label file with their
+ * customizations and the cutline added so I can just print it").
+ * Older PNG-only templates and Custom Labels rows have no file to draw.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -44,6 +57,7 @@ class YeffoPrint_Order_Design_Sheet {
 
 			$extra_fields = 'custom' === $line['kind'] ? self::custom_row_colors( $item ) : [];
 			$product      = $item->get_product();
+			$print        = 'template' === $line['kind'] ? self::print_info( $item ) : null;
 
 			foreach ( $line['labels'] as $label ) {
 				$fields   = [];
@@ -59,6 +73,7 @@ class YeffoPrint_Order_Design_Sheet {
 						continue;
 					}
 					$fields[] = [
+						'id'      => (string) ( $field['id'] ?? '' ),
 						'label'   => (string) $field['label'],
 						'type'    => (string) $field['type'],
 						// Hex for a color pick, so the screen can show a swatch.
@@ -77,6 +92,7 @@ class YeffoPrint_Order_Design_Sheet {
 				$labels[] = [
 					'key'       => $item->get_id() . ':' . (int) $label['index'],
 					'item_id'   => $item->get_id(),
+					'kind'      => (string) $line['kind'],
 					'name'      => $item->get_name(),
 					'size'      => self::meta_text( $item, __( 'Size', 'yeffoprint-core' ) ),
 					'material'  => self::meta_text( $item, __( 'Material', 'yeffoprint-core' ) ),
@@ -85,6 +101,11 @@ class YeffoPrint_Order_Design_Sheet {
 					'image_url' => $product ? ( wp_get_attachment_image_url( $product->get_image_id(), 'medium' ) ?: null ) : null,
 					'fields'    => $fields,
 					'qr_codes'  => $qr_codes,
+					'print'     => $print ? array_merge( $print, [
+						'values' => (object) self::raw_values( $label['fields'] ),
+						// The customer's Squared / Rounded pick, for the cut line.
+						'corner' => self::corner_style( $label['fields'] ),
+					] ) : null,
 				];
 			}
 		}
@@ -115,6 +136,106 @@ class YeffoPrint_Order_Design_Sheet {
 			}
 		}
 		return $svgs;
+	}
+
+	/**
+	 * Every SVG file the sheet's labels use, once each, keyed like
+	 * labels[].print.svg ("12" or "12:box").
+	 *
+	 * @return array<string, array>
+	 */
+	public static function label_svgs( array $labels ): array {
+		$out = [];
+		foreach ( $labels as $label ) {
+			$key = $label['print']['svg'] ?? '';
+			if ( '' === $key || isset( $out[ $key ] ) ) {
+				continue;
+			}
+			list( $template_id, $variant ) = array_pad( explode( ':', $key, 2 ), 2, '' );
+			$template_id = (int) $template_id;
+			$payload     = YeffoPrint_Label_Svg::customer_payload( $template_id, YeffoPrint_Field_Schema::get_with_colors( $template_id ), $variant );
+			if ( $payload ) {
+				// Each part's starting color too: a label saved without a
+				// pick shows the design's own color, and the bleed behind
+				// see-through corners uses the background's.
+				$defaults = [];
+				foreach ( (array) ( YeffoPrint_Label_Svg::get( $template_id, $variant )['parts'] ?? [] ) as $part ) {
+					$defaults[ $part['key'] ] = (string) ( $part['default'] ?? '' );
+				}
+				$payload['parts'] = array_map( static function ( $part ) use ( $defaults ) {
+					return $part + [ 'default' => $defaults[ $part['key'] ] ?? '' ];
+				}, $payload['parts'] );
+				$out[ $key ] = [
+					'markup'       => $payload['markup'],
+					'width'        => $payload['width'],
+					'height'       => $payload['height'],
+					'slot_fields'  => $payload['slot_fields'],
+					'parts'        => $payload['parts'],
+					'preview_font' => (string) get_post_meta( $template_id, YeffoPrint_Template_Meta::PREVIEW_FONT, true ),
+				];
+			}
+		}
+		return $out;
+	}
+
+	/**
+	 * What a template label needs to be drawn and cut: its SVG file key,
+	 * finished size in inches and shape. Null when the Template has no
+	 * SVG file (older PNG templates), so the screen says so instead.
+	 */
+	private static function print_info( \WC_Order_Item_Product $item ): ?array {
+		if ( ! class_exists( 'YeffoPrint_Label_Svg' ) ) {
+			return null;
+		}
+		$snapshot    = json_decode( (string) $item->get_meta( '_yp_template_snapshot' ), true );
+		$template_id = (int) ( $snapshot['id'] ?? 0 );
+		if ( ! $template_id ) {
+			return null;
+		}
+
+		$size    = json_decode( (string) $item->get_meta( '_yp_size_snapshot' ), true );
+		$size_id = (int) ( $size['id'] ?? 0 );
+
+		// The tall Vial Box copy when that's the size ordered, like the site.
+		$variant = $size_id && 'box' === YeffoPrint_Commerce_Record_Meta::size_layout( $size_id ) && YeffoPrint_Label_Svg::has( $template_id, 'box' ) ? 'box' : '';
+		if ( ! YeffoPrint_Label_Svg::has( $template_id, $variant ) ) {
+			return null;
+		}
+
+		$w = (float) $item->get_meta( '_yp_custom_width_in' );
+		$h = (float) $item->get_meta( '_yp_custom_height_in' );
+		if ( ( $w <= 0 || $h <= 0 ) && $size_id ) {
+			$w = (float) get_post_meta( $size_id, YeffoPrint_Commerce_Record_Meta::PRINT_WIDTH_MM, true ) / 25.4;
+			$h = (float) get_post_meta( $size_id, YeffoPrint_Commerce_Record_Meta::PRINT_HEIGHT_MM, true ) / 25.4;
+		}
+
+		return [
+			'svg'      => $template_id . ( '' !== $variant ? ':' . $variant : '' ),
+			'width_in' => $w > 0 && $h > 0 ? round( $w, 4 ) : null,
+			'height_in' => $w > 0 && $h > 0 ? round( $h, 4 ) : null,
+			'shape'    => $size_id ? YeffoPrint_Commerce_Record_Meta::size_shape( $size_id ) : 'rectangle',
+		];
+	}
+
+	/** 'rounded', 'squared', or '' when the label has no Corner style field. */
+	private static function corner_style( array $fields ): string {
+		foreach ( $fields as $field ) {
+			if ( 'corner_style' === ( $field['type'] ?? '' ) ) {
+				return 'rounded' === (string) $field['value'] ? 'rounded' : 'squared';
+			}
+		}
+		return '';
+	}
+
+	/** Field id => saved value (customer text, color hex, corner style key). */
+	private static function raw_values( array $fields ): array {
+		$values = [];
+		foreach ( $fields as $field ) {
+			if ( isset( $field['id'] ) && '' !== (string) $field['value'] ) {
+				$values[ (string) $field['id'] ] = (string) $field['value'];
+			}
+		}
+		return $values;
 	}
 
 	/** @return array<string, int> */
