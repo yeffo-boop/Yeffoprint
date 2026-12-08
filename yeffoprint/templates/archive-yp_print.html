@@ -1,21 +1,16 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"1200px"}} -->
-<main class="wp-block-group">
+<!-- wp:group {"tagName":"main","className":"yp-dark-main","layout":{"type":"default"}} -->
+<main class="wp-block-group yp-dark-main">
 
-	<!-- wp:group {"className":"yp-section","layout":{"type":"constrained"}} -->
-	<div class="wp-block-group yp-section">
-		<!-- wp:paragraph {"className":"yp-eyebrow"} -->
-		<p class="yp-eyebrow">New</p>
-		<!-- /wp:paragraph -->
-		<!-- wp:heading {"level":1} -->
-		<h1 class="wp-block-heading">3D Prints</h1>
-		<!-- /wp:heading -->
-		<!-- wp:paragraph -->
-		<p>Printed to order in the colors you pick. Choose a color for each part and we'll print it just like that.</p>
-		<!-- /wp:paragraph -->
-	</div>
-	<!-- /wp:group -->
+	<!-- wp:yeffoprint/page-hero {"page":"prints"} /-->
+
+	<!-- wp:group {"className":"yp-dark-body","layout":{"type":"constrained","contentSize":"1200px"}} -->
+	<div class="wp-block-group yp-dark-body">
+
+	<!-- wp:html -->
+	<div id="yp-all-prints" class="yp-dark-head"><p class="yp-dark-head__eyebrow">The collection</p><h2 class="yp-dark-head__title">Pick a print.</h2></div>
+	<!-- /wp:html -->
 
 	<!-- wp:query {"queryId":7,"query":{"perPage":24,"postType":"yp_print","inherit":true,"orderBy":"menu_order","order":"asc"},"className":"yp-print-query"} -->
 	<div class="wp-block-query yp-print-query">
@@ -32,6 +27,11 @@
 
 	</div>
 	<!-- /wp:query -->
+
+	</div>
+	<!-- /wp:group -->
+
+	<!-- wp:yeffoprint/page-band {"page":"prints"} /-->
 
 </main>
 <!-- /wp:group -->

@@ -5,7 +5,8 @@
  * Categories: yeffoprint
  * Inserter: no
  *
- * The /stickers/ showcase: a laptop covered in stickers, real-looking
+ * The /stickers/ showcase (the photo hero above it is the
+ * yeffoprint/page-hero block in templates/stickers.html): real-looking
  * examples of where people use them (each one opens the Sticker Designer
  * with the same cut, shape, size and finish already picked), the five
  * finishes, live pricing and a closing call to action. Prices come from
@@ -51,27 +52,6 @@ $yp_mat_tone = [ 'holographic' => ' yp-bs-mat--dark', 'prism' => ' yp-bs-mat--da
 <!-- wp:html -->
 <div class="yp-bs">
 
-<section class="yp-bs-hero">
-	<div class="yp-bs-wrap yp-bs-hero__grid">
-		<div class="yp-bs-hero__copy">
-			<p class="yp-bs-eyebrow yp-bs-eyebrow--cyan">Custom stickers</p>
-			<h1 class="yp-bs-hero__title">Stickers people <em>actually keep.</em></h1>
-			<p class="yp-bs-hero__lede">Die-cut, kiss-cut and sticker sheets in <?php echo esc_html( $yp_finish_list ); ?>. Upload your art, watch it get cut live, and order in a few minutes.</p>
-			<div class="yp-bs-ctas">
-				<a class="yp-bs-btn yp-bs-btn--mag" href="<?php echo esc_url( $yp_designer ); ?>">Start designing <span aria-hidden="true">→</span></a>
-				<a class="yp-bs-btn yp-bs-btn--ghost-light" href="#yp-sticker-ideas">See examples</a>
-			</div>
-			<ul class="yp-bs-ticks yp-bs-ticks--dark">
-				<?php if ( $yp_from > 0 ) : ?><li>From <?php echo esc_html( $yp_money( $yp_from ) ); ?> each</li><?php endif; ?>
-				<li><?php echo esc_html( number_format_i18n( $yp_st['min_qty'] ) ); ?> sticker minimum</li>
-				<li>Proof optional</li>
-			</ul>
-		</div>
-		<div class="yp-bs-hero__visual yp-bs-photo">
-			<?php echo yeffoprint_showcase_img( 'photo-laptop-stickers', 'Laptop lid with holographic and glossy die-cut stickers on a desk', '', true ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>
-		</div>
-	</div>
-</section>
 
 <section class="yp-bs-section" id="yp-sticker-ideas">
 	<div class="yp-bs-wrap">

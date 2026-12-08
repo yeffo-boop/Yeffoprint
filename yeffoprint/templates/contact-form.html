@@ -1,14 +1,16 @@
 <!-- wp:template-part {"slug":"header","tagName":"header"} /-->
 
-<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"760px"}} -->
-<main class="wp-block-group">
+<!-- wp:group {"tagName":"main","className":"yp-dark-main","layout":{"type":"default"}} -->
+<main class="wp-block-group yp-dark-main">
+
+	<!-- wp:yeffoprint/page-hero {"page":"contact"} /-->
+
+	<!-- wp:group {"className":"yp-dark-body yp-contact-wrap","layout":{"type":"constrained","contentSize":"1200px"}} -->
+	<div class="wp-block-group yp-dark-body yp-contact-wrap">
 
 	<!-- wp:html -->
+	<div class="yp-contact-grid">
 	<div id="yp-contact" class="yp-custom-order yp-section">
-
-		<p class="yp-eyebrow">Contact</p>
-		<h1>Get in Touch</h1>
-		<p>Question, order issue, or something on the site not working right? Send us a message and we'll get back to you.</p>
 
 		<form id="yp-contact-form">
 
@@ -54,7 +56,18 @@
 		</form>
 
 	</div>
+
+	<div class="yp-contact-ways">
+		<a class="yp-contact-way" href="https://t.me/senoryeffo" target="_blank" rel="noopener"><span class="yp-contact-way__eb">Telegram</span><b>Message us on Telegram</b><span>Send a message from the Telegram app.</span></a>
+		<a class="yp-contact-way" href="https://wa.me/12538304840" target="_blank" rel="noopener"><span class="yp-contact-way__eb">WhatsApp</span><b>Chat on WhatsApp</b><span>Text us from your phone.</span></a>
+		<a class="yp-contact-way" href="/track-order/"><span class="yp-contact-way__eb">Track an order</span><b>Where is my package?</b><span>Look it up with your order number and email.</span></a>
+		<a class="yp-contact-way" href="/my-account/"><span class="yp-contact-way__eb">My account</span><b>Orders, proofs and designs</b><span>Sign in to see everything you have ordered.</span></a>
+	</div>
+	</div>
 	<!-- /wp:html -->
+
+	</div>
+	<!-- /wp:group -->
 
 </main>
 <!-- /wp:group -->
