@@ -17,7 +17,8 @@
 	font-display: swap;
 }
 
-body.yp-dark-page {
+body.yp-dark-page,
+body.yp-work-page {
 	--yp-dk-ink: #0b0d18;
 	--yp-dk-card: #12152a;
 	--yp-dk-card-2: #181c36;
@@ -1038,5 +1039,230 @@ body.yp-dark-page .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 
 	.yp-contact-way span:last-child {
 		display: none;
+	}
+}
+
+/* =====================================================================
+   Work pages (Sticker Designer, Create a Custom Label, label template and
+   3D print pages, cart, checkout): blocks/work-strip. Solid dark header,
+   dark title strip, the work area itself stays light.
+   ===================================================================== */
+body.yp-work-page .yp-search-bar {
+	display: none;
+}
+
+body.yp-work-page header.wp-block-template-part {
+	background: var(--yp-dk-ink);
+}
+
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) {
+	padding-block: 1rem;
+	background: var(--yp-dk-ink) !important;
+	border-bottom: 1px solid rgba(255, 255, 255, 0.08) !important;
+	box-shadow: none;
+	backdrop-filter: none;
+	-webkit-backdrop-filter: none;
+}
+
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .yp-brand-lockup__mark {
+	width: 1.8rem;
+	height: 2rem;
+}
+
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .yp-brand-lockup__word {
+	font-size: 1.35rem;
+	color: #fff;
+}
+
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .yp-brand-lockup__tagline {
+	font-size: 0.75rem;
+	margin-top: 0;
+	color: #fff;
+}
+
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > a.wp-block-navigation-item__content,
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > .wp-block-navigation__submenu-icon,
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__responsive-container-open {
+	color: #fff !important;
+}
+
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .wp-block-navigation-item > a.wp-block-navigation-item__content:hover,
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .has-child:hover,
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .wp-block-navigation__container > .has-child:focus-within {
+	background: rgba(255, 255, 255, 0.14) !important;
+}
+
+body.yp-work-page .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
+	background: rgba(255, 255, 255, 0.1);
+	border-color: rgba(255, 255, 255, 0.3);
+	color: #fff !important;
+}
+
+/* Light work area, a touch warmer so the white cards stand out. */
+body.yp-work-page .wp-site-blocks > main {
+	background: #f4f2ee;
+}
+
+.yp-ws {
+	position: relative;
+	margin: 0 !important;
+	padding: 2.6rem 0 2.4rem;
+	color: #fff;
+	background:
+		radial-gradient(ellipse at 88% -20%, rgba(236, 0, 140, 0.38), transparent 55%),
+		radial-gradient(ellipse at 0 120%, rgba(0, 174, 239, 0.28), transparent 55%),
+		var(--yp-dk-ink);
+}
+
+.yp-ws__in {
+	box-sizing: border-box;
+	display: flex;
+	align-items: flex-end;
+	justify-content: space-between;
+	gap: 2rem;
+	max-width: calc(1200px + 2 * var(--wp--style--root--padding-right, 1.5rem));
+	margin: 0 auto;
+	padding-inline: var(--wp--style--root--padding-right, 1.5rem);
+}
+
+.yp-ws__crumbs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.45rem;
+	margin: 0 0 0.8rem;
+	font-size: 0.8125rem;
+	color: rgba(255, 255, 255, 0.6);
+}
+
+.yp-ws__crumbs a {
+	color: rgba(255, 255, 255, 0.75);
+	text-decoration: none;
+}
+
+.yp-ws__crumbs a:hover {
+	color: #fff;
+}
+
+.yp-ws__eyebrow {
+	margin: 0 0 0.6rem;
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.22em;
+	text-transform: uppercase;
+	color: var(--yp-dk-yellow);
+}
+
+.yp-ws .yp-ws__title {
+	margin: 0;
+	font-family: var(--yp-dk-serif);
+	font-size: clamp(2.2rem, 4.4vw, 3.6rem);
+	font-weight: 400;
+	line-height: 1;
+	letter-spacing: -0.03em;
+	color: #fff;
+}
+
+.yp-ws__title em {
+	padding-right: 0.08em;
+	font-style: italic;
+	background: linear-gradient(90deg, #00aeef, #ec008c 55%, #ffe600);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+
+.yp-ws__lede {
+	max-width: 620px;
+	margin: 0.7rem 0 0;
+	font-size: 1rem;
+	color: rgba(255, 255, 255, 0.78);
+}
+
+.yp-ws__steps {
+	display: flex;
+	flex: none;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin: 0;
+	padding: 0;
+	list-style: none;
+}
+
+.yp-ws__step {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	margin: 0;
+	padding: 0.45rem 0.9rem;
+	border: 1px solid rgba(255, 255, 255, 0.18);
+	border-radius: 999px;
+	background: transparent;
+	font-family: inherit;
+	font-size: 0.78rem;
+	font-weight: 600;
+	line-height: 1.2;
+	color: rgba(255, 255, 255, 0.75);
+}
+
+.yp-ws__step span {
+	opacity: 0.7;
+}
+
+button.yp-ws__step {
+	cursor: pointer;
+	transition: background 150ms ease, color 150ms ease, border-color 150ms ease;
+}
+
+button.yp-ws__step:hover,
+button.yp-ws__step:focus-visible,
+.yp-ws__step.is-current {
+	background: #fff;
+	border-color: #fff;
+	color: #111;
+}
+
+.yp-ws__step.is-done {
+	color: #fff;
+	border-color: rgba(255, 255, 255, 0.4);
+}
+
+/* Product pages: the strip carries the title; their own h1 stays in the
+   page for screen readers and the scripts that update it. */
+body.yp-work-page .yp-configurator__title,
+body.yp-work-page .yp-print__details > .yp-eyebrow,
+body.yp-work-page .yp-print__title {
+	position: absolute !important;
+	width: 1px;
+	height: 1px;
+	margin: -1px;
+	padding: 0;
+	overflow: hidden;
+	clip: rect(0 0 0 0);
+	white-space: nowrap;
+	border: 0;
+}
+
+body.yp-work-page .yp-print__crumbs {
+	display: none;
+}
+
+@media (max-width: 700px) {
+	.yp-ws {
+		padding: 1.6rem 0 1.5rem;
+	}
+
+	.yp-ws__in {
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 1rem;
+		padding-inline: 1rem;
+	}
+
+	.yp-ws__steps {
+		display: none;
+	}
+
+	.yp-ws__lede {
+		font-size: 0.9375rem;
 	}
 }

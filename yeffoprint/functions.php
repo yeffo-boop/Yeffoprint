@@ -1120,6 +1120,7 @@ add_action( 'init', function () {
 	register_block_type( get_theme_file_path( 'blocks/legal-document' ) );
 	register_block_type( get_theme_file_path( 'blocks/page-hero' ) );
 	register_block_type( get_theme_file_path( 'blocks/page-band' ) );
+	register_block_type( get_theme_file_path( 'blocks/work-strip' ) );
 } );
 
 /**
@@ -1555,12 +1556,13 @@ add_action( 'wp_enqueue_scripts', 'yeffoprint_enqueue_brand_showcase', 20 );
 
 /**
  * Dark storefront pages (Shop Labels, Stickers, 3D Prints, Web Design,
- * YeffoHealth, Contact): the yeffoprint/page-hero block calls this while
+ * YeffoHealth, Contact), and the "work" pages with a dark title strip
+ * ($kind 'work', blocks/work-strip): the block calls this while
  * the template renders, which in a block theme is before <head> and
  * <body> are printed, so the body class and stylesheet still land.
  */
-function yeffoprint_mark_dark_page(): void {
-	$GLOBALS['yeffoprint_dark_page'] = true;
+function yeffoprint_mark_dark_page( string $kind = 'dark' ): void {
+	$GLOBALS['yeffoprint_dark_page'] = 'work' === $kind ? 'work' : 'dark';
 	if ( did_action( 'wp_enqueue_scripts' ) ) {
 		yeffoprint_enqueue_dark_pages();
 	}
@@ -1585,7 +1587,8 @@ add_action( 'wp_enqueue_scripts', 'yeffoprint_enqueue_dark_pages', 30 );
 
 add_filter( 'body_class', function ( array $classes ): array {
 	if ( yeffoprint_is_dark_page() ) {
-		$classes[] = 'yp-dark-page';
+		// Work pages (blocks/work-strip) only get the dark header + title strip.
+		$classes[] = 'work' === $GLOBALS['yeffoprint_dark_page'] ? 'yp-work-page' : 'yp-dark-page';
 	}
 	return $classes;
 } );

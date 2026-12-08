@@ -1,0 +1,16 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "yeffoprint/work-strip",
+	"title": "Work page title strip",
+	"category": "theme",
+	"description": "Dark title strip (serif title, step chips) under a dark header, for the pages where people build an order: designers, product pages, cart and checkout.",
+	"attributes": {
+		"page": { "type": "string", "default": "" }
+	},
+	"supports": {
+		"html": false
+	},
+	"render": "file:./render.php",
+	"textdomain": "yeffoprint"
+}

@@ -442,6 +442,57 @@
 		start();
 	}
 
+	/* ---------- Work page title strip step chips (blocks/work-strip) ---------- */
+
+	/**
+	 * Each chip scrolls to that step of the page below: the Nth match of
+	 * the strip's selector, or the first match whose text contains the
+	 * chip's data-yp-ws-match keyword. Chips whose step isn't on the page
+	 * (e.g. a template without color choices) are hidden.
+	 */
+	function initWorkStrip() {
+		var nav = document.querySelector( '[data-yp-ws-jump]' );
+		if ( ! nav ) {
+			return;
+		}
+		var selector = nav.getAttribute( 'data-yp-ws-jump' );
+		var targetFor = function ( chip ) {
+			var list = Array.prototype.slice.call( document.querySelectorAll( selector ) ).filter( function ( el ) {
+				return el.offsetParent !== null;
+			} );
+			var word = chip.getAttribute( 'data-yp-ws-match' );
+			if ( word ) {
+				word = word.toLowerCase();
+				return list.filter( function ( el ) {
+					return el.textContent.toLowerCase().indexOf( word ) !== -1;
+				} )[ 0 ] || null;
+			}
+			return list[ parseInt( chip.getAttribute( 'data-yp-ws-step' ), 10 ) ] || null;
+		};
+		var chips = Array.prototype.slice.call( nav.querySelectorAll( '[data-yp-ws-step]' ) );
+		var sync = function () {
+			chips.forEach( function ( chip ) {
+				chip.hidden = ! targetFor( chip );
+			} );
+		};
+		chips.forEach( function ( chip ) {
+			chip.addEventListener( 'click', function () {
+				var target = targetFor( chip );
+				if ( ! target ) {
+					return;
+				}
+				var top = target.getBoundingClientRect().top + window.pageYOffset;
+				var header = document.querySelector( 'header.wp-block-template-part' );
+				var offset = header && /sticky|fixed/.test( getComputedStyle( header ).position ) ? header.offsetHeight : 0;
+				var reduce = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+				window.scrollTo( { top: Math.max( 0, top - offset - 16 ), behavior: reduce ? 'auto' : 'smooth' } );
+			} );
+		} );
+		// The designers fill in their steps after loading their settings.
+		window.addEventListener( 'load', sync );
+		setTimeout( sync, 2500 );
+	}
+
 	/* ---------- Homepage full-screen hero (patterns/home-hero.php) ---------- */
 
 	function initHomeHero() {
@@ -668,6 +719,7 @@
 		initReferralCopy();
 		initPromoRotator();
 		initHomeHero();
+		initWorkStrip();
 		initMobileNavModalClass();
 	} );
 } )();
