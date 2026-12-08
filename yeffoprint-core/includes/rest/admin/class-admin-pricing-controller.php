@@ -99,6 +99,10 @@ class YeffoPrint_Admin_Pricing_Controller {
 			);
 		}
 
+		if ( isset( $params['food_labels']['statement_discount'] ) && class_exists( 'YeffoPrint_Food_Labels' ) ) {
+			YeffoPrint_Food_Labels::save_statement_discount( $params['food_labels']['statement_discount'] );
+		}
+
 		if ( isset( $params['sticker_packs'] ) && class_exists( 'YeffoPrint_Sticker_Packs' ) ) {
 			YeffoPrint_Sticker_Packs::save_prices( $params['sticker_packs'] );
 		}
@@ -127,6 +131,10 @@ class YeffoPrint_Admin_Pricing_Controller {
 				'shapes'                => YeffoPrint_Sticker_Pricing::SHAPES,
 			] ),
 			'sticker_packs'     => class_exists( 'YeffoPrint_Sticker_Packs' ) ? YeffoPrint_Sticker_Packs::admin_prices() : null,
+			'food_labels'       => class_exists( 'YeffoPrint_Food_Labels' ) ? [
+				'statement_discount' => YeffoPrint_Food_Labels::statement_discount(),
+				'tiers'              => YeffoPrint_Food_Labels::TIERS,
+			] : null,
 		];
 	}
 }

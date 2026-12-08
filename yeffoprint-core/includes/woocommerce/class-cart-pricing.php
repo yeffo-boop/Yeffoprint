@@ -171,6 +171,11 @@ class YeffoPrint_Cart_Pricing {
 				continue;
 			}
 
+			// A food label's statement sticker rides along with its labels; it doesn't push them into a bigger tier.
+			if ( class_exists( 'YeffoPrint_Food_Labels' ) && YeffoPrint_Food_Labels::is_statement( (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::FOOD_LABEL ] ?? [] ) ) ) {
+				continue;
+			}
+
 			$total += self::sticker_count( $cart_item );
 		}
 
@@ -278,8 +283,22 @@ class YeffoPrint_Cart_Pricing {
 			// Food labels: their own, deeper bulk tiers (class-food-labels.php).
 			! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::FOOD_LABEL ] ) && class_exists( 'YeffoPrint_Food_Labels' ) ? YeffoPrint_Food_Labels::TIERS : null
 		);
+		if ( is_wp_error( $breakdown ) ) {
+			return null;
+		}
 
-		return is_wp_error( $breakdown ) ? null : $breakdown;
+		// Food label statement sticker: the custom sticker price less its
+		// own discount (Pricing screen), on top of any bulk tier.
+		if ( class_exists( 'YeffoPrint_Food_Labels' ) && YeffoPrint_Food_Labels::is_statement( (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::FOOD_LABEL ] ?? [] ) ) ) {
+			$pct  = YeffoPrint_Food_Labels::statement_discount();
+			$unit = round( $breakdown['unit_price_after_discount'] * ( 1 - $pct / 100 ), 4 );
+			$breakdown['statement_discount_pct']    = $pct;
+			$breakdown['discount_per_unit']         = round( $breakdown['unit_price_before_discount'] - $unit, 4 );
+			$breakdown['unit_price_after_discount'] = $unit;
+			$breakdown['total']                     = round( $unit * $breakdown['quantity'], 2 );
+		}
+
+		return $breakdown;
 	}
 
 	private static function adjustment( string $post_type, int $post_id ): float {
