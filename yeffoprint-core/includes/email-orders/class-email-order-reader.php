@@ -50,6 +50,13 @@ class YeffoPrint_Email_Order_Reader {
 		$catalog  = self::catalog();
 		$is_chat  = 'telegram' === $source;
 		$previous = self::previous_designs( $is_chat ? array_filter( [ strtolower( (string) $email['from_email'] ) ] ) : self::customer_emails( $email ) );
+		// The customer's own private designs (YeffoPrint_Customer_Template),
+		// so "the Peptydes label" finds theirs. A Telegram chat only gets them
+		// when it's linked to the account (verified_user_id); an email draft
+		// is checked by Jeff before anything is sent.
+		$catalog['customer_designs'] = YeffoPrint_Customer_Template::reader_catalog( $is_chat
+			? [ (int) ( $email['verified_user_id'] ?? 0 ) ]
+			: self::user_ids_for( self::customer_emails( $email ) ) );
 		$intro    = "<catalog>\n" . wp_json_encode( $catalog, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "\n</catalog>\n\n" .
 			( $previous ? "<previous_custom_designs>\n" . wp_json_encode( $previous, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "\n</previous_custom_designs>\n\n" : '' );
 		$body     = $is_chat
@@ -288,6 +295,18 @@ class YeffoPrint_Email_Order_Reader {
 		return [ (int) wp_remote_retrieve_response_code( $response ), json_decode( (string) wp_remote_retrieve_body( $response ), true ) ];
 	}
 
+	/** @param string[] $emails @return int[] accounts with those emails */
+	private static function user_ids_for( array $emails ): array {
+		$ids = [];
+		foreach ( $emails as $email ) {
+			$user = is_email( $email ) ? get_user_by( 'email', $email ) : false;
+			if ( $user ) {
+				$ids[] = (int) $user->ID;
+			}
+		}
+		return $ids;
+	}
+
 	/** Addresses in the email that could be the customer's: the sender and any in the text, minus the store's own. */
 	private static function customer_emails( array $email ): array {
 		preg_match_all( '/[A-Z0-9._%+\-]+@[A-Z0-9.\-]+\.[A-Z]{2,}/i', $email['text'], $matches );
@@ -434,7 +453,7 @@ You read customer order emails for YeffoDesign, a small business that prints pro
 The <catalog> block lists everything that can be ordered, with ids. Use only those ids. If nothing fits, use 0 and explain in the item's note.
 
 Two kinds of label line items:
-- "template": only when the customer names one of the store's ready-made designs (a template title), or clearly reorders one. Put the label text they want into fields, using the ids from template_label_fields (for example compound name, strength or dose, brand). Only use a size or material that is in that template's size_ids / material_ids.
+- "template": only when the customer names one of the store's ready-made designs (a template title), or clearly reorders one. <catalog> customer_designs, when present, are this customer's own private label designs: when they ask for one by any of its order_names or its title (for example "the Peptydes label", "my PRIZM labels"), or say "my label"/"my design" and they have only one design name, use a "template" item with that design's id, picking the design whose size_ids has the size they want when the same name has several sizes (3mL, 10mL…). Use that design's own label_fields ids for its fields. Put the label text they want into fields, using the ids from template_label_fields (for example compound name, strength or dose, brand). Only use a size or material that is in that template's size_ids / material_ids.
 - "custom_design": the default for every label line that doesn't name a template. Use compound_strength for the text on that label (compound plus strength, like "BPC-157 10mg"), and size_id / material_id from the global lists.
 - "unclear": only for things that are not labels (stickers, 3D prints, questions). Explain in note.
 
@@ -529,6 +548,12 @@ PROMPT;
 			$templates[ $template['id'] ] = $template;
 		}
 		$field_ids = array_column( $catalog['template_label_fields'], 'id' );
+		// The customer's own designs order like templates, with their own fields.
+		$design_fields = [];
+		foreach ( (array) ( $catalog['customer_designs'] ?? [] ) as $design_row ) {
+			$templates[ $design_row['id'] ]     = $design_row;
+			$design_fields[ $design_row['id'] ] = array_column( $design_row['label_fields'], 'id' );
+		}
 
 		// The customer's own newest custom design (or the one Claude says is being reordered).
 		$customer_email = strtolower( sanitize_email( (string) ( $parsed['customer']['email'] ?? '' ) ) );
@@ -588,9 +613,10 @@ PROMPT;
 					}
 					$flags[] = 'Named design not found, so set as a custom design';
 				}
+				$allowed = $design_fields[ $out['template_id'] ] ?? $field_ids;
 				foreach ( (array) ( $item['fields'] ?? [] ) as $field ) {
 					$id = (string) ( $field['field_id'] ?? '' );
-					if ( in_array( $id, $field_ids, true ) && '' !== trim( (string) ( $field['value'] ?? '' ) ) ) {
+					if ( in_array( $id, $allowed, true ) && '' !== trim( (string) ( $field['value'] ?? '' ) ) ) {
 						$out['fields'][ $id ] = sanitize_text_field( (string) $field['value'] );
 					}
 				}
