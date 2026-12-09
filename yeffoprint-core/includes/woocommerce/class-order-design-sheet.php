@@ -91,6 +91,9 @@ class YeffoPrint_Order_Design_Sheet {
 			$extra_fields = 'custom' === $line['kind'] ? self::custom_row_colors( $item ) : [];
 			$product      = $item->get_product();
 			$print        = 'template' === $line['kind'] ? self::print_info( $item ) : null;
+			// Holographic line whose customer wants the bare holo edge:
+			// the screen shrinks the printed art inside the cut.
+			$holo_border = class_exists( 'YeffoPrint_Holographic_Vinyl' ) && true === YeffoPrint_Holographic_Vinyl::item_border( $item );
 
 			foreach ( $line['labels'] as $label ) {
 				$fields   = [];
@@ -131,6 +134,7 @@ class YeffoPrint_Order_Design_Sheet {
 					'material'  => self::meta_text( $item, __( 'Material', 'yeffoprint-core' ) ),
 					'brand'     => self::meta_text( $item, '_yp_brand_name' ),
 					'quantity'  => (int) $label['quantity'],
+					'holo_border' => $holo_border,
 					'image_url' => $product ? ( wp_get_attachment_image_url( $product->get_image_id(), 'medium' ) ?: null ) : null,
 					'fields'    => $fields,
 					'qr_codes'  => $qr_codes,

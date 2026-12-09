@@ -83,7 +83,9 @@
 	// Corner radius and gap are kept in mm (Jeff cuts 2mm corners and needs
 	// at least 3mm between cut lines to cut sheets down by hand). The old
 	// inch 'gap'/'corner' keys are ignored so these defaults take over.
-	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gapMm: 3.2, length: 0, cornerMm: 2 };
+	// holoBorderMm: bare holographic strip left inside the cut on every
+	// side when a holographic label's customer picked the border.
+	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gapMm: 3.2, length: 0, cornerMm: 2, holoBorderMm: 1.5 };
 	var MIN_GAP_MM = 3;
 
 	function printSettings() {
@@ -107,6 +109,15 @@
 
 	function cornerIn( s ) {
 		return s.cornerMm / 25.4;
+	}
+
+	/** Inches of bare holo strip for this label, 0 when it has no holographic border. */
+	function holoIn( label, s ) {
+		return label.holo_border ? ( s || printSettings() ).holoBorderMm / 25.4 : 0;
+	}
+
+	function mm( v ) {
+		return ( Math.round( v * 100 ) / 100 ) + 'mm';
 	}
 
 	function inches( v ) {
@@ -135,9 +146,10 @@
 		var byKey = {};
 		labels.forEach( function ( label, i ) {
 			label.n = i + 1;
-			var key = [ label.name, label.size, label.material ].join( '|' );
+			// A holographic border prints differently, so it's its own batch.
+			var key = [ label.name, label.size, label.material, label.holo_border ? 'holo-border' : '' ].join( '|' );
 			if ( ! byKey[ key ] ) {
-				byKey[ key ] = { key: key, name: label.name, size: label.size, material: label.material, labels: [] };
+				byKey[ key ] = { key: key, name: label.name, size: label.size, material: label.material, holoBorder: !! label.holo_border, labels: [] };
 				groups.push( byKey[ key ] );
 			}
 			byKey[ key ].labels.push( label );
@@ -428,6 +440,7 @@
 				'<div class="ypn-ds__bt"><b>' + ( index + 1 ) + '. ' + esc( group.name ) + '</b>' +
 					'<span>' + group.labels.length + ( 1 === group.labels.length ? ' label' : ' labels' ) + ' · ' + group.pieces.toLocaleString() + ' pcs</span>' +
 					( group.labels.some( function ( l ) { return notesOf( l ).length; } ) ? '<span class="ypn-ds__noteflag" title="Read the design notes before printing">⚠ Design notes</span>' : '' ) +
+					( group.holoBorder ? '<span class="ypn-ds__holoflag" title="Customer wants a bare holographic edge: the printed art sits ' + escAttr( mm( printSettings().holoBorderMm ) ) + ' inside the cut">Holo border</span>' : '' ) +
 					'<span class="ypn-ds__mbar"><i style="width:' + ( done / group.labels.length * 100 ) + '%"></i></span><span>' + done + '/' + group.labels.length + '</span>' +
 				'</div>' +
 				'<div class="ypn-ds__btools">' +
@@ -447,6 +460,8 @@
 						'<dl>' +
 							( group.size ? '<dt>Size</dt><dd>' + copyable( group.size ) + '</dd>' : '' ) +
 							( group.material ? '<dt>Material</dt><dd>' + copyable( group.material ) + '</dd>' : '' ) +
+							( group.holoBorder ? '<dt>Holo border</dt><dd class="ypn-ds__holo">Yes · ' + esc( mm( printSettings().holoBorderMm ) ) + ' bare edge' +
+								( firstPrintable ? '<em>Print files shrink the art inside the cut</em>' : '<em>Shrink your art ' + esc( mm( printSettings().holoBorderMm ) ) + ' in from the cut on every side</em>' ) + '</dd>' : '' ) +
 							group.setup.map( function ( s ) {
 								return '<dt>' + esc( s.label ) + '</dt><dd>' + swatch( s.value ) + copyable( shortDisplay( s ) ) + '</dd>';
 							} ).join( '' ) +
@@ -514,7 +529,8 @@
 			return notesOf( label ).map( function ( f ) { return String( f.display ).trim(); } ).join( '\n' );
 		};
 		state.thumbKey = function ( label ) {
-			return label.key + '|' + JSON.stringify( label.print ? label.print.values : {} ) + ( state.noteSpot( label ) ? '|' + state.printNote( label ) : '' );
+			return label.key + '|' + JSON.stringify( label.print ? label.print.values : {} ) + ( state.noteSpot( label ) ? '|' + state.printNote( label ) : '' ) +
+				( label.holo_border ? '|holo' + printSettings().holoBorderMm + '|' + printSettings().cornerMm : '' );
 		};
 		var saving = Promise.resolve();
 		var toastTimer;
@@ -715,7 +731,12 @@
 			drawing = true;
 			var tk = state.thumbKey( label );
 			var note = state.noteSpot( label ) ? state.printNote( label ) : '';
-			printer.image( state.labelSvgs[ label.print.svg ], label.print.values, { widthPx: 720, qrSvgs: state.svgs, note: note } ).then( function ( canvas ) {
+			var s = printSettings();
+			var border = printer.holoBorder( { holoBorderIn: holoIn( label, s ), width_in: label.print.width_in, shape: label.print.shape, corner: label.print.corner }, { cornerIn: cornerIn( s ) } );
+			if ( border ) {
+				border.edge = true; // Silver strip on screen only; print files leave it unprinted.
+			}
+			printer.image( state.labelSvgs[ label.print.svg ], label.print.values, { widthPx: 720, qrSvgs: state.svgs, note: note, border: border } ).then( function ( canvas ) {
 				return new Promise( function ( resolve ) {
 					canvas.toBlob( function ( blob ) { resolve( blob ? URL.createObjectURL( blob ) : '' ); }, 'image/png' );
 				} );
@@ -777,7 +798,8 @@
 				corner: p.corner,
 				quantity: label.quantity,
 				copies: copiesFor( label ),
-				note: state.noteSpot( label ) ? state.printNote( label ) : ''
+				note: state.noteSpot( label ) ? state.printNote( label ) : '',
+				holoBorderIn: holoIn( label )
 			};
 		}
 
@@ -886,6 +908,7 @@
 					input( 'gapMm', 'Gap', '0.1', 'mm between cut lines (3mm minimum)' ) +
 					input( 'length', 'Max length', '1', 'in, 0 = one long page' ) +
 					input( 'cornerMm', 'Rounded corners', '0.5', 'mm radius, when the customer picked Rounded' ) +
+					input( 'holoBorderMm', 'Holo border', '0.25', 'mm of bare holographic edge, when the customer picked the border' ) +
 				'</div>' +
 				'<p class="yp-field__hint">Saved on this computer. Cut lines are a CutContour spot color for VersaWorks.</p>' +
 			'</details>';
@@ -1158,6 +1181,10 @@
 				var sum = viewEl.querySelector( '[data-ypn-ds-setup] summary' );
 				if ( sum ) {
 					sum.textContent = 'Sheet setup · ' + inches( printSettings().width ) + ' wide';
+				}
+				var setKey = e.target.getAttribute( 'data-ypn-ds-set' );
+				if ( ( 'holoBorderMm' === setKey || 'cornerMm' === setKey ) && allLabels().some( function ( l ) { return l.holo_border; } ) ) {
+					draw(); // Redraw the holo border previews and notes at the new size.
 				}
 				return;
 			}

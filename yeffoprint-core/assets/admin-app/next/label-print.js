@@ -14,7 +14,11 @@
  *   YPLabelPrint.labelPdf( item, opts )                         -> Promise<Blob>  one label, cut line
  *   YPLabelPrint.sheetPdf( items, opts )                        -> Promise<{ blob, pages, length, sections }>  every label × its quantity, one file
  *
- * An item is { svg, values, width_in, height_in, shape, copies, quantity }.
+ * An item is { svg, values, width_in, height_in, shape, copies, quantity, holoBorderIn }.
+ * holoBorderIn > 0 (holographic labels whose customer wanted the border)
+ * shrinks the printed art inside the cut by that much on every side and
+ * leaves the strip unprinted, so bare holo vinyl frames the label; the
+ * cut line and finished size don't change.
  *
  * The PDF matches the server's YeffoPrint_Cut_Pdf (stickers, food
  * labels): art at its exact size with 1/16" bleed (edge pixels grown
@@ -240,6 +244,14 @@
 	 * with trimW/trimH (px), exactly that size with the art covering it
 	 * (centered; a file a little off the size's shape loses a sliver at
 	 * the edges rather than leaving white). bg paints behind first.
+	 *
+	 * Holographic border (opts.border = { in, widthIn, shape, cornerIn,
+	 * edge }): the customer asked for a bare strip of holo vinyl around
+	 * the label, so the art (and its background) shrinks to fit inside
+	 * the cut by `in` inches on every side and the strip stays unprinted
+	 * (white = no ink). The canvas, and so the cut line, keep the label's
+	 * full size. `edge` paints the strip instead (a silver hint for the
+	 * on-screen preview; never set for print files).
 	 */
 	function image( svgData, values, opts ) {
 		opts = opts || {};
@@ -248,12 +260,15 @@
 			if ( opts.trimW && opts.trimH ) {
 				w = opts.trimW;
 				h = opts.trimH;
-				dw = Math.max( w, h / baked.ratio );
-				dh = dw * baked.ratio;
 			} else {
-				w = dw = opts.widthPx || 600;
-				h = dh = Math.round( w * baked.ratio );
+				w = opts.widthPx || 600;
+				h = Math.round( w * baked.ratio );
 			}
+			var inset = borderInset( opts.border, w );
+			var iw = Math.max( 1, w - 2 * inset );
+			var ih = Math.max( 1, h - 2 * inset );
+			dw = Math.max( iw, ih / baked.ratio );
+			dh = dw * baked.ratio;
 			baked.clone.setAttribute( 'width', Math.round( dw ) );
 			baked.clone.setAttribute( 'height', Math.round( dh ) );
 			baked.clone.setAttribute( 'preserveAspectRatio', 'none' );
@@ -263,15 +278,72 @@
 				c.width = w;
 				c.height = h;
 				var ctx = c.getContext( '2d' );
+				if ( inset > 0 ) {
+					ctx.fillStyle = '#ffffff';
+					ctx.fillRect( 0, 0, w, h );
+					if ( opts.border.edge ) {
+						var g = ctx.createLinearGradient( 0, 0, w, h );
+						g.addColorStop( 0, '#e8edf3' );
+						g.addColorStop( 0.35, '#c9d3df' );
+						g.addColorStop( 0.5, '#f4e9f7' );
+						g.addColorStop( 0.65, '#d3e9ef' );
+						g.addColorStop( 1, '#dfe3ea' );
+						ctx.save();
+						shapePath( ctx, opts.border.shape, 0, 0, w, h, cornerPx( opts.border, w, 0 ) );
+						ctx.fillStyle = g;
+						ctx.fill();
+						ctx.restore();
+					}
+					ctx.save();
+					shapePath( ctx, opts.border.shape, inset, inset, iw, ih, cornerPx( opts.border, w, inset ) );
+					ctx.clip();
+				}
 				if ( opts.background ) {
 					ctx.fillStyle = opts.background;
-					ctx.fillRect( 0, 0, w, h );
+					ctx.fillRect( inset, inset, iw, ih );
 				}
 				ctx.drawImage( img, ( w - dw ) / 2, ( h - dh ) / 2, dw, dh );
+				if ( inset > 0 ) {
+					ctx.restore();
+				}
 				c.yeffoRatioOff = Math.abs( baked.ratio - h / w ) / ( h / w ) > 0.04;
 				return c;
 			} );
 		} );
+	}
+
+	/** The holographic border in canvas px (0 when none). */
+	function borderInset( border, canvasW ) {
+		if ( ! border || ! ( border.in > 0 ) || ! ( border.widthIn > 0 ) ) {
+			return 0;
+		}
+		return Math.round( border.in / border.widthIn * canvasW );
+	}
+
+	/** The printed area's corner radius, px: the cut's radius less the border, so the strip is even all round. */
+	function cornerPx( border, canvasW, inset ) {
+		var r = ( border.cornerIn || 0 ) / border.widthIn * canvasW;
+		return Math.max( 0, r - inset );
+	}
+
+	function shapePath( ctx, shape, x, y, w, h, r ) {
+		ctx.beginPath();
+		if ( 'circle' === shape ) {
+			var d = Math.min( w, h );
+			ctx.arc( x + w / 2, y + h / 2, d / 2, 0, Math.PI * 2 );
+			return;
+		}
+		r = Math.min( r || 0, w / 2, h / 2 );
+		ctx.moveTo( x + r, y );
+		ctx.lineTo( x + w - r, y );
+		ctx.arcTo( x + w, y, x + w, y + r, r );
+		ctx.lineTo( x + w, y + h - r );
+		ctx.arcTo( x + w, y + h, x + w - r, y + h, r );
+		ctx.lineTo( x + r, y + h );
+		ctx.arcTo( x, y + h, x, y + h - r, r );
+		ctx.lineTo( x, y + r );
+		ctx.arcTo( x, y, x + r, y, r );
+		ctx.closePath();
 	}
 
 	/** The trim-size art on white with its edge pixels stretched out into the bleed. */
@@ -319,11 +391,19 @@
 		return /^#[0-9a-f]{3,8}$/i.test( hex || '' ) ? hex : '#ffffff';
 	}
 
+	/** The item's holographic border for image(), or null. */
+	function holoBorder( item, opts ) {
+		if ( ! ( item.holoBorderIn > 0 ) || ! item.width_in ) {
+			return null;
+		}
+		return { in: item.holoBorderIn, widthIn: item.width_in, shape: item.shape, cornerIn: cornerOf( item, opts ) };
+	}
+
 	/** One copy's art, 600 ppi, with bleed, as JPEG bytes. */
 	function printArt( item, opts ) {
 		var tw = Math.max( 1, Math.round( item.width_in * PPI ) );
 		var th = Math.max( 1, Math.round( item.height_in * PPI ) );
-		return image( item.svgData, item.values, { trimW: tw, trimH: th, qrSvgs: opts.qrSvgs, note: null != item.note ? item.note : opts.note, background: bgOf( item.svgData, item.values ) } ).then( function ( trim ) {
+		return image( item.svgData, item.values, { trimW: tw, trimH: th, qrSvgs: opts.qrSvgs, note: null != item.note ? item.note : opts.note, background: bgOf( item.svgData, item.values ), border: holoBorder( item, opts ) } ).then( function ( trim ) {
 			return jpeg( withBleed( trim, Math.round( BLEED_IN * PPI ) ) );
 		} );
 	}
@@ -601,6 +681,7 @@
 	window.YPLabelPrint = {
 		BLEED_IN: BLEED_IN,
 		image: image,
+		holoBorder: holoBorder,
 		labelPdf: labelPdf,
 		sheetPdf: sheetPdf,
 		_pdf: pdf,
