@@ -169,7 +169,7 @@ class YeffoPrint_Custom_Order_Controller {
 			'material_id'       => (int) get_post_meta( $id, YeffoPrint_Custom_Order_Meta::MATERIAL_ID, true ),
 			'quantity'          => (int) get_post_meta( $id, YeffoPrint_Custom_Order_Meta::QUANTITY, true ),
 			'compound_strength' => (string) get_post_meta( $id, YeffoPrint_Custom_Order_Meta::COMPOUND_STRENGTH, true ),
-			'batch'             => YeffoPrint_Custom_Order_Meta::get_batch_rows( $id ),
+			'batch'             => YeffoPrint_Custom_Order_Meta::batch_rows_with_files( $id ),
 			'brand_name'        => (string) get_post_meta( $id, YeffoPrint_Custom_Order_Meta::BRAND_NAME, true ),
 			'style_notes'       => (string) get_post_meta( $id, YeffoPrint_Custom_Order_Meta::STYLE_NOTES, true ),
 			'instructions'      => (string) get_post_meta( $id, YeffoPrint_Custom_Order_Meta::INSTRUCTIONS, true ),
@@ -564,6 +564,24 @@ class YeffoPrint_Custom_Order_Controller {
 			}
 		}
 
+		// A row's print-ready file must be one of this request's own
+		// uploads (never someone else's attachment id).
+		$row_files = 0;
+		foreach ( $batch as $i => $row ) {
+			if ( ! empty( $row['file_id'] ) && ! in_array( (int) $row['file_id'], $uploads, true ) ) {
+				unset( $batch[ $i ]['file_id'], $batch[ $i ]['file_check'] );
+			} elseif ( ! empty( $row['file_id'] ) ) {
+				$row_files++;
+			}
+		}
+
+		// Direct request (2026-12-09): one print-ready file per label row.
+		// A form that sends row files must send one for every row; an
+		// older form's order-wide files still work as before.
+		if ( 'own_design' === $mode && $row_files && $row_files < count( $batch ) ) {
+			return new \WP_Error( 'yeffoprint_row_file_required', __( 'Please add a print-ready file for every label.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+
 		// Direct request: a customer who already has their own completed,
 		// print-ready design needs no design work, so no fee — but they
 		// do need to actually attach it, or there's nothing to print.
@@ -821,6 +839,16 @@ class YeffoPrint_Custom_Order_Controller {
 				'custom_height_in'  => $custom_height_in,
 				'holo_border'       => YeffoPrint_Holographic_Vinyl::border_choice( $row['holo_border'] ?? null, $material_id ),
 			];
+
+			// Print-ready file for this row (own design / reorder): the
+			// upload's id and what the form's check found (print-file.js),
+			// so the production view prints it with the cut line. The id
+			// is matched against the request's own uploads in submit().
+			$file_id = absint( $row['file_id'] ?? 0 );
+			if ( $file_id ) {
+				$clean_row['file_id']    = $file_id;
+				$clean_row['file_check'] = YeffoPrint_Custom_Order_Meta::sanitize_file_check( $row['file_check'] ?? null );
+			}
 
 			// The shared Label Fields (Compound Name, Strength, Batch
 			// Number, Expiration Date, …), checked exactly like a Template

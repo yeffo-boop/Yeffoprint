@@ -90,7 +90,7 @@ class YeffoPrint_Order_Design_Sheet {
 
 			$extra_fields = 'custom' === $line['kind'] ? self::custom_row_colors( $item ) : [];
 			$product      = $item->get_product();
-			$print        = 'template' === $line['kind'] ? self::print_info( $item ) : null;
+			$print        = 'template' === $line['kind'] ? self::print_info( $item ) : ( 'custom' === $line['kind'] ? self::file_print_info( $item ) : null );
 			// Holographic line whose customer wants the bare holo edge:
 			// the screen shrinks the printed art inside the cut.
 			$holo_border = class_exists( 'YeffoPrint_Holographic_Vinyl' ) && true === YeffoPrint_Holographic_Vinyl::item_border( $item );
@@ -258,6 +258,49 @@ class YeffoPrint_Order_Design_Sheet {
 			'width_in' => $w > 0 && $h > 0 ? round( $w, 4 ) : null,
 			'height_in' => $w > 0 && $h > 0 ? round( $h, 4 ) : null,
 			'shape'    => $size_id ? YeffoPrint_Commerce_Record_Meta::size_shape( $size_id ) : 'rectangle',
+		];
+	}
+
+	/**
+	 * A Custom Labels row the customer sent a print-ready file for
+	 * (direct request 2026-12-09): the file to draw and the finished
+	 * size and shape to cut, like a template label's print_info(). The
+	 * screen draws the file itself (print-file.js) instead of an SVG.
+	 */
+	private static function file_print_info( \WC_Order_Item_Product $item ): ?array {
+		if ( ! class_exists( 'YeffoPrint_Custom_Order_Meta' ) || ! method_exists( 'YeffoPrint_Custom_Order_Meta', 'row_print_file' ) ) {
+			return null;
+		}
+		$file = YeffoPrint_Custom_Order_Meta::row_print_file( (int) $item->get_meta( '_yp_custom_order_id' ), (int) $item->get_meta( '_yp_batch_row_index' ) );
+		if ( ! $file ) {
+			return null;
+		}
+
+		$size    = json_decode( (string) $item->get_meta( '_yp_size_snapshot' ), true );
+		$size_id = (int) ( $size['id'] ?? 0 );
+		$w       = (float) $item->get_meta( '_yp_custom_width_in' );
+		$h       = (float) $item->get_meta( '_yp_custom_height_in' );
+		if ( $w <= 0 || $h <= 0 ) {
+			$w = (float) $item->get_meta( '_yp_canvas_width_mm' ) / 25.4;
+			$h = (float) $item->get_meta( '_yp_canvas_height_mm' ) / 25.4;
+		}
+		if ( ( $w <= 0 || $h <= 0 ) && $size_id ) {
+			$w = (float) get_post_meta( $size_id, YeffoPrint_Commerce_Record_Meta::PRINT_WIDTH_MM, true ) / 25.4;
+			$h = (float) get_post_meta( $size_id, YeffoPrint_Commerce_Record_Meta::PRINT_HEIGHT_MM, true ) / 25.4;
+		}
+
+		return [
+			'svg'       => '',
+			'file'      => [
+				'url'     => $file['url'],
+				'mime'    => $file['mime'],
+				'name'    => $file['name'],
+				'check'   => $file['check'],
+				'guessed' => $file['guessed'],
+			],
+			'width_in'  => $w > 0 && $h > 0 ? round( $w, 4 ) : null,
+			'height_in' => $w > 0 && $h > 0 ? round( $h, 4 ) : null,
+			'shape'     => $size_id ? YeffoPrint_Commerce_Record_Meta::size_shape( $size_id ) : 'rectangle',
 		];
 	}
 

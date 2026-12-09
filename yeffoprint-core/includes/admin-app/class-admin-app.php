@@ -331,7 +331,7 @@ class YeffoPrint_Admin_App {
 			wp_enqueue_script(
 				'yeffoprint-admin-app-label-print',
 				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/label-print.js',
-				[ 'yeffoprint-label-svg' ],
+				[ 'yeffoprint-label-svg', 'yeffoprint-print-file' ],
 				yeffoprint_core_asset_version( 'assets/admin-app/next/label-print.js' ),
 				[ 'strategy' => 'defer' ]
 			);
