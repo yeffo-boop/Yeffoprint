@@ -118,8 +118,8 @@
 		}
 
 		/*
-		 * Order note (2026-12-09, Jeff): dosing instructions typed once
-		 * in the production view print on every label of the order.
+		 * Design note (2026-12-09, Jeff): each label's own Design Notes
+		 * (dosing instructions) print on it when ticked in the production view.
 		 * The file's `box-note` rectangle is the spot; the note wraps
 		 * onto as many lines as it needs and shrinks until it fits.
 		 * Groups marked note-off hide and note-on show while it prints.

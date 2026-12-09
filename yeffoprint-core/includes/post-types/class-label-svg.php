@@ -22,9 +22,10 @@
  *    Name it `box-compound-wrap` and a long value breaks onto a second
  *    line (centered in the box) instead of shrinking to a sliver.
  *  - Optional QR spot: a rectangle named `qr`.
- *  - Optional order note spot (production print files only): a
- *    rectangle named `box-note`. An order's "Note on every label"
- *    (dosing instructions) wraps and shrinks to fit it. Parts in a
+ *  - Optional design-note spot (production print files only): a
+ *    rectangle named `box-note`. The label's own Design Notes
+ *    (dosing instructions) wrap and shrink to fit it when Jeff ticks
+ *    "Print design notes on labels" in the production view. Parts in a
  *    group named `note-off` only show when no note prints; parts in
  *    `note-on` only show when one does (e.g. a smaller one-line copy
  *    of text the note pushes aside). Customers never see either.

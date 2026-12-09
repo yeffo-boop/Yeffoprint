@@ -35,13 +35,13 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 		] );
 	}
 
-	/** Body: { text: "Inject 0.25 mL daily", print: true|false }. */
+	/** Body: { print: true|false, skip: ["itemId:index", …] }. */
 	public function save_print_note( \WP_REST_Request $request ) {
 		$order = $this->validate_order( (int) $request['id'] );
 		if ( is_wp_error( $order ) ) {
 			return $order;
 		}
-		$note = YeffoPrint_Order_Design_Sheet::set_print_note( $order, (string) $request->get_param( 'text' ), (bool) $request->get_param( 'print' ) );
+		$note = YeffoPrint_Order_Design_Sheet::set_print_note( $order, (bool) $request->get_param( 'print' ), (array) ( $request->get_param( 'skip' ) ?: [] ) );
 		return rest_ensure_response( [ 'print_note' => $note ] );
 	}
 
