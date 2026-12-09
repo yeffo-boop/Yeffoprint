@@ -40,6 +40,9 @@
  *    id is that name (dashes as underscores). It is hidden only when
  *    the answer is No; a blank answer (orders placed before the field
  *    existed) still shows it, so old orders print as they always did.
+ *    Name it `show-<name>-new` for text the template didn't have
+ *    before (e.g. `show-research-use-only-new`): that copy only shows
+ *    on an explicit Yes, so blank older orders stay unchanged too.
  *  - Anything else prints exactly as drawn (gradients, shading, logos).
  *
  * The upload is sanitized here (allow-listed elements/attributes, no
@@ -551,8 +554,16 @@ class YeffoPrint_Label_Svg {
 				}
 			} elseif ( 0 === strpos( $special, 'show-' ) ) {
 				// Hidden by the renderer when the matching Yes / No field is No.
-				$el->setAttribute( 'data-yp-show', substr( $special, 5 ) );
-				$shows[] = substr( $special, 5 );
+				// A `-new` suffix marks text the template never had before the
+				// field existed: it also stays hidden on a blank answer, so
+				// older orders don't start printing it.
+				$show_name = substr( $special, 5 );
+				if ( preg_match( '/^(.+)-new$/', $show_name, $m ) ) {
+					$show_name = $m[1];
+					$el->setAttribute( 'data-yp-show-blank', 'hide' );
+				}
+				$el->setAttribute( 'data-yp-show', $show_name );
+				$shows[] = $show_name;
 			} elseif ( 'note-on' === $special || 'note-off' === $special ) {
 				// Swapped by label-svg.js when an order note prints; the
 				// note-on copy stays hidden everywhere else.
