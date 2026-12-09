@@ -109,6 +109,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-delay-email.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-value.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-label-count.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-store-stats.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-queue-date.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-design-sheet.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-express-order.php';
@@ -430,6 +431,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Abandoned_Carts();
 		new YeffoPrint_Admin_Abandoned_Cart_Controller();
 		new YeffoPrint_Order_Reviews();
+		new YeffoPrint_Store_Stats();
 		new YeffoPrint_Review_Request();
 		new YeffoPrint_Payment_Reminder();
 		new YeffoPrint_Review_Controller();
