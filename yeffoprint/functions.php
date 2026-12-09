@@ -512,7 +512,7 @@ add_action( 'wp_enqueue_scripts', function () {
 		wp_enqueue_script(
 			'yeffoprint-custom-order-form',
 			get_theme_file_uri( 'assets/js/custom-order-form.js' ),
-			[ 'yeffoprint-label-pickers', 'yeffoprint-label-proofing' ],
+			array_merge( [ 'yeffoprint-label-pickers', 'yeffoprint-label-proofing' ], wp_script_is( 'yeffoprint-print-file', 'registered' ) ? [ 'yeffoprint-print-file' ] : [] ),
 			yeffoprint_asset_version( 'assets/js/custom-order-form.js' ),
 			[ 'strategy' => 'defer' ]
 		);

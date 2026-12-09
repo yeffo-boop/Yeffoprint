@@ -202,7 +202,7 @@
 
 	function currentBatchPayload() {
 		return batchRows.map( function ( row ) {
-			return {
+			return Object.assign( {
 				size_id: row.size_id,
 				material_id: row.material_id,
 				quantity: row.quantity,
@@ -212,7 +212,7 @@
 				custom_width_in: rowNeedsCustomSize( row ) ? parseFloat( row.custom_width_in ) || 0 : 0,
 				custom_height_in: rowNeedsCustomSize( row ) ? parseFloat( row.custom_height_in ) || 0 : 0,
 				holo_border: rowIsHolographic( row ) ? row.holo_border : ''
-			};
+			}, rowFilePayload( row ) );
 		} );
 	}
 
@@ -235,10 +235,343 @@
 		holoEl.querySelectorAll( '[data-holo-border]' ).forEach( function ( button ) {
 			button.addEventListener( 'click', function () {
 				row.holo_border = button.getAttribute( 'data-holo-border' );
+				renderRowFile( row, rowEl );
 				renderRowHolo( row, rowEl );
 				renderSummary();
 			} );
 		} );
+	}
+
+	/* ---------- Print-ready file per label row ---------- */
+
+	// Direct request (2026-12-09): "How can we handle processing of print
+	// ready files customers upload?" — under "I have my own print-ready
+	// design" every label row gets its own file, checked the moment it
+	// lands (print-file.js): sharp enough at the label's size, same shape,
+	// crop marks / white margins trimmed, a pink die line flagged. The
+	// preview shows it at the label's size with the cut line, the safe
+	// line and the bleed, so the customer sees what will print. The
+	// production view prints the same file with the cut line.
+	var BLEED_MM = 1.6;   // 1/16"
+	var SAFE_MM = 1.5;
+	var CORNER_MM = 2;
+	var HOLO_BORDER_MM = 1.5;
+
+	function rowFileMode() {
+		return 'own_design' === state.mode || 'reorder' === state.mode;
+	}
+
+	/** A row's print size in mm, or null while a Custom size is blank. */
+	function rowTarget( row ) {
+		var size = sizesData.filter( function ( s ) { return s.id === row.size_id; } )[ 0 ];
+		if ( ! size ) {
+			return null;
+		}
+		if ( pickers.hasDimensions( size ) ) {
+			return { widthMm: size.print_width_mm, heightMm: size.print_height_mm, circle: pickers.isCircle( size ) };
+		}
+		if ( ! rowCustomSizeValid( row ) ) {
+			return null;
+		}
+		return { widthMm: parseFloat( row.custom_width_in ) * 25.4, heightMm: parseFloat( row.custom_height_in ) * 25.4, circle: false };
+	}
+
+	function rowRounded( row ) {
+		var corner = labelFields.filter( function ( f ) { return 'corner_style' === f.type; } )[ 0 ];
+		return !! ( corner && 'rounded' === row.values[ corner.id ] );
+	}
+
+	/** The row file's problems: { bad: [], warn: [], ok: [] } of short HTML lines. */
+	function rowFileVerdict( row, target ) {
+		var c = row.file && row.file.check;
+		var out = { bad: [], warn: [], ok: [] };
+		if ( ! c ) {
+			return out;
+		}
+		if ( c.blank ) {
+			out.bad.push( '<b>Looks blank.</b> We couldn’t find any artwork in this file.' );
+		}
+		if ( c.vector ) {
+			out.ok.push( '<b>Sharp:</b> vector file, prints crisp at any size' );
+		} else if ( c.ppi && target ) {
+			var min = window.YPPrintFile.minPixels( target.widthMm, target.heightMm );
+			if ( c.ppi >= 300 ) {
+				out.ok.push( '<b>Sharp:</b> ' + c.ppi + ' ppi at this size' );
+			} else if ( c.ppi >= 200 ) {
+				out.warn.push( '<b>A little soft:</b> ' + c.ppi + ' ppi at this size (300 is ideal). A ' + min.w + ' × ' + min.h + ' px image or a PDF/SVG prints sharper.' );
+			} else {
+				out.bad.push( '<b>Blurry when printed:</b> only ' + c.ppi + ' ppi at this size (we need 300). Upload an image at least <b>' + min.w + ' × ' + min.h + ' px</b>, or a PDF/SVG.' );
+			}
+		}
+		if ( target ) {
+			if ( false === c.shapeOk ) {
+				out.bad.push( '<b>Different shape:</b> your file is ' + aiRatioText( c.fileRatio ).replace( ' : ', ':' ) + ', the label is ' + aiRatioText( c.labelRatio ).replace( ' : ', ':' ) + '. The edges get cut off (see the preview).' );
+			} else {
+				out.ok.push( '<b>Fits:</b> same shape as the label' );
+			}
+		}
+		if ( c.marks ) {
+			out.warn.push( '<b>Crop marks found.</b> We add our own cut line, so we print only the art inside your marks.' );
+		} else if ( c.trimmed ) {
+			out.warn.push( '<b>White border trimmed.</b> We print only the artwork inside it.' );
+		}
+		if ( c.dieLine ) {
+			out.bad.push( '<b>A pink cut line is drawn in your art.</b> It would print on the label. Upload the file without it.' );
+		}
+		return out;
+	}
+
+	function rowFileNeedsChoice( row ) {
+		if ( ! row.file || ! row.file.check || row.file.anyway ) {
+			return false;
+		}
+		return rowFileVerdict( row, rowTarget( row ) ).bad.length > 0;
+	}
+
+	/** The label at its size: art (trimmed, covering), bleed, cut line, safe line, holo strip. */
+	function drawRowPreview( row, target, canvasEl ) {
+		var f = row.file;
+		var art = window.YPPrintFile.crop( f.rendered, f.check.box );
+		var px = Math.min( 340, canvasEl.parentNode.clientWidth - 24 || 300 );
+		var totalW = target.widthMm + 2 * BLEED_MM;
+		var totalH = target.heightMm + 2 * BLEED_MM;
+		var k = px / totalW;
+		var dpr = window.devicePixelRatio || 1;
+		canvasEl.width = Math.round( totalW * k * dpr );
+		canvasEl.height = Math.round( totalH * k * dpr );
+		canvasEl.style.width = Math.round( totalW * k ) + 'px';
+		canvasEl.style.height = Math.round( totalH * k ) + 'px';
+		var ctx = canvasEl.getContext( '2d' );
+		ctx.scale( k * dpr, k * dpr );
+
+		var holo = rowIsHolographic( row ) && 'no' !== row.holo_border ? HOLO_BORDER_MM : 0;
+		var r = target.circle ? 0 : ( rowRounded( row ) ? CORNER_MM : 0 );
+		var cover = function ( x, y, w, h ) {
+			var s = Math.max( w / art.width, h / art.height );
+			var dw = art.width * s, dh = art.height * s;
+			ctx.drawImage( art, x + ( w - dw ) / 2, y + ( h - dh ) / 2, dw, dh );
+		};
+		var shape = function ( x, y, w, h, rad ) {
+			ctx.beginPath();
+			if ( target.circle ) {
+				ctx.arc( x + w / 2, y + h / 2, Math.min( w, h ) / 2, 0, Math.PI * 2 );
+				return;
+			}
+			rad = Math.max( 0, Math.min( rad, w / 2, h / 2 ) );
+			ctx.moveTo( x + rad, y );
+			ctx.arcTo( x + w, y, x + w, y + h, rad );
+			ctx.arcTo( x + w, y + h, x, y + h, rad );
+			ctx.arcTo( x, y + h, x, y, rad );
+			ctx.arcTo( x, y, x + w, y, rad );
+			ctx.closePath();
+		};
+		var b = BLEED_MM, w = target.widthMm, h = target.heightMm;
+
+		if ( holo ) {
+			var g = ctx.createLinearGradient( 0, 0, totalW, totalH );
+			g.addColorStop( 0, '#c9eefc' );
+			g.addColorStop( 0.5, '#f1cdfb' );
+			g.addColorStop( 1, '#fff1b8' );
+			ctx.fillStyle = g;
+			ctx.fillRect( 0, 0, totalW, totalH );
+			ctx.save();
+			shape( b + holo, b + holo, w - 2 * holo, h - 2 * holo, Math.max( 0, r - holo ) );
+			ctx.clip();
+			cover( b + holo, b + holo, w - 2 * holo, h - 2 * holo );
+			ctx.restore();
+		} else {
+			// Bleed: the art carries on past the cut, shown faded.
+			ctx.globalAlpha = 0.45;
+			cover( 0, 0, totalW, totalH );
+			ctx.globalAlpha = 1;
+			ctx.save();
+			shape( b, b, w, h, r );
+			ctx.clip();
+			cover( b, b, w, h );
+			ctx.restore();
+		}
+		ctx.lineWidth = 0.35;
+		ctx.strokeStyle = '#e91e8c';
+		shape( b, b, w, h, r );
+		ctx.stroke();
+		ctx.setLineDash( [ 0.8, 0.6 ] );
+		ctx.lineWidth = 0.25;
+		ctx.strokeStyle = '#29b6f6';
+		shape( b + SAFE_MM, b + SAFE_MM, w - 2 * SAFE_MM, h - 2 * SAFE_MM, Math.max( 0, r - SAFE_MM ) );
+		ctx.stroke();
+		ctx.setLineDash( [] );
+	}
+
+	function rowFileHtml( row, target ) {
+		var f = row.file;
+		var id = 'yp-co-row-' + row.id + '-file';
+		var picker = '<input type="file" id="' + id + '" accept=".pdf,.svg,.png,.jpg,.jpeg,application/pdf,image/svg+xml,image/png,image/jpeg" hidden data-row-file-input />';
+		var head = '<span class="yp-field__label">Your print-ready file <span class="description">(required)</span></span>';
+		if ( ! f ) {
+			return head + picker +
+				'<label class="yp-row-file__drop" for="' + id + '"><strong>Upload the file for this label</strong>' +
+				'<span>PDF, SVG, PNG or JPG' + ( target ? ', made at ' + Math.round( target.widthMm * 10 ) / 10 + ' × ' + Math.round( target.heightMm * 10 ) / 10 + ' mm (300 ppi or vector)' : '' ) + '</span></label>';
+		}
+		var kind = window.YPPrintFile ? window.YPPrintFile.kindOf( f.mime, f.name ) : '';
+		var tag = { pdf: 'PDF', svg: 'SVG', raster: /\.jpe?g$/i.test( f.name ) ? 'JPG' : 'PNG' }[ kind ] || 'FILE';
+		var status = f.error ? '<span class="is-error">' + escapeHtml( f.error ) + '</span>' : ( f.id ? '' : '<span class="yp-row-file__busy">Uploading…</span>' );
+		var verdict = rowFileVerdict( row, target );
+		var line = function ( cls, sign ) {
+			return function ( text ) { return '<li class="' + cls + '"><span aria-hidden="true">' + sign + '</span><span>' + text + '</span></li>'; };
+		};
+		var checks = verdict.bad.map( line( 'is-bad', '✕' ) ).concat( verdict.warn.map( line( 'is-warn', '!' ) ), verdict.ok.map( line( 'is-ok', '✓' ) ) ).join( '' );
+		var preview = '';
+		if ( f.rendered && f.check && target ) {
+			preview = '<div class="yp-row-file__preview"><div class="yp-row-file__stage"><canvas data-row-file-canvas></canvas></div>' +
+				'<div class="yp-row-file__legend"><span class="is-cut">Cut line</span><span class="is-safe">Safe line</span><span class="is-bleed">Bleed</span></div></div>';
+		} else if ( f.rendered && ! target ) {
+			preview = '<p class="yp-row-file__note">Enter the label size above to see how your file fits.</p>';
+		} else if ( f.drawError ) {
+			preview = '<p class="yp-row-file__note">We couldn’t preview this file here. It’s attached, and our designer will check it before printing.</p>';
+		} else if ( ! f.check ) {
+			preview = '<p class="yp-row-file__note">Checking your file…</p>';
+		}
+		var choice = '';
+		if ( verdict.bad.length && f.id ) {
+			choice = f.anyway
+				? '<p class="yp-row-file__anyway">You chose to print it as-is. <button type="button" class="button-link" data-row-file-undo>Undo</button></p>'
+				: '<div class="yp-row-file__actions"><label class="yp-row-file__btn" for="' + id + '">Upload a better file</label><button type="button" class="yp-row-file__plain" data-row-file-anyway>Print it anyway</button></div>';
+		}
+		return head + picker +
+			'<div class="yp-row-file__body">' + preview +
+				'<div class="yp-row-file__info">' +
+					'<div class="yp-row-file__name"><span class="yp-row-file__tag">' + tag + '</span><b>' + escapeHtml( f.name ) + '</b> ' + status +
+					' <label class="button-link" for="' + id + '">Replace</label></div>' +
+					( checks ? '<ul class="yp-row-file__checks">' + checks + '</ul>' : '' ) + choice +
+					( verdict.warn.length || verdict.bad.length ? '<p class="yp-row-file__note">Not sure? Our designer checks every flagged file and messages you before anything prints.</p>' : '' ) +
+				'</div>' +
+			'</div>';
+	}
+
+	function renderRowFile( row, rowEl ) {
+		rowEl = rowEl || batchContainerEl.querySelector( '[data-row-id="' + row.id + '"]' );
+		var holder = rowEl && rowEl.querySelector( '[data-row-file]' );
+		if ( ! holder ) {
+			return;
+		}
+		// A reorder shows the past row's file when it had one (a designer-
+		// made label has none to show).
+		if ( ! rowFileMode() || ! window.YPPrintFile || ( 'reorder' === state.mode && ! row.file ) ) {
+			holder.hidden = true;
+			holder.innerHTML = '';
+			return;
+		}
+		var target = rowTarget( row );
+		if ( row.file && row.file.rendered && target ) {
+			row.file.check = window.YPPrintFile.analyze( row.file.rendered, target.widthMm, target.heightMm );
+		} else if ( row.file && row.file.rendered && ! row.file.check ) {
+			row.file.check = window.YPPrintFile.analyze( row.file.rendered, 0, 0 );
+		}
+		holder.hidden = false;
+		holder.innerHTML = rowFileHtml( row, target );
+		var canvasEl = holder.querySelector( '[data-row-file-canvas]' );
+		if ( canvasEl ) {
+			try {
+				drawRowPreview( row, target, canvasEl );
+			} catch ( e ) {}
+		}
+		holder.querySelector( '[data-row-file-input]' ).addEventListener( 'change', function ( event ) {
+			var file = event.target.files && event.target.files[ 0 ];
+			event.target.value = '';
+			if ( file ) {
+				pickRowFile( row, file );
+			}
+		} );
+		var anyway = holder.querySelector( '[data-row-file-anyway]' );
+		if ( anyway ) {
+			anyway.addEventListener( 'click', function () {
+				row.file.anyway = true;
+				renderRowFile( row );
+			} );
+		}
+		var undo = holder.querySelector( '[data-row-file-undo]' );
+		if ( undo ) {
+			undo.addEventListener( 'click', function () {
+				row.file.anyway = false;
+				renderRowFile( row );
+			} );
+		}
+	}
+
+	var rowFileTimers = {};
+	function renderRowFileSoon( row, rowEl ) {
+		window.clearTimeout( rowFileTimers[ row.id ] );
+		rowFileTimers[ row.id ] = window.setTimeout( function () { renderRowFile( row, rowEl ); }, 400 );
+	}
+
+	function drawRowFile( row, entry, source, mime ) {
+		window.YPPrintFile.render( source, mime ).then( function ( rendered ) {
+			if ( row.file !== entry ) {
+				return;
+			}
+			entry.rendered = rendered;
+			renderRowFile( row );
+		} ).catch( function () {
+			if ( row.file === entry ) {
+				entry.drawError = true;
+				renderRowFile( row );
+			}
+		} );
+	}
+
+	/** Uploads one row's file right away (same endpoint as the order's other files) and checks it. */
+	function pickRowFile( row, file ) {
+		var entry = { name: file.name, mime: file.type, id: null, error: null, rendered: null, check: null, anyway: false };
+		row.file = entry;
+		renderRowFile( row );
+		drawRowFile( row, entry, file, file.type );
+
+		var formData = new FormData();
+		formData.append( 'files[]', file );
+		fetch( yeffoprintCustomOrder.restUrl + 'custom-orders/uploads', {
+			method: 'POST',
+			headers: { 'X-WP-Nonce': yeffoprintCustomOrder.nonce },
+			body: formData
+		} )
+			.then( function ( response ) { return response.json(); } )
+			.then( function ( data ) {
+				var result = ( data.files || [] )[ 0 ];
+				if ( result && result.success ) {
+					entry.id = result.id;
+				} else {
+					entry.error = ( result && result.message ) || ( data && data.message ) || 'Upload failed.';
+				}
+			} )
+			.catch( function () {
+				entry.error = 'Upload failed.';
+			} )
+			.then( function () {
+				if ( row.file === entry ) {
+					renderRowFile( row );
+				}
+			} );
+	}
+
+	/** A reordered row's past file: already uploaded, drawn again from its link. */
+	function rowFileFromPast( row, past ) {
+		if ( ! past || ! past.id || ! past.url ) {
+			return;
+		}
+		var entry = { name: past.name || 'Your file', mime: past.mime || '', id: past.id, error: null, rendered: null, check: null, anyway: !! ( row.file_check_anyway ) };
+		row.file = entry;
+		if ( window.YPPrintFile ) {
+			drawRowFile( row, entry, past.url, past.mime );
+		}
+	}
+
+	/** What the server keeps about a row's file. */
+	function rowFilePayload( row ) {
+		if ( ! rowFileMode() || ! row.file || ! row.file.id ) {
+			return {};
+		}
+		var check = row.file.check && window.YPPrintFile ? window.YPPrintFile.summary( row.file.check ) : {};
+		check.anyway = !! row.file.anyway;
+		return { file_id: row.file.id, file_check: check };
 	}
 
 	/** A row on a Size with no print dimensions ("Custom") needs the customer's own width/height. */
@@ -320,6 +653,7 @@
 					'<span class="yp-field__label">Quantity</span>' +
 					'<div class="yp-quantity-control" data-row-quantity></div>' +
 				'</div>' +
+				'<div class="yp-field yp-row-file" data-row-file hidden></div>' +
 				( labelFields.length ? rowFieldsHtml( row ) :
 				'<div class="yp-custom-order__pair">' +
 				'<div class="yp-field">' +
@@ -441,6 +775,7 @@
 					other.classList.toggle( 'is-selected', on );
 					other.setAttribute( 'aria-checked', on ? 'true' : 'false' );
 				} );
+				renderRowFile( row, rowEl );
 			} );
 		} );
 
@@ -501,6 +836,7 @@
 					rowEl.querySelector( '[data-row-size-caption]' ).innerHTML = sizeCaption( row );
 					rowEl.querySelector( '[data-row-custom-size]' ).hidden = ! rowNeedsCustomSize( row );
 					updatePricePreview();
+					renderRowFile( row, rowEl );
 				} );
 			} );
 
@@ -512,11 +848,13 @@
 			customWidthInput.addEventListener( 'input', function () {
 				row.custom_width_in = customWidthInput.value;
 				renderSummary();
+				renderRowFileSoon( row, rowEl );
 				customSizeEl.classList.remove( 'is-invalid' );
 			} );
 			customHeightInput.addEventListener( 'input', function () {
 				row.custom_height_in = customHeightInput.value;
 				renderSummary();
+				renderRowFileSoon( row, rowEl );
 				customSizeEl.classList.remove( 'is-invalid' );
 			} );
 
@@ -526,9 +864,11 @@
 					syncRowChoice( rowEl, '[data-row-material]', 'data-row-material', row.material_id );
 					renderRowHolo( row, rowEl );
 					updatePricePreview();
+					renderRowFile( row, rowEl );
 				} );
 			} );
 			renderRowHolo( row, rowEl );
+			renderRowFile( row, rowEl );
 
 			// Property assignment, not an HTML `value="…"` attribute — this
 			// is customer-authored free text (round-tripped from a reorder
@@ -1379,7 +1719,12 @@
 			loadEligibleReorders();
 		}
 
-		if ( 'own_design' === mode ) {
+		if ( 'own_design' === mode && window.YPPrintFile ) {
+			// Each label row takes its own print-ready file now; this box
+			// is for anything else (fonts, a logo, a reference).
+			filesLabelTextEl.textContent = 'Other files';
+			filesHintEl.textContent = '(optional — fonts, logos or anything else we should see, up to 5 files)';
+		} else if ( 'own_design' === mode ) {
 			filesLabelTextEl.textContent = 'Your print-ready design file(s)';
 			filesHintEl.textContent = '(required — PDF, SVG, PNG, or JPG, up to 5 files)';
 		} else {
@@ -1404,6 +1749,7 @@
 
 		updateDesignMethodUi();
 		updateAiPanel();
+		batchRows.forEach( function ( row ) { renderRowFile( row ); } );
 	}
 
 	function setMode( mode ) {
@@ -1604,8 +1950,18 @@
 						overrides.custom_width_in = String( row.custom_width_in );
 						overrides.custom_height_in = String( row.custom_height_in );
 					}
-					return createRow( overrides );
+					var made = createRow( overrides );
+					// The past row's own print-ready file comes back with it.
+					if ( row.file ) {
+						made.file_check_anyway = !! ( row.file_check && row.file_check.anyway );
+						rowFileFromPast( made, row.file );
+					}
+					return made;
 				} );
+				// A row file isn't also an "other file".
+				var rowFileIds = rows.map( function ( row ) { return row.file ? row.file.id : 0; } );
+				uploadedFiles = uploadedFiles.filter( function ( file ) { return rowFileIds.indexOf( file.id ) === -1; } );
+				renderFileList();
 				renderBatch();
 
 				if ( checkEligibility ) {
@@ -1836,7 +2192,32 @@
 			return;
 		}
 
-		if ( 'own_design' === state.mode && ! uploadedFiles.some( function ( file ) { return file.id; } ) ) {
+		var rowFiles = rowFileMode() && window.YPPrintFile;
+		if ( rowFiles ) {
+			var goToRow = function ( row, message ) {
+				showFormError( message );
+				var el = batchContainerEl.querySelector( '[data-row-id="' + row.id + '"] [data-row-file]' );
+				if ( el ) {
+					el.classList.add( 'is-invalid' );
+					el.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+				}
+			};
+			for ( var fi = 0; fi < batchRows.length; fi++ ) {
+				var fileRow = batchRows[ fi ];
+				if ( fileRow.file && ! fileRow.file.id && ! fileRow.file.error ) {
+					goToRow( fileRow, 'Please wait for Label ' + ( fi + 1 ) + '’s file to finish uploading.' );
+					return;
+				}
+				if ( 'own_design' === state.mode && ( ! fileRow.file || ! fileRow.file.id ) ) {
+					goToRow( fileRow, 'Please add the print-ready file for Label ' + ( fi + 1 ) + '.' );
+					return;
+				}
+				if ( rowFileNeedsChoice( fileRow ) ) {
+					goToRow( fileRow, 'Label ' + ( fi + 1 ) + '’s file needs a look: upload a better file, or tap Print it anyway.' );
+					return;
+				}
+			}
+		} else if ( 'own_design' === state.mode && ! uploadedFiles.some( function ( file ) { return file.id; } ) ) {
 			showFormError( 'Please attach your print-ready design file(s).' );
 			return;
 		}
@@ -1896,6 +2277,13 @@
 			instructions: document.getElementById( 'yp-co-instructions' ).value,
 			uploads: uploadedFiles.filter( function ( file ) { return file.id; } ).map( function ( file ) { return file.id; } )
 		};
+		// Each row's own print-ready file belongs to the request too.
+		batchRows.forEach( function ( row ) {
+			var rowFile = rowFilePayload( row );
+			if ( rowFile.file_id && payload.uploads.indexOf( rowFile.file_id ) === -1 ) {
+				payload.uploads.push( rowFile.file_id );
+			}
+		} );
 
 		if ( sourceCustomOrderId ) {
 			payload.source_custom_order_id = sourceCustomOrderId;

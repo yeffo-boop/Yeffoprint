@@ -376,6 +376,61 @@
 	}
 
 	/** The label's picture, or a placeholder filled in once it's drawn (fillThumbs). */
+	/**
+	 * A customer's print-ready file: its name, a link to the original,
+	 * and what the order form's check found (print-file.js), so a blurry
+	 * or marked-up file is plain before printing.
+	 */
+	/** A customer file for label-print.js, with the label's size so trimming judges its shape. */
+	function fileOf( label ) {
+		var p = label.print;
+		if ( ! p || ! p.file ) {
+			return null;
+		}
+		return { url: p.file.url, mime: p.file.mime, widthMm: ( p.width_in || 0 ) * 25.4, heightMm: ( p.height_in || 0 ) * 25.4 };
+	}
+
+	function fileHtml( label ) {
+		var file = label.print && label.print.file;
+		if ( ! file ) {
+			return '';
+		}
+		var c = file.check;
+		var flags = [];
+		var flag = function ( kind, text ) {
+			flags.push( '<span class="ypn-ds__fflag is-' + kind + '">' + esc( text ) + '</span>' );
+		};
+		if ( file.guessed ) {
+			flag( 'warn', 'Order’s only file, used for this label' );
+		}
+		if ( c ) {
+			if ( c.blank ) {
+				flag( 'bad', 'Looks blank' );
+			}
+			if ( c.vector ) {
+				flag( 'ok', 'Vector' );
+			} else if ( c.ppi ) {
+				flag( c.ppi >= 300 ? 'ok' : ( c.ppi >= 200 ? 'warn' : 'bad' ), c.ppi + ' ppi' + ( c.ppi < 200 ? ', blurry' : '' ) );
+			}
+			flag( c.shape_ok ? 'ok' : 'bad', c.shape_ok ? 'Shape OK' : 'Different shape, edges cropped' );
+			if ( c.marks ) {
+				flag( 'warn', 'Had crop marks, trimmed' );
+			} else if ( c.trimmed ) {
+				flag( 'warn', 'White margin trimmed' );
+			}
+			if ( c.die_line ) {
+				flag( 'bad', 'Pink die line in the art, it will print' );
+			}
+			if ( c.anyway ) {
+				flag( 'bad', 'Customer chose Print it anyway' );
+			}
+		}
+		return '<div class="ypn-ds__file">' +
+			'<a class="ypn-btn" href="' + escAttr( file.url ) + '" target="_blank" rel="noopener noreferrer" download title="' + escAttr( file.name ) + '">Original</a>' +
+			( flags.length ? '<span class="ypn-ds__fflags">' + flags.join( '' ) + '</span>' : '' ) +
+		'</div>';
+	}
+
 	function thumbHtml( label, state ) {
 		var url = state.thumbs[ state.thumbKey( label ) ];
 		return url
@@ -406,6 +461,7 @@
 			art = '<div class="ypn-ds__art">' +
 				'<button type="button" class="ypn-ds__artimg' + ( state.artBig[ label.key ] ? ' is-big' : '' ) + '" data-ypn-ds-artzoom="' + escAttr( label.key ) + '" title="' + ( state.artBig[ label.key ] ? 'Smaller' : 'Bigger' ) + '">' + thumbHtml( label, state ) + '</button>' +
 				'<button type="button" class="ypn-btn" data-ypn-ds-pdf="' + escAttr( label.key ) + '" title="This label with its cut line, one copy">Print PDF</button>' +
+				fileHtml( label ) +
 				( notesOf( label ).length && state.noteSpot( label )
 					? '<label class="ypn-ds__noteprint"' + ( state.note.print ? '' : ' hidden' ) + '><input type="checkbox" data-ypn-ds-noteskip="' + escAttr( label.key ) + '"' + ( state.note.skip.indexOf( label.key ) === -1 ? ' checked' : '' ) + '> Print note</label>'
 					: '' ) +
@@ -514,7 +570,7 @@
 
 		/** A template label with an SVG file and a known size: drawable and printable. */
 		state.printable = function ( label ) {
-			return !! ( printer && label.print && state.labelSvgs[ label.print.svg ] );
+			return !! ( printer && label.print && ( label.print.file || state.labelSvgs[ label.print.svg ] ) );
 		};
 		/** The template's file has a spot for the order note. */
 		state.noteSpot = function ( label ) {
@@ -736,7 +792,7 @@
 			if ( border ) {
 				border.edge = true; // Silver strip on screen only; print files leave it unprinted.
 			}
-			printer.image( state.labelSvgs[ label.print.svg ], label.print.values, { widthPx: 720, qrSvgs: state.svgs, note: note, border: border } ).then( function ( canvas ) {
+			printer.image( state.labelSvgs[ label.print.svg ] || null, label.print.values, { widthPx: 720, qrSvgs: state.svgs, note: note, border: border, file: fileOf( label ) } ).then( function ( canvas ) {
 				return new Promise( function ( resolve ) {
 					canvas.toBlob( function ( blob ) { resolve( blob ? URL.createObjectURL( blob ) : '' ); }, 'image/png' );
 				} );
@@ -790,14 +846,16 @@
 		function printItem( label ) {
 			var p = label.print;
 			return {
-				svgData: state.labelSvgs[ p.svg ],
+				svgData: state.labelSvgs[ p.svg ] || null,
+				// A customer's own print-ready file (Custom Labels row).
+				file: fileOf( label ),
 				values: p.values,
 				width_in: p.width_in,
 				height_in: p.height_in,
 				shape: p.shape,
 				corner: p.corner,
 				quantity: label.quantity,
-				copies: copiesFor( label ),
+				copies: p.file ? null : copiesFor( label ),
 				note: state.noteSpot( label ) ? state.printNote( label ) : '',
 				holoBorderIn: holoIn( label )
 			};

@@ -189,6 +189,16 @@ class YeffoPrint_Label_Svg {
 			[ 'strategy' => 'defer' ]
 		);
 
+		// Customer print-ready files: drawn, checked against their label
+		// and trimmed in the browser (Custom Labels form + production view).
+		wp_register_script(
+			'yeffoprint-print-file',
+			YEFFOPRINT_CORE_URL . 'assets/frontend/print-file.js',
+			[],
+			yeffoprint_core_asset_version( 'assets/frontend/print-file.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+
 		// "Paste a list" of labels from a spreadsheet: the Template page's
 		// configurator (theme) and the admin app's Create Order screen.
 		wp_register_script(

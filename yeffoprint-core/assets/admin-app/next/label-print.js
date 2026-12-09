@@ -14,7 +14,9 @@
  *   YPLabelPrint.labelPdf( item, opts )                         -> Promise<Blob>  one label, cut line
  *   YPLabelPrint.sheetPdf( items, opts )                        -> Promise<{ blob, pages, length, sections }>  every label × its quantity, one file
  *
- * An item is { svg, values, width_in, height_in, shape, copies, quantity, holoBorderIn }.
+ * An item is { svg, values, width_in, height_in, shape, copies, quantity, holoBorderIn, file }.
+ * file ({ url, mime }): a customer's own print-ready file is the art
+ * instead of a template (Custom Labels rows, print-file.js).
  * holoBorderIn > 0 (holographic labels whose customer wanted the border)
  * shrinks the printed art inside the cut by that much on every side and
  * leaves the strip unprinted, so bare holo vinyl frames the label; the
@@ -253,9 +255,27 @@
 	 * full size. `edge` paints the strip instead (a silver hint for the
 	 * on-screen preview; never set for print files).
 	 */
+	/**
+	 * A customer's own print-ready file as the art (Custom Labels rows,
+	 * print-file.js): drawn, trimmed to the art (crop marks and white
+	 * margins off), in the same { clone, ratio } shape bake() gives, so
+	 * image() covers the label with it exactly like a template.
+	 */
+	function fileArt( file ) {
+		if ( ! window.YPPrintFile ) {
+			return Promise.reject( new Error( 'The file reader didn’t load. Reload the page.' ) );
+		}
+		return window.YPPrintFile.render( file.url, file.mime ).then( function ( rendered ) {
+			var check = window.YPPrintFile.analyze( rendered, file.widthMm || 0, file.heightMm || 0 );
+			var art = window.YPPrintFile.crop( rendered, check.box );
+			return { canvas: art, ratio: art.height / art.width };
+		} );
+	}
+
 	function image( svgData, values, opts ) {
 		opts = opts || {};
-		return bake( svgData, values, opts ).then( function ( baked ) {
+		var source = opts.file ? fileArt( opts.file ) : bake( svgData, values, opts );
+		return source.then( function ( baked ) {
 			var w, h, dw, dh;
 			if ( opts.trimW && opts.trimH ) {
 				w = opts.trimW;
@@ -269,11 +289,17 @@
 			var ih = Math.max( 1, h - 2 * inset );
 			dw = Math.max( iw, ih / baked.ratio );
 			dh = dw * baked.ratio;
-			baked.clone.setAttribute( 'width', Math.round( dw ) );
-			baked.clone.setAttribute( 'height', Math.round( dh ) );
-			baked.clone.setAttribute( 'preserveAspectRatio', 'none' );
-			var markup = new XMLSerializer().serializeToString( baked.clone );
-			return loadImage( 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent( markup ) ).then( function ( img ) {
+			var drawable;
+			if ( baked.canvas ) {
+				drawable = Promise.resolve( baked.canvas );
+			} else {
+				baked.clone.setAttribute( 'width', Math.round( dw ) );
+				baked.clone.setAttribute( 'height', Math.round( dh ) );
+				baked.clone.setAttribute( 'preserveAspectRatio', 'none' );
+				var markup = new XMLSerializer().serializeToString( baked.clone );
+				drawable = loadImage( 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent( markup ) );
+			}
+			return drawable.then( function ( img ) {
 				var c = document.createElement( 'canvas' );
 				c.width = w;
 				c.height = h;
@@ -386,6 +412,9 @@
 
 	/** The background part's pick, painted behind see-through art so the bleed isn't white. */
 	function bgOf( svgData, values ) {
+		if ( ! svgData ) {
+			return '#ffffff';
+		}
 		var bg = ( svgData.parts || [] ).filter( function ( p ) { return 'bg' === p.key; } )[ 0 ];
 		var hex = bg ? ( values[ bg.field_id ] || bg.default ) : '';
 		return /^#[0-9a-f]{3,8}$/i.test( hex || '' ) ? hex : '#ffffff';
@@ -403,7 +432,7 @@
 	function printArt( item, opts ) {
 		var tw = Math.max( 1, Math.round( item.width_in * PPI ) );
 		var th = Math.max( 1, Math.round( item.height_in * PPI ) );
-		return image( item.svgData, item.values, { trimW: tw, trimH: th, qrSvgs: opts.qrSvgs, note: null != item.note ? item.note : opts.note, background: bgOf( item.svgData, item.values ), border: holoBorder( item, opts ) } ).then( function ( trim ) {
+		return image( item.svgData, item.values, { trimW: tw, trimH: th, qrSvgs: opts.qrSvgs, note: null != item.note ? item.note : opts.note, background: bgOf( item.svgData, item.values ), border: holoBorder( item, opts ), file: item.file || null } ).then( function ( trim ) {
 			return jpeg( withBleed( trim, Math.round( BLEED_IN * PPI ) ) );
 		} );
 	}

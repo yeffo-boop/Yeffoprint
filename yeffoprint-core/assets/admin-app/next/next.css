@@ -4134,3 +4134,41 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 .ypn-ds__pnote-status b {
 	color: #111827;
 }
+
+/* Customer print-ready file on a Custom Labels row (design-sheet.js fileHtml). */
+.ypn-ds__art {
+	flex-wrap: wrap;
+}
+
+.ypn-ds__file {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px;
+	min-width: 0;
+}
+
+.ypn-ds__fflags {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+}
+
+.ypn-ds__fflag {
+	padding: 2px 7px;
+	border-radius: 6px;
+	font-size: 11px;
+	font-weight: 700;
+	background: #e5f6ee;
+	color: #11734d;
+}
+
+.ypn-ds__fflag.is-warn {
+	background: #fff1cc;
+	color: #7a5200;
+}
+
+.ypn-ds__fflag.is-bad {
+	background: #fde5eb;
+	color: #b01c42;
+}

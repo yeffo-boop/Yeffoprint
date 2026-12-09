@@ -495,6 +495,86 @@ class YeffoPrint_Custom_Order_Meta {
 		] ];
 	}
 
+	/**
+	 * What the Custom Labels form's file check found for a row's
+	 * print-ready file (print-file.js summary()), cleaned: flags and
+	 * numbers only. `anyway` = the customer saw a problem and chose
+	 * "Print it anyway".
+	 */
+	public static function sanitize_file_check( $raw ): array {
+		$raw = is_array( $raw ) ? $raw : [];
+		return [
+			'vector'   => ! empty( $raw['vector'] ),
+			'ppi'      => min( 100000, absint( $raw['ppi'] ?? 0 ) ),
+			'shape_ok' => ! isset( $raw['shape_ok'] ) || ! empty( $raw['shape_ok'] ),
+			'trimmed'  => ! empty( $raw['trimmed'] ),
+			'marks'    => ! empty( $raw['marks'] ),
+			'die_line' => ! empty( $raw['die_line'] ),
+			'blank'    => ! empty( $raw['blank'] ),
+			'anyway'   => ! empty( $raw['anyway'] ),
+		];
+	}
+
+	/** One attachment as { id, name, url, mime }, or null when it's gone. */
+	public static function file_info( int $attachment_id ): ?array {
+		$url = $attachment_id ? wp_get_attachment_url( $attachment_id ) : '';
+		if ( ! $url ) {
+			return null;
+		}
+		return [
+			'id'   => $attachment_id,
+			'name' => wp_basename( (string) get_attached_file( $attachment_id ) ) ?: basename( $url ),
+			'url'  => $url,
+			'mime' => (string) get_post_mime_type( $attachment_id ),
+		];
+	}
+
+	/** get_batch_rows() plus each row's print-ready file name/url (reorders bring it back). */
+	public static function batch_rows_with_files( int $custom_order_id ): array {
+		return array_map( static function ( $row ) {
+			if ( is_array( $row ) && ! empty( $row['file_id'] ) ) {
+				$file = self::file_info( (int) $row['file_id'] );
+				if ( $file ) {
+					$row['file'] = $file;
+				} else {
+					unset( $row['file_id'], $row['file_check'] );
+				}
+			}
+			return $row;
+		}, self::get_batch_rows( $custom_order_id ) );
+	}
+
+	/**
+	 * The print-ready file for one Custom Labels row: the row's own file
+	 * (form since 2026-12-09), else, on an older "I have my own design"
+	 * order with exactly one file, that file. Null when there's no file
+	 * to print from (designer-made labels, several order-wide files).
+	 *
+	 * @return array{id:int, name:string, url:string, mime:string, check:?array, guessed:bool}|null
+	 */
+	public static function row_print_file( int $custom_order_id, int $row_index ): ?array {
+		if ( ! $custom_order_id ) {
+			return null;
+		}
+		$rows = self::get_batch_rows( $custom_order_id );
+		$row  = $rows[ $row_index ] ?? null;
+		if ( is_array( $row ) && ! empty( $row['file_id'] ) ) {
+			$file = self::file_info( (int) $row['file_id'] );
+			if ( $file ) {
+				return $file + [ 'check' => isset( $row['file_check'] ) ? self::sanitize_file_check( $row['file_check'] ) : null, 'guessed' => false ];
+			}
+		}
+		if ( '1' !== (string) get_post_meta( $custom_order_id, self::CUSTOMER_PROVIDED_DESIGN, true ) ) {
+			return null;
+		}
+		$ids = array_values( array_filter( array_map( 'absint', (array) get_post_meta( $custom_order_id, self::ARTWORK_UPLOADS, true ) ) ) );
+		if ( 1 !== count( $ids ) ) {
+			return null;
+		}
+		$file = self::file_info( $ids[0] );
+		return $file ? $file + [ 'check' => null, 'guessed' => true ] : null;
+	}
+
 	public function columns( array $columns ): array {
 		$result = [];
 
