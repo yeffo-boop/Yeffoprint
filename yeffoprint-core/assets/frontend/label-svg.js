@@ -153,9 +153,17 @@
 			if ( noteBox.hasAttribute( 'transform' ) ) {
 				noteEl.setAttribute( 'transform', noteBox.getAttribute( 'transform' ) );
 			}
-			noteEl.style.fill = 'var(--yp-text, ' + ( ( textPart && textPart.default ) || ( sample ? window.getComputedStyle( sample ).fill : '' ) || '#000' ) + ')';
+			// data-note-part="color-band-text" paints the note with that color part instead (text on a dark band).
+			var notePartKey = noteBox.getAttribute( 'data-note-part' );
+			var notePart = notePartKey ? ( payload.parts || [] ).filter( function ( p ) { return p.key === notePartKey; } )[ 0 ] : null;
+			noteEl.style.fill = notePart
+				? 'var(--yp-' + notePart.key + ', ' + ( notePart.default || '#fff' ) + ')'
+				: 'var(--yp-text, ' + ( ( textPart && textPart.default ) || ( sample ? window.getComputedStyle( sample ).fill : '' ) || '#000' ) + ')';
 			noteEl.style.fontFamily = sample ? window.getComputedStyle( sample ).fontFamily : 'Arial, Helvetica, sans-serif';
 			noteEl.style.fontWeight = '700';
+			// text-anchor="middle" / "end" on the note rect centers / right-aligns the note.
+			var noteAnchor = noteBox.getAttribute( 'text-anchor' ) || 'start';
+			noteEl.setAttribute( 'text-anchor', noteAnchor );
 			noteBox.parentNode.insertBefore( noteEl, noteBox.nextSibling );
 
 			// Biggest size: the box's own font-size if the file sets one, else half its height.
@@ -198,7 +206,7 @@
 			var y = box.y + ( box.height - total ) / 2 + size * 0.8;
 			lines.forEach( function ( line, i ) {
 				var span = document.createElementNS( 'http://www.w3.org/2000/svg', 'tspan' );
-				span.setAttribute( 'x', box.x );
+				span.setAttribute( 'x', noteAnchor === 'middle' ? box.x + box.width / 2 : ( noteAnchor === 'end' ? box.x + box.width : box.x ) );
 				span.setAttribute( 'y', y + i * NOTE_LEAD * size );
 				span.textContent = line;
 				noteEl.appendChild( span );
