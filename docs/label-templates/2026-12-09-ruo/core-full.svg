@@ -1,0 +1,34 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1000 489">
+  <title>Core</title>
+  <defs>
+    <clipPath id="shape"><rect width="1000" height="489" rx="30"/></clipPath>
+    <radialGradient id="glow" cx="0.45" cy="0.45" r="0.8"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.07"/><stop offset="1" stop-color="#000000" stop-opacity="0.35"/></radialGradient>
+  </defs>
+  <g clip-path="url(#shape)">
+    <rect id="bg" width="1000" height="489" fill="#161B2C"/>
+    <rect id="shade" width="1000" height="489" fill="url(#glow)"/>
+    <rect x="58" y="298" width="270" height="86" rx="16" fill="#000000" fill-opacity="0.35"/>
+    <g transform="skewX(-20)">
+      <rect id="stripe-1" x="800" y="-10" width="30" height="510" fill="#6E7078"/>
+      <rect id="stripe-2" x="880" y="-10" width="8" height="510" fill="#8C8E95"/>
+      <rect id="stripe-3" x="950" y="-10" width="8" height="510" fill="#8C8E95"/>
+    </g>
+    <g id="accent" fill="#C4C4C8">
+      <rect x="55" y="295" width="276" height="92" rx="18" fill="none" stroke="#C4C4C8" stroke-width="6"/>
+      <text x="193" y="361" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-weight="800" font-size="54" fill="#C4C4C8">{strength}</text>
+      <g id="show-research-use-only"><rect x="352" y="306" width="6" height="80"/></g>
+    </g>
+    <g id="text" fill="#FFFFFF">
+      <text x="50" y="250" font-family="Inter, Arial, sans-serif" font-style="italic" font-weight="900" font-size="160">{compound}</text>
+      <text x="372" y="338" font-family="Inter, Arial, sans-serif" font-size="32">Purity &gt;99%</text>
+      <g id="show-research-use-only"><text x="372" y="378" font-family="Inter, Arial, sans-serif" font-size="32">Research Use Only</text></g>
+      <text x="52" y="465" font-family="'JetBrains Mono', Menlo, monospace" font-size="22" letter-spacing="1" fill-opacity="0.75">LOT {batch} · EXP {exp}</text>
+    </g>
+    <rect id="box-compound" x="50" y="90" width="620" height="170" fill="none"/>
+    <rect id="box-strength" x="75" y="308" width="236" height="66" fill="none"/>
+    <rect id="box-batch" x="52" y="444" width="560" height="30" fill="none"/>
+  <g id="qr-on"><rect x="816" y="286" width="178" height="178" rx="14" fill="#FFFFFF"/></g>
+<rect id="qr" x="830" y="300" width="150" height="150" fill="none"/>
+<rect id="box-note" x="52" y="30" width="620" height="54" font-size="32" fill="none"/>
+  </g>
+</svg>
