@@ -35,7 +35,7 @@
 		var status = 'waiting';
 
 		viewEl.innerHTML =
-			'<p class="yp-app__intro">Reviews customers leave from their Delivered email or My Account. Published reviews show on the homepage and on the product pages of what they ordered.</p>' +
+			'<p class="yp-app__intro">Reviews customers leave from their Delivered email or My Account. Published reviews show on the homepage and on the product pages of what they ordered. Reply to any review and your reply shows under it on the site.</p>' +
 			'<div data-yp-rv-stats></div>' +
 			'<div class="yp-settings-tabs" role="tablist">' +
 				TABS.map( function ( tab ) {
@@ -118,10 +118,13 @@
 						( review.text ? '<p class="yp-review-admin__text">' + YP.escapeHtml( review.text ) + '</p>' : '<p class="yp-field__hint">No written review, stars only.</p>' ) +
 						( photos ? '<div class="yp-review-admin__photos">' + photos + '</div>' : '' ) +
 						( review.items.length ? '<p class="yp-field__hint">Ordered: ' + review.items.map( YP.escapeHtml ).join( ', ' ) + '</p>' : '' ) +
+						replyHtml( review ) +
 						'<div class="yp-review-admin__actions">' + actions.join( ' ' ) + '</div>' +
 					'</article>'
 				);
 			} ).join( '' );
+
+			listEl.querySelectorAll( '[data-yp-rv-reply]' ).forEach( bindReply );
 
 			listEl.querySelectorAll( '[data-yp-open-order]' ).forEach( function ( button ) {
 				button.addEventListener( 'click', function () {
@@ -147,6 +150,101 @@
 					} );
 				} );
 			} );
+		}
+
+		/**
+		 * The store's public reply, shown under the review on the site
+		 * ("Reply from YeffoDesign"). Direct request (2026-12-09): "I like
+		 * owners replying to reviews." A saved reply shows with Edit and
+		 * Remove; otherwise a Reply button opens the box.
+		 */
+		function replyHtml( review ) {
+			var has = !! ( review.reply && review.reply.trim() );
+			return (
+				'<div class="yp-review-admin__reply" data-yp-rv-reply="' + review.id + '">' +
+					( has
+						? '<div class="yp-review-admin__reply-saved">' +
+							'<span class="yp-field__hint">Your public reply' + ( review.reply_date ? ' · ' + YP.escapeHtml( review.reply_date ) : '' ) + '</span>' +
+							'<p class="yp-review-admin__text">' + YP.escapeHtml( review.reply ) + '</p>' +
+							'<button type="button" class="yp-row-action" data-yp-rv-reply-edit>Edit reply</button> ' +
+							'<button type="button" class="yp-row-action" data-yp-rv-reply-remove>Remove reply</button>' +
+						'</div>'
+						: '<button type="button" class="yp-row-action" data-yp-rv-reply-edit>Reply</button>' ) +
+					'<div class="yp-review-admin__reply-form" data-yp-rv-reply-form hidden>' +
+						'<label class="yp-field__hint" for="yp-rv-reply-' + review.id + '">Public reply, shown under this review on the site</label>' +
+						'<textarea id="yp-rv-reply-' + review.id + '" rows="3" maxlength="1000" class="widefat">' + YP.escapeHtml( review.reply || '' ) + '</textarea>' +
+						'<div class="yp-review-admin__actions">' +
+							'<button type="button" class="wp-block-button__link is-style-accent" data-yp-rv-reply-save>Save reply</button> ' +
+							'<button type="button" class="yp-row-action" data-yp-rv-reply-cancel>Cancel</button>' +
+						'</div>' +
+						'<div data-yp-rv-reply-status></div>' +
+					'</div>' +
+				'</div>'
+			);
+		}
+
+		function bindReply( wrap ) {
+			var id     = wrap.getAttribute( 'data-yp-rv-reply' );
+			var form   = wrap.querySelector( '[data-yp-rv-reply-form]' );
+			var saved  = wrap.querySelector( '.yp-review-admin__reply-saved' );
+			var edit   = wrap.querySelector( '[data-yp-rv-reply-edit]' );
+			var remove = wrap.querySelector( '[data-yp-rv-reply-remove]' );
+			var field  = form.querySelector( 'textarea' );
+			var status = form.querySelector( '[data-yp-rv-reply-status]' );
+
+			function open( show ) {
+				form.hidden = ! show;
+				if ( saved ) {
+					saved.hidden = show;
+				} else {
+					edit.hidden = show;
+				}
+				if ( show ) {
+					field.focus();
+				}
+			}
+
+			function save( text, button ) {
+				button.disabled = true;
+				status.innerHTML = '';
+				YP.request( endpoint( id + '/reply' ), {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify( { text: text } )
+				} )
+					.then( load )
+					.catch( function ( error ) {
+						button.disabled = false;
+						status.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+					} );
+			}
+
+			edit.addEventListener( 'click', function () {
+				open( true );
+			} );
+			form.querySelector( '[data-yp-rv-reply-cancel]' ).addEventListener( 'click', function () {
+				open( false );
+			} );
+			form.querySelector( '[data-yp-rv-reply-save]' ).addEventListener( 'click', function () {
+				if ( ! field.value.trim() ) {
+					status.innerHTML = '<p class="yp-form__error">Write a reply first, or use Remove reply.</p>';
+					return;
+				}
+				save( field.value, this );
+			} );
+			if ( remove ) {
+				remove.addEventListener( 'click', function () {
+					var button = this;
+					YP.confirmModal( {
+						title: 'Remove your reply?',
+						message: 'The reply comes off the site. The review stays.',
+						confirmLabel: 'Remove reply',
+						onConfirm: function () {
+							save( '', button );
+						}
+					} );
+				} );
+			}
 		}
 
 		function act( id, action, button ) {

@@ -29,6 +29,12 @@ class YeffoPrint_Admin_Review_Controller {
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 		] );
 
+		register_rest_route( self::NAMESPACE, '/admin/reviews/(?P<id>\d+)/reply', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'reply' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+
 		register_rest_route( self::NAMESPACE, '/admin/reviews/(?P<id>\d+)/(?P<action>publish|unpublish|delete)', [
 			'methods'             => \WP_REST_Server::CREATABLE,
 			'callback'            => [ $this, 'act' ],
@@ -79,6 +85,23 @@ class YeffoPrint_Admin_Review_Controller {
 	public function save_settings( \WP_REST_Request $request ): \WP_REST_Response {
 		$params = $request->get_json_params() ?: [];
 		return rest_ensure_response( [ 'settings' => YeffoPrint_Order_Reviews::save_settings( is_array( $params ) ? $params : [] ) ] );
+	}
+
+	/**
+	 * Save or remove the store's public reply. Body: { text }; empty text removes it.
+	 *
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function reply( \WP_REST_Request $request ) {
+		$comment = get_comment( (int) $request['id'] );
+		if ( ! $comment instanceof \WP_Comment || 'review' !== $comment->comment_type ) {
+			return new \WP_Error( 'yeffoprint_review_missing', __( 'That review no longer exists.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+
+		$params = $request->get_json_params() ?: [];
+		YeffoPrint_Order_Reviews::save_reply( $comment, (string) ( $params['text'] ?? '' ) );
+
+		return rest_ensure_response( [ 'review' => YeffoPrint_Order_Reviews::format( get_comment( $comment->comment_ID ) ) ] );
 	}
 
 	/**
