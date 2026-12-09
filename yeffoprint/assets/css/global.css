@@ -159,7 +159,10 @@ main.wp-block-group {
 	text-underline-offset: 0.2em;
 }
 
-.yp-announcement-bar:empty {
+.yp-announcement-bar:empty,
+.yp-announcement-bar:not(:has(*)) {
+	/* With no announcement the group still holds whitespace, so :empty
+	   missed it and a 16px dark strip sat above the header. */
 	display: none;
 }
 
