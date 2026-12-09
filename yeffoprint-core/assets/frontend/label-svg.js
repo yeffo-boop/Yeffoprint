@@ -224,6 +224,7 @@
 			if ( slot.wrap && null != slot.text && el.firstElementChild ) {
 				el.textContent = slot.text; // Undo an earlier two-line break before measuring again.
 			}
+			el.style.dominantBaseline = '';
 			el.style.fontSize = slot.baseSize + 'px';
 			var t = el.getBoundingClientRect();
 			var b = slot.box.getBoundingClientRect();
@@ -261,6 +262,10 @@
 			var lead = 1.08;
 
 			el.textContent = '';
+			// The two lines are placed by their baselines, so a slot drawn
+			// with dominant-baseline="central" (Spectra) would sit half a
+			// line too low and run into the text under it.
+			el.style.dominantBaseline = 'alphabetic';
 			var spans = lines.map( function ( line ) {
 				var span = document.createElementNS( 'http://www.w3.org/2000/svg', 'tspan' );
 				span.setAttribute( 'x', x );
@@ -288,6 +293,7 @@
 			if ( size <= oneLineSize * 1.05 ) {
 				// Two lines don't help: back to the single shrunk line.
 				el.textContent = text;
+				el.style.dominantBaseline = '';
 				el.style.fontSize = oneLineSize + 'px';
 			}
 		}
