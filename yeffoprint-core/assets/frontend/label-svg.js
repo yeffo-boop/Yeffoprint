@@ -307,6 +307,24 @@
 		}
 
 		function renderSlots() {
+			// QR first: a swap layout (qr-on / qr-off groups) must be on
+			// screen before the text inside it is measured.
+			var qrOn = false;
+			if ( qrImage ) {
+				var qrField = slotFields.qr || null;
+				var qrText = qrField ? String( state.values[ qrField ] || '' ).trim() : '';
+				qrOn = qrText.length >= 4 && !! options.qrUrl;
+				if ( qrOn ) {
+					qrImage.setAttribute( 'href', options.qrUrl( qrText ) );
+					qrImage.style.display = '';
+				} else {
+					qrImage.style.display = 'none';
+				}
+			}
+			Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-qrstate]' ), function ( el ) {
+				el.style.display = ( 'on' === el.getAttribute( 'data-yp-qrstate' ) ) === qrOn ? '' : 'none';
+			} );
+
 			slotEls.forEach( function ( slot ) {
 				var filled = fillSlot( slot.template, slotFields, state.values, state.placeholders );
 				slot.el.textContent = filled.text;
@@ -317,17 +335,6 @@
 				slot.el.style.opacity = filled.anyValue ? '' : ( filled.text && ! options.hideEmpty ? '0.45' : '0' );
 				fit( slot );
 			} );
-
-			if ( qrImage ) {
-				var qrField = slotFields.qr || null;
-				var qrText = qrField ? String( state.values[ qrField ] || '' ).trim() : '';
-				if ( qrText.length >= 4 && options.qrUrl ) {
-					qrImage.setAttribute( 'href', options.qrUrl( qrText ) );
-					qrImage.style.display = '';
-				} else {
-					qrImage.style.display = 'none';
-				}
-			}
 		}
 
 		var api = {
