@@ -4079,3 +4079,63 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	padding-left: 18px;
 	text-align: left;
 }
+
+/* Note on every label (dosing instructions), printed only when switched on. */
+.ypn-ds__pnote {
+	margin: 0 0 16px;
+	padding: 12px 14px;
+	border: 1px solid var(--ypn-line, #e3e5ea);
+	border-radius: 12px;
+	background: #fff;
+	display: grid;
+	gap: 8px;
+}
+
+.ypn-ds__pnote-head {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px 10px;
+	align-items: baseline;
+	font-size: 14px;
+}
+
+.ypn-ds__pnote-head span {
+	font-size: 12px;
+	color: #6b7280;
+}
+
+.ypn-ds__pnote textarea {
+	width: 100%;
+	box-sizing: border-box;
+	min-height: 54px;
+	padding: 8px 10px;
+	border: 1px solid #d1d5db;
+	border-radius: 8px;
+	font: inherit;
+	font-size: 14px;
+	resize: vertical;
+}
+
+.ypn-ds__pnote-foot {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 6px 14px;
+	align-items: center;
+	font-size: 13px;
+}
+
+.ypn-ds__pnote-print {
+	display: inline-flex;
+	gap: 6px;
+	align-items: center;
+	font-weight: 600;
+	white-space: nowrap;
+}
+
+.ypn-ds__pnote-status {
+	color: #6b7280;
+}
+
+.ypn-ds__pnote-status b {
+	color: #111827;
+}

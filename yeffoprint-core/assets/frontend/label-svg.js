@@ -10,9 +10,10 @@
  *     placeholders: { 'compound-name': 'Compound Name' },
  *     font: 'Inter',            // Template's preview font, used as a fallback
  *     qrUrl: function ( text ) { return '...png'; },
- *     hideEmpty: true           // Blank spots print nothing (production view)
+ *     hideEmpty: true,          // Blank spots print nothing (production view)
+ *     note: 'Inject 0.25 mL daily' // Order note in the file's box-note spot (production view)
  *   } );
- *   label.setColors( {...} ); label.setValues( {...} ); label.highlight( 'stripe-1' );
+ *   label.setColors( {...} ); label.setValues( {...} ); label.setNote( '...' ); label.highlight( 'stripe-1' );
  *
  * The file itself was cleaned on upload (no scripts, no outside URLs);
  * every mount gets its own id suffix so several copies of one file
@@ -74,7 +75,7 @@
 		svg.style.height = '100%';
 
 		var slotFields = payload.slot_fields || {};
-		var state = { colors: {}, values: {}, placeholders: options.placeholders || {} };
+		var state = { colors: {}, values: {}, placeholders: options.placeholders || {}, note: options.note || '' };
 
 		var slotEls = Array.prototype.slice.call( svg.querySelectorAll( '[data-yp-slot]' ) ).map( function ( el ) {
 			var family = window.getComputedStyle( el ).fontFamily || '';
@@ -114,6 +115,94 @@
 			qrImage.setAttribute( 'preserveAspectRatio', 'xMidYMid meet' );
 			qrImage.style.display = 'none';
 			qrRect.parentNode.insertBefore( qrImage, qrRect.nextSibling );
+		}
+
+		/*
+		 * Order note (2026-12-09, Jeff): dosing instructions typed once
+		 * in the production view print on every label of the order.
+		 * The file's `box-note` rectangle is the spot; the note wraps
+		 * onto as many lines as it needs and shrinks until it fits.
+		 * Groups marked note-off hide and note-on show while it prints.
+		 */
+		var noteBox = svg.querySelector( '[data-yp-box="note"]' );
+		var noteEl = null;
+		var NOTE_LEAD = 1.15;
+
+		function renderNote() {
+			var text = String( state.note || '' ).trim();
+			var on = !! ( text && noteBox );
+			Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-note]' ), function ( el ) {
+				var showWhen = 'on' === el.getAttribute( 'data-yp-note' );
+				el.style.display = showWhen === on ? '' : 'none';
+			} );
+			if ( noteEl ) {
+				noteEl.remove();
+				noteEl = null;
+			}
+			if ( ! on ) {
+				return;
+			}
+			var box = noteBox.getBBox();
+			if ( ! box.width || ! box.height ) {
+				return; // Not on screen yet; refit() draws it once it is.
+			}
+			var sample = svg.querySelector( '[data-yp-slot]' );
+			var textPart = ( payload.parts || [] ).filter( function ( p ) { return 'text' === p.key; } )[ 0 ];
+			noteEl = document.createElementNS( 'http://www.w3.org/2000/svg', 'text' );
+			noteEl.setAttribute( 'data-yp-note-text', '1' );
+			if ( noteBox.hasAttribute( 'transform' ) ) {
+				noteEl.setAttribute( 'transform', noteBox.getAttribute( 'transform' ) );
+			}
+			noteEl.style.fill = 'var(--yp-text, ' + ( ( textPart && textPart.default ) || ( sample ? window.getComputedStyle( sample ).fill : '' ) || '#000' ) + ')';
+			noteEl.style.fontFamily = sample ? window.getComputedStyle( sample ).fontFamily : 'Arial, Helvetica, sans-serif';
+			noteEl.style.fontWeight = '700';
+			noteBox.parentNode.insertBefore( noteEl, noteBox.nextSibling );
+
+			// Biggest size: the box's own font-size if the file sets one, else half its height.
+			var maxSize = parseFloat( noteBox.getAttribute( 'font-size' ) ) || box.height / 2;
+			var measure = function ( line ) {
+				noteEl.textContent = line;
+				return noteEl.getComputedTextLength();
+			};
+			var paragraphs = text.split( /\n+/ );
+			var size = maxSize;
+			var lines = [];
+			for ( var step = 0; step < 80; step++ ) {
+				noteEl.style.fontSize = size + 'px';
+				lines = [];
+				paragraphs.forEach( function ( para ) {
+					var cur = '';
+					para.split( /\s+/ ).filter( Boolean ).forEach( function ( word ) {
+						var next = cur ? cur + ' ' + word : word;
+						if ( ! cur || measure( next ) <= box.width ) {
+							cur = next;
+						} else {
+							lines.push( cur );
+							cur = word;
+						}
+					} );
+					if ( cur ) {
+						lines.push( cur );
+					}
+				} );
+				var widest = lines.reduce( function ( m, l ) { return Math.max( m, measure( l ) ); }, 0 );
+				var tall = lines.length * NOTE_LEAD * size - ( NOTE_LEAD - 1 ) * size;
+				if ( widest <= box.width && tall <= box.height ) {
+					break;
+				}
+				size *= 0.96;
+			}
+			noteEl.textContent = '';
+			var total = lines.length * NOTE_LEAD * size - ( NOTE_LEAD - 1 ) * size;
+			// Centered on the box; ~0.8em puts the first baseline under the cap height.
+			var y = box.y + ( box.height - total ) / 2 + size * 0.8;
+			lines.forEach( function ( line, i ) {
+				var span = document.createElementNS( 'http://www.w3.org/2000/svg', 'tspan' );
+				span.setAttribute( 'x', box.x );
+				span.setAttribute( 'y', y + i * NOTE_LEAD * size );
+				span.textContent = line;
+				noteEl.appendChild( span );
+			} );
 		}
 
 		function fit( slot ) {
@@ -261,9 +350,14 @@
 				state.placeholders = placeholders || {};
 				renderSlots();
 			},
+			setNote: function ( note ) {
+				state.note = note || '';
+				renderNote();
+			},
 			/** Re-measures fit boxes, e.g. after the stage becomes visible or resizes. */
 			refit: function () {
 				slotEls.forEach( fit );
+				renderNote();
 			},
 			/** Briefly pulses one part (or a list) so a customer sees what a color row changes. */
 			highlight: function ( keys ) {
@@ -280,6 +374,7 @@
 
 		api.setColors( options.colors || {} );
 		api.setValues( options.values || {} );
+		renderNote();
 
 		if ( window.ResizeObserver ) {
 			new ResizeObserver( function () { api.refit(); } ).observe( container );

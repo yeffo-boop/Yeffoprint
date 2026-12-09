@@ -36,6 +36,14 @@
  * they've been checked first (direct request: "make sure if there are
  * special design notes, that its flagged ... before I just print").
  *
+ * "Note on every label" (direct request, 2026-12-09: Jeff was adding
+ * dosing instructions to every label by hand in Illustrator): typed
+ * once per order and saved on it (/admin/order/{id}/print-note). With
+ * "Print on labels" on, every preview, Print PDF and Print sheet adds
+ * it in the template's note spot (`box-note`, label-svg.js); off, it's
+ * just Jeff's own note and never prints ("sometimes the notes are just
+ * for me").
+ *
  * The order page's "Production view" button opens this in its own
  * narrow window; app.js hides the app header here (`.ypn-bare`).
  */
@@ -483,15 +491,24 @@
 			return;
 		}
 
-		var state = { order: null, groups: [], other: [], designed: {}, svgs: {}, qrBig: {}, hideDone: storedHide(), open: {}, nextKey: null, labelSvgs: {}, thumbs: {}, artBig: {}, setupOpen: false };
+		var state = { order: null, groups: [], other: [], designed: {}, svgs: {}, qrBig: {}, hideDone: storedHide(), open: {}, nextKey: null, labelSvgs: {}, thumbs: {}, artBig: {}, setupOpen: false, note: { text: '', print: false } };
 		var printer = window.YPLabelPrint && window.YPLabelSvg ? window.YPLabelPrint : null;
 
 		/** A template label with an SVG file and a known size: drawable and printable. */
 		state.printable = function ( label ) {
 			return !! ( printer && label.print && state.labelSvgs[ label.print.svg ] );
 		};
+		/** The template's file has a spot for the order note. */
+		state.noteSpot = function ( label ) {
+			var svg = label.print ? state.labelSvgs[ label.print.svg ] : null;
+			return !! ( svg && /data-yp-box="note"/.test( svg.markup || '' ) );
+		};
+		/** The order note as it prints: '' when switched off or blank. */
+		state.printNote = function () {
+			return state.note.print ? String( state.note.text || '' ).trim() : '';
+		};
 		state.thumbKey = function ( label ) {
-			return label.key + '|' + JSON.stringify( label.print ? label.print.values : {} );
+			return label.key + '|' + JSON.stringify( label.print ? label.print.values : {} ) + ( state.noteSpot( label ) ? '|' + state.printNote() : '' );
 		};
 		var saving = Promise.resolve();
 		var toastTimer;
@@ -511,6 +528,9 @@
 				state.designed = results[ 1 ].designed || {};
 				state.svgs = results[ 1 ].qr_svgs || {};
 				state.labelSvgs = results[ 1 ].label_svgs || {};
+				if ( ! noteDirty ) {
+					state.note = results[ 1 ].print_note || { text: '', print: false };
+				}
 				draw();
 			} ).catch( function ( error ) {
 				if ( quiet ) {
@@ -564,6 +584,7 @@
 						// Add-on orders going in the same box (next.js).
 						( YP.next && YP.next.linkedOrdersHtml ? YP.next.linkedOrdersHtml( order, 'sheet' ) : '' ) +
 						notesBannerHtml( labels ) +
+						( labels.length ? noteCardHtml() : '' ) +
 						( labels.length
 							? ( labels.length === done ? '<div class="ypn-ds__alldone">All ' + labels.length + ' labels designed. Nice work.</div>' : '' ) +
 								state.groups.map( function ( g, i ) { return groupHtml( g, i, state ); } ).join( '' )
@@ -573,6 +594,76 @@
 				'</div>' +
 				'<div class="ypn-ds__toast" data-ypn-ds-toast hidden></div>';
 			window.scrollTo( 0, scrollY );
+			fillThumbs();
+		}
+
+		/** "Note on every label": the text, its Print on labels switch, and what will happen. */
+		function noteCardHtml() {
+			return '<div class="ypn-ds__pnote">' +
+				'<label class="ypn-ds__pnote-head" for="ypn-ds-note-' + id + '"><b>Note on every label</b><span>Dosing instructions or anything else for this order</span></label>' +
+				'<textarea id="ypn-ds-note-' + id + '" rows="2" maxlength="400" data-ypn-ds-note placeholder="e.g. Inject 0.25 mL (25 units) once daily">' + esc( state.note.text || '' ) + '</textarea>' +
+				'<div class="ypn-ds__pnote-foot">' +
+					'<label class="ypn-ds__pnote-print"><input type="checkbox" data-ypn-ds-noteprint' + ( state.note.print ? ' checked' : '' ) + '> Print on labels</label>' +
+					'<span class="ypn-ds__pnote-status" data-ypn-ds-notestatus>' + noteStatus() + '</span>' +
+				'</div>' +
+			'</div>';
+		}
+
+		function noteStatus() {
+			var text = String( state.note.text || '' ).trim();
+			if ( ! text ) {
+				return 'Switch on Print on labels to add it to every label. Off, it’s just a note for you.';
+			}
+			if ( ! state.note.print ) {
+				return 'Just for you. It won’t print.';
+			}
+			var printable = allLabels().filter( state.printable );
+			var spot = printable.filter( state.noteSpot ).length;
+			var missing = printable.length - spot;
+			if ( ! spot ) {
+				return '<b>Won’t print yet:</b> none of these templates has a note spot (Labs only for now).';
+			}
+			return '<b>Prints on ' + spot + ( 1 === spot ? ' label' : ' labels' ) + '</b> and every copy of them.' +
+				( missing ? ' ' + missing + ( 1 === missing ? ' label’s template has' : ' labels’ templates have' ) + ' no note spot yet, so it won’t print there.' : '' );
+		}
+
+		var noteDirty = false;
+		var noteTimer = null;
+		/** Saves the note (debounced while typing) and redraws only the label pictures. */
+		function noteChanged( now ) {
+			noteDirty = true;
+			var status = viewEl.querySelector( '[data-ypn-ds-notestatus]' );
+			if ( status ) {
+				status.innerHTML = noteStatus();
+			}
+			clearTimeout( noteTimer );
+			noteTimer = setTimeout( function () {
+				refreshThumbs();
+				var sent = { text: state.note.text, print: state.note.print };
+				saving = saving.then( function () {
+					return YP.request( api( 'admin/order/' + id + '/print-note' ), {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/json' },
+						body: JSON.stringify( sent )
+					} );
+				} ).then( function () {
+					if ( sent.text === state.note.text && sent.print === state.note.print ) {
+						noteDirty = false;
+					}
+				} ).catch( function ( error ) {
+					toast( 'Couldn’t save the note: ' + esc( error.message ), 6000 );
+				} );
+			}, now ? 0 : 600 );
+		}
+
+		/** Swaps each label picture for the current note without redrawing the page (keeps typing focus). */
+		function refreshThumbs() {
+			Array.prototype.forEach.call( viewEl.querySelectorAll( '[data-ypn-ds-artzoom]' ), function ( btn ) {
+				var label = labelByKey( btn.getAttribute( 'data-ypn-ds-artzoom' ) );
+				if ( label && state.noteSpot( label ) ) {
+					btn.innerHTML = thumbHtml( label, state );
+				}
+			} );
 			fillThumbs();
 		}
 
@@ -620,7 +711,8 @@
 			}
 			drawing = true;
 			var tk = state.thumbKey( label );
-			printer.image( state.labelSvgs[ label.print.svg ], label.print.values, { widthPx: 720, qrSvgs: state.svgs } ).then( function ( canvas ) {
+			var note = state.noteSpot( label ) ? state.printNote() : '';
+			printer.image( state.labelSvgs[ label.print.svg ], label.print.values, { widthPx: 720, qrSvgs: state.svgs, note: note } ).then( function ( canvas ) {
 				return new Promise( function ( resolve ) {
 					canvas.toBlob( function ( blob ) { resolve( blob ? URL.createObjectURL( blob ) : '' ); }, 'image/png' );
 				} );
@@ -630,6 +722,10 @@
 				state.thumbs[ tk ] = '';
 			} ).then( function () {
 				drawing = false;
+				if ( tk !== state.thumbKey( label ) ) {
+					fillThumbs(); // The note changed while drawing: draw it again.
+					return;
+				}
 				Array.prototype.forEach.call( viewEl.querySelectorAll( '[data-ypn-ds-thumb="' + label.key.replace( /"/g, '' ) + '"]' ), function ( el ) {
 					el.outerHTML = state.thumbs[ tk ]
 						? '<img src="' + escAttr( state.thumbs[ tk ] ) + '" alt="Label ' + label.n + ' preview">'
@@ -709,7 +805,7 @@
 			}
 			var s = printSettings();
 			runPrint( function () {
-				return printer.labelPdf( printItem( label ), { qrSvgs: state.svgs, cornerIn: cornerIn( s ) } ).then( function ( blob ) {
+				return printer.labelPdf( printItem( label ), { qrSvgs: state.svgs, cornerIn: cornerIn( s ), note: state.printNote() } ).then( function ( blob ) {
 					saveBlob( blob, fileBase() + '-label-' + label.n + '-cut.pdf' );
 				} );
 			}, 'Making label ' + label.n + '’s PDF' );
@@ -757,6 +853,7 @@
 					maxLengthIn: s.length,
 					cornerIn: cornerIn( s ),
 					qrSvgs: state.svgs,
+					note: state.printNote(),
 					onProgress: function ( done, total ) {
 						toast( 'Drawing labels… ' + done + ' of ' + total, 600000 );
 					}
@@ -1039,6 +1136,13 @@
 			}
 		} );
 
+		viewEl.addEventListener( 'input', function ( e ) {
+			if ( e.target.matches && e.target.matches( '[data-ypn-ds-note]' ) ) {
+				state.note.text = e.target.value;
+				noteChanged( false );
+			}
+		} );
+
 		viewEl.addEventListener( 'toggle', function ( e ) {
 			if ( e.target.matches && e.target.matches( '[data-ypn-ds-setup]' ) ) {
 				state.setupOpen = e.target.open;
@@ -1059,6 +1163,11 @@
 				if ( sum ) {
 					sum.textContent = 'Sheet setup · ' + inches( printSettings().width ) + ' wide';
 				}
+				return;
+			}
+			if ( e.target.matches( '[data-ypn-ds-noteprint]' ) ) {
+				state.note.print = e.target.checked;
+				noteChanged( true );
 				return;
 			}
 			if ( e.target.matches( '[data-ypn-ds-hide]' ) ) {
