@@ -172,6 +172,13 @@ if ( $seo ) {
 			<div class="yp-box-match" data-yp-box-match hidden></div>
 			<div class="yp-cap-match" data-yp-cap-match hidden></div>
 			<div class="yp-configurator__summary" aria-live="polite" aria-atomic="true" data-yp-summary></div>
+			<?php
+			// Live counter from real orders (class-store-stats.php).
+			$yp_stats_line = class_exists( 'YeffoPrint_Store_Stats' ) ? YeffoPrint_Store_Stats::line() : '';
+			if ( '' !== $yp_stats_line ) :
+				?>
+				<p class="yp-configurator__trust"><span aria-hidden="true">&#10003;</span> <?php echo esc_html( $yp_stats_line ); ?></p>
+			<?php endif; ?>
 			<p class="yp-configurator__desktop-cta">
 				<button type="button" class="wp-block-button__link is-style-accent" data-yp-add-to-cart><?php esc_html_e( 'Add to Cart', 'yeffoprint' ); ?></button>
 				<button type="button" class="wp-block-button__link is-style-outline" data-yp-save-design><?php esc_html_e( 'Save this design', 'yeffoprint' ); ?></button>

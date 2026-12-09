@@ -23,6 +23,8 @@ $yp_img          = static function ( string $name, string $alt ): string {
 };
 $yp_reviews      = class_exists( 'YeffoPrint_Order_Reviews' ) ? YeffoPrint_Order_Reviews::published( '', 2 ) : [];
 $yp_summary      = class_exists( 'YeffoPrint_Order_Reviews' ) ? YeffoPrint_Order_Reviews::summary() : [ 'average' => 0, 'count' => 0 ];
+// Live "12,400+ labels printed" counter from real orders (class-store-stats.php).
+$yp_stats        = class_exists( 'YeffoPrint_Store_Stats' ) ? YeffoPrint_Store_Stats::items() : [];
 
 $tiles = [
 	[
@@ -129,6 +131,14 @@ $tiles = [
 			</a>
 			<?php endforeach; ?>
 		</div>
+
+		<?php if ( $yp_stats ) : ?>
+		<ul class="yp-hg__stats" aria-label="<?php esc_attr_e( 'YeffoDesign by the numbers', 'yeffoprint' ); ?>">
+			<?php foreach ( $yp_stats as $stat ) : ?>
+			<li><b><?php echo esc_html( $stat[0] ); ?></b><span><?php echo esc_html( $stat[1] ); ?></span></li>
+			<?php endforeach; ?>
+		</ul>
+		<?php endif; ?>
 
 		<?php if ( $yp_reviews ) : ?>
 		<div class="yp-hg__reviews">
