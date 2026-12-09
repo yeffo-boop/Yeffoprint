@@ -438,6 +438,42 @@
 			: '<span class="ypn-ds__artwait" data-ypn-ds-thumb="' + escAttr( label.key ) + '">Drawing…</span>';
 	}
 
+	/*
+	 * Direct request (Jeff, 2026-12-09): "Can I just get the ability to
+	 * edit these names before printing?" The order page's Edit labels
+	 * data (label_lines), one label at a time, right under its row.
+	 */
+	function editLineOf( label, state ) {
+		var parts = String( label.key ).split( ':' );
+		var lines = ( state.order && state.order.label_lines ) || [];
+		for ( var i = 0; i < lines.length; i++ ) {
+			if ( String( lines[ i ].item_id ) !== parts[ 0 ] ) {
+				continue;
+			}
+			for ( var j = 0; j < lines[ i ].labels.length; j++ ) {
+				if ( String( lines[ i ].labels[ j ].index ) === parts[ 1 ] ) {
+					return { line: lines[ i ], label: lines[ i ].labels[ j ] };
+				}
+			}
+		}
+		return null;
+	}
+
+	function editFormHtml( found ) {
+		var fieldHtml = YP.next && YP.next.labelFieldHtml;
+		if ( ! fieldHtml ) {
+			return '';
+		}
+		return '<div class="ypn-ds__edit" data-ypn-ds-editform>' +
+			'<div class="ypn-lfe__grid">' + found.label.fields.map( function ( field ) {
+				return fieldHtml( found.line.item_id, found.label.index, field );
+			} ).join( '' ) + '</div>' +
+			'<div data-ypn-ds-editerror></div>' +
+			'<div class="ypn-form__acts"><button type="button" class="ypn-btn ypn-btn--primary" data-ypn-ds-editsave>Save</button><button type="button" class="ypn-btn" data-ypn-ds-editcancel>Cancel</button></div>' +
+			'<p class="ypn-muted">Changes the order (saved as an order note); the customer isn’t emailed. The preview and print files redraw after saving.</p>' +
+		'</div>';
+	}
+
 	function rowHtml( group, label, state ) {
 		var done = !! state.designed[ label.key ];
 		var cls = 'ypn-ds__row' + ( done ? ' is-done' : '' ) + ( label.key === state.nextKey ? ' is-next' : '' ) + ( notesOf( label ).length ? ' has-notes' : '' );
@@ -461,6 +497,7 @@
 			art = '<div class="ypn-ds__art">' +
 				'<button type="button" class="ypn-ds__artimg' + ( state.artBig[ label.key ] ? ' is-big' : '' ) + '" data-ypn-ds-artzoom="' + escAttr( label.key ) + '" title="' + ( state.artBig[ label.key ] ? 'Smaller' : 'Bigger' ) + '">' + thumbHtml( label, state ) + '</button>' +
 				'<button type="button" class="ypn-btn" data-ypn-ds-pdf="' + escAttr( label.key ) + '" title="This label with its cut line, one copy">Print PDF</button>' +
+				( editLineOf( label, state ) ? '<button type="button" class="ypn-btn" data-ypn-ds-edit="' + escAttr( label.key ) + '" title="Change this label’s name, strength, batch… before printing">Edit</button>' : '' ) +
 				fileHtml( label ) +
 				( notesOf( label ).length && state.noteSpot( label )
 					? '<label class="ypn-ds__noteprint"' + ( state.note.print ? '' : ' hidden' ) + '><input type="checkbox" data-ypn-ds-noteskip="' + escAttr( label.key ) + '"' + ( state.note.skip.indexOf( label.key ) === -1 ? ' checked' : '' ) + '> Print note</label>'
@@ -1152,6 +1189,56 @@
 				var artKey = artZoom.getAttribute( 'data-ypn-ds-artzoom' );
 				state.artBig[ artKey ] = ! state.artBig[ artKey ];
 				artZoom.classList.toggle( 'is-big', state.artBig[ artKey ] );
+				return;
+			}
+			var editBtn = t.closest( '[data-ypn-ds-edit]' );
+			if ( editBtn ) {
+				var editRow = editBtn.closest( '.ypn-ds__row' );
+				var open = viewEl.querySelector( '[data-ypn-ds-editform]' );
+				var wasHere = open && open.previousElementSibling === editRow;
+				if ( open ) {
+					open.remove();
+				}
+				var found = ! wasHere && editLineOf( labelByKey( editBtn.getAttribute( 'data-ypn-ds-edit' ) ) || {}, state );
+				if ( found && editRow ) {
+					editRow.insertAdjacentHTML( 'afterend', editFormHtml( found ) );
+					var first = editRow.nextElementSibling && editRow.nextElementSibling.querySelector( 'input, textarea, select' );
+					if ( first ) {
+						first.focus();
+					}
+				}
+				return;
+			}
+			if ( t.closest( '[data-ypn-ds-editcancel]' ) ) {
+				var cancelForm = t.closest( '[data-ypn-ds-editform]' );
+				if ( cancelForm ) {
+					cancelForm.remove();
+				}
+				return;
+			}
+			var editSave = t.closest( '[data-ypn-ds-editsave]' );
+			if ( editSave ) {
+				var form = editSave.closest( '[data-ypn-ds-editform]' );
+				var changes = {};
+				form.querySelectorAll( '[data-ypn-lf]' ).forEach( function ( input ) {
+					var p = input.getAttribute( 'data-ypn-lf' ).split( '|' );
+					changes[ p[ 0 ] ] = changes[ p[ 0 ] ] || {};
+					changes[ p[ 0 ] ][ p[ 1 ] ] = changes[ p[ 0 ] ][ p[ 1 ] ] || {};
+					changes[ p[ 0 ] ][ p[ 1 ] ][ p.slice( 2 ).join( '|' ) ] = input.value;
+				} );
+				editSave.disabled = true;
+				editSave.textContent = 'Saving…';
+				YP.request( api( 'admin/order/' + id + '/label-details' ), {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify( { changes: changes, quantities: {} } )
+				} ).then( function () {
+					return load( true );
+				} ).catch( function ( error ) {
+					editSave.disabled = false;
+					editSave.textContent = 'Save';
+					form.querySelector( '[data-ypn-ds-editerror]' ).innerHTML = '<p class="yp-form__error">' + esc( error.message ) + '</p>';
+				} );
 				return;
 			}
 			var pdfBtn = t.closest( '[data-ypn-ds-pdf]' );

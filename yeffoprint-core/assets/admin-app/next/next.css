@@ -4172,3 +4172,17 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	background: #fde5eb;
 	color: #b01c42;
 }
+
+/* Production view: Edit one label under its row (design-sheet.js). */
+.ypn-ds__edit {
+	margin: 0 0 12px 44px;
+	padding: 14px 16px;
+	border: 1px solid var(--ypn-line, #e6e2da);
+	border-radius: 12px;
+	background: #fff;
+}
+.ypn-ds__edit .ypn-lfe__grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+	gap: 10px 14px;
+}
