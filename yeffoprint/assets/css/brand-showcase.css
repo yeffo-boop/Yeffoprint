@@ -1080,8 +1080,10 @@ body.home .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 	max-width: 1440px;
 	margin: 0 auto;
 	display: flex;
-	align-items: flex-end;
-	padding: calc(var(--yp-header-height, 90px) + 4rem) clamp(1.25rem, 4vw, 3.5rem) 7.5rem;
+	/* Centered between the header and the slide tabs (was flex-end, which
+	   left a big empty band of photo above the copy on laptops). */
+	align-items: center;
+	padding: calc(var(--yp-header-height, 90px) + 2rem) clamp(1.25rem, 4vw, 3.5rem) 7.5rem;
 }
 
 .yp-hh-slide__copy {
@@ -1205,7 +1207,9 @@ body.home .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 	position: absolute;
 	z-index: 3;
 	right: max(clamp(1.25rem, 4vw, 3.5rem), calc((100% - 1440px) / 2 + 3.5rem));
-	bottom: 7.5rem;
+	/* Vertically centered on the same band as the copy (see __in padding). */
+	top: calc(50% + (var(--yp-header-height, 90px) + 2rem - 7.5rem) / 2);
+	transform: translateY(-50%);
 	width: 280px;
 	display: flex;
 	flex-direction: column;
