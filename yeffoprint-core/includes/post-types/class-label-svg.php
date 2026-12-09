@@ -29,6 +29,12 @@
  *    group named `note-off` only show when no note prints; parts in
  *    `note-on` only show when one does (e.g. a smaller one-line copy
  *    of text the note pushes aside). Customers never see either.
+ *  - Optional layout swap around a QR code: a group named `qr-off`
+ *    only shows when the label has no QR code, `qr-on` only when it
+ *    does. Use them to nudge LOT / EXP / a line aside to make room for
+ *    the QR spot (a QR needs about 10 mm to scan, so it usually can't
+ *    squeeze into a gap). Both are plain art otherwise; customers
+ *    never see the names.
  *  - Anything else prints exactly as drawn (gradients, shading, logos).
  *
  * The upload is sanitized here (allow-listed elements/attributes, no
@@ -525,12 +531,17 @@ class YeffoPrint_Label_Svg {
 				$el->setAttribute( 'data-yp-qr', '1' );
 				$el->setAttribute( 'style', 'fill:none;stroke:none' );
 				$qr = true;
+			} elseif ( 'qr-on' === $special || 'qr-off' === $special ) {
+				$el->setAttribute( 'data-yp-qrstate', 'qr-on' === $special ? 'on' : 'off' );
+				if ( 'qr-on' === $special ) {
+					$el->setAttribute( 'style', trim( $el->getAttribute( 'style' ) . ';display:none', ';' ) );
+				}
 			} elseif ( 'note-on' === $special || 'note-off' === $special ) {
 				// Swapped by label-svg.js when an order note prints; the
 				// note-on copy stays hidden everywhere else.
 				$el->setAttribute( 'data-yp-note', 'note-on' === $special ? 'on' : 'off' );
 				if ( 'note-on' === $special ) {
-					$el->setAttribute( 'style', 'display:none' );
+					$el->setAttribute( 'style', trim( $el->getAttribute( 'style' ) . ';display:none', ';' ) );
 				}
 			} elseif ( 0 === strpos( $special, 'box-' ) ) {
 				$el->setAttribute( 'data-yp-box', substr( $special, 4 ) );
@@ -622,13 +633,13 @@ class YeffoPrint_Label_Svg {
 		return '';
 	}
 
-	/** `qr`, `box-<slot>`, `note-on` or `note-off`, else ''. */
+	/** `qr`, `box-<slot>`, `note-on`/`note-off` or `qr-on`/`qr-off`, else ''. */
 	private static function special_name( string $name ): string {
 		$name = self::normalize_name( $name );
 		if ( 'qr' === $name || 'box-qr' === $name ) {
 			return 'qr';
 		}
-		if ( 'note-on' === $name || 'note-off' === $name ) {
+		if ( 'note-on' === $name || 'note-off' === $name || 'qr-on' === $name || 'qr-off' === $name ) {
 			return $name;
 		}
 		return preg_match( '/^box-[a-z0-9_-]+$/', $name ) ? $name : '';
