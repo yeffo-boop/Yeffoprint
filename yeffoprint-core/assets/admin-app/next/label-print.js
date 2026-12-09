@@ -323,7 +323,7 @@
 	function printArt( item, opts ) {
 		var tw = Math.max( 1, Math.round( item.width_in * PPI ) );
 		var th = Math.max( 1, Math.round( item.height_in * PPI ) );
-		return image( item.svgData, item.values, { trimW: tw, trimH: th, qrSvgs: opts.qrSvgs, note: opts.note, background: bgOf( item.svgData, item.values ) } ).then( function ( trim ) {
+		return image( item.svgData, item.values, { trimW: tw, trimH: th, qrSvgs: opts.qrSvgs, note: null != item.note ? item.note : opts.note, background: bgOf( item.svgData, item.values ) } ).then( function ( trim ) {
 			return jpeg( withBleed( trim, Math.round( BLEED_IN * PPI ) ) );
 		} );
 	}
