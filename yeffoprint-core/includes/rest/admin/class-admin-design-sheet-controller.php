@@ -27,6 +27,22 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 			'callback'            => [ $this, 'save_designed' ],
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 		] );
+
+		register_rest_route( self::NAMESPACE, '/admin/order/(?P<id>\d+)/print-note', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'save_print_note' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+	}
+
+	/** Body: { text: "Inject 0.25 mL daily", print: true|false }. */
+	public function save_print_note( \WP_REST_Request $request ) {
+		$order = $this->validate_order( (int) $request['id'] );
+		if ( is_wp_error( $order ) ) {
+			return $order;
+		}
+		$note = YeffoPrint_Order_Design_Sheet::set_print_note( $order, (string) $request->get_param( 'text' ), (bool) $request->get_param( 'print' ) );
+		return rest_ensure_response( [ 'print_note' => $note ] );
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */

@@ -22,6 +22,12 @@
  *    Name it `box-compound-wrap` and a long value breaks onto a second
  *    line (centered in the box) instead of shrinking to a sliver.
  *  - Optional QR spot: a rectangle named `qr`.
+ *  - Optional order note spot (production print files only): a
+ *    rectangle named `box-note`. An order's "Note on every label"
+ *    (dosing instructions) wraps and shrinks to fit it. Parts in a
+ *    group named `note-off` only show when no note prints; parts in
+ *    `note-on` only show when one does (e.g. a smaller one-line copy
+ *    of text the note pushes aside). Customers never see either.
  *  - Anything else prints exactly as drawn (gradients, shading, logos).
  *
  * The upload is sanitized here (allow-listed elements/attributes, no
@@ -518,6 +524,13 @@ class YeffoPrint_Label_Svg {
 				$el->setAttribute( 'data-yp-qr', '1' );
 				$el->setAttribute( 'style', 'fill:none;stroke:none' );
 				$qr = true;
+			} elseif ( 'note-on' === $special || 'note-off' === $special ) {
+				// Swapped by label-svg.js when an order note prints; the
+				// note-on copy stays hidden everywhere else.
+				$el->setAttribute( 'data-yp-note', 'note-on' === $special ? 'on' : 'off' );
+				if ( 'note-on' === $special ) {
+					$el->setAttribute( 'style', 'display:none' );
+				}
 			} elseif ( 0 === strpos( $special, 'box-' ) ) {
 				$el->setAttribute( 'data-yp-box', substr( $special, 4 ) );
 				$el->setAttribute( 'style', 'fill:none;stroke:none' );
@@ -608,11 +621,14 @@ class YeffoPrint_Label_Svg {
 		return '';
 	}
 
-	/** `qr` or `box-<slot>`, else ''. */
+	/** `qr`, `box-<slot>`, `note-on` or `note-off`, else ''. */
 	private static function special_name( string $name ): string {
 		$name = self::normalize_name( $name );
 		if ( 'qr' === $name || 'box-qr' === $name ) {
 			return 'qr';
+		}
+		if ( 'note-on' === $name || 'note-off' === $name ) {
+			return $name;
 		}
 		return preg_match( '/^box-[a-z0-9_-]+$/', $name ) ? $name : '';
 	}
