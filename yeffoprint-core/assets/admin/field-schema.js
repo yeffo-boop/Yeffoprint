@@ -99,7 +99,9 @@
 							'Default value',
 							'corner_style' === field.type
 								? selectHtml( index, 'default', config.cornerStyleOptions, field.default )
-								: inputHtml( 'text', index, 'default', field.default )
+								: 'yes_no' === field.type
+									? selectHtml( index, 'default', { no: 'No', yes: 'Yes' }, field.default )
+									: inputHtml( 'text', index, 'default', field.default )
 						) +
 						labeled(
 							'qr_code' === field.type ? 'Max characters (a URL — up to ' + config.qrMaxChars + ')' : 'Max characters',

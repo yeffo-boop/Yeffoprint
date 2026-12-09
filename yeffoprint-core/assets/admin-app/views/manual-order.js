@@ -1054,6 +1054,10 @@
 			if ( 'textarea' === field.type ) {
 				return '<textarea' + attr + ' maxlength="' + field.max_chars + '">' + YP.escapeHtml( value ) + '</textarea>';
 			}
+			if ( 'yes_no' === field.type ) {
+				var yn = value || field.default || 'no';
+				return '<select' + attr + '><option value="no"' + ( 'no' === yn ? ' selected' : '' ) + '>No</option><option value="yes"' + ( 'yes' === yn ? ' selected' : '' ) + '>Yes</option></select>';
+			}
 			if ( 'corner_style' === field.type ) {
 				var options = yeffoprintAdminApp.fieldSchema.cornerStyleOptions || {};
 				return '<select' + attr + '>' + Object.keys( options ).map( function ( key ) {

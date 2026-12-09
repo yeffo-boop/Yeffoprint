@@ -313,6 +313,10 @@ class YeffoPrint_Order_Label_Changes {
 			foreach ( YeffoPrint_Field_Schema::CORNER_STYLE_OPTIONS as $key => $label ) {
 				$options[] = [ 'value' => $key, 'label' => $label ];
 			}
+		} elseif ( 'yes_no' === $type ) {
+			foreach ( YeffoPrint_Field_Schema::YES_NO_OPTIONS as $key => $label ) {
+				$options[] = [ 'value' => $key, 'label' => $label ];
+			}
 		}
 
 		return [

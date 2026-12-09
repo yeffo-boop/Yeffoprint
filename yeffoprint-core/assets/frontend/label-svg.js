@@ -325,6 +325,14 @@
 				el.style.display = ( 'on' === el.getAttribute( 'data-yp-qrstate' ) ) === qrOn ? '' : 'none';
 			} );
 
+			// Yes / No layers ("show-research-use-only"): hidden only on an
+			// explicit No; a blank answer (older orders) still shows.
+			Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-show]' ), function ( el ) {
+				var fieldId = slotFields[ 'show:' + el.getAttribute( 'data-yp-show' ) ];
+				var answer = fieldId ? String( state.values[ fieldId ] || '' ).trim().toLowerCase() : '';
+				el.style.display = 'no' === answer ? 'none' : '';
+			} );
+
 			slotEls.forEach( function ( slot ) {
 				var filled = fillSlot( slot.template, slotFields, state.values, state.placeholders );
 				slot.el.textContent = filled.text;
