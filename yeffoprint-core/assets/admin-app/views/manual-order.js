@@ -215,6 +215,10 @@
 			draft: { fields: {}, batch: null, templateVariants: null },
 			selectedCustomer: null, // { id, display_name, email }
 			newCustomerMode: false,
+			// The picked customer's own private designs (YeffoPrint_Customer_Template),
+			// shown as one-tap picks above the Template Label search. null until loaded.
+			customerDesigns: null,
+			customerDesignsFor: 0,
 			selectedTemplate: null, // { id, title } — picked from search, before its configurator data has loaded.
 			templateData: null, // GET /templates/{id}/configurator response — { field_schema, sizes, materials } — null until selectedTemplate's data has loaded.
 			// Shared by every order type (like the Customer picker above), so
@@ -258,6 +262,7 @@
 					applyEmailOrder( results[ 4 ] );
 				}
 				render();
+				loadCustomerDesigns();
 				if ( state.emailTemplate ) {
 					pickTemplate( state.emailTemplate.id, state.emailTemplate.title );
 				}
@@ -1161,8 +1166,19 @@
 			}
 
 			el.innerHTML =
-				'<div class="yp-field"><label for="yp-mo-template-search">Search by design name</label><input type="text" id="yp-mo-template-search" autocomplete="off" /></div>' +
+				customerDesignsHtml() +
+				'<div class="yp-field"><label for="yp-mo-template-search">' + ( state.customerDesigns && state.customerDesigns.length ? 'Or search all designs' : 'Search by design name' ) + '</label><input type="text" id="yp-mo-template-search" autocomplete="off" /></div>' +
 				'<ul data-yp-template-results></ul>';
+
+			el.querySelectorAll( '[data-yp-pick-own-design]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					var id = parseInt( button.getAttribute( 'data-yp-pick-own-design' ), 10 );
+					var design = state.customerDesigns.filter( function ( d ) { return d.id === id; } )[ 0 ];
+					if ( design ) {
+						pickTemplate( design.id, design.title );
+					}
+				} );
+			} );
 
 			var searchInput = el.querySelector( '#yp-mo-template-search' );
 			var resultsEl   = el.querySelector( '[data-yp-template-results]' );
@@ -1187,8 +1203,15 @@
 					resultsEl.innerHTML = '<li class="yp-field__hint">No matches.</li>';
 					return;
 				}
+				var forId = designCustomerId();
 				resultsEl.innerHTML = results.map( function ( post ) {
-					return '<li><button type="button" class="yp-row-action" data-yp-pick-template="' + post.id + '">' + YP.escapeHtml( post.title.raw || post.title.rendered ) + '</button></li>';
+					// A private customer design: say whose it is, and flag it when it isn't this customer's.
+					var owner = post.yp_customer;
+					var tag = owner
+						? ' <span class="yp-field__hint">· ' + ( forId && owner.id === forId ? 'their design' : 'For ' + YP.escapeHtml( owner.name ) ) + '</span>' +
+							( forId && owner.id !== forId ? ' <span class="yp-pill yp-pill--warn">Another customer’s design</span>' : '' )
+						: '';
+					return '<li><button type="button" class="yp-row-action" data-yp-pick-template="' + post.id + '">' + YP.escapeHtml( post.title.raw || post.title.rendered ) + '</button>' + tag + '</li>';
 				} ).join( '' );
 
 				resultsEl.querySelectorAll( '[data-yp-pick-template]' ).forEach( function ( button, index ) {
@@ -1375,13 +1398,27 @@
 			var el = viewEl.querySelector( '[data-yp-customer-picker]' );
 
 			if ( state.selectedCustomer ) {
+				var designCount = state.customerDesigns ? state.customerDesigns.length : 0;
 				el.innerHTML =
 					'<p><span class="yp-chip">' + YP.escapeHtml( state.selectedCustomer.display_name || state.selectedCustomer.email ) + ' (' + YP.escapeHtml( state.selectedCustomer.email ) + ')</span> ' +
-					'<button type="button" class="yp-row-action" data-yp-change-customer>Change</button></p>';
+					'<button type="button" class="yp-row-action" data-yp-change-customer>Change</button></p>' +
+					( designCount && ! state.activeTypes.template
+						? '<p class="yp-field__hint">Has ' + designCount + ' saved design' + ( 1 === designCount ? '' : 's' ) + '. <button type="button" class="yp-row-action" data-yp-use-own-designs>Order from their designs</button></p>'
+						: '' );
 				el.querySelector( '[data-yp-change-customer]' ).addEventListener( 'click', function () {
 					state.selectedCustomer = null;
 					renderCustomerPicker();
+					loadCustomerDesigns();
 				} );
+				var useDesigns = el.querySelector( '[data-yp-use-own-designs]' );
+				if ( useDesigns ) {
+					useDesigns.addEventListener( 'click', function () {
+						var typeButton = viewEl.querySelector( '[data-yp-order-type="template"]' );
+						if ( typeButton ) {
+							typeButton.click();
+						}
+					} );
+				}
 				return;
 			}
 
@@ -1441,9 +1478,67 @@
 						state.selectedCustomer = results[ index ];
 						renderCustomerPicker();
 						prefillAddressFromCustomer( results[ index ].id );
+						loadCustomerDesigns();
 					} );
 				} );
 			}
+		}
+
+		/* ---------- The customer's own saved designs ---------- */
+
+		/** The customer this order is for: the one picked, or the order's own when adding items. */
+		function designCustomerId() {
+			if ( state.selectedCustomer ) {
+				return parseInt( state.selectedCustomer.id, 10 ) || 0;
+			}
+			return state.addToOrder ? ( parseInt( state.addToOrder.customer_id, 10 ) || 0 ) : 0;
+		}
+
+		function loadCustomerDesigns() {
+			var id = designCustomerId();
+			if ( id === state.customerDesignsFor ) {
+				return;
+			}
+			state.customerDesignsFor = id;
+			state.customerDesigns = null;
+			var redraw = function () {
+				if ( state.activeTypes.template && ! state.selectedTemplate ) {
+					renderTemplatePanel();
+				}
+				if ( state.selectedCustomer && viewEl.querySelector( '[data-yp-customer-picker]' ) ) {
+					renderCustomerPicker();
+				}
+			};
+			if ( ! id ) {
+				redraw();
+				return;
+			}
+			YP.request( coreEndpoint( 'admin/customer/' + id ) )
+				.then( function ( customer ) {
+					if ( id !== state.customerDesignsFor ) {
+						return; // Customer changed meanwhile.
+					}
+					state.customerDesigns = ( customer.designs || [] ).filter( function ( d ) { return 'publish' === d.status; } );
+					redraw();
+				} )
+				.catch( function () {
+					state.customerDesigns = null;
+				} );
+		}
+
+		function customerDesignsHtml() {
+			var designs = state.customerDesigns;
+			if ( ! designs || ! designs.length ) {
+				return '';
+			}
+			return '<div class="yp-field"><label>Their designs</label>' +
+				'<div class="yp-customer-designs__grid yp-mo-own-designs">' + designs.map( function ( d ) {
+					return '<button type="button" class="yp-customer-designs__card yp-mo-own-design" data-yp-pick-own-design="' + d.id + '">' +
+						'<span class="yp-customer-designs__art">' + ( d.preview || '' ) + '</span>' +
+						'<strong>' + YP.escapeHtml( d.title ) + '</strong>' +
+					'</button>';
+				} ).join( '' ) + '</div>' +
+				'<p class="yp-field__hint">Priced like template labels (no design fee). Print files come from the design in the Production view.</p></div>';
 		}
 
 		function customerPayload() {

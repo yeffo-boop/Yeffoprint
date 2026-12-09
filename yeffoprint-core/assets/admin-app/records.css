@@ -3148,3 +3148,9 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 .yp-review-admin__reply [hidden] {
 	display: none;
 }
+
+/* Create Order: the customer's own saved designs as one-tap picks. */
+.yp-mo-own-designs { margin-bottom: 0.25rem; }
+.yp-mo-own-design { font: inherit; text-align: left; cursor: pointer; background: #fff; }
+.yp-mo-own-design:hover, .yp-mo-own-design:focus-visible { border-color: var(--wp--preset--color--charcoal); }
+.yp-mo-own-design .yp-customer-designs__art { display: block; }
