@@ -35,6 +35,10 @@ class YeffoPrint_Order_Reviews {
 	public const META_PHOTOS   = '_yp_review_photos';
 	public const META_FOR      = '_yp_review_for';
 	public const ORDER_META    = '_yp_review_id';
+	/** The store's public reply under a review (admin app › Reviews › Reply). */
+	public const META_REPLY      = '_yp_review_reply';
+	public const META_REPLY_DATE = '_yp_review_reply_date';
+	public const MAX_REPLY       = 1000;
 	public const MAX_PHOTOS    = 5;
 	public const MAX_TEXT      = 2000;
 	public const MAX_NAME      = 40;
@@ -468,7 +472,30 @@ class YeffoPrint_Order_Reviews {
 	/* ---------- Reading ---------- */
 
 	/**
-	 * @return array{id:int, rating:int, text:string, name:string, date:string, date_gmt:string, published:bool, photos:array<int, array{thumb:string, full:string}>, order_id:int}
+	 * Saves (or, with empty text, removes) the store's public reply to a
+	 * review. Direct request (2026-12-09, from a competitor's reviews
+	 * page): "I like owners replying to reviews." Kept as comment meta
+	 * rather than a child comment, so a reply never counts as a review
+	 * in WooCommerce's own rating totals.
+	 */
+	public static function save_reply( \WP_Comment $comment, string $text ): void {
+		$text = trim( sanitize_textarea_field( $text ) );
+		if ( function_exists( 'mb_substr' ) ) {
+			$text = mb_substr( $text, 0, self::MAX_REPLY );
+		}
+
+		if ( '' === $text ) {
+			delete_comment_meta( $comment->comment_ID, self::META_REPLY );
+			delete_comment_meta( $comment->comment_ID, self::META_REPLY_DATE );
+			return;
+		}
+
+		update_comment_meta( $comment->comment_ID, self::META_REPLY, $text );
+		update_comment_meta( $comment->comment_ID, self::META_REPLY_DATE, current_time( 'mysql' ) );
+	}
+
+	/**
+	 * @return array{id:int, rating:int, text:string, name:string, date:string, date_gmt:string, published:bool, photos:array<int, array{thumb:string, full:string}>, order_id:int, reply:string, reply_date:string}
 	 */
 	public static function format( \WP_Comment $comment ): array {
 		$photo_ids = get_comment_meta( $comment->comment_ID, self::META_PHOTOS, true );
@@ -484,6 +511,8 @@ class YeffoPrint_Order_Reviews {
 			];
 		}
 
+		$reply_date = (string) get_comment_meta( $comment->comment_ID, self::META_REPLY_DATE, true );
+
 		return [
 			'id'        => (int) $comment->comment_ID,
 			'rating'    => (int) get_comment_meta( $comment->comment_ID, 'rating', true ),
@@ -494,6 +523,8 @@ class YeffoPrint_Order_Reviews {
 			'published' => '1' === (string) $comment->comment_approved,
 			'photos'    => $photos,
 			'order_id'  => (int) get_comment_meta( $comment->comment_ID, self::META_ORDER, true ),
+			'reply'      => (string) get_comment_meta( $comment->comment_ID, self::META_REPLY, true ),
+			'reply_date' => '' === $reply_date ? '' : mysql2date( get_option( 'date_format' ), $reply_date ),
 		];
 	}
 

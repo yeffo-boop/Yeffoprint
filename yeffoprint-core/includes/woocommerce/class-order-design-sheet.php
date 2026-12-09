@@ -42,6 +42,38 @@ class YeffoPrint_Order_Design_Sheet {
 	public const META_KEY = '_yp_designed_labels';
 
 	/**
+	 * Order meta: { text, print } — the production view's "Note on
+	 * every label" (usually dosing instructions). With print on, the
+	 * print files add it to every label whose template has a
+	 * `box-note` spot; off, it's just Jeff's own note on the order.
+	 */
+	public const NOTE_META = '_yp_print_note';
+
+	public const NOTE_MAX = 400;
+
+	/** @return array{text: string, print: bool} */
+	public static function print_note( \WC_Order $order ): array {
+		$note = json_decode( (string) $order->get_meta( self::NOTE_META ), true );
+		return [
+			'text'  => is_array( $note ) ? (string) ( $note['text'] ?? '' ) : '',
+			'print' => is_array( $note ) && ! empty( $note['print'] ),
+		];
+	}
+
+	/** @return array{text: string, print: bool} */
+	public static function set_print_note( \WC_Order $order, string $text, bool $print ): array {
+		$text = trim( preg_replace( "/\r\n?/", "\n", sanitize_textarea_field( $text ) ) );
+		$text = function_exists( 'mb_substr' ) ? mb_substr( $text, 0, self::NOTE_MAX ) : substr( $text, 0, self::NOTE_MAX );
+		if ( '' === $text ) {
+			$order->delete_meta_data( self::NOTE_META );
+		} else {
+			$order->update_meta_data( self::NOTE_META, wp_json_encode( [ 'text' => $text, 'print' => $print ] ) );
+		}
+		$order->save();
+		return self::print_note( $order );
+	}
+
+	/**
 	 * @return array{labels: array, other_items: array}
 	 */
 	public static function sheet( \WC_Order $order ): array {
@@ -113,6 +145,7 @@ class YeffoPrint_Order_Design_Sheet {
 		return [
 			'labels'      => $labels,
 			'other_items' => self::other_items( $order, $covered ),
+			'print_note'  => self::print_note( $order ),
 		];
 	}
 

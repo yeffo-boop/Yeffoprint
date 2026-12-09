@@ -432,6 +432,7 @@ class YeffoPrint_Cart_Controller {
 
 			self::render_drawer_item( $cart_item_key, $cart_item );
 		}
+		YeffoPrint_Tier_Nudge::render_drawer_offer();
 		self::render_box_offer();
 		YeffoPrint_Cap_Stickers::render_drawer_offer();
 		?>

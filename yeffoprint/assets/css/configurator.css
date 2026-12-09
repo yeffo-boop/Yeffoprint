@@ -1720,3 +1720,15 @@ body.yp-has-sticky-bar .yp-chat-widget {
 .yp-field-grid > .yp-field:has(.yp-autofill:not([hidden])) {
 	grid-column: 1 / -1;
 }
+
+/* Live counter under the price (class-store-stats.php). */
+.yp-configurator__trust {
+	margin: 0.6rem 0 0;
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-configurator__trust span {
+	color: #1f7a4d;
+	font-weight: 700;
+}

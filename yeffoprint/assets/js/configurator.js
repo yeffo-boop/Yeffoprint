@@ -3016,8 +3016,33 @@
 				'Quantity: ' + data.quantity,
 				data.applied_tier ? 'Bulk discount: −' + formatCurrency( data.discount_per_unit ) + '/label' : null
 			],
-			note: 'Before shipping — confirmed at checkout.'
+			note: 'Before shipping — confirmed at checkout.',
+			nudge: tierNudgeHtml( data.next_tier )
 		} );
+	}
+
+	/**
+	 * "Add 150 more labels and every label drops to $0.20." Direct
+	 * request (2026-12-09). The server works out the next tier from the
+	 * whole cart plus this batch (class-tier-nudge.php), so this only
+	 * words it. Empty when they're already on the top tier.
+	 */
+	function tierNudgeHtml( offer ) {
+		if ( ! offer || ! offer.labels_needed ) {
+			return '';
+		}
+		var needed = parseInt( offer.labels_needed, 10 );
+		var add = 'Add ' + needed.toLocaleString() + ' more label' + ( 1 === needed ? '' : 's' );
+		var headline = null !== offer.unit_price
+			? add + ' and every label drops to ' + formatCurrency( offer.unit_price ) + '.'
+			: add + ' and every label drops another ' + formatCurrency( offer.drop_per_label ) + '.';
+		var detail = ( null !== offer.current_unit_price ? 'You\'re at ' + formatCurrency( offer.current_unit_price ) + ' a label now. ' : '' ) +
+			'Labels from any design in your cart count toward it.';
+		return '<div class="yp-tier-nudge" role="note">' +
+			'<span class="yp-tier-nudge__eyebrow">Bulk discount</span>' +
+			'<strong>' + escapeHtml( headline ) + '</strong>' +
+			'<span>' + escapeHtml( detail ) + '</span>' +
+		'</div>';
 	}
 
 	function renderBreakdown( summary ) {
@@ -3031,7 +3056,8 @@
 			'<ul class="yp-configurator__summary-lines">' +
 				lines.map( function ( line ) { return '<li>' + escapeHtml( line ) + '</li>'; } ).join( '' ) +
 			'</ul>' +
-			'<small class="yp-configurator__summary-note">' + escapeHtml( summary.note ) + '</small>';
+			'<small class="yp-configurator__summary-note">' + escapeHtml( summary.note ) + '</small>' +
+			( summary.nudge || '' );
 
 		if ( stickyTotalEl ) {
 			stickyTotalEl.textContent = formatCurrency( summary.total ) + ' (' + totalQuantity() + ' labels)';

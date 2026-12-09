@@ -112,9 +112,15 @@ class YeffoPrint_Pricing_Controller {
 		$exclude_cart_item_key = (string) $request->get_param( 'exclude_cart_item_key' );
 		$tier_quantity         = (int) $quantity + YeffoPrint_Cart_Pricing::combined_label_quantity( null, $exclude_cart_item_key ?: null );
 
-		return rest_ensure_response(
-			YeffoPrint_Pricing_Rule::calculate( (float) $material_adjustment, (float) $size_adjustment, (int) $quantity, $tier_quantity )
+		$result = YeffoPrint_Pricing_Rule::calculate( (float) $material_adjustment, (float) $size_adjustment, (int) $quantity, $tier_quantity );
+
+		// "Add 150 more labels and every label drops to $0.20" (class-tier-nudge.php).
+		$result['next_tier'] = YeffoPrint_Tier_Nudge::offer(
+			[ [ 'material_adjustment' => (float) $material_adjustment, 'size_adjustment' => (float) $size_adjustment, 'quantity' => (int) $quantity ] ],
+			$tier_quantity
 		);
+
+		return rest_ensure_response( $result );
 	}
 
 	public function calculate_sticker( \WP_REST_Request $request ) {
