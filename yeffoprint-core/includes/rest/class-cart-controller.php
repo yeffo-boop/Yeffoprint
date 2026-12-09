@@ -436,6 +436,7 @@ class YeffoPrint_Cart_Controller {
 		self::render_box_offer();
 		YeffoPrint_Cap_Stickers::render_drawer_offer();
 		?>
+		<?php echo YeffoPrint_Free_Shipping_Bar::html(); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside. ?>
 		<p class="yp-cart-drawer__total">
 			<?php esc_html_e( 'Subtotal', 'yeffoprint-core' ); ?>
 			<strong><?php echo wp_kses_post( WC()->cart->get_cart_subtotal() ); ?></strong>

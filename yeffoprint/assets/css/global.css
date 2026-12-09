@@ -2545,4 +2545,61 @@ body.home .yp-footer__columns {
 .yp-tier-nudge strong {
 	color: var(--wp--preset--color--near-black);
 	font-size: 0.95rem;
+/* ---------- Free shipping progress bar (class-free-shipping-bar.php) ---------- */
+/* Cart drawer, and above the cart and checkout blocks. */
+
+.yp-ship-bar {
+	margin: 1rem 0 0;
+	padding: 0.75rem 0.9rem 0.85rem;
+	border: 1px solid var(--wp--preset--color--light-gray, #e5e7eb);
+	border-radius: 12px;
+	background: #fff;
+}
+
+.yp-ship-bar[hidden] {
+	display: none;
+}
+
+.yp-ship-bar:has(+ .wp-block-woocommerce-cart),
+.yp-ship-bar:has(+ .wp-block-woocommerce-checkout) {
+	margin: 0 0 1.25rem;
+}
+
+.yp-ship-bar__text {
+	margin: 0 0 0.5rem;
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-ship-bar__text strong {
+	color: var(--wp--preset--color--near-black);
+}
+
+.yp-ship-bar__track {
+	height: 8px;
+	border-radius: 999px;
+	background: #eef0f3;
+	overflow: hidden;
+}
+
+.yp-ship-bar__fill {
+	display: block;
+	height: 100%;
+	border-radius: inherit;
+	background: linear-gradient(90deg, #00aeef 0%, #ec008c 100%);
+	transition: width 0.4s ease;
+}
+
+.yp-ship-bar.is-qualified .yp-ship-bar__fill {
+	background: #1f7a4d;
+}
+
+.yp-ship-bar.is-qualified .yp-ship-bar__text strong {
+	color: #1f7a4d;
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.yp-ship-bar__fill {
+		transition: none;
+	}
 }
