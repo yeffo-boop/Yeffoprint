@@ -1,0 +1,84 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" id="Layer_1" version="1.1" viewBox="5.7 5.7 255.1 127.6" class="yp-svg yp-svg-aa7171ab">
+  <!-- Generator: Adobe Illustrator 30.8.1, SVG Export Plug-In . SVG Version: 2.1.4 Build 1)  -->
+  <defs>
+    <style>.yp-svg-aa7171ab .st0{
+        font-size: 8.8px;
+        letter-spacing: .3em;
+      }.yp-svg-aa7171ab .st0,.yp-svg-aa7171ab .st1,.yp-svg-aa7171ab .st2,.yp-svg-aa7171ab .st3,.yp-svg-aa7171ab .st4,.yp-svg-aa7171ab .st5{
+        fill: #fff;
+      }.yp-svg-aa7171ab .st0,.yp-svg-aa7171ab .st1,.yp-svg-aa7171ab .st2,.yp-svg-aa7171ab .st3,.yp-svg-aa7171ab .st4,.yp-svg-aa7171ab .st5,.yp-svg-aa7171ab .st6,.yp-svg-aa7171ab .st7{
+        isolation: isolate;
+      }.yp-svg-aa7171ab .st0,.yp-svg-aa7171ab .st2,.yp-svg-aa7171ab .st5,.yp-svg-aa7171ab .st6{
+        font-family: ArialMT, Arial;
+      }.yp-svg-aa7171ab .st8{
+        fill: url(#linear-gradient1);
+      }.yp-svg-aa7171ab .st1{
+        font-family: Arial-BoldMT, Arial;
+        font-size: 21px;
+        font-weight: 700;
+      }.yp-svg-aa7171ab .st9{
+        fill: #0d82a4;
+        fill-opacity: .1;
+      }.yp-svg-aa7171ab .st10{
+        stroke-width: 1.4px;
+      }.yp-svg-aa7171ab .st10,.yp-svg-aa7171ab .st7{
+        stroke: #fff;
+      }.yp-svg-aa7171ab .st10,.yp-svg-aa7171ab .st7,.yp-svg-aa7171ab .st11{
+        stroke-miterlimit: 1.1;
+      }.yp-svg-aa7171ab .st12{
+        fill: url(#linear-gradient);
+      }.yp-svg-aa7171ab .st2{
+        font-size: 5.1px;
+        letter-spacing: .2em;
+      }.yp-svg-aa7171ab .st3{
+        font-size: 4px;
+      }.yp-svg-aa7171ab .st3,.yp-svg-aa7171ab .st4{
+        font-family: RobotoMono-Regular, 'Roboto Mono';
+      }.yp-svg-aa7171ab .st4{
+        font-size: 4.8px;
+        letter-spacing: .3em;
+      }.yp-svg-aa7171ab .st5{
+        font-size: 6px;
+      }.yp-svg-aa7171ab .st6{
+        fill: #ff2ca8;
+        font-size: 3.7px;
+      }.yp-svg-aa7171ab .st7{
+        opacity: .9;
+        stroke-width: 1.1px;
+      }.yp-svg-aa7171ab .st7,.yp-svg-aa7171ab .st11{
+        fill: none;
+      }.yp-svg-aa7171ab .st11{
+        stroke: #ec008c;
+        stroke-width: .2px;
+      }</style>
+    <linearGradient id="linear-gradient" x1="68.5" y1="98.8" x2="69.5" y2="97.8" gradientTransform="translate(-10981.8667 13724.2459) scale(160.1575 -138.8976)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#16d6ee" stop-opacity=".9"/>
+      <stop offset=".5" stop-color="#4a6cff" stop-opacity=".7"/>
+      <stop offset=".8" stop-color="#d05dff" stop-opacity=".7"/>
+      <stop offset="1" stop-color="#ffe08a" stop-opacity=".8"/>
+    </linearGradient>
+    <linearGradient id="linear-gradient1" x1="69.5" y1="98.8" x2="68.5" y2="97.8" gradientTransform="translate(-8395.2524 13724.2459) scale(124.7244 -138.8976)" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#f8ffff" stop-opacity=".9"/>
+      <stop offset="1" stop-color="#39cff0" stop-opacity=".2"/>
+    </linearGradient>
+  </defs>
+  <g>
+    <rect class="st9" y="0" width="266.5" height="138.9"/>
+  </g>
+  <g>
+    <path class="st12" d="M0,0h133.2c35.9,20.8,35.9,43.9,0,69.4-35.9,25.5-35.9,48.7,0,69.4H0V0Z"/>
+    <path class="st8" d="M266.5,0h-96.4c-37.8,23.6-37.8,46.8,0,69.4,37.8,22.7,37.8,45.8,0,69.4h96.4V0Z"/>
+    <path class="st7" d="M0,69.4c47.2-35.9,91.7-35.9,133.2,0,41.6,35.9,86,35.9,133.2,0"/>
+  </g>
+  <g>
+    <text class="st4" transform="translate(17 21)"><tspan x="0" y="0">PRISM SERIES</tspan></text>
+    <text id="text" class="st1" x="17" y="62.1" style="fill:var(--yp-text,#FFFFFF)" data-yp-slot="{compound}">{compound}</text>
+    <text id="text_2_" class="st0" x="17.9" y="78" style="fill:var(--yp-text,#FFFFFF)" data-yp-slot="{strength}">{strength}</text>
+    <path class="st10" d="M17,86.5h34"/>
+    <text class="st2" transform="translate(17 99.2)"><tspan x="0" y="0">PLUMP • SMOOTH • BALANCE</tspan></text>
+    
+    <text class="st3" transform="translate(204.1 23.8)" x="0" y="0" data-yp-slot="LOT {batch}">LOT {batch}</text>
+    <text class="st3" transform="translate(204.1 30.9)" x="0" y="0" data-yp-slot="EXP {exp}">EXP {exp}</text>
+  </g>
+  
+<rect id="box-compound" x="17" y="40" width="135" height="26" fill="none" data-yp-box="compound" style="fill:none;stroke:none"/><rect id="box-strength" x="17.9" y="70" width="120" height="10" fill="none" data-yp-box="strength" style="fill:none;stroke:none"/><rect id="box-batch" x="204" y="19.5" width="52" height="5.5" fill="none" data-yp-box="batch" style="fill:none;stroke:none"/><rect id="box-exp" x="204" y="26.6" width="52" height="5.5" fill="none" data-yp-box="exp" style="fill:none;stroke:none"/><g id="show-research-use-only-new"><text x="17.9" y="31" font-family="Arial, sans-serif" font-size="4" letter-spacing="0.8" fill="#fff">RESEARCH USE ONLY</text></g><rect id="qr" x="208" y="80" width="38.5" height="38.5" fill="none"/><rect id="box-note" x="17.9" y="101" width="150" height="17" font-size="6" fill="none"/></svg>
