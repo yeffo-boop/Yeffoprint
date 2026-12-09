@@ -347,6 +347,21 @@
 		var isWide = true;
 		var control;
 
+		if ( 'yes_no' === field.type ) {
+			var yn = row.values[ field.id ] || field.default || 'no';
+			return (
+				'<div class="yp-field">' +
+					'<div class="yp-field__label-row"><span class="yp-field__label" id="' + id + '-label">' + labelText + '</span></div>' +
+					'<div class="yp-corner-cards yp-corner-style-options yp-yesno-options" role="radiogroup" aria-labelledby="' + id + '-label">' +
+						[ 'yes', 'no' ].map( function ( key ) {
+							var chosen = key === yn;
+							return '<button type="button" role="radio" aria-checked="' + ( chosen ? 'true' : 'false' ) + '" class="yp-corner-card yp-yesno-card' + ( chosen ? ' is-selected' : '' ) + '" data-row-corner="' + escapeHtml( field.id ) + '" data-corner-value="' + key + '"><span><strong>' + ( 'yes' === key ? 'Yes' : 'No' ) + '</strong></span></button>';
+						} ).join( '' ) +
+					'</div>' +
+				'</div>'
+			);
+		}
+
 		if ( 'corner_style' === field.type ) {
 			var value = row.values[ field.id ] || '';
 			return (
@@ -388,7 +403,7 @@
 	function rowFieldsHtml( row ) {
 		// Only plain fields the form can take; a Template's own color picks aren't part of a custom design.
 		var fields = labelFields.filter( function ( field ) {
-			return [ 'text', 'textarea', 'qr_code', 'corner_style' ].indexOf( field.type ) !== -1;
+			return [ 'text', 'textarea', 'qr_code', 'corner_style', 'yes_no' ].indexOf( field.type ) !== -1;
 		} );
 		var required = fields.filter( function ( field ) { return field.required; } );
 		var optional = fields.filter( function ( field ) { return ! field.required; } );

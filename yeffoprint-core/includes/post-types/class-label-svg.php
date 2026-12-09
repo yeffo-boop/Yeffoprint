@@ -35,6 +35,11 @@
  *    the QR spot (a QR needs about 10 mm to scan, so it usually can't
  *    squeeze into a gap). Both are plain art otherwise; customers
  *    never see the names.
+ *  - Optional Yes / No layer: a group named `show-<name>` (for
+ *    example `show-research-use-only`) follows the Label Field whose
+ *    id is that name (dashes as underscores). It is hidden only when
+ *    the answer is No; a blank answer (orders placed before the field
+ *    existed) still shows it, so old orders print as they always did.
  *  - Anything else prints exactly as drawn (gradients, shading, logos).
  *
  * The upload is sanitized here (allow-listed elements/attributes, no
@@ -279,6 +284,13 @@ class YeffoPrint_Label_Svg {
 				$slot_fields[ $slot ] = $field_id;
 			}
 		}
+		// show-<name> layers follow a Yes / No field ("show-research-use-only").
+		foreach ( (array) ( $svg['shows'] ?? [] ) as $show ) {
+			$field_id = self::resolve_slot( str_replace( '-', '_', $show ), $field_schema );
+			if ( $field_id ) {
+				$slot_fields[ 'show:' . $show ] = $field_id;
+			}
+		}
 
 		$colorways = array_values( array_filter( self::get_colorways( $template_id ), static function ( $way ) {
 			return ! empty( $way['colors'] );
@@ -521,7 +533,8 @@ class YeffoPrint_Label_Svg {
 		} );
 
 		// Fit boxes and the QR spot.
-		$qr = false;
+		$qr    = false;
+		$shows = [];
 		foreach ( $names as [ $el, $name ] ) {
 			if ( ! $el->parentNode ) {
 				continue;
@@ -536,6 +549,10 @@ class YeffoPrint_Label_Svg {
 				if ( 'qr-on' === $special ) {
 					$el->setAttribute( 'style', trim( $el->getAttribute( 'style' ) . ';display:none', ';' ) );
 				}
+			} elseif ( 0 === strpos( $special, 'show-' ) ) {
+				// Hidden by the renderer when the matching Yes / No field is No.
+				$el->setAttribute( 'data-yp-show', substr( $special, 5 ) );
+				$shows[] = substr( $special, 5 );
 			} elseif ( 'note-on' === $special || 'note-off' === $special ) {
 				// Swapped by label-svg.js when an order note prints; the
 				// note-on copy stays hidden everywhere else.
@@ -615,6 +632,7 @@ class YeffoPrint_Label_Svg {
 			'parts'    => $parts,
 			'slots'    => $slots,
 			'qr'       => $qr,
+			'shows'    => array_values( array_unique( $shows ) ),
 			'width'    => (float) $box[2],
 			'height'   => (float) $box[3],
 			'warnings' => $warnings,
@@ -640,6 +658,9 @@ class YeffoPrint_Label_Svg {
 			return 'qr';
 		}
 		if ( 'note-on' === $name || 'note-off' === $name || 'qr-on' === $name || 'qr-off' === $name ) {
+			return $name;
+		}
+		if ( preg_match( '/^show-[a-z0-9-]+$/', $name ) ) {
 			return $name;
 		}
 		return preg_match( '/^box-[a-z0-9_-]+$/', $name ) ? $name : '';

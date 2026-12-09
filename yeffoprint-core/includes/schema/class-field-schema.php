@@ -65,6 +65,21 @@ class YeffoPrint_Field_Schema {
 		'color'        => 'Color picker',
 		'qr_code'      => 'QR code (URL)',
 		'corner_style' => 'Corner style (Squared / Rounded)',
+		'yes_no'       => 'Yes / No (e.g. Research Use Only)',
+	];
+
+	/**
+	 * yes_no's fixed choice set (direct request 2026-12-09: "Research Use
+	 * Only" as a checkable yes/no on the customization form that the
+	 * system places on every label that has a spot for it). Stored as
+	 * "yes" / "no"; blank means never answered (an order placed before the
+	 * field existed), which a template's show-<name> layer treats as shown
+	 * so old orders print as they always did. 'no' first so a plain select
+	 * (admin Create Order) starts on No.
+	 */
+	public const YES_NO_OPTIONS = [
+		'no'  => 'No',
+		'yes' => 'Yes',
 	];
 
 	/** corner_style's own fixed, non-admin-editable choice set — see the class docblock's own paragraph on this type for why it's a closed set rather than free text. */
@@ -206,6 +221,8 @@ class YeffoPrint_Field_Schema {
 				$default = '' !== $default ? esc_url_raw( $default ) : '';
 			} elseif ( 'corner_style' === $type ) {
 				$default = array_key_exists( $default, self::CORNER_STYLE_OPTIONS ) ? $default : 'squared';
+			} elseif ( 'yes_no' === $type ) {
+				$default = array_key_exists( $default, self::YES_NO_OPTIONS ) ? $default : 'no';
 			} else {
 				$default = sanitize_text_field( $default );
 			}
@@ -530,6 +547,8 @@ class YeffoPrint_Field_Schema {
 					// field check right below still catches that if this field
 					// is marked required.
 					$value = array_key_exists( $raw_value, self::CORNER_STYLE_OPTIONS ) ? $raw_value : '';
+				} elseif ( 'yes_no' === $type ) {
+					$value = array_key_exists( $raw_value, self::YES_NO_OPTIONS ) ? $raw_value : '';
 				} else {
 					$value = sanitize_text_field( $raw_value );
 				}
@@ -598,6 +617,10 @@ class YeffoPrint_Field_Schema {
 	public static function display_value( array $field, string $value ): string {
 		if ( 'corner_style' === ( $field['type'] ?? '' ) && isset( self::CORNER_STYLE_OPTIONS[ $value ] ) ) {
 			return self::CORNER_STYLE_OPTIONS[ $value ];
+		}
+
+		if ( 'yes_no' === ( $field['type'] ?? '' ) && isset( self::YES_NO_OPTIONS[ $value ] ) ) {
+			return self::YES_NO_OPTIONS[ $value ];
 		}
 
 		if ( 'color_choice' === ( $field['type'] ?? '' ) ) {

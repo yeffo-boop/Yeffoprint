@@ -652,6 +652,24 @@
 	}
 
 	/**
+	 * Yes / No field (e.g. Research Use Only) as two pills. Reuses the
+	 * corner cards' classes and data-corner-value hook, so the same click
+	 * and sync code drives it.
+	 */
+	var YES_NO_LABELS = { yes: 'Yes', no: 'No' };
+
+	function yesNoOptionsHtml( field, value ) {
+		return (
+			'<div class="yp-corner-cards yp-corner-style-options yp-yesno-options" role="radiogroup" aria-labelledby="yp-field-label-' + field.id + '" data-field-id="' + field.id + '">' +
+				[ 'yes', 'no' ].map( function ( key ) {
+					var isSelected = key === value;
+					return '<button type="button" role="radio" aria-checked="' + ( isSelected ? 'true' : 'false' ) + '" class="yp-corner-card yp-yesno-card' + ( isSelected ? ' is-selected' : '' ) + '" data-corner-value="' + key + '"><span><strong>' + YES_NO_LABELS[ key ] + '</strong></span></button>';
+				} ).join( '' ) +
+			'</div>'
+		);
+	}
+
+	/**
 	 * Color as a row of preset dots plus a "pick any color" wheel. The
 	 * real value still lives on the native color input (inside the
 	 * wheel), so every existing read/sync path is unchanged — a dot just
@@ -703,6 +721,9 @@
 			control = '<textarea data-field-id="' + field.id + '" maxlength="' + field.max_chars + '" rows="2" class="widefat"></textarea>';
 		} else if ( 'corner_style' === field.type ) {
 			control = cornerStyleOptionsHtml( field, value );
+		} else if ( 'yes_no' === field.type ) {
+			control = yesNoOptionsHtml( field, value || field.default || 'no' );
+			isWide = false;
 		} else {
 			var placeholder = showsDoseTip() && field === doseNotesField()
 				? ' placeholder="e.g. ' + escapeHtml( DOSE_TIP_EXAMPLE ) + '"'
@@ -719,7 +740,7 @@
 			: '';
 		// Groups of buttons aren't labelable by <label for>, so they get a
 		// plain labelled heading (radiogroup aria-labelledby) instead.
-		var isGroup = 'color' === field.type || 'corner_style' === field.type;
+		var isGroup = 'color' === field.type || 'corner_style' === field.type || 'yes_no' === field.type;
 		var labelText = escapeHtml( field.label ) + ( field.required ? ' *' : '' );
 
 		return (
@@ -801,6 +822,9 @@
 				button.addEventListener( 'click', function () {
 					activeVariant().values[ fieldId ] = button.getAttribute( 'data-corner-value' );
 					syncCornerStyleGroup( group, fieldId );
+					if ( group.classList.contains( 'yp-yesno-options' ) ) {
+						updateStageField( fieldId );
+					}
 					renderSizeOptions();
 					updateActiveVariantCardSummary();
 				} );
@@ -1188,7 +1212,7 @@
 				return;
 			}
 
-			if ( 'corner_style' === field.type ) {
+			if ( 'corner_style' === field.type || 'yes_no' === field.type ) {
 				var group = fieldInputsEl.querySelector( '.yp-corner-style-options[data-field-id="' + field.id + '"]' );
 				if ( group ) {
 					syncCornerStyleGroup( group, field.id );
@@ -1791,6 +1815,9 @@
 		if ( 'corner_style' === firstField.type ) {
 			value = CORNER_STYLE_OPTIONS[ value ] || value;
 		}
+		if ( 'yes_no' === firstField.type ) {
+			value = YES_NO_LABELS[ value ] || value;
+		}
 		return ' — "' + value + '"';
 	}
 
@@ -2333,6 +2360,11 @@
 				// controls pane below is unaffected; this only skips
 				// creating a stage element, so the field stays fully
 				// usable for input/pricing/order data.
+				return;
+			}
+
+			if ( 'yes_no' === field.type ) {
+				// Drives the template's show-<name> layers, never a box of its own.
 				return;
 			}
 
