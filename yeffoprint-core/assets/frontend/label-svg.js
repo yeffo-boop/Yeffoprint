@@ -334,11 +334,14 @@
 			} );
 
 			// Yes / No layers ("show-research-use-only"): hidden only on an
-			// explicit No; a blank answer (older orders) still shows.
+			// explicit No; a blank answer (older orders) still shows. Layers
+			// added later ("show-...-new", data-yp-show-blank="hide") also
+			// stay hidden on a blank answer, so older orders print unchanged.
 			Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-show]' ), function ( el ) {
 				var fieldId = slotFields[ 'show:' + el.getAttribute( 'data-yp-show' ) ];
 				var answer = fieldId ? String( state.values[ fieldId ] || '' ).trim().toLowerCase() : '';
-				el.style.display = 'no' === answer ? 'none' : '';
+				var hideBlank = 'hide' === el.getAttribute( 'data-yp-show-blank' );
+				el.style.display = ( 'no' === answer || ( '' === answer && hideBlank ) ) ? 'none' : '';
 			} );
 
 			slotEls.forEach( function ( slot ) {
