@@ -855,6 +855,43 @@
 		} ).join( '' );
 	}
 
+	/**
+	 * "Add 150 more labels and every label drops to $0.20." Direct
+	 * request (2026-12-09). The server works out the next tier from these
+	 * rows plus the cart (class-tier-nudge.php); this only words it, right
+	 * under the totals. Hidden on the top tier.
+	 */
+	var tierNudgeEl = null;
+
+	function renderTierNudge( offer ) {
+		if ( ! pricingEl ) {
+			return;
+		}
+		if ( ! offer || ! offer.labels_needed ) {
+			if ( tierNudgeEl ) {
+				tierNudgeEl.hidden = true;
+			}
+			return;
+		}
+		if ( ! tierNudgeEl ) {
+			tierNudgeEl = document.createElement( 'div' );
+			tierNudgeEl.className = 'yp-tier-nudge';
+			tierNudgeEl.setAttribute( 'role', 'note' );
+			pricingEl.insertAdjacentElement( 'afterend', tierNudgeEl );
+		}
+		var needed = parseInt( offer.labels_needed, 10 );
+		var add = 'Add ' + needed.toLocaleString() + ' more label' + ( 1 === needed ? '' : 's' );
+		var headline = null !== offer.unit_price
+			? add + ' and every label drops to ' + formatCurrency( offer.unit_price ) + '.'
+			: add + ' and every label drops another ' + formatCurrency( offer.drop_per_label ) + '.';
+		var detail = 'That takes ' + formatCurrency( offer.savings ) + ' off the labels you have now. Add a row, or more of any label, to get there.';
+		tierNudgeEl.innerHTML =
+			'<span class="yp-tier-nudge__eyebrow">Bulk discount</span>' +
+			'<strong>' + escapeHtml( headline ) + '</strong>' +
+			'<span>' + escapeHtml( detail ) + '</span>';
+		tierNudgeEl.hidden = false;
+	}
+
 	/** Mirrors the total into the phone's bottom bar. */
 	function syncBarTotal() {
 		if ( barTotalEl ) {
@@ -904,6 +941,7 @@
 
 				labelsTotalEl.textContent = formatCurrency( data.labels_subtotal );
 				totalEl.textContent = formatCurrency( data.total );
+				renderTierNudge( data.next_tier );
 				syncBarTotal();
 				if ( pricingEl ) {
 					pricingEl.classList.remove( 'is-updating' );

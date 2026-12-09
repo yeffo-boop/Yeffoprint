@@ -273,8 +273,9 @@ class YeffoPrint_Custom_Order_Controller {
 		// would understate the real total.
 		$tier_quantity = array_sum( array_column( $batch, 'quantity' ) ) + $this->preview_other_labels( $request );
 
-		$rows     = [];
-		$subtotal = 0.0;
+		$rows       = [];
+		$nudge_rows = [];
+		$subtotal   = 0.0;
 
 		foreach ( $batch as $row ) {
 			$material_adjustment = $this->record_adjustment( 'yp_material', $row['material_id'] );
@@ -287,7 +288,13 @@ class YeffoPrint_Custom_Order_Controller {
 				$breakdown       = YeffoPrint_Pricing_Rule::calculate( $material_adjustment, $size_adjustment, $row['quantity'], $tier_quantity );
 			}
 
-			$rows[]    = $breakdown;
+			$rows[]       = $breakdown;
+			$nudge_rows[] = [
+				'material_adjustment' => (float) $breakdown['material_adjustment'],
+				'size_adjustment'     => (float) $breakdown['size_adjustment'],
+				'quantity'            => (int) $row['quantity'],
+				'base_price_override' => (float) $breakdown['base_unit_price'],
+			];
 			$subtotal += $breakdown['unit_price_after_discount'] * $row['quantity'];
 		}
 
@@ -299,6 +306,8 @@ class YeffoPrint_Custom_Order_Controller {
 			'design_fee'      => $design_fee,
 			'labels_subtotal' => round( $subtotal, 2 ),
 			'total'           => round( $subtotal + $design_fee, 2 ),
+			// "Add 150 more labels and every label drops to $0.20" (class-tier-nudge.php).
+			'next_tier'       => YeffoPrint_Tier_Nudge::offer( $nudge_rows, $tier_quantity ),
 		] );
 	}
 
