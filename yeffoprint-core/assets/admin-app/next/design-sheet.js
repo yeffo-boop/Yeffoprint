@@ -807,6 +807,22 @@
 			return 'order-' + slug( state.order.number );
 		}
 
+		/**
+		 * The vinyl a file prints on, for its name (direct request: name
+		 * the print file by order number and the material to load), e.g.
+		 * "holographic" or "white-gloss-and-clear" for a mixed sheet.
+		 */
+		function materialPart( labels ) {
+			var names = [];
+			labels.forEach( function ( l ) {
+				var m = l.material ? slug( l.material ) : '';
+				if ( m && names.indexOf( m ) < 0 ) {
+					names.push( m );
+				}
+			} );
+			return names.length ? '-' + names.join( '-and-' ) : '';
+		}
+
 		var busy = false;
 		function runPrint( work, label ) {
 			if ( busy ) {
@@ -832,7 +848,7 @@
 			var s = printSettings();
 			runPrint( function () {
 				return printer.labelPdf( printItem( label ), { qrSvgs: state.svgs, cornerIn: cornerIn( s ) } ).then( function ( blob ) {
-					saveBlob( blob, fileBase() + '-label-' + label.n + '-cut.pdf' );
+					saveBlob( blob, fileBase() + materialPart( [ label ] ) + '-label-' + label.n + '-cut.pdf' );
 				} );
 			}, 'Making label ' + label.n + '’s PDF' );
 		}
@@ -883,7 +899,7 @@
 						toast( 'Drawing labels… ' + done + ' of ' + total, 600000 );
 					}
 				} ).then( function ( result ) {
-					saveBlob( result.blob, fileBase() + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + '-sheet.pdf' );
+					saveBlob( result.blob, fileBase() + materialPart( sized ) + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + '-sheet.pdf' );
 					var pageNote = order.length > 1 ?
 						' One file, ' + result.pages + ' pages: ' + result.sections.map( function ( sec ) {
 							return esc( sec.name ) + ' ' + ( sec.first === sec.last ? 'p.' + sec.first : 'pp.' + sec.first + '–' + sec.last ) + ' (' + sec.length.toFixed( 1 ) + '")';
