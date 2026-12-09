@@ -598,7 +598,7 @@
 						'</div>' +
 						( labels.some( state.printable )
 							? '<div class="ypn-ds__print">' +
-								'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-ds-sheetall title="Every label × its quantity, with cut lines, one file, a page per material">Print sheet · all labels</button>' +
+								'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-ds-sheetall title="Every label × its quantity, with cut lines, one file per material">Print sheet · all labels</button>' +
 								setupHtml() +
 							'</div>'
 							: '' ) +
@@ -855,7 +855,7 @@
 
 		var pendingSheet = null;
 
-		/** One sheet PDF for every label; each material starts its own page (its own media). */
+		/** Sheet PDFs for every label: one file per material, never mixed. */
 		function sheets( labels, nameExtra, notesChecked ) {
 			var printable = labels.filter( state.printable );
 			var noted = printable.filter( function ( l ) { return notesOf( l ).length; } );
@@ -875,37 +875,47 @@
 				toast( 'None of these labels has an SVG template file and a measured size, so there’s nothing to lay out.', 6000 );
 				return;
 			}
+			// Direct request: a sheet never mixes materials, each one is its
+			// own file (its own media on the printer).
 			var order = [];
+			var byMaterial = {};
 			sized.forEach( function ( l ) {
 				var m = l.material || 'labels';
-				if ( order.indexOf( m ) < 0 ) {
+				if ( ! byMaterial[ m ] ) {
+					byMaterial[ m ] = [];
 					order.push( m );
 				}
+				byMaterial[ m ].push( l );
 			} );
 			var s = printSettings();
 			var pieces = sized.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
 			runPrint( function () {
-				var items = sized.map( function ( l ) {
-					return Object.assign( printItem( l ), { section: l.material || 'labels' } );
+				var made = [];
+				var chain = Promise.resolve();
+				order.forEach( function ( m, i ) {
+					chain = chain.then( function () {
+						var group = byMaterial[ m ];
+						return printer.sheetPdf( group.map( printItem ), {
+							sheetWidthIn: s.width,
+							marginIn: s.margin,
+							gapIn: s.gapMm / 25.4,
+							maxLengthIn: s.length,
+							cornerIn: cornerIn( s ),
+							qrSvgs: state.svgs,
+							onProgress: function ( done, total ) {
+								toast( 'Drawing ' + esc( m ) + ( order.length > 1 ? ' (file ' + ( i + 1 ) + ' of ' + order.length + ')' : '' ) + '… ' + done + ' of ' + total, 600000 );
+							}
+						} ).then( function ( result ) {
+							saveBlob( result.blob, fileBase() + materialPart( group ) + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + '-sheet.pdf' );
+							made.push( esc( m ) + ' ' + result.length.toFixed( 1 ) + '"' + ( result.pages > 1 ? ' on ' + result.pages + ' pages' : '' ) );
+							// A moment between downloads so the browser keeps them all.
+							return new Promise( function ( r ) { setTimeout( r, 400 ); } );
+						} );
+					} );
 				} );
-				return printer.sheetPdf( items, {
-					sheetWidthIn: s.width,
-					marginIn: s.margin,
-					gapIn: s.gapMm / 25.4,
-					maxLengthIn: s.length,
-					cornerIn: cornerIn( s ),
-					qrSvgs: state.svgs,
-					onProgress: function ( done, total ) {
-						toast( 'Drawing labels… ' + done + ' of ' + total, 600000 );
-					}
-				} ).then( function ( result ) {
-					saveBlob( result.blob, fileBase() + materialPart( sized ) + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + '-sheet.pdf' );
-					var pageNote = order.length > 1 ?
-						' One file, ' + result.pages + ' pages: ' + result.sections.map( function ( sec ) {
-							return esc( sec.name ) + ' ' + ( sec.first === sec.last ? 'p.' + sec.first : 'pp.' + sec.first + '–' + sec.last ) + ' (' + sec.length.toFixed( 1 ) + '")';
-						} ).join( ', ' ) + '. Load each material for its pages.' :
-						' ' + result.length.toFixed( 1 ) + '" of ' + esc( order[ 0 ] ) + ( result.pages > 1 ? ' on ' + result.pages + ' pages' : '' ) + '.';
-					return pieces.toLocaleString() + ' labels laid out.' + pageNote +
+				return chain.then( function () {
+					return pieces.toLocaleString() + ' labels laid out' +
+						( order.length > 1 ? ' in ' + order.length + ' files, one per material: ' : ': ' ) + made.join( ', ' ) + '.' +
 						( skipped ? ' ' + skipped + ( 1 === skipped ? ' label was' : ' labels were' ) + ' left off (no SVG file or no size).' : '' );
 				} );
 			}, 'Making the print sheet' );
