@@ -49,6 +49,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/search/class-template-search.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/pricing/class-pricing-rule.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/pricing/class-sticker-pricing.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/pricing/class-tier-nudge.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/configurator/quantity-presets.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/configurator/class-compound-list.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/api/template-api.php';
