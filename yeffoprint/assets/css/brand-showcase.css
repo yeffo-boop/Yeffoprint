@@ -1700,3 +1700,16 @@ body.home .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 		transition: none;
 	}
 }
+
+.yp-bs-reviews-dark .yp-review-card__reply {
+	background: rgba(255, 79, 179, 0.08);
+	border-left-color: #ff4fb3;
+}
+
+.yp-bs-reviews-dark .yp-review-card__reply-label {
+	color: #ff4fb3;
+}
+
+.yp-bs-reviews-dark .yp-review-card__reply-text {
+	color: #e4e1ea;
+}

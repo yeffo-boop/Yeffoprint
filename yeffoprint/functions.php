@@ -1506,6 +1506,12 @@ function yeffoprint_render_review_cards( array $reviews ): string {
 				</div>
 			<?php endif; ?>
 			<p class="yp-review-card__author">— <?php echo esc_html( $review['name'] ); ?> <span class="yp-review-card__verified"><?php esc_html_e( 'Verified buyer', 'yeffoprint' ); ?></span></p>
+			<?php if ( '' !== trim( (string) ( $review['reply'] ?? '' ) ) ) : ?>
+				<div class="yp-review-card__reply">
+					<p class="yp-review-card__reply-label"><?php esc_html_e( 'Reply from YeffoDesign', 'yeffoprint' ); ?></p>
+					<p class="yp-review-card__reply-text"><?php echo esc_html( $review['reply'] ); ?></p>
+				</div>
+			<?php endif; ?>
 		</div>
 		<?php
 	}

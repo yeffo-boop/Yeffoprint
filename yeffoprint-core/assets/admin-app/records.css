@@ -3121,3 +3121,30 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 .yp-customer-designs__acts { display: flex; gap: 0.75rem; margin-top: 0.3rem; }
 [data-yp-shop-only][hidden],
 .yp-customer-design [hidden] { display: none !important; }
+
+/* Reviews: the store's public reply */
+.yp-review-admin__reply {
+	margin: 0.6rem 0;
+}
+
+.yp-review-admin__reply-saved {
+	padding: 0.5rem 0.75rem;
+	border-left: 3px solid #ec008c;
+	border-radius: 0 8px 8px 0;
+	background: rgba(236, 0, 140, 0.05);
+}
+
+.yp-review-admin__reply-saved .yp-review-admin__text {
+	margin: 0.3rem 0 0.4rem;
+}
+
+.yp-review-admin__reply-form textarea {
+	width: 100%;
+	margin: 0.3rem 0 0.5rem;
+}
+
+.yp-review-admin__reply-form[hidden],
+.yp-review-admin__reply-saved[hidden],
+.yp-review-admin__reply [hidden] {
+	display: none;
+}
