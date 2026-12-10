@@ -537,6 +537,10 @@
 			lidPivot = new THREE.Group();
 			lidPivot.position.set( head.hinge[ 0 ], head.hinge[ 1 ], head.hinge[ 2 ] );
 			rootGroup.add( lidPivot );
+			// The lid's parts hang off lidBody, which sits in the file's
+			// place at angle 0; the pivot itself moves to the real hinge axis.
+			var lidBody = new THREE.Group();
+			lidPivot.add( lidBody );
 			lidBox = new THREE.Box3();
 			var all = new THREE.Box3();
 			head.parts.forEach( function ( p ) {
@@ -545,7 +549,7 @@
 				m.receiveShadow = true;
 				m.userData.role = p.role;
 				var onLid = 'Lid' === p.role || 'Latch' === p.role;
-				( onLid ? lidPivot : rootGroup ).add( m );
+				( onLid ? lidBody : rootGroup ).add( m );
 				if ( 'Lid' === p.role ) {
 					lidBox.union( p.geometry.boundingBox );
 				} else if ( ! onLid ) {
@@ -560,9 +564,21 @@
 			lidMesh.rotation.x = Math.PI / 2;
 			lidMesh.position.set( ( lidBox.min.x + lidBox.max.x ) / 2, lidBox.min.y - 0.35, ( lidBox.min.z + lidBox.max.z ) / 2 );
 			lidMesh.userData.aspect = tw / th;
-			lidPivot.add( lidMesh );
+			lidBody.add( lidMesh );
 			refreshLid();
-			dims = { W: all.max.x - all.min.x, D: all.max.z - all.min.z, H: head.hinge[ 1 ], T: lidBox.max.y - lidBox.min.y };
+			// The models' hinge sits at the top of the knuckles, so a lid
+			// swung around it stopped a few mm above the base (Jeff). The
+			// real axis is the knuckles' center (the pin holes), one knuckle
+			// radius lower; without knuckles, drop it until the rims meet:
+			// (h - d) - (lidRim + d) = baseRim.
+			var rims = rimHeights( head );
+			var d = knuckleRadius( head );
+			if ( ! d ) {
+				d = rims ? Math.max( 0, Math.min( 15, ( head.hinge[ 1 ] - rims.lid - rims.base ) / 2 ) ) : 0;
+			}
+			lidPivot.position.y = head.hinge[ 1 ] - d;
+			lidBody.position.y = d;
+			dims = { W: all.max.x - all.min.x, D: all.max.z - all.min.z, H: rims ? rims.base : head.hinge[ 1 ], T: ( rims ? rims.lid : lidBox.max.y ) - lidBox.min.y };
 			frame();
 			lidAngle = lidTarget;
 		} ).catch( function () {
@@ -573,6 +589,48 @@
 	}
 
 	// A Base or Lid mesh with plate faces gets [ part, plate ] materials.
+	// Height of the base's rim and of the lid's rim (in the lid's own
+	// coordinates, around the file's hinge), measured away from the hinge
+	// so the knuckles don't count. Null when a part is missing.
+	function rimHeights( head ) {
+		var base = -Infinity, lid = -Infinity;
+		head.parts.forEach( function ( p ) {
+			if ( 'Base' !== p.role && 'Lid' !== p.role ) {
+				return;
+			}
+			var pos = p.geometry.attributes.position;
+			for ( var i = 0; i < pos.count; i++ ) {
+				var y = pos.getY( i ), z = pos.getZ( i );
+				if ( 'Base' === p.role && z > head.hinge[ 2 ] + 10 && y > base ) {
+					base = y;
+				} else if ( 'Lid' === p.role && z < -10 && y > lid ) {
+					lid = y;
+				}
+			}
+		} );
+		return isFinite( base ) && isFinite( lid ) ? { base: base, lid: lid } : null;
+	}
+
+	// The base's hinge knuckles are cylinders whose top is the file's hinge
+	// height and whose back is one radius behind the hinge line: that
+	// reach is the radius. 0 when the base has no knuckles there.
+	function knuckleRadius( head ) {
+		var reach = 0;
+		head.parts.forEach( function ( p ) {
+			if ( 'Base' !== p.role ) {
+				return;
+			}
+			var pos = p.geometry.attributes.position;
+			for ( var i = 0; i < pos.count; i++ ) {
+				var dy = head.hinge[ 1 ] - pos.getY( i ), dz = head.hinge[ 2 ] - pos.getZ( i );
+				if ( dy >= 0 && dy < 9 && dz > reach && dz < 7 ) {
+					reach = dz;
+				}
+			}
+		} );
+		return reach > 1 && reach < 7 ? reach : 0;
+	}
+
 	function materialFor( role, geometry ) {
 		if ( geometry && geometry.groups.length ) {
 			return [ partMaterial( role ), platePartMaterial( role ) ];
