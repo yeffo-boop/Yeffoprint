@@ -53,6 +53,27 @@
 		}
 	} );
 
+	// The first word(s) of a longer name → the names they start, so a
+	// name typed only partway ("Bacteriostatic" for Bacteriostatic Water,
+	// "BPC" for BPC-157) is asked about too. Words that are a name of
+	// their own (hGH, CJC-1295) never count as partial.
+	var prefixIndex = {};
+	( data.compounds || [] ).forEach( function ( row ) {
+		[ row[ 0 ] ].concat( row[ 1 ] || [] ).forEach( function ( spelling ) {
+			var words = String( spelling ).trim().split( /\s+/ );
+			for ( var k = 1; k < words.length; k++ ) {
+				var key = normalize( words.slice( 0, k ).join( ' ' ) );
+				if ( key.length < 3 || exactIndex[ key ] ) {
+					continue;
+				}
+				prefixIndex[ key ] = prefixIndex[ key ] || [];
+				if ( prefixIndex[ key ].indexOf( row[ 0 ] ) === -1 ) {
+					prefixIndex[ key ].push( row[ 0 ] );
+				}
+			}
+		} );
+	} );
+
 	var fuzzyKeys = Object.keys( exactIndex ).filter( function ( key ) {
 		return key.length >= 5 && /[a-z].*[a-z].*[a-z]/.test( key );
 	} );
@@ -217,8 +238,14 @@
 			}
 		}
 
-		// Then likely misspellings: two-word phrases before single words.
+		// Then likely misspellings: two-word phrases before single words,
+		// with names typed only partway checked in between (after the
+		// two-word pass, so "Bacteriostatic Watr" is read as a typo, not
+		// as a partial "Bacteriostatic").
 		for ( n = 2; n >= 1; n-- ) {
+			if ( 1 === n ) {
+				findPartials();
+			}
 			for ( i = 0; i + n <= tokens.length; i++ ) {
 				if ( ! free( i, i + n ) ) {
 					continue;
@@ -233,6 +260,35 @@
 				if ( guess ) {
 					take( i, i + n );
 					result.issues.push( { start: s, end: e, typed: words, suggestion: guess.name, kind: 'spelling' } );
+				}
+			}
+		}
+
+		/**
+		 * A phrase that's only the start of a longer name, with nothing
+		 * after it but an amount ("Bacteriostatic", "BPC 10mg"). When the
+		 * next word is something else ("Thymosin B4") it's left to the
+		 * customer, since swapping in the full name would double it up.
+		 */
+		function findPartials() {
+			for ( var size = 3; size >= 1; size-- ) {
+				for ( var at = 0; at + size <= tokens.length; at++ ) {
+					if ( ! free( at, at + size ) ) {
+						continue;
+					}
+					var next = tokens[ at + size ];
+					if ( next && ! looksLikeAmount( text.slice( next.start, next.end ) ) ) {
+						continue;
+					}
+					var from = tokens[ at ].start;
+					var to = tokens[ at + size - 1 ].end;
+					var phrase = text.slice( from, to );
+					var options = prefixIndex[ normalize( phrase ) ];
+					if ( ! options || options.length > 3 || looksLikeAmount( text.slice( tokens[ at ].start, tokens[ at ].end ) ) ) {
+						continue;
+					}
+					take( at, at + size );
+					result.issues.push( { start: from, end: to, typed: phrase, suggestion: options[ 0 ], options: options.slice(), kind: 'partial' } );
 				}
 			}
 		}
@@ -254,6 +310,11 @@
 	}
 
 	function reason( issue ) {
+		if ( 'partial' === issue.kind ) {
+			return ( issue.options || [] ).length > 1
+				? 'That’s the start of a few names in our compound list. We print it exactly as typed, so pick the full name if you meant one.'
+				: 'That’s the start of a longer name in our compound list. We print it exactly as typed.';
+		}
 		if ( 'spelling' === issue.kind ) {
 			return 'That’s close to a name in our compound list.';
 		}
@@ -295,22 +356,30 @@
 			input.classList.toggle( 'yp-compound-check__input--ask', !! issue );
 
 			if ( issue ) {
+				var choices = issue.options && issue.options.length ? issue.options : [ issue.suggestion ];
 				box.hidden = false;
 				box.className = 'yp-compound-check is-asking';
 				box.innerHTML =
 					'<div class="yp-compound-check__q"><span class="yp-compound-check__icon" aria-hidden="true">?</span>' +
-						'<div>Did you mean <strong>' + escapeHtml( issue.suggestion ) + '</strong>?' +
+						'<div>Did you mean ' + choices.map( function ( choice ) {
+							return '<strong>' + escapeHtml( choice ) + '</strong>';
+						} ).join( ' or ' ) + '?' +
 						'<span class="yp-compound-check__why">' + escapeHtml( reason( issue ) ) + '</span></div></div>' +
 					'<div class="yp-compound-check__actions">' +
-						'<button type="button" class="yp-compound-check__use" data-use>Use ' + escapeHtml( issue.suggestion ) + '</button>' +
+						choices.map( function ( choice, index ) {
+							return '<button type="button" class="yp-compound-check__use" data-use="' + index + '">Use ' + escapeHtml( choice ) + '</button>';
+						} ).join( '' ) +
 						'<button type="button" class="yp-compound-check__keep" data-keep>Keep “' + escapeHtml( issue.typed ) + '”</button>' +
 					'</div>';
 
-				box.querySelector( '[data-use]' ).addEventListener( 'click', function () {
-					input.value = value.slice( 0, issue.start ) + issue.suggestion + value.slice( issue.end );
-					input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
-					render();
-					input.focus();
+				box.querySelectorAll( '[data-use]' ).forEach( function ( button ) {
+					button.addEventListener( 'click', function () {
+						var choice = choices[ parseInt( button.getAttribute( 'data-use' ), 10 ) ];
+						input.value = value.slice( 0, issue.start ) + choice + value.slice( issue.end );
+						input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+						render();
+						input.focus();
+					} );
 				} );
 				box.querySelector( '[data-keep]' ).addEventListener( 'click', function () {
 					kept[ issue.typed + '→' + issue.suggestion ] = true;
@@ -348,6 +417,101 @@
 			}
 			timer = setTimeout( render, 1200 );
 		} );
+
+		if ( input.value ) {
+			render();
+		}
+
+		return { refresh: render };
+	}
+
+	/* ---------- Strength unit ---------- */
+
+	/*
+	 * Direct request: a strength has to say what it's measured in
+	 * ("10 mg", "5000 IU", "500 mcg/ml"), not just "10". A number counts
+	 * as having a unit when one follows it; a strength with no number at
+	 * all ("Blend") is left alone.
+	 */
+	var UNIT_AFTER_NUMBER = /\d\s*(?:%|(?:mg|mcg|µg|μg|ug|iu|i\.u\.?|ml|cc|g|gm|grams?|kg|units?|mmol|ng|oz|fl\.?\s*oz|lbs?|caps?|capsules?|tabs?|tablets?|softgels?|gummies|ct|count|pcs|pieces|servings?)(?![a-z]))/i;
+
+	/** True when the strength has a number but no unit, like "10" or "5/5". */
+	function strengthNeedsUnit( value ) {
+		value = String( value || '' ).trim();
+		return /\d/.test( value ) && ! UNIT_AFTER_NUMBER.test( value );
+	}
+
+	var STRENGTH_UNIT_MESSAGE = 'Add a unit to the strength, like 10 mg or 5000 IU.';
+
+	/**
+	 * Watches a Strength input and, when it has a number but no unit,
+	 * says so with one-tap fixes ("10 mg", "10 IU", "10 mcg") for a plain
+	 * number. Callers still block Add to Cart with strengthNeedsUnit();
+	 * this is the early, friendly version. Returns { refresh() }.
+	 */
+	function attachUnitCheck( input, options ) {
+		options = options || {};
+		if ( ! input ) {
+			return { refresh: function () {} };
+		}
+
+		var anchor = options.anchor || input.parentNode;
+		var box = document.createElement( 'div' );
+		box.className = 'yp-compound-check yp-unit-check is-asking';
+		box.setAttribute( 'aria-live', 'polite' );
+		box.hidden = true;
+		anchor.appendChild( box );
+		var timer = null;
+
+		function render() {
+			var value = input.value.trim();
+			var missing = strengthNeedsUnit( value );
+			input.classList.toggle( 'yp-compound-check__input--ask', missing );
+			if ( ! missing ) {
+				box.hidden = true;
+				box.innerHTML = '';
+				input.classList.remove( 'is-invalid' );
+				return;
+			}
+			var plain = /^\d[\d,]*(?:\.\d+)?$/.test( value );
+			box.hidden = false;
+			box.innerHTML =
+				'<div class="yp-compound-check__q"><span class="yp-compound-check__icon" aria-hidden="true">!</span>' +
+					'<div>Is that mg or IU?' +
+					'<span class="yp-compound-check__why">' + escapeHtml( STRENGTH_UNIT_MESSAGE ) + ' We print the strength exactly as typed.</span></div></div>' +
+				( plain
+					? '<div class="yp-compound-check__actions">' +
+						[ 'mg', 'IU', 'mcg' ].map( function ( unit ) {
+							return '<button type="button" class="yp-compound-check__use" data-unit="' + unit + '">' + escapeHtml( value + ' ' + unit ) + '</button>';
+						} ).join( '' ) +
+					'</div>'
+					: '' );
+			box.querySelectorAll( '[data-unit]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					input.value = value + ' ' + button.getAttribute( 'data-unit' );
+					input.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+					render();
+					input.focus();
+				} );
+			} );
+		}
+
+		input.addEventListener( 'blur', function () {
+			clearTimeout( timer );
+			render();
+		} );
+		input.addEventListener( 'input', function () {
+			clearTimeout( timer );
+			// Hide as soon as it's fixed; only ask again after a pause, so
+			// "10" isn't flagged while "10 mg" is still being typed.
+			if ( ! strengthNeedsUnit( input.value ) ) {
+				render();
+				return;
+			}
+			timer = setTimeout( render, 1200 );
+		} );
+		// Switching batch labels sets the value in code (configurator.js).
+		input.addEventListener( 'yp-sync', render );
 
 		if ( input.value ) {
 			render();
@@ -462,6 +626,9 @@
 	window.YPLabelProofing = {
 		check: check,
 		attachSpellCheck: attachSpellCheck,
+		strengthNeedsUnit: strengthNeedsUnit,
+		attachUnitCheck: attachUnitCheck,
+		STRENGTH_UNIT_MESSAGE: STRENGTH_UNIT_MESSAGE,
 		mountConfirm: mountConfirm,
 		TEMPLATE_TEXT: 'I confirm the compound name, strength, batch number, dates and all other details are correct and spelled exactly as I want them printed. I understand YeffoDesign reviews every order and does its best to catch mistakes like misspellings, but my label prints exactly as I entered it.',
 		CUSTOM_TEXT: 'I confirm the brand name, product details and everything else I entered are correct and spelled exactly as I want them printed. I understand YeffoDesign reviews every order and does its best to catch mistakes like misspellings, but the final wording is my responsibility.'

@@ -1150,6 +1150,48 @@
 		var field = compoundField();
 		var input = field && window.YPLabelProofing ? fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' ) : null;
 		compoundCheck = input ? window.YPLabelProofing.attachSpellCheck( input, { anchor: input.closest( '.yp-field' ) } ) : null;
+
+		var strength = strengthField();
+		var strengthInput = strength && window.YPLabelProofing ? fieldInputsEl.querySelector( '[data-field-id="' + strength.id + '"]' ) : null;
+		if ( strengthInput ) {
+			window.YPLabelProofing.attachUnitCheck( strengthInput, { anchor: strengthInput.closest( '.yp-field' ) } );
+		}
+	}
+
+	/** The shared field set's "Strength (mg or iu)", found by its label. */
+	function strengthField() {
+		return schema.field_schema.filter( function ( field ) {
+			return 'text' === field.type && /strength/i.test( field.label );
+		} )[ 0 ];
+	}
+
+	/**
+	 * Direct request: every strength needs a unit (10 mg, not 10). Shows
+	 * the first batch label that's missing one and returns false.
+	 */
+	function strengthUnitsOk() {
+		var field = strengthField();
+		if ( ! field || ! window.YPLabelProofing || ! window.YPLabelProofing.strengthNeedsUnit ) {
+			return true;
+		}
+		for ( var i = 0; i < state.variants.length; i++ ) {
+			if ( ! window.YPLabelProofing.strengthNeedsUnit( state.variants[ i ].values[ field.id ] ) ) {
+				continue;
+			}
+			if ( i !== state.activeVariantIndex ) {
+				switchActiveVariant( i );
+			}
+			showCartStatus( ( state.variants.length > 1 ? 'Label ' + ( i + 1 ) + ': ' : '' ) + window.YPLabelProofing.STRENGTH_UNIT_MESSAGE, true );
+			var input = fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' );
+			if ( input ) {
+				input.classList.add( 'is-invalid' );
+				input.dispatchEvent( new Event( 'yp-sync' ) );
+				input.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+				input.focus( { preventScroll: true } );
+			}
+			return false;
+		}
+		return true;
 	}
 
 	/** One "We'll print" line per batch label: its text fields, in order. */
@@ -3139,6 +3181,10 @@
 				customSizeEl.scrollIntoView( { behavior: 'smooth', block: 'center' } );
 				customSizeEl.querySelector( parseFloat( state.customWidthIn ) >= 0.25 ? '[data-yp-custom-height]' : '[data-yp-custom-width]' ).focus( { preventScroll: true } );
 			}
+			return;
+		}
+
+		if ( ! strengthUnitsOk() ) {
 			return;
 		}
 
