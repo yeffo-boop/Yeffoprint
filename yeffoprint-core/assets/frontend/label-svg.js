@@ -295,11 +295,19 @@
 				noteEl.setAttribute( 'transform', noteBox.getAttribute( 'transform' ) );
 			}
 			// data-note-part="color-band-text" paints the note with that color part instead (text on a dark band).
+			// The customer payload carries no part defaults, so read the file's own
+			// var(--yp-text,#HEX) fallback. The first slot can sit on a pill in a
+			// different color (Pure: purple strength on a white pill) and would
+			// paint the note the same color as the background.
+			var fileDefault = function ( key ) {
+				var m = new RegExp( 'var\\(--yp-' + key + ',\\s*(#[0-9a-fA-F]{3,8})\\)' ).exec( payload.markup || '' );
+				return m ? m[ 1 ] : '';
+			};
 			var notePartKey = noteBox.getAttribute( 'data-note-part' );
 			var notePart = notePartKey ? ( payload.parts || [] ).filter( function ( p ) { return p.key === notePartKey; } )[ 0 ] : null;
 			noteEl.style.fill = notePart
-				? 'var(--yp-' + notePart.key + ', ' + ( notePart.default || '#fff' ) + ')'
-				: 'var(--yp-text, ' + ( ( textPart && textPart.default ) || ( sample ? window.getComputedStyle( sample ).fill : '' ) || '#000' ) + ')';
+				? 'var(--yp-' + notePart.key + ', ' + ( notePart.default || fileDefault( notePart.key ) || '#fff' ) + ')'
+				: 'var(--yp-text, ' + ( ( textPart && textPart.default ) || fileDefault( 'text' ) || ( sample ? window.getComputedStyle( sample ).fill : '' ) || '#000' ) + ')';
 			noteEl.style.fontFamily = sample ? window.getComputedStyle( sample ).fontFamily : 'Arial, Helvetica, sans-serif';
 			noteEl.style.fontWeight = '700';
 			// text-anchor="middle" / "end" on the note rect centers / right-aligns the note.
