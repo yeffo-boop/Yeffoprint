@@ -53,6 +53,29 @@
 	 */
 	var PIECE_SPLIT = /(\s+[\u00b7\u2022|\/]\s+|\s{2,})/;
 
+	/**
+	 * [piece, separator, piece, ...]. Also splits after a {field} that is
+	 * followed by another one with only a space between ("LOT: {batch} EXP: {exp}").
+	 */
+	function splitPieces( template ) {
+		var out = [];
+		template.split( PIECE_SPLIT ).forEach( function ( bit, n ) {
+			if ( n % 2 ) {
+				out.push( bit );
+				return;
+			}
+			var re = /\}(\s+)(?=[^{}]*\{)/g;
+			var start = 0;
+			var m;
+			while ( ( m = re.exec( bit ) ) ) {
+				out.push( bit.slice( start, m.index + 1 ), m[ 1 ] );
+				start = m.index + m[ 0 ].length;
+			}
+			out.push( bit.slice( start ) );
+		} );
+		return out;
+	}
+
 	function fillPiece( piece, slotFields, values, placeholders ) {
 		var hasSlot = false;
 		var anyValue = false;
@@ -70,7 +93,7 @@
 	}
 
 	function fillSlot( template, slotFields, values, placeholders ) {
-		var bits = template.split( PIECE_SPLIT );
+		var bits = splitPieces( template );
 		var pieces = [];
 		for ( var i = 0; i < bits.length; i += 2 ) {
 			var filled = fillPiece( bits[ i ], slotFields, values, placeholders );
