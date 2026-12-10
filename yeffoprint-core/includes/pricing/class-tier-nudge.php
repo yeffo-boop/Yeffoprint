@@ -111,7 +111,8 @@ class YeffoPrint_Tier_Nudge {
 			if ( empty( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] )
 				|| ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_TYPE ] )
 				|| ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] )
-				|| ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_ID ] ) ) {
+				|| ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_ID ] )
+				|| ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_item( $cart_item ) ) ) {
 				continue;
 			}
 

@@ -1,0 +1,13 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "yeffoprint/pen-wraps",
+	"title": "YeffoWraps gallery",
+	"category": "theme",
+	"description": "YeffoWraps pen wrap designs, each shown on a 3D pen, with a pen filter. Shows Coming soon to shoppers until pen wraps are opened (class-pen-wraps.php).",
+	"supports": {
+		"html": false
+	},
+	"render": "file:./render.php",
+	"textdomain": "yeffoprint"
+}

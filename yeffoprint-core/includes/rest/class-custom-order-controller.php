@@ -956,12 +956,19 @@ class YeffoPrint_Custom_Order_Controller {
 
 	/** @return \WP_Post[] */
 	private function published( string $post_type ): array {
-		return get_posts( [
+		$posts = get_posts( [
 			'post_type'      => $post_type,
 			'post_status'    => 'publish',
 			'posts_per_page' => -1,
 			'orderby'        => 'menu_order title',
 			'order'          => 'ASC',
 		] );
+		// Pen wrap sizes belong to YeffoWraps templates only, not the Custom Labels form.
+		if ( 'yp_size' === $post_type && class_exists( 'YeffoPrint_Pen_Wraps' ) ) {
+			$posts = array_values( array_filter( $posts, static function ( \WP_Post $p ): bool {
+				return ! YeffoPrint_Pen_Wraps::is_wrap_size( $p->ID );
+			} ) );
+		}
+		return $posts;
 	}
 }

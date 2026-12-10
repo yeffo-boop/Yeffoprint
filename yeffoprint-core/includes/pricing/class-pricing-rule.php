@@ -209,7 +209,7 @@ class YeffoPrint_Pricing_Rule {
 	 *   quantity:int, tier_quantity:int, total:float, rule_version:int
 	 * }
 	 */
-	public static function calculate( float $material_adjustment, float $size_adjustment, int $quantity, ?int $tier_quantity = null, ?float $base_price_override = null ): array {
+	public static function calculate( float $material_adjustment, float $size_adjustment, int $quantity, ?int $tier_quantity = null, ?float $base_price_override = null, ?array $tiers_override = null ): array {
 		$quantity      = max( 1, $quantity );
 		$tier_quantity = max( $quantity, $tier_quantity ?? $quantity );
 		$base          = $base_price_override ?? self::get_base_unit_price();
@@ -219,7 +219,8 @@ class YeffoPrint_Pricing_Rule {
 		$applied_tier      = null;
 		$discount_per_unit = 0.0;
 
-		foreach ( self::get_tiers() as $tier ) {
+		// Pen wraps bring their own price and tiers (class-pen-wraps.php).
+		foreach ( ( $tiers_override ?? self::get_tiers() ) as $tier ) {
 			if ( $tier_quantity >= $tier['threshold'] ) {
 				$applied_tier = $tier;
 			}

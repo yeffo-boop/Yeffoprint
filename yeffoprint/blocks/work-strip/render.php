@@ -53,6 +53,15 @@ switch ( $yp_page ) {
 		] );
 		break;
 
+	case 'yeffowraps':
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'YeffoWraps', 'yeffoprint' ),
+			'h1'   => __( 'Wraps made for', 'yeffoprint' ),
+			'em'   => __( 'your pens.', 'yeffoprint' ),
+			'lede' => __( 'Printed, laminated wraps for V2, V3 and Savvio peptide pens. Pick a design, add your compound and strength, and see it on your pen in 3D.', 'yeffoprint' ),
+		] );
+		break;
+
 	case 'custom':
 		$strip = array_merge( $strip, [
 			'eb'    => __( 'Fully custom', 'yeffoprint' ),
