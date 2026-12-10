@@ -30,7 +30,8 @@
 	var SCOPES = {
 		label: 'Labels',
 		sticker: 'Stickers',
-		both: 'Labels & Stickers'
+		both: 'Labels & Stickers',
+		decal: 'Car decals'
 	};
 
 	function endpoint( path ) {

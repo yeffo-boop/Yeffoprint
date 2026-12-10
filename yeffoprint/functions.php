@@ -619,6 +619,98 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
+	// Car decals (/car-decals/): printed decals (the Sticker Designer in its
+	// decal mode) and vinyl lettering (class-car-decals.php).
+	if ( is_page() && in_array( get_page_template_slug(), [ 'car-decals', 'car-decals.html' ], true ) ) {
+		wp_enqueue_style(
+			'yeffoprint-configurator',
+			get_theme_file_uri( 'assets/css/configurator.css' ),
+			[ 'yeffoprint-global' ],
+			yeffoprint_asset_version( 'assets/css/configurator.css' )
+		);
+		wp_enqueue_style(
+			'yeffoprint-custom-order',
+			get_theme_file_uri( 'assets/css/custom-order.css' ),
+			[ 'yeffoprint-configurator' ],
+			yeffoprint_asset_version( 'assets/css/custom-order.css' )
+		);
+		wp_enqueue_style(
+			'yeffoprint-sticker-designer',
+			get_theme_file_uri( 'assets/css/sticker-designer.css' ),
+			[ 'yeffoprint-custom-order' ],
+			yeffoprint_asset_version( 'assets/css/sticker-designer.css' )
+		);
+		wp_enqueue_style(
+			'yeffoprint-car-decals',
+			get_theme_file_uri( 'assets/css/car-decals.css' ),
+			[ 'yeffoprint-sticker-designer' ],
+			yeffoprint_asset_version( 'assets/css/car-decals.css' )
+		);
+
+		if ( ! wp_script_is( 'yeffoprint-vial-3d', 'registered' ) ) {
+			wp_register_script(
+				'yeffoprint-vial-3d',
+				get_theme_file_uri( 'assets/js/vial-3d.js' ),
+				[],
+				yeffoprint_asset_version( 'assets/js/vial-3d.js' ),
+				[ 'strategy' => 'defer' ]
+			);
+		}
+		wp_enqueue_script(
+			'yeffoprint-car-decal-scene',
+			get_theme_file_uri( 'assets/js/car-decal-scene.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/car-decal-scene.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		wp_enqueue_script(
+			'yeffoprint-custom-sticker-form',
+			get_theme_file_uri( 'assets/js/custom-sticker-form.js' ),
+			[ 'yeffoprint-vial-3d', 'yeffoprint-car-decal-scene' ],
+			yeffoprint_asset_version( 'assets/js/custom-sticker-form.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		wp_enqueue_script(
+			'yeffoprint-opentype',
+			get_theme_file_uri( 'assets/vendor/opentype/opentype.min.js' ),
+			[],
+			'1.3.4',
+			[ 'strategy' => 'defer' ]
+		);
+		wp_enqueue_script(
+			'yeffoprint-car-decal-lettering',
+			get_theme_file_uri( 'assets/js/car-decal-lettering.js' ),
+			[ 'yeffoprint-opentype', 'yeffoprint-car-decal-scene' ],
+			yeffoprint_asset_version( 'assets/js/car-decal-lettering.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		wp_enqueue_script(
+			'yeffoprint-car-decals',
+			get_theme_file_uri( 'assets/js/car-decals.js' ),
+			[ 'yeffoprint-car-decal-lettering', 'yeffoprint-custom-sticker-form' ],
+			yeffoprint_asset_version( 'assets/js/car-decals.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+
+		if ( is_user_logged_in() ) {
+			nocache_headers();
+		}
+
+		$decal_cfg = [
+			'restUrl'  => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'nonce'    => wp_create_nonce( 'wp_rest' ),
+			'prismUrl' => esc_url_raw( get_theme_file_uri( 'assets/images/prism-shards.svg' ) ),
+			'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
+			'mode'     => 'decal',
+		];
+		wp_localize_script( 'yeffoprint-custom-sticker-form', 'yeffoprintCustomSticker', $decal_cfg );
+		wp_localize_script( 'yeffoprint-car-decal-lettering', 'yeffoprintCarDecals', [
+			'restUrl'  => $decal_cfg['restUrl'],
+			'nonce'    => $decal_cfg['nonce'],
+			'fontsUrl' => esc_url_raw( get_theme_file_uri( 'assets/fonts/decal/' ) ),
+		] );
+	}
+
 	// Sticker packs (/sticker-packs/): thank-you, vial-top QR, candle & jar.
 	if ( is_page() && in_array( get_page_template_slug(), [ 'sticker-packs', 'sticker-packs.html' ], true ) ) {
 		wp_enqueue_style(

@@ -1,0 +1,71 @@
+/*
+ * Car Decals (/car-decals/): the two tabs, the vinyl lettering form and
+ * the info cards. Both tabs reuse the Sticker Designer's look
+ * (sticker-designer.css); this file only adds what's different.
+ */
+
+@font-face { font-family: 'YP Decal Bold'; src: url('../fonts/decal/inter-800.woff') format('woff'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'YP Decal Block'; src: url('../fonts/decal/bebas-neue.woff') format('woff'); font-display: swap; }
+@font-face { font-family: 'YP Decal Tall'; src: url('../fonts/decal/anton.woff') format('woff'); font-display: swap; }
+@font-face { font-family: 'YP Decal Serif'; src: url('../fonts/decal/fraunces-800.woff') format('woff'); font-weight: 400 900; font-display: swap; }
+@font-face { font-family: 'YP Decal Script'; src: url('../fonts/decal/pacifico.woff') format('woff'); font-display: swap; }
+@font-face { font-family: 'YP Decal Type'; src: url('../fonts/decal/courier-prime-700.woff') format('woff'); font-weight: 400 900; font-display: swap; }
+
+.yp-decals { padding-top: 28px; }
+
+.yp-decals__tabs { display: grid; grid-template-columns: 1fr 1fr; gap: 6px; max-width: 640px; padding: 5px; margin: 0 0 22px; background: #EFEDE8; border-radius: 16px; }
+.yp-decals__tabs button { border: 0; background: transparent; border-radius: 12px; padding: 12px 14px; text-align: center; cursor: pointer; color: #3A3A3C; font: inherit; }
+.yp-decals__tabs button b { display: block; font-family: var(--wp--preset--font-family--heading, 'Geist', sans-serif); font-size: 16px; color: #141414; }
+.yp-decals__tabs button span { display: block; font-size: 12.5px; color: #76726B; margin-top: 2px; }
+.yp-decals__tabs button[aria-selected="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.yp-decals__tabs button:focus-visible { outline: 2px solid var(--wp--preset--color--cyan, #00AEEF); outline-offset: 2px; }
+
+.yp-decals [data-decal-panel][hidden] { display: none; }
+
+/* A wider stage fits a car better than the sticker's square one. */
+.yp-sd--decal .yp-sd__stage,
+.yp-dl .yp-sd__stage { aspect-ratio: 4 / 3; }
+.yp-sd--decal .yp-sd__empty { background: rgba(239, 237, 232, .82); }
+.yp-sd--decal .yp-sd__stage-bar,
+.yp-dl .yp-sd__stage-bar { overflow-x: auto; }
+.yp-dl__bodies[hidden] { display: none; }
+
+.yp-dl__gate { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: #FFF4E5; color: #7A4300; font-size: 14px; }
+.yp-dl__gate[hidden] { display: none; }
+
+/* Lettering lines: text, vinyl color, large/small, remove. */
+.yp-dl__lines { display: flex; flex-direction: column; gap: 8px; margin-bottom: 10px; }
+.yp-dl__line { display: grid; grid-template-columns: 1fr auto auto auto auto; align-items: center; gap: 6px; }
+.yp-dl__line input[type="text"] { min-width: 0; border: 1.5px solid #DDD9D2; border-radius: 10px; padding: 9px 11px; font-size: 15px; }
+.yp-dl__line select { border: 1.5px solid #DDD9D2; border-radius: 10px; padding: 8px 6px; font-size: 14px; background: #fff; }
+.yp-dl__sw { width: 22px; height: 22px; border-radius: 50%; border: 1px solid rgba(0, 0, 0, .25); }
+.yp-dl__size { border: 1.5px solid #DDD9D2; background: #fff; border-radius: 10px; padding: 8px 10px; font-size: 13px; min-width: 62px; cursor: pointer; }
+.yp-dl__size[aria-pressed="true"] { background: #141414; border-color: #141414; color: #fff; }
+.yp-dl__rm { border: 0; background: transparent; font-size: 20px; line-height: 1; color: #76726B; cursor: pointer; padding: 4px 6px; }
+.yp-dl__font .yp-sd__chip-t { font-family: inherit; font-size: 17px; }
+@media (max-width: 600px) {
+	.yp-dl__line { grid-template-columns: 1fr auto auto; }
+	.yp-dl__line input[type="text"] { grid-column: 1 / -1; }
+}
+
+.yp-decals__info { display: grid; grid-template-columns: repeat(4, 1fr); gap: 16px; margin: 36px 0 48px; }
+.yp-decals__info > div { background: #fff; border: 1px solid #E7E5E1; border-radius: 14px; padding: 18px; }
+.yp-decals__info h2 { font-size: 16px; margin: 0 0 6px; }
+.yp-decals__info p { margin: 0; font-size: 14px; line-height: 1.55; color: #55524C; }
+@media (max-width: 900px) { .yp-decals__info { grid-template-columns: 1fr 1fr; } }
+@media (max-width: 560px) { .yp-decals__info { grid-template-columns: 1fr; } }
+
+/* Coming soon (body.yp-decals-soon while car decals are closed to shoppers). */
+.yp-decals__soon { display: none; }
+.yp-decals-soon .yp-decals__tabs,
+.yp-decals-soon .yp-decals [data-decal-panel] { display: none !important; }
+.yp-decals-soon .yp-decals__soon { display: block; max-width: 720px; margin: 8px 0 0; padding: 32px; background: #fff; border: 1px solid #E7E5E1; border-radius: 18px; }
+.yp-decals__soon-tag { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #FDE7F3; color: #B0006A; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.yp-decals__soon h2 { margin: 14px 0 8px; font-size: 28px; line-height: 1.2; }
+.yp-decals__soon p { margin: 0 0 14px; color: #55524C; line-height: 1.55; }
+.yp-decals__soon ul { margin: 0 0 22px; padding: 0; list-style: none; display: grid; gap: 10px; }
+.yp-decals__soon li { padding: 12px 14px; background: #F7F6F3; border-radius: 12px; color: #55524C; font-size: 14.5px; line-height: 1.5; }
+.yp-decals__soon li b { display: block; color: #141414; }
+.yp-decals__soon-cta { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 0; }
+.yp-decals__soon-btn { display: inline-block; padding: 12px 20px; border-radius: 12px; background: var(--wp--preset--color--cyan, #00AEEF); color: #fff !important; text-decoration: none; font-weight: 600; }
+@media (max-width: 600px) { .yp-decals-soon .yp-decals__soon { padding: 22px; } .yp-decals__soon h2 { font-size: 23px; } }

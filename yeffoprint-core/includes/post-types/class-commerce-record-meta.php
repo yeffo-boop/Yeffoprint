@@ -60,6 +60,8 @@ class YeffoPrint_Commerce_Record_Meta {
 		'label'   => 'Labels',
 		'sticker' => 'Stickers',
 		'both'    => 'Labels & Stickers',
+		// Car decals only (class-car-decals.php): outdoor vinyl + laminate, cut vinyl.
+		'decal'   => 'Car decals',
 	];
 
 	/**

@@ -44,6 +44,15 @@ switch ( $yp_page ) {
 		] );
 		break;
 
+	case 'car-decals':
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'Car decals', 'yeffoprint' ),
+			'h1'   => __( 'Decals made for', 'yeffoprint' ),
+			'em'   => __( 'the road.', 'yeffoprint' ),
+			'lede' => __( 'Full-color printed decals or cut vinyl lettering for windows, doors, bumpers, boats and trailers. Outdoor vinyl, see it on a car at true size, order just one.', 'yeffoprint' ),
+		] );
+		break;
+
 	case 'custom':
 		$strip = array_merge( $strip, [
 			'eb'    => __( 'Fully custom', 'yeffoprint' ),

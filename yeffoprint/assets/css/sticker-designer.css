@@ -124,7 +124,7 @@
 .yp-sd__chip-s { font-family: var(--sd-mono); font-size: 11px; color: var(--sd-muted); }
 .yp-sd__custom-size { display: flex; gap: 8px; align-items: center; flex-wrap: wrap; font-size: 13px; }
 .yp-sd__custom-size label { margin: 0; }
-.yp-sd__custom-size input { width: 80px; border: 1px solid var(--sd-line); border-radius: 8px; padding: 6px 8px; background: #fff; }
+.yp-sd .yp-sd__custom-size input[type="number"] { width: 80px; border: 1px solid var(--sd-line); border-radius: 8px; padding: 6px 8px; background: #fff; }
 .yp-sd__size-out { font-size: 13px; color: var(--sd-ink-2); margin: 0; }
 .yp-sd__size-out b { font-variant-numeric: tabular-nums; }
 

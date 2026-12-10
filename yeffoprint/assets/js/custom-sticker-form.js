@@ -17,6 +17,12 @@
  *
  * After a sticker is added the page stays put and opens the cart drawer,
  * so the customer can upload the next design.
+ *
+ * Decal mode (cfg.mode 'decal', /car-decals/ printed decals): the same
+ * designer with car-decal options (car-decals/options: decal materials,
+ * custom size only, from 1, decal prices), the decal shown at true scale
+ * on a rear window, door or bumper (car-decal-scene.js), and `decal:
+ * true` on the add, which YeffoPrint_Car_Decals checks.
  */
 ( function () {
 	'use strict';
@@ -31,6 +37,10 @@
 	}
 
 	var cfg = yeffoprintCustomSticker;
+	var DECAL = 'decal' === cfg.mode;
+	var CAR_VIEWS = { rear: 1, door: 1, bumper: 1 };
+	var NOUN = DECAL ? 'decal' : 'sticker';
+	var DECAL_LONG = [ 4, 6, 8, 10, 12, 18, 24, 36 ];
 	var $ = function ( sel ) { return root.querySelector( sel ); };
 	var $$ = function ( sel ) { return Array.prototype.slice.call( root.querySelectorAll( sel ) ); };
 
@@ -83,7 +93,8 @@
 	var S = {
 		type: 'die_cut', shape: 'custom', border: 3, radius: 16,
 		sizeId: 0, customLong: 4, materialId: 0, qty: 50, otherQty: 75, isOther: false,
-		view: 'close', cutline: true, dark: false, removeBg: true, underlay: true,
+		view: DECAL ? 'rear' : 'close', cutline: true, dark: false, removeBg: true, underlay: true,
+		carBody: '#F2F3F5', decal: { open: true, canOrder: true },
 		tilt: 0.35, hover: false,
 		// Sticker sheets (designer idea C): sheet size, auto-fill, the edited design's count.
 		sheet: { key: '', auto: true, curCount: 0 },
@@ -140,7 +151,8 @@
 	/** base + rate × max(area, min area), rounded half up to the cent — same as YeffoPrint_Sticker_Pricing::custom_size_price(). */
 	function customPrice( w, h ) {
 		var area = Math.max( w * h, P( 'custom_min_area_sq_in', 0 ) );
-		return Math.round( ( P( 'custom_base_per_sticker', 0 ) + P( 'custom_rate_per_sq_in', 0 ) * area ) * 100 + 1e-6 ) / 100;
+		// Decals: never below the minimum per decal (YeffoPrint_Car_Decals::size_price()).
+		return Math.round( Math.max( P( 'min_unit_price', 0 ), P( 'custom_base_per_sticker', 0 ) + P( 'custom_rate_per_sq_in', 0 ) * area ) * 100 + 1e-6 ) / 100;
 	}
 	/** Why this custom size can't be printed, or ''. Mirrors validate_custom_dimensions(). */
 	function customSizeProblem() {
@@ -148,8 +160,9 @@
 		if ( ! sz || ! sz.is_custom || ! b ) { return ''; }
 		var shortSide = Math.min( b.inW, b.inH ), longSide = Math.max( b.inW, b.inH );
 		var maxShort = P( 'custom_max_short_in', 18 ), maxLong = P( 'custom_max_long_in', 48 ), minSide = P( 'custom_min_side_in', 0.5 );
-		if ( shortSide > maxShort + 0.005 || longSide > maxLong + 0.005 ) { return 'Custom stickers can be up to ' + maxShort + '″ on the short side and ' + maxLong + '″ on the long side.'; }
-		if ( shortSide < minSide ) { return 'Custom stickers need to be at least ' + minSide + '″ on each side.'; }
+		var what = DECAL ? 'Decals' : 'Custom stickers';
+		if ( shortSide > maxShort + 0.005 || longSide > maxLong + 0.005 ) { return what + ' can be up to ' + maxShort + '″ on the short side and ' + maxLong + '″ on the long side.' + ( DECAL ? ' Contact us for bigger ones.' : '' ); }
+		if ( shortSide < minSide ) { return what + ' need to be at least ' + minSide + '″ on each side.'; }
 		return '';
 	}
 	function unitPrice( q ) {
@@ -159,7 +172,7 @@
 		var tier = null;
 		( p.tiers || [] ).forEach( function ( t ) { if ( q >= t.threshold ) { tier = t; } } );
 		var disc = 0;
-		if ( tier ) { disc = 'percent' === tier.type ? base * tier.value / 100 : Math.max( 0, base - tier.value ); }
+		if ( tier ) { disc = DECAL && 'percent' === tier.type ? Math.round( base * tier.value ) / 100 : 'percent' === tier.type ? base * tier.value / 100 : Math.max( 0, base - tier.value ); }
 		var before = Math.max( 0, base + adj ), after = Math.max( 0, Math.max( 0, base - disc ) + adj );
 		return { before: before, unit: after, tier: tier, pct: before ? Math.round( ( 1 - after / before ) * 100 ) : 0 };
 	}
@@ -1186,6 +1199,10 @@
 			legend.textContent = built ? 'This design: ' + fmtIn( built.inW ) + ' × ' + fmtIn( built.inH ) : '';
 			return;
 		}
+		if ( DECAL && CAR_VIEWS[ S.view ] && window.YPCarScene ) {
+			drawOnCar( x, Wc, Hc, legend );
+			return;
+		}
 		if ( ! built ) { legend.textContent = ''; return; }
 		if ( ! face ) { composeFace(); }
 		var b = built, dark = S.dark && 'close' === S.view, D = dpr();
@@ -1262,6 +1279,31 @@
 		legend.textContent = 'Sticker: ' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH );
 	}
 
+	/** Decal mode: the decal at true scale on the rear window, door or bumper. */
+	function drawOnCar( x, Wc, Hc, legend ) {
+		var D = dpr(), zone = window.YPCarScene.draw( x, Wc, Hc, { placement: S.view, body: S.carBody, D: D } );
+		if ( ! built ) {
+			legend.textContent = '';
+			dimLabel( x, 'Upload your art to see it on the ' + zone.name, zone.x + zone.w / 2, zone.y + zone.h / 2, true );
+			return;
+		}
+		if ( ! face ) { composeFace(); }
+		var b = built, sc = zone.ppi / b.ppi, w = b.w * sc, h = b.h * sc;
+		var X = zone.x + ( zone.w - w ) / 2, Y = zone.y + ( zone.h - h ) / 2;
+		drawSticker( x, X, Y, sc, { shadow: 0.04 } );
+		dimLabel( x, fmtIn( b.inW ) + ' × ' + fmtIn( b.inH ), X + w / 2, Math.max( 12 * D, Y - 14 * D ), false );
+		var fits = b.inW * zone.ppi <= zone.w + 1 && b.inH * zone.ppi <= zone.h + 1;
+		legend.textContent = 'Decal: ' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH ) + ' on a typical SUV ' + zone.name + ', to scale' + ( fits ? '' : ' (bigger than this spot)' );
+	}
+	function renderCarColors() {
+		var el = $( '[data-sd-car-colors]' );
+		if ( ! el || ! window.YPCarScene ) { return; }
+		el.hidden = ! CAR_VIEWS[ S.view ];
+		el.innerHTML = window.YPCarScene.BODIES.map( function ( c ) {
+			return '<button type="button" data-sd-car-color="' + c[ 0 ] + '" aria-pressed="' + ( c[ 0 ] === S.carBody ) + '" aria-label="' + c[ 1 ] + '" title="' + c[ 1 ] + '" style="background:' + c[ 0 ] + '"></button>';
+		} ).join( '' );
+	}
+
 	/** A PNG of the finished sticker with its cut line, saved with the order for production. */
 	function previewBlob() {
 		if ( built && ! face ) { composeFace(); }
@@ -1296,6 +1338,12 @@
 			var i = SHAPE_INFO[ k ];
 			return '<button type="button" class="yp-sd__shape" data-sd-shape="' + k + '" aria-pressed="false"><svg viewBox="0 0 34 34" aria-hidden="true">' + i.svg + '</svg><span class="yp-sd__shape-t">' + esc( i.t ) + '</span></button>';
 		} ).join( '' );
+		if ( DECAL ) {
+			// Decals: always a custom size; quick picks for the longest side.
+			$( '[data-sd-sizes]' ).innerHTML = DECAL_LONG.filter( function ( L ) { return L <= P( 'custom_max_long_in', 48 ); } ).map( function ( L ) {
+				return '<button type="button" class="yp-sd__chip" data-sd-long="' + L + '" aria-pressed="false"><span class="yp-sd__chip-t">' + L + '″</span><span class="yp-sd__chip-s">' + ( { 6: 'bumper', 10: 'window', 24: 'door' }[ L ] || 'long side' ) + '</span></button>';
+			} ).join( '' );
+		} else
 		$( '[data-sd-sizes]' ).innerHTML = OPT.sizes.map( function ( sz ) {
 			var label = sz.is_custom ? 'Custom' : ( sz.width_in && sz.height_in && sz.width_in !== sz.height_in ? fmtIn( sz.width_in ) + ' × ' + fmtIn( sz.height_in ) : fmtIn( Math.max( sz.width_in, sz.height_in ) || 0 ) );
 			var sub = sz.is_custom ? 'from ' + money( customPrice( 0, 0 ) ) : money( sz.price || 0 );
@@ -1312,6 +1360,7 @@
 		$$( '[data-sd-type]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { setType( el.getAttribute( 'data-sd-type' ) ); updateUI(); draw(); } ); } );
 		$$( '[data-sd-shape]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { S.shape = el.getAttribute( 'data-sd-shape' ); rebuild(); } ); } );
 		$$( '[data-sd-size]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { S.sizeId = +el.getAttribute( 'data-sd-size' ); rebuild(); } ); } );
+		$$( '[data-sd-long]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { S.customLong = +el.getAttribute( 'data-sd-long' ); document.getElementById( 'yp-sd-custom' ).value = S.customLong; rebuild(); } ); } );
 		$$( '[data-sd-material]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { if ( el.disabled ) { return; } S.materialId = +el.getAttribute( 'data-sd-material' ); face = null; updateUI(); draw(); } ); } );
 	}
 
@@ -1347,7 +1396,7 @@
 			var m = OPT.materials.filter( function ( x ) { return x.finish === fin && false !== x.in_stock; } )[ 0 ];
 			if ( m ) { S.materialId = m.id; }
 		}
-		if ( 'close' === v || 'laptop' === v || 'bottle' === v ) { S.view = v; }
+		if ( DECAL ? ( 'close' === v || CAR_VIEWS[ v ] ) : ( 'close' === v || 'laptop' === v || 'bottle' === v ) ) { S.view = v; }
 	}
 
 	var SHAPE_NAMES = { custom: 'Contour', circle: 'Circle', square: 'Square', rounded_square: 'Rounded', oval: 'Oval' };
@@ -1359,6 +1408,8 @@
 		press( '[data-sd-size]', 'data-sd-size', S.sizeId );
 		press( '[data-sd-material]', 'data-sd-material', S.materialId );
 		press( '[data-sd-view]', 'data-sd-view', S.view );
+		press( '[data-sd-long]', 'data-sd-long', DECAL ? S.customLong : '' );
+		if ( DECAL ) { renderCarColors(); }
 		$( '[data-sd-border-val]' ).textContent = BORDER_LABEL[ S.border ];
 		$( '[data-sd-radius-row]' ).hidden = 'rounded_square' !== S.shape;
 		$( '[data-sd-radius-val]' ).textContent = S.radius + '%';
@@ -1366,7 +1417,7 @@
 		$( '[data-sd-holo]' ).hidden = 'holographic' !== fin;
 		$( '[data-sd-underlay-row]' ).hidden = 'clear' !== fin;
 		$( '[data-sd-empty]' ).hidden = !! art || hasText() || ( isSheet() && sheetDesigns.length > 0 );
-		$( '[data-sd-hint]' ).hidden = ! built || 'matte' === fin || ( isSheet() && 'close' === S.view ) || ( is3dView() && obj3dOk() );
+		$( '[data-sd-hint]' ).hidden = ! built || 'matte' === fin || ( isSheet() && 'close' === S.view ) || ( is3dView() && obj3dOk() ) || ( DECAL && CAR_VIEWS[ S.view ] );
 		root.classList.toggle( 'is-sheet', isSheet() );
 		stage.classList.toggle( 'is-clear', 'clear' === fin && 'close' === S.view && ! S.dark );
 		stage.classList.toggle( 'is-dark', S.dark && 'close' === S.view );
@@ -1383,7 +1434,7 @@
 		var typeHint = $( '[data-sd-type-hint]' );
 		if ( typeHint ) { typeHint.innerHTML = TYPE_HINT[ S.type ] || ''; }
 		var sizeProblem = customSizeProblem();
-		$( '[data-sd-size-out]' ).innerHTML = sizeProblem ? '<span class="yp-sd__size-err">' + esc( sizeProblem ) + '</span>' : b ? 'Your sticker: <b>' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH ) + '</b>' + ( 'kiss_cut' === S.type ? ' on a ' + fmtIn( b.inW + 0.36 ) + ' × ' + fmtIn( b.inH + 0.36 ) + ' backing' : '' ) : 'Upload your art to see its exact size.';
+		$( '[data-sd-size-out]' ).innerHTML = sizeProblem ? '<span class="yp-sd__size-err">' + esc( sizeProblem ) + '</span>' : b ? 'Your ' + NOUN + ': <b>' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH ) + '</b>' + ( 'kiss_cut' === S.type ? ' on a ' + fmtIn( b.inW + 0.36 ) + ' × ' + fmtIn( b.inH + 0.36 ) + ' backing' : '' ) : 'Upload your art to see its exact size.';
 
 		// Artwork checks
 		var html = '';
@@ -1423,7 +1474,7 @@
 		renderSheetPanel();
 		var qt = $( '[data-sd-qty-title]' ), qa = $( '[data-sd-qty-aside]' );
 		if ( qt ) { qt.textContent = isSheet() ? 'How many sheets' : 'Quantity'; }
-		if ( qa ) { qa.textContent = isSheet() ? 'price per sheet' : 'price per sticker'; }
+		if ( qa ) { qa.textContent = isSheet() ? 'price per sheet' : 'price per ' + NOUN; }
 		renderQty();
 		renderSummary();
 	}
@@ -1431,7 +1482,7 @@
 
 	function renderQty() {
 		var el = $( '[data-sd-qty]' ), h = '';
-		var per = isSheet() ? ' / sheet' : ' ea', m3 = isSheet() ? money : money3;
+		var per = isSheet() ? ' / sheet' : ' ea', m3 = isSheet() || DECAL ? money : money3;
 		presets().filter( function ( q ) { return q >= minQty(); } ).forEach( function ( q ) {
 			var p = unitPrice( q );
 			h += '<button type="button" class="yp-sd__q" data-sd-q="' + q + '" aria-pressed="' + ( ! S.isOther && S.qty === q ) + '"><span class="yp-sd__q-n">' + q + '</span><span class="yp-sd__q-p">' + m3( p.unit ) + per + '</span>' + ( p.tier && p.pct ? '<span class="yp-sd__q-save">save ' + p.pct + '%</span>' : '' ) + '</button>';
@@ -1449,16 +1500,16 @@
 	function renderSummary() {
 		if ( isSheet() ) { renderSheetSummary(); return; }
 		var q = qty(), p = unitPrice( q ), total = Math.round( p.unit * q * 100 ) / 100, m = material(), b = built;
-		var typeName = ( TYPE_INFO[ S.type ] || {} ).t || '';
+		var typeName = DECAL ? 'Decal' : ( ( TYPE_INFO[ S.type ] || {} ).t || '' );
 		$( '[data-sd-sum-what]' ).textContent = typeName + ' · ' + ( SHAPE_NAMES[ S.shape ] || '' ) + ( b ? ' · ' + fmtIn( b.inW ) + ' × ' + fmtIn( b.inH ) : '' );
-		$( '[data-sd-sum-unit]' ).textContent = money3( p.unit ) + ' each';
+		$( '[data-sd-sum-unit]' ).textContent = ( DECAL ? money : money3 )( p.unit ) + ' each';
 		$( '[data-sd-sum-mat]' ).textContent = ( m ? m.name : '' ) + ( 'holographic' === finish() ? ' · +1 day to cure' : '' );
 		$( '[data-sd-sum-qty]' ).textContent = '× ' + q;
 		$( '[data-sd-sum-save-row]' ).hidden = ! ( p.tier && p.before > p.unit );
 		$( '[data-sd-sum-save]' ).textContent = '−' + money( Math.round( ( p.before - p.unit ) * q * 100 ) / 100 );
 		$( '[data-sd-total]' ).textContent = money( total );
 		$( '[data-sd-m-total]' ).textContent = money( total );
-		$( '[data-sd-m-sub]' ).textContent = q + ' stickers · ' + money3( p.unit ) + ' each';
+		$( '[data-sd-m-sub]' ).textContent = q + ' ' + NOUN + ( 1 === q ? '' : 's' ) + ' · ' + ( DECAL ? money : money3 )( p.unit ) + ' each';
 	}
 
 	function renderSheetSummary() {
@@ -1611,6 +1662,16 @@
 		zone.addEventListener( 'drop', function ( e ) { if ( e.dataTransfer && e.dataTransfer.files[ 0 ] ) { takeFile( e.dataTransfer.files[ 0 ] ); } } );
 	} );
 	$$( '[data-sd-view]' ).forEach( function ( el ) { el.addEventListener( 'click', function () { S.view = el.getAttribute( 'data-sd-view' ); updateUI(); draw(); } ); } );
+	var carColors = $( '[data-sd-car-colors]' );
+	if ( carColors ) {
+		carColors.addEventListener( 'click', function ( e ) {
+			var b = e.target.closest( '[data-sd-car-color]' );
+			if ( ! b ) { return; }
+			S.carBody = b.getAttribute( 'data-sd-car-color' );
+			renderCarColors();
+			draw();
+		} );
+	}
 	document.getElementById( 'yp-sd-border' ).addEventListener( 'input', function ( e ) { S.border = +e.target.value; rebuild(); } );
 	document.getElementById( 'yp-sd-radius' ).addEventListener( 'input', function ( e ) { S.radius = +e.target.value; rebuild(); } );
 	document.getElementById( 'yp-sd-custom' ).addEventListener( 'input', function ( e ) { S.customLong = +e.target.value; rebuild(); } );
@@ -1669,6 +1730,7 @@
 		if ( ! sz || ! m ) { showNote( 'Please pick a size and material.', true ); return; }
 		if ( customSizeProblem() ) { showNote( esc( customSizeProblem() ), true ); return; }
 		if ( qty() < minQty() ) { showNote( 'Stickers start at ' + minQty() + ' per design.', true ); return; }
+		if ( DECAL && ! S.decal.canOrder ) { showNote( 'Car decals aren’t open for orders yet. Check back soon!', true ); return; }
 		setBusy( true, 'Adding…' );
 		var uploadId, printId = 0;
 		( art ? waitForUpload() : Promise.resolve( 0 ) ).then( function ( id ) {
@@ -1697,6 +1759,8 @@
 				custom_width_in: sz.is_custom && b ? Math.round( b.inW * 100 ) / 100 : 0,
 				custom_height_in: sz.is_custom && b ? Math.round( b.inH * 100 ) / 100 : 0,
 				quantity: qty(),
+				decal: DECAL,
+				placement: DECAL && CAR_VIEWS[ S.view ] ? S.view : 'other',
 				instructions: instructionsEl ? instructionsEl.value : '',
 				proof_requested: !! ( proofEl && proofEl.checked ),
 				// Enhanced: print the enhanced copy, keep the customer's original too.
@@ -1721,7 +1785,7 @@
 			} ).then( function ( r ) { return r.json().then( function ( d ) { return { ok: r.ok, data: d }; } ); } );
 		} ).then( function ( res ) {
 			setBusy( false );
-			if ( ! res.ok ) { showNote( esc( ( res.data && res.data.message ) || "Couldn't add your stickers. Please try again." ), true ); return; }
+			if ( ! res.ok ) { showNote( esc( ( res.data && res.data.message ) || "Couldn't add your " + NOUN + 's. Please try again.' ), true ); return; }
 			if ( ! document.getElementById( 'yp-cart-drawer' ) ) { window.location.href = res.data.checkout_url; return; }
 			showNote( 'Added to your cart. Upload your next design above, or <a href="' + esc( res.data.checkout_url ) + '">go to checkout</a>.' );
 			if ( instructionsEl ) { instructionsEl.value = ''; }
@@ -1849,7 +1913,7 @@
 	}
 
 	/* ---------- start ---------- */
-	fetch( cfg.restUrl + 'custom-stickers/options' )
+	fetch( cfg.restUrl + ( DECAL ? 'car-decals/options' : 'custom-stickers/options' ) )
 		.then( function ( r ) { return r.ok ? r.json() : Promise.reject( new Error( 'options' ) ); } )
 		.then( function ( d ) {
 			OPT.sizes = d.sizes || [];
@@ -1859,6 +1923,16 @@
 			OPT.presets = ( d.quantity_presets && d.quantity_presets.length ? d.quantity_presets : [ 10, 25, 50, 100 ] ).slice( 0, 7 );
 			OPT.pricing = d.pricing || {};
 			OPT.enhance = !! d.enhance;
+			if ( DECAL ) {
+				S.decal = { open: !! d.open, canOrder: !! d.can_order && ! d.paused, paused: !! d.paused };
+				S.customLong = 10;
+				var gate = $( '[data-sd-decal-gate]' );
+				if ( gate ) {
+					gate.hidden = !! d.open && ! d.paused;
+					gate.textContent = d.paused ? 'Orders are paused right now. Check back soon!' : ( d.can_order ? 'Only you can see Add to cart: car decals aren’t open to shoppers yet (Pricing › Car Decals).' : 'Car decals are coming soon. Have a look around, and check back shortly to order!' );
+				}
+				if ( ! OPT.materials.length || ! OPT.sizes.length ) { throw new Error( 'decal options' ); }
+			}
 			if ( ! OPT.types[ S.type ] ) { S.type = Object.keys( OPT.types )[ 0 ]; }
 			if ( ! OPT.shapes[ S.shape ] ) { S.shape = Object.keys( OPT.shapes )[ 0 ]; }
 			var mid = OPT.sizes.filter( function ( s ) { return ! s.is_custom; } );
@@ -1867,7 +1941,8 @@
 			OPT.presets = OPT.presets.filter( function ( q ) { return q >= minQty(); } );
 			if ( ! OPT.presets.length ) { OPT.presets = [ minQty() ]; }
 			S.otherQty = Math.max( S.otherQty, minQty() );
-			S.qty = OPT.presets.indexOf( 50 ) !== -1 ? 50 : OPT.presets[ Math.min( 2, OPT.presets.length - 1 ) ];
+			S.qty = DECAL ? OPT.presets[ 0 ] : ( OPT.presets.indexOf( 50 ) !== -1 ? 50 : OPT.presets[ Math.min( 2, OPT.presets.length - 1 ) ] );
+			if ( DECAL ) { S.otherQty = 4; document.getElementById( 'yp-sd-custom' ).value = S.customLong; }
 			applyUrlPreset();
 			renderStatic();
 			bindText();

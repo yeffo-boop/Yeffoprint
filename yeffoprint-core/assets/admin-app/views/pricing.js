@@ -148,8 +148,18 @@
 
 				packPanelHtml( schema.sticker_packs ) +
 				foodPanelHtml( schema.food_labels ) +
+				decalPanelHtml( schema.car_decals ) +
 
 				'<button type="button" class="wp-block-button__link is-style-accent" data-yp-save>Save Pricing</button>';
+
+			var decalTierBody = viewEl.querySelector( '[data-yp-decal-tiers]' );
+			if ( decalTierBody ) {
+				wireRemoveButtons( decalTierBody );
+				viewEl.querySelector( '[data-yp-add-decal-tier]' ).addEventListener( 'click', function () {
+					decalTierBody.insertAdjacentHTML( 'beforeend', decalTierRowHtml( null ) );
+					wireRemoveButtons( decalTierBody );
+				} );
+			}
 
 			var labelTierBody = viewEl.querySelector( '[data-yp-label-tiers]' );
 			var stickerTierBody = viewEl.querySelector( '[data-yp-sticker-tiers]' );
@@ -228,6 +238,83 @@
 			'</div>';
 		}
 
+		// Car decals (/car-decals/): open switch, the decal formula, decal
+		// tiers and the lettering vinyl colors (class-car-decals.php).
+		function decalTierRowHtml( t ) {
+			return '<tr data-yp-decal-tier>' +
+				'<td><input type="number" min="2" step="1" aria-label="Min. decals" data-yp-decal-th value="' + YP.escapeAttr( t ? t.threshold : '' ) + '" /></td>' +
+				'<td><input type="number" min="0" max="90" step="1" aria-label="Percent off" data-yp-decal-val value="' + YP.escapeAttr( t ? t.value : '' ) + '" /></td>' +
+				'<td class="yp-stack-remove yp-stack-half"><button type="button" class="yp-row-action" data-yp-remove-row aria-label="Remove tier">&times;</button></td>' +
+			'</tr>';
+		}
+
+		function decalPanelHtml( d ) {
+			if ( ! d ) {
+				return '';
+			}
+			var field = function ( id, label, value, step ) {
+				return '<div class="yp-field"><label for="' + id + '">' + label + '</label><input type="number" step="' + ( step || '0.01' ) + '" min="0" id="' + id + '" value="' + YP.escapeAttr( value ) + '" /></div>';
+			};
+			var example = function ( w, h ) {
+				var p = Math.max( d.min_price, d.base + d.rate * w * h );
+				return w + '″ × ' + h + '″ $' + p.toFixed( 2 );
+			};
+			var page = d.page_url
+				? '<a href="' + YP.escapeAttr( d.page_url ) + '" target="_blank" rel="noopener">' + ( 'publish' === d.page_status ? 'Open the Car Decals page' : 'Preview the Car Decals page (' + YP.escapeHtml( d.page_status || 'draft' ) + ')' ) + '</a>'
+				: 'The Car Decals page hasn’t been created yet.';
+			return '<div class="yp-panel">' +
+				'<div class="yp-panel__head"><h2>Car Decals</h2></div>' +
+				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-decal-open"' + ( d.enabled ? ' checked' : '' ) + ' /><label for="yp-decal-open">Car decals open for orders</label></div>' +
+				'<p class="yp-panel__hint">While this is off, shoppers see a “Coming soon” page; you (signed in as an admin) see the full page and can order to test. ' + page + '. Add it to the menu when you open it.</p>' +
+				'<div class="yp-form__row">' +
+					field( 'yp-decal-base', 'Base per decal ($)', d.base ) +
+					field( 'yp-decal-rate', 'Per square inch ($)', d.rate, '0.001' ) +
+					field( 'yp-decal-min', 'Minimum per decal ($)', d.min_price ) +
+					field( 'yp-decal-color', 'Each extra lettering color ($, usually 0)', d.extra_color ) +
+				'</div>' +
+				'<div class="yp-form__row">' +
+					field( 'yp-decal-min-side', 'Smallest side (in)', d.min_side, '0.25' ) +
+					field( 'yp-decal-max-short', 'Largest short side (in)', d.max_short, '0.5' ) +
+					field( 'yp-decal-max-long', 'Largest long side (in)', d.max_long, '0.5' ) +
+				'</div>' +
+				'<p class="yp-panel__hint">Each decal = the larger of the minimum and base + rate × width × height, plus the material’s price adjustment (Catalog › Materials, scope “Car decals”) and, for lettering, the extra color charge. Examples now: ' +
+					YP.escapeHtml( [ example( 6, 3 ), example( 10, 6 ), example( 12, 12 ), example( 24, 8 ), example( 36, 12 ) ].join( ' · ' ) ) + '.</p>' +
+				'<h3 class="yp-panel__sub">Decal bulk discounts</h3>' +
+				'<table class="yp-tier-table yp-stack-rows"><thead><tr><th>Min. decals in cart</th><th>% off the size price</th><th></th></tr></thead>' +
+					'<tbody data-yp-decal-tiers>' + ( d.tiers || [] ).map( decalTierRowHtml ).join( '' ) + '</tbody></table>' +
+				'<button type="button" class="wp-block-button__link is-style-outline" data-yp-add-decal-tier>+ Add tier</button>' +
+				'<h3 class="yp-panel__sub">Lettering colors</h3>' +
+				'<div class="yp-field"><label for="yp-decal-colors">One per line: name, then the hex color to print (White = bare vinyl, not printed)</label><textarea id="yp-decal-colors" rows="6">' + YP.escapeHtml( ( d.colors || [] ).map( function ( c ) { return c.name + ' ' + c.hex; } ).join( '\n' ) ) + '</textarea></div>' +
+				( d.lettering_ready ? '' : '<p class="yp-form__error">Vinyl lettering needs its “Lettering Vinyl” material (Catalog › Materials).</p>' ) +
+				( d.printed_materials ? '' : '<p class="yp-form__error">Printed decals need at least one material with scope “Car decals”.</p>' ) +
+			'</div>';
+		}
+
+		function readDecals() {
+			var open = viewEl.querySelector( '#yp-decal-open' );
+			if ( ! open ) {
+				return null;
+			}
+			var num = function ( id ) { return parseFloat( viewEl.querySelector( id ).value ) || 0; };
+			return {
+				enabled: open.checked,
+				base: num( '#yp-decal-base' ),
+				rate: num( '#yp-decal-rate' ),
+				min_price: num( '#yp-decal-min' ),
+				extra_color: num( '#yp-decal-color' ),
+				min_side: num( '#yp-decal-min-side' ),
+				max_short: num( '#yp-decal-max-short' ),
+				max_long: num( '#yp-decal-max-long' ),
+				tiers: Array.prototype.map.call( viewEl.querySelectorAll( '[data-yp-decal-tier]' ), function ( row ) {
+					return { threshold: parseInt( row.querySelector( '[data-yp-decal-th]' ).value, 10 ) || 0, type: 'percent', value: parseFloat( row.querySelector( '[data-yp-decal-val]' ).value ) || 0 };
+				} ),
+				colors: viewEl.querySelector( '#yp-decal-colors' ).value.split( '\n' ).map( function ( line ) {
+					var m = line.trim().match( /^(.+?)\s+(#[0-9a-f]{6})$/i );
+					return m ? { name: m[ 1 ].trim(), hex: m[ 2 ] } : null;
+				} ).filter( Boolean )
+			};
+		}
+
 		function readPackPrices() {
 			var out = {};
 			viewEl.querySelectorAll( '[data-yp-pack]' ).forEach( function ( input ) {
@@ -260,6 +347,10 @@
 				},
 				sticker_packs: readPackPrices()
 			};
+			var decals = readDecals();
+			if ( decals ) {
+				body.car_decals = decals;
+			}
 			var foodOff = viewEl.querySelector( '#yp-food-statement-off' );
 			if ( foodOff ) {
 				body.food_labels = { statement_discount: Math.max( 0, Math.min( 90, parseFloat( foodOff.value ) || 0 ) ) };

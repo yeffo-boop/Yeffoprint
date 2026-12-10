@@ -1,0 +1,261 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- wp:yeffoprint/work-strip {"page":"car-decals"} /-->
+
+<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"1240px"}} -->
+<main class="wp-block-group">
+
+	<!-- wp:html -->
+	<div class="yp-decals">
+		<section class="yp-decals__soon" aria-labelledby="yp-decals-soon-h">
+			<span class="yp-decals__soon-tag">Coming soon</span>
+			<h2 id="yp-decals-soon-h">Car decals are almost here.</h2>
+			<p>Design your own outdoor decal right on a picture of a car, at true size, and order just one.</p>
+			<ul>
+				<li><b>Printed decals</b> Full-color logos and artwork on outdoor vinyl with a UV laminate, cut to shape.</li>
+				<li><b>Vinyl lettering</b> Your business name, phone or website in solid colors, no background, on transfer tape.</li>
+			</ul>
+			<p class="yp-decals__soon-cta"><a class="yp-decals__soon-btn" href="/contact/">Ask about a decal</a> <a href="/custom-stickers/">Or make custom stickers today</a></p>
+		</section>
+
+		<div class="yp-decals__tabs" role="tablist" aria-label="Kind of decal">
+			<button type="button" role="tab" id="yp-decal-tab-printed" aria-selected="true" aria-controls="yp-custom-sticker" data-decal-tab="printed">
+				<b>Printed decal</b><span>Full color, any artwork, cut to shape</span>
+			</button>
+			<button type="button" role="tab" id="yp-decal-tab-lettering" aria-selected="false" aria-controls="yp-decal-lettering" data-decal-tab="lettering">
+				<b>Vinyl lettering</b><span>Solid color text, no background</span>
+			</button>
+		</div>
+
+		<div id="yp-custom-sticker" class="yp-sd yp-sd--decal yp-section" data-decal-panel="printed" role="tabpanel" aria-labelledby="yp-decal-tab-printed">
+	
+			<div class="yp-configurator__status" role="status" aria-live="polite">Loading&hellip;</div>
+	
+			<form id="yp-custom-sticker-form" class="yp-sd__layout" hidden novalidate>
+	
+				<section class="yp-sd__preview" aria-label="Live preview">
+					<div class="yp-sd__stage-wrap">
+						<div class="yp-sd__stage-bar">
+							<div class="yp-sd__seg" role="group" aria-label="Preview view">
+								<button type="button" data-sd-view="rear" aria-pressed="true">Rear window</button>
+								<button type="button" data-sd-view="door" aria-pressed="false">Side door</button>
+								<button type="button" data-sd-view="bumper" aria-pressed="false">Bumper</button>
+								<button type="button" data-sd-view="close" aria-pressed="false">Close-up</button>
+							</div>
+							<label class="yp-sd__toggle"><input type="checkbox" id="yp-sd-cutline" checked /> Cut line</label>
+							<label class="yp-sd__toggle yp-sd__toggle--dark"><input type="checkbox" id="yp-sd-dark" /> Dark</label>
+						</div>
+						<div class="yp-sd__stage" data-sd-stage>
+							<canvas data-sd-canvas aria-label="Preview of your decal" role="img"></canvas>
+							<label class="yp-sd__empty" data-sd-empty for="yp-sd-file">
+								<svg width="40" height="40" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M12 16V4m0 0-4 4m4-4 4 4"/><path d="M4 16v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/></svg>
+								<strong>Drop your art here</strong>
+								<span>or tap to upload &middot; PNG, SVG, PDF or JPG &middot; then see it on a car</span>
+							</label>
+							<div class="yp-sd__hint" data-sd-hint hidden>Move over the sticker to tilt the light</div>
+							<div class="yp-sd__bottle-colors" role="group" aria-label="Bottle color" data-sd-bottle-colors hidden></div>
+							<div class="yp-sd__bottle-colors yp-dl__bodies" role="group" aria-label="Car color" data-sd-car-colors></div>
+						</div>
+					</div>
+					<div class="yp-sd__legend"><span><i></i> Where we cut</span><span><i class="is-backing"></i> Backing paper</span><span data-sd-legend-size></span></div>
+				</section>
+	
+				<section class="yp-sd__steps" aria-label="Decal options">
+					<p class="yp-dl__gate" data-sd-decal-gate hidden></p>
+	
+					<div class="yp-sd__step">
+						<div class="yp-sd__step-h"><span class="yp-sd__n">1</span><span class="yp-sd__step-t">Your artwork</span><span class="yp-sd__aside">PNG &middot; SVG &middot; PDF &middot; JPG</span></div>
+						<label class="yp-sd__drop" data-sd-drop for="yp-sd-file">
+							<span class="yp-sd__thumb"><img data-sd-thumb alt="" hidden /></span>
+							<span class="yp-sd__drop-meta"><span class="yp-sd__drop-name" data-sd-file-name>Upload your art</span><span class="yp-sd__drop-sub" data-sd-file-sub>A transparent PNG or a vector file cuts cleanest</span></span>
+							<span class="yp-sd__btn-ghost" data-sd-file-btn>Choose file</span>
+						</label>
+						<input type="file" id="yp-sd-file" accept=".pdf,.svg,.png,.jpg,.jpeg,application/pdf,image/svg+xml,image/png,image/jpeg" hidden />
+						<div class="yp-sd__checks" data-sd-checks></div>
+						<div class="yp-sd__text">
+							<button type="button" class="yp-sd__btn-ghost yp-sd__text-toggle" data-sd-text-toggle aria-expanded="false" aria-controls="yp-sd-text-panel">+ Add text</button>
+							<div class="yp-sd__text-panel" id="yp-sd-text-panel" data-sd-text-panel hidden>
+								<label class="yp-sd__sub" for="yp-sd-text">Text <span class="yp-sd__sub-note">up to 3 lines</span></label>
+								<textarea id="yp-sd-text" rows="2" maxlength="90" placeholder="Your text" autocomplete="off"></textarea>
+								<div class="yp-sd__sub">Font</div>
+								<div class="yp-sd__chips" role="group" aria-label="Font" data-sd-fonts></div>
+								<div class="yp-sd__sub">Color</div>
+								<div class="yp-sd__tdots" role="group" aria-label="Text color" data-sd-text-colors></div>
+								<div class="yp-sd__sub">Style</div>
+								<div class="yp-sd__chips" role="group" aria-label="Text style" data-sd-text-styles></div>
+								<div class="yp-sd__sub">Where</div>
+								<div class="yp-sd__chips" role="group" aria-label="Text position" data-sd-text-places></div>
+								<div class="yp-sd__slider">
+									<label class="yp-sd__sub" for="yp-sd-text-size">Size</label>
+									<input type="range" id="yp-sd-text-size" min="8" max="60" step="1" value="22" />
+									<span class="yp-sd__slider-val" data-sd-text-size-val></span>
+								</div>
+								<p class="yp-sd__text-note">The border and cut line wrap around your text too. <button type="button" class="yp-sd__linkbtn" data-sd-text-remove>Remove text</button></p>
+							</div>
+						</div>
+					</div>
+	
+					<div class="yp-sd__step">
+						<div class="yp-sd__step-h"><span class="yp-sd__n">2</span><span class="yp-sd__step-t">Shape</span><span class="yp-sd__aside">cut to shape, one piece</span></div>
+						<div class="yp-sd__cards" role="group" aria-label="Cut type" data-sd-types hidden></div>
+						<p class="yp-sd__type-hint" data-sd-type-hint aria-live="polite" hidden></p>
+						<div class="yp-sd__sheet" data-sd-sheet hidden>
+							<div class="yp-sd__sub">Sheet size</div>
+							<div class="yp-sd__chips" role="group" aria-label="Sheet size" data-sd-sheet-sizes></div>
+							<div class="yp-sd__sub">Designs on this sheet <span class="yp-sd__sub-note" data-sd-sheet-count></span></div>
+							<div class="yp-sd__sheet-list" data-sd-sheet-list></div>
+							<div class="yp-sd__sheet-actions">
+								<button type="button" class="yp-sd__btn-ghost" data-sd-sheet-add>+ Add another design</button>
+								<button type="button" class="yp-sd__btn-ghost" data-sd-sheet-fill hidden>Fill the sheet</button>
+								<span class="yp-sd__fit" data-sd-sheet-fit aria-live="polite"></span>
+							</div>
+							<p class="yp-sd__hint-text">Shape, border, size and text below are for the design you're editing. Each sticker is kiss-cut so it peels off on its own.</p>
+						</div>
+						<div class="yp-sd__sub">Shape</div>
+						<div class="yp-sd__shapes" role="group" aria-label="Shape" data-sd-shapes></div>
+						<div class="yp-sd__slider">
+							<label class="yp-sd__sub" for="yp-sd-border">Border</label>
+							<input type="range" id="yp-sd-border" min="0" max="5" step="1" value="3" />
+							<span class="yp-sd__slider-val" data-sd-border-val>1/8&Prime;</span>
+						</div>
+						<div class="yp-sd__slider" data-sd-radius-row hidden>
+							<label class="yp-sd__sub" for="yp-sd-radius">Corners</label>
+							<input type="range" id="yp-sd-radius" min="4" max="40" step="1" value="16" />
+							<span class="yp-sd__slider-val" data-sd-radius-val>16%</span>
+						</div>
+						<p class="yp-sd__hint-text" data-sd-cut-hint></p>
+					</div>
+	
+					<div class="yp-sd__step">
+						<div class="yp-sd__step-h"><span class="yp-sd__n">3</span><span class="yp-sd__step-t">Size</span><span class="yp-sd__aside">longest side, up to 48&Prime;</span></div>
+						<div class="yp-sd__chips" role="group" aria-label="Size" data-sd-sizes></div>
+						<div class="yp-sd__custom-size" data-sd-custom-size hidden>
+							<label for="yp-sd-custom">Longest side</label>
+							<input type="number" id="yp-sd-custom" min="1" max="48" step="0.5" value="10" inputmode="decimal" /> inches
+						</div>
+						<p class="yp-sd__size-out" data-sd-size-out></p>
+					</div>
+	
+					<div class="yp-sd__step">
+						<div class="yp-sd__step-h"><span class="yp-sd__n">4</span><span class="yp-sd__step-t">Vinyl &amp; laminate</span><span class="yp-sd__aside">outdoor rated</span></div>
+						<div class="yp-sd__swatches" role="group" aria-label="Material" data-sd-materials></div>
+						<div class="yp-holo-note yp-sd__holo" data-sd-holo hidden>
+							<svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+							<div><strong>Worth the extra day ✨</strong> We let holographic stickers rest 24 hours after printing so they arrive crisp, flat and scratch-free. Adds 1 business day (Express orders aren&rsquo;t delayed). Your border shows the bare holographic vinyl.</div>
+						</div>
+						<label class="yp-sd__inline-toggle" data-sd-underlay-row hidden><input type="checkbox" id="yp-sd-underlay" checked /> Print white under my art so colors stay solid</label>
+					</div>
+	
+					<div class="yp-sd__step">
+						<div class="yp-sd__step-h"><span class="yp-sd__n">5</span><span class="yp-sd__step-t" data-sd-qty-title>Quantity</span><span class="yp-sd__aside" data-sd-qty-aside>price per decal</span></div>
+						<div class="yp-sd__qty" data-sd-qty></div>
+						<details class="yp-sd__notes">
+							<summary>Add a note for our designer <span>(optional)</span></summary>
+							<textarea id="yp-cs-instructions" name="instructions" rows="3" maxlength="1000" placeholder="Anything we should know about this design"></textarea>
+						</details>
+						<label class="yp-sd__inline-toggle yp-sd__proof"><input type="checkbox" id="yp-sd-proof" name="proof_requested" /> <span>Send me a proof to approve before printing <small>(optional: we print once you approve it)</small></span></label>
+					</div>
+	
+					<div class="yp-sd__summary" aria-live="polite">
+						<div class="yp-sd__sum-row"><span data-sd-sum-what>&mdash;</span><span data-sd-sum-unit>&mdash;</span></div>
+						<div class="yp-sd__sum-row"><span data-sd-sum-mat>&mdash;</span><span data-sd-sum-qty>&mdash;</span></div>
+						<div class="yp-sd__sum-row" data-sd-sum-save-row hidden><span>Bulk savings</span><span data-sd-sum-save></span></div>
+						<div class="yp-sd__sum-total"><small>Total</small><b data-sd-total>&mdash;</b></div>
+						<button type="submit" class="yp-sd__cta" data-yp-cs-submit>Add to cart</button>
+						<p class="yp-sd__fine"><span aria-hidden="true">✓</span><span>A designer checks your file and the cut line before printing. If anything looks off, we&rsquo;ll message you first.</span></p>
+						<p class="yp-sd__fine"><span aria-hidden="true">+</span><span>Comes with a picture guide for putting it on. More designs? Add this one, then upload the next.</span></p>
+					</div>
+				</section>
+	
+				<div class="yp-sd__mbar" aria-hidden="true">
+					<div class="yp-sd__mbar-p"><b data-sd-m-total>&mdash;</b><small data-sd-m-sub></small></div>
+					<button type="submit" class="yp-sd__cta" tabindex="-1">Add to cart</button>
+				</div>
+			</form>
+	
+		</div>
+
+		<div id="yp-decal-lettering" class="yp-sd yp-dl yp-section" data-decal-panel="lettering" role="tabpanel" aria-labelledby="yp-decal-tab-lettering" hidden>
+			<div class="yp-configurator__status" role="status" aria-live="polite">Loading&hellip;</div>
+
+			<form class="yp-sd__layout" data-dl-form hidden novalidate>
+				<section class="yp-sd__preview" aria-label="Live preview">
+					<div class="yp-sd__stage-wrap">
+						<div class="yp-sd__stage-bar">
+							<div class="yp-sd__seg" role="group" aria-label="Preview view" data-dl-views></div>
+						</div>
+						<div class="yp-sd__stage" data-dl-stage>
+							<canvas data-dl-canvas aria-label="Preview of your lettering" role="img"></canvas>
+							<div class="yp-sd__bottle-colors yp-dl__bodies" role="group" aria-label="Car color" data-dl-bodies></div>
+						</div>
+					</div>
+					<div class="yp-sd__legend"><span data-dl-legend></span></div>
+				</section>
+
+				<section class="yp-sd__steps" aria-label="Lettering options">
+					<p class="yp-dl__gate" data-dl-gate hidden></p>
+
+					<div class="yp-sd__step">
+						<div class="yp-sd__step-h"><span class="yp-sd__n">1</span><span class="yp-sd__step-t">Your text</span><span class="yp-sd__aside">up to 4 lines</span></div>
+						<div class="yp-dl__lines" data-dl-lines></div>
+						<button type="button" class="yp-sd__btn-ghost" data-dl-add-line>+ Add a line</button>
+						<p class="yp-sd__hint-text">Each line can be its own color. Make phone numbers and websites a small line under your name.</p>
+					</div>
+
+					<div class="yp-sd__step">
+						<div class="yp-sd__step-h"><span class="yp-sd__n">2</span><span class="yp-sd__step-t">Font</span></div>
+						<div class="yp-sd__chips" role="group" aria-label="Font" data-dl-fonts></div>
+						<div class="yp-sd__sub">Line up</div>
+						<div class="yp-sd__chips" role="group" aria-label="Alignment">
+							<button type="button" class="yp-sd__chip" data-dl-align="left" aria-pressed="false"><span class="yp-sd__chip-t">Left</span></button>
+							<button type="button" class="yp-sd__chip" data-dl-align="center" aria-pressed="true"><span class="yp-sd__chip-t">Center</span></button>
+							<button type="button" class="yp-sd__chip" data-dl-align="right" aria-pressed="false"><span class="yp-sd__chip-t">Right</span></button>
+						</div>
+					</div>
+
+					<div class="yp-sd__step">
+						<div class="yp-sd__step-h"><span class="yp-sd__n">3</span><span class="yp-sd__step-t">How wide</span><span class="yp-sd__aside">height follows your text</span></div>
+						<div class="yp-sd__chips" role="group" aria-label="Width" data-dl-widths></div>
+						<div class="yp-sd__custom-size">
+							<label for="yp-dl-width">Width</label>
+							<input type="number" id="yp-dl-width" min="2" max="48" step="0.5" value="22" inputmode="decimal" /> inches
+						</div>
+						<p class="yp-sd__size-out" data-dl-size-out></p>
+					</div>
+
+					<div class="yp-sd__step">
+						<div class="yp-sd__step-h"><span class="yp-sd__n">4</span><span class="yp-sd__step-t">Quantity</span><span class="yp-sd__aside">price per decal</span></div>
+						<div class="yp-sd__qty" data-dl-qty></div>
+						<details class="yp-sd__notes">
+							<summary>Add a note for us <span>(optional)</span></summary>
+							<textarea id="yp-dl-notes" rows="3" maxlength="1000" placeholder="Anything we should know, like the exact space you have"></textarea>
+						</details>
+						<label class="yp-sd__inline-toggle yp-sd__proof"><input type="checkbox" id="yp-dl-proof" /> <span>Send me a proof to approve before cutting <small>(optional)</small></span></label>
+					</div>
+
+					<div class="yp-sd__summary" aria-live="polite">
+						<div class="yp-sd__sum-row"><span data-dl-sum-what>&mdash;</span><span data-dl-sum-unit>&mdash;</span></div>
+						<div class="yp-sd__sum-row"><span data-dl-sum-colors>&mdash;</span><span data-dl-sum-qty>&mdash;</span></div>
+						<div class="yp-sd__sum-row" data-dl-sum-save-row hidden><span>Bulk savings</span><span data-dl-sum-save></span></div>
+						<div class="yp-sd__sum-total"><small>Total</small><b data-dl-total>&mdash;</b></div>
+						<button type="submit" class="yp-sd__cta" data-dl-submit>Add to cart</button>
+						<p class="yp-sd__fine"><span aria-hidden="true">✓</span><span>Letters come pre-spaced on transfer tape so they go on in one piece. Just the letters, no background.</span></p>
+						<p class="yp-sd__fine"><span aria-hidden="true">+</span><span>Printed on outdoor vinyl with a UV laminate, so the colors hold up in the sun.</span></p>
+					</div>
+				</section>
+			</form>
+		</div>
+
+		<section class="yp-decals__info" aria-label="About our car decals">
+			<div><h2>Built for the road</h2><p>Outdoor-rated vinyl that stands up to sun, rain and car washes. Wait three days after putting it on before the first wash.</p></div>
+			<div><h2>Easy to put on</h2><p>Clean the spot with rubbing alcohol, line it up with tape, peel and press it down from the middle out. A picture guide comes with every order.</p></div>
+			<div><h2>Goes on the outside</h2><p>On clean glass or paint, when it&rsquo;s above 50&deg;F. Comes off later with a little heat from a hair dryer.</p></div>
+			<div><h2>Big decals</h2><p>Up to 18&Prime; &times; 48&Prime; in one piece. Need it bigger, or a whole tailgate? <a href="/contact/">Ask us for a quote</a>.</p></div>
+		</section>
+	</div>
+	<!-- /wp:html -->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->
