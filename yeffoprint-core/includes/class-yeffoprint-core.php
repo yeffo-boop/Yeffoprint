@@ -78,6 +78,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-sales-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-payments-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/messages/class-messages.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/messages/class-pen-measurements.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-messages-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/email-orders/class-imap-client.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/email-orders/class-mime-message.php';
@@ -338,6 +339,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Admin_Sales_Controller();
 		new YeffoPrint_Admin_Payments_Controller();
 		new YeffoPrint_Messages();
+		new YeffoPrint_Pen_Measurements();
 		new YeffoPrint_Admin_Messages_Controller();
 		new YeffoPrint_Email_Orders();
 		new YeffoPrint_Admin_Email_Orders_Controller();
