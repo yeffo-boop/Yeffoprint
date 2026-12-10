@@ -43,6 +43,15 @@
  *    Name it `show-<name>-new` for text the template didn't have
  *    before (e.g. `show-research-use-only-new`): that copy only shows
  *    on an explicit Yes, so blank older orders stay unchanged too.
+ *  - Optional customer logo spots (direct request 2026-12-10): a
+ *    rectangle named `logo-<spot>` (e.g. `logo-top-right`,
+ *    `logo-bottom`) is a place the customer can put their own logo;
+ *    the template page lists each as "Top right", "Bottom"… The logo
+ *    fits inside the rectangle (S/M/L = 70/85/100% of it), centered.
+ *    A group named `logo-<spot>-on` only shows when the logo sits in
+ *    that spot (e.g. a dark plate behind it on busy art). A spot that
+ *    overlaps the `qr` rectangle can't be used while the label has a
+ *    QR code. Templates with no logo spot don't offer a logo.
  *  - Anything else prints exactly as drawn (gradients, shading, logos).
  *
  * The upload is sanitized here (allow-listed elements/attributes, no
@@ -199,6 +208,15 @@ class YeffoPrint_Label_Svg {
 			[ 'strategy' => 'defer' ]
 		);
 
+		// Customer logo box on the template page (logo-<spot> spots).
+		wp_register_script(
+			'yeffoprint-logo-upload',
+			YEFFOPRINT_CORE_URL . 'assets/frontend/logo-upload.js',
+			[],
+			yeffoprint_core_asset_version( 'assets/frontend/logo-upload.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+
 		// "Paste a list" of labels from a spreadsheet: the Template page's
 		// configurator (theme) and the admin app's Create Order screen.
 		wp_register_script(
@@ -305,6 +323,15 @@ class YeffoPrint_Label_Svg {
 			}
 		}
 
+		// Logo spots follow the template's `logo` field (virtual_fields()).
+		$logos = array_values( (array) ( $svg['logos'] ?? [] ) );
+		if ( $logos ) {
+			$field_id = self::resolve_slot( 'logo', $field_schema );
+			if ( $field_id ) {
+				$slot_fields['logo'] = $field_id;
+			}
+		}
+
 		$colorways = array_values( array_filter( self::get_colorways( $template_id ), static function ( $way ) {
 			return ! empty( $way['colors'] );
 		} ) );
@@ -318,6 +345,7 @@ class YeffoPrint_Label_Svg {
 			}, $svg['parts'] ),
 			'slot_fields' => (object) $slot_fields,
 			'colorways'   => $colorways,
+			'logos'       => $logos,
 		];
 	}
 
@@ -418,6 +446,23 @@ class YeffoPrint_Label_Svg {
 				'layer_url'       => '',
 				'any_color'       => true,
 				'options'         => $options,
+			] );
+		}
+
+		// Customer logo (direct request 2026-12-10): offered only when the
+		// label file has at least one logo-<spot> rectangle. One value per
+		// label, CODE|spot|size|color (YeffoPrint_Logo_Files::parse()).
+		if ( ! empty( $svg['logos'] ) && class_exists( 'YeffoPrint_Logo_Files' ) ) {
+			$fields[] = array_merge( YeffoPrint_Field_Schema::default_field(), [
+				'id'              => 'logo',
+				'label'           => __( 'Your logo', 'yeffoprint-core' ),
+				'type'            => 'logo',
+				'default'         => '',
+				'required'        => false,
+				'max_chars'       => 80,
+				'show_in_preview' => false,
+				'position'        => [ 'x' => null, 'y' => null ],
+				'options'         => array_values( $svg['logos'] ),
 			] );
 		}
 
@@ -548,6 +593,7 @@ class YeffoPrint_Label_Svg {
 		// Fit boxes and the QR spot.
 		$qr    = false;
 		$shows = [];
+		$logos = [];
 		foreach ( $names as [ $el, $name ] ) {
 			if ( ! $el->parentNode ) {
 				continue;
@@ -580,6 +626,17 @@ class YeffoPrint_Label_Svg {
 				$el->setAttribute( 'data-yp-note', 'note-on' === $special ? 'on' : 'off' );
 				if ( 'note-on' === $special ) {
 					$el->setAttribute( 'style', trim( $el->getAttribute( 'style' ) . ';display:none', ';' ) );
+				}
+			} elseif ( 0 === strpos( $special, 'logo-' ) ) {
+				$spot = substr( $special, 5 );
+				if ( preg_match( '/^(.+)-on$/', $spot, $m ) ) {
+					// Shown only while the customer's logo sits in that spot.
+					$el->setAttribute( 'data-yp-logostate', $m[1] );
+					$el->setAttribute( 'style', trim( $el->getAttribute( 'style' ) . ';display:none', ';' ) );
+				} elseif ( ! isset( $logos[ $spot ] ) ) {
+					$el->setAttribute( 'data-yp-logo', $spot );
+					$el->setAttribute( 'style', 'fill:none;stroke:none' );
+					$logos[ $spot ] = [ 'key' => $spot, 'label' => YeffoPrint_Logo_Files::spot_label( $spot ) ];
 				}
 			} elseif ( 0 === strpos( $special, 'box-' ) ) {
 				$el->setAttribute( 'data-yp-box', substr( $special, 4 ) );
@@ -654,6 +711,7 @@ class YeffoPrint_Label_Svg {
 			'slots'    => $slots,
 			'qr'       => $qr,
 			'shows'    => array_values( array_unique( $shows ) ),
+			'logos'    => array_values( $logos ),
 			'width'    => (float) $box[2],
 			'height'   => (float) $box[3],
 			'warnings' => $warnings,
@@ -682,6 +740,9 @@ class YeffoPrint_Label_Svg {
 			return $name;
 		}
 		if ( preg_match( '/^show-[a-z0-9-]+$/', $name ) ) {
+			return $name;
+		}
+		if ( preg_match( '/^logo-[a-z0-9][a-z0-9-]{0,29}$/', $name ) ) {
 			return $name;
 		}
 		return preg_match( '/^box-[a-z0-9_-]+$/', $name ) ? $name : '';

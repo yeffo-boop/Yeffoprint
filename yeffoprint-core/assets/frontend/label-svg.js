@@ -11,8 +11,10 @@
  *     font: 'Inter',            // Template's preview font, used as a fallback
  *     qrUrl: function ( text ) { return '...png'; },
  *     hideEmpty: true,          // Blank spots print nothing (production view)
- *     note: 'Inject 0.25 mL daily' // Order note in the file's box-note spot (production view)
+ *     note: 'Inject 0.25 mL daily', // Order note in the file's box-note spot (production view)
+ *     logoUrl: function ( code ) { return '...png'; } // Customer logo picture (logo-<spot> rectangles)
  *   } );
+ *   label.logoSpots() -> [ { key, label, blocked } ]  (blocked: the QR code is using that room)
  *   label.setColors( {...} ); label.setValues( {...} ); label.setNote( '...' ); label.highlight( 'stripe-1' );
  *
  * The file itself was cleaned on upload (no scripts, no outside URLs);
@@ -115,6 +117,93 @@
 			qrImage.setAttribute( 'preserveAspectRatio', 'xMidYMid meet' );
 			qrImage.style.display = 'none';
 			qrRect.parentNode.insertBefore( qrImage, qrRect.nextSibling );
+		}
+
+		/*
+		 * Customer logo (direct request 2026-12-10): each `logo-<spot>`
+		 * rectangle is a place the logo can go. The `logo` field's value
+		 * is CODE|spot|size|color; the logo fits the rectangle (S/M/L =
+		 * 70/85/100%), centered. "text" color paints it one color, the
+		 * label's Text pick. A spot that overlaps the QR spot can't be
+		 * used while a QR code prints.
+		 */
+		var LOGO_SCALE = { s: 0.7, m: 0.85, l: 1 };
+		var logoSpots = [];
+		var logoFilterId = '';
+		Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-logo]' ), function ( rect ) {
+			var image = document.createElementNS( 'http://www.w3.org/2000/svg', 'image' );
+			if ( rect.hasAttribute( 'transform' ) ) {
+				image.setAttribute( 'transform', rect.getAttribute( 'transform' ) );
+			}
+			image.setAttribute( 'preserveAspectRatio', 'xMidYMid meet' );
+			image.setAttribute( 'data-yp-logo-image', '' );
+			image.style.display = 'none';
+			rect.parentNode.insertBefore( image, rect.nextSibling );
+			var key = rect.getAttribute( 'data-yp-logo' );
+			var named = ( payload.logos || [] ).filter( function ( l ) { return l.key === key; } )[ 0 ];
+			logoSpots.push( { key: key, label: named ? named.label : key, rect: rect, image: image } );
+		} );
+		if ( logoSpots.length ) {
+			logoFilterId = 'yp-logo-mono-' + ( ++counter );
+			var defs = svg.querySelector( 'defs' ) || svg.insertBefore( document.createElementNS( 'http://www.w3.org/2000/svg', 'defs' ), svg.firstChild );
+			var filter = document.createElementNS( 'http://www.w3.org/2000/svg', 'filter' );
+			filter.setAttribute( 'id', logoFilterId );
+			filter.setAttribute( 'color-interpolation-filters', 'sRGB' );
+			// Falls back to the file's own text color when no pick is set.
+			var textDefault = /var\(--yp-text,\s*(#[0-9a-fA-F]{3,8})\)/.exec( payload.markup || '' );
+			filter.innerHTML = '<feFlood style="flood-color: var(--yp-text, ' + ( textDefault ? textDefault[ 1 ] : '#000000' ) + ')" result="ink"/><feComposite in="ink" in2="SourceAlpha" operator="in"/>';
+			defs.appendChild( filter );
+		}
+
+		function rectBox( el ) {
+			var n = function ( a ) { return parseFloat( el.getAttribute( a ) ) || 0; };
+			return { x: n( 'x' ), y: n( 'y' ), w: n( 'width' ), h: n( 'height' ) };
+		}
+
+		function overlapsQr( spot ) {
+			if ( ! qrRect ) {
+				return false;
+			}
+			var a = rectBox( spot.rect );
+			var b = rectBox( qrRect );
+			return a.x < b.x + b.w && b.x < a.x + a.w && a.y < b.y + b.h && b.y < a.y + a.h;
+		}
+
+		/** { code, spot, size, color } from the logo field, or null. */
+		function logoValue() {
+			var field = slotFields.logo;
+			var m = field ? /^([A-Z0-9]{12})\|([a-z0-9-]+)\|(s|m|l)\|(orig|text)/.exec( String( state.values[ field ] || '' ) ) : null;
+			return m ? { code: m[ 1 ], spot: m[ 2 ], size: m[ 3 ], color: m[ 4 ] } : null;
+		}
+
+		function renderLogo( qrOn ) {
+			var logo = logoValue();
+			var shownIn = '';
+			logoSpots.forEach( function ( spot ) {
+				var on = !! logo && logo.spot === spot.key && !! options.logoUrl && ! ( qrOn && overlapsQr( spot ) );
+				spot.blocked = qrOn && overlapsQr( spot );
+				if ( ! on ) {
+					spot.image.style.display = 'none';
+					return;
+				}
+				var box = rectBox( spot.rect );
+				var k = LOGO_SCALE[ logo.size ] || 1;
+				spot.image.setAttribute( 'x', box.x + box.w * ( 1 - k ) / 2 );
+				spot.image.setAttribute( 'y', box.y + box.h * ( 1 - k ) / 2 );
+				spot.image.setAttribute( 'width', box.w * k );
+				spot.image.setAttribute( 'height', box.h * k );
+				spot.image.setAttribute( 'href', options.logoUrl( logo.code ) );
+				if ( 'text' === logo.color ) {
+					spot.image.setAttribute( 'filter', 'url(#' + logoFilterId + ')' );
+				} else {
+					spot.image.removeAttribute( 'filter' );
+				}
+				spot.image.style.display = '';
+				shownIn = spot.key;
+			} );
+			Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-logostate]' ), function ( el ) {
+				el.style.display = el.getAttribute( 'data-yp-logostate' ) === shownIn ? '' : 'none';
+			} );
 		}
 
 		/*
@@ -400,6 +489,7 @@
 			Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-qrstate]' ), function ( el ) {
 				el.style.display = ( 'on' === el.getAttribute( 'data-yp-qrstate' ) ) === qrOn ? '' : 'none';
 			} );
+			renderLogo( qrOn );
 
 			// Yes / No layers ("show-research-use-only"): hidden only on an
 			// explicit No; a blank answer (older orders) still shows. Layers
@@ -439,6 +529,11 @@
 			setValues: function ( values ) {
 				state.values = values || {};
 				renderSlots();
+			},
+			logoSpots: function () {
+				return logoSpots.map( function ( spot ) {
+					return { key: spot.key, label: spot.label, blocked: !! spot.blocked };
+				} );
 			},
 			setPlaceholders: function ( placeholders ) {
 				state.placeholders = placeholders || {};

@@ -549,6 +549,8 @@ class YeffoPrint_Field_Schema {
 					$value = array_key_exists( $raw_value, self::CORNER_STYLE_OPTIONS ) ? $raw_value : '';
 				} elseif ( 'yes_no' === $type ) {
 					$value = array_key_exists( $raw_value, self::YES_NO_OPTIONS ) ? $raw_value : '';
+				} elseif ( 'logo' === $type ) {
+					$value = class_exists( 'YeffoPrint_Logo_Files' ) ? YeffoPrint_Logo_Files::sanitize_value( $field, $raw_value ) : '';
 				} else {
 					$value = sanitize_text_field( $raw_value );
 				}
@@ -625,6 +627,10 @@ class YeffoPrint_Field_Schema {
 
 		if ( 'color_choice' === ( $field['type'] ?? '' ) ) {
 			return YeffoPrint_Label_Color_Meta::display_pick( $field, $value );
+		}
+
+		if ( 'logo' === ( $field['type'] ?? '' ) && class_exists( 'YeffoPrint_Logo_Files' ) ) {
+			return YeffoPrint_Logo_Files::display( $field, $value );
 		}
 
 		return $value;

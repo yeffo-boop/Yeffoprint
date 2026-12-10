@@ -499,6 +499,7 @@
 				'<button type="button" class="ypn-btn" data-ypn-ds-pdf="' + escAttr( label.key ) + '" title="This label with its cut line, one copy">Print PDF</button>' +
 				( editLineOf( label, state ) ? '<button type="button" class="ypn-btn" data-ypn-ds-edit="' + escAttr( label.key ) + '" title="Change this label’s name, strength, batch… before printing">Edit</button>' : '' ) +
 				fileHtml( label ) +
+				logoHtml( label ) +
 				( notesOf( label ).length && state.noteSpot( label )
 					? '<label class="ypn-ds__noteprint"' + ( state.note.print ? '' : ' hidden' ) + '><input type="checkbox" data-ypn-ds-noteskip="' + escAttr( label.key ) + '"' + ( state.note.skip.indexOf( label.key ) === -1 ? ' checked' : '' ) + '> Print note</label>'
 					: '' ) +
@@ -513,6 +514,18 @@
 			art +
 			qrs +
 		'</div>';
+	}
+
+	/** The customer's logo (logo-upload.js): cleaned PNG and the file they uploaded. */
+	function logoHtml( label ) {
+		var logo = label.logo;
+		if ( ! logo ) {
+			return '';
+		}
+		return '<span class="ypn-ds__logo" title="Customer logo: ' + escAttr( logo.display || '' ) + '">Logo · ' + esc( logo.display || '' ) +
+			' <a href="' + escAttr( logo.url ) + '" target="_blank" rel="noopener" download>PNG</a>' +
+			( logo.original ? ' · <a href="' + escAttr( logo.original ) + '" download>Original</a>' : '' ) +
+		'</span>';
 	}
 
 	function groupHtml( group, index, state ) {
@@ -533,6 +546,7 @@
 				'<div class="ypn-ds__bt"><b>' + ( index + 1 ) + '. ' + esc( group.name ) + '</b>' +
 					'<span>' + group.labels.length + ( 1 === group.labels.length ? ' label' : ' labels' ) + ' · ' + group.pieces.toLocaleString() + ' pcs</span>' +
 					( group.labels.some( function ( l ) { return notesOf( l ).length; } ) ? '<span class="ypn-ds__noteflag" title="Read the design notes before printing">⚠ Design notes</span>' : '' ) +
+					( group.labels.some( function ( l ) { return l.logo && l.logo.anyway; } ) ? '<span class="ypn-ds__noteflag" title="The customer kept a low-resolution logo after the warning. Check it before printing.">⚠ Low-res logo</span>' : '' ) +
 					( group.holoBorder ? '<span class="ypn-ds__holoflag" title="Customer wants a bare holographic edge: the printed art sits ' + escAttr( mm( printSettings().holoBorderMm ) ) + ' inside the cut">Holo border</span>' : '' ) +
 					'<span class="ypn-ds__mbar"><i style="width:' + ( done / group.labels.length * 100 ) + '%"></i></span><span>' + done + '/' + group.labels.length + '</span>' +
 				'</div>' +

@@ -90,6 +90,8 @@
 	// SVG template (YPLabelSvg, yeffoprint-core/assets/frontend/label-svg.js):
 	// the live label in Label View when the Template has an SVG file.
 	var svgLabel = null;
+	// "Your logo" box (logo-upload.js), shown when the template's SVG has logo spots.
+	var logoPanel = null;
 	var svgQrTimer = null;
 	// Vial View in 3D (vial-3d.js): the live label wrapped on a real-looking
 	// vial / pen / nasal bottle. vial3d is the mounted scene, vialSource the
@@ -347,6 +349,11 @@
 		schema.field_schema.forEach( function ( field ) {
 			values[ field.id ] = ( field.default || '' ).slice( 0, field.max_chars );
 		} );
+		// The batch's logo goes on every label, new ones too.
+		var logo = logoField();
+		if ( logo && state.variants && state.variants[ 0 ] ) {
+			values[ logo.id ] = state.variants[ 0 ].values[ logo.id ] || '';
+		}
 
 		return {
 			id: nextVariantId++,
@@ -761,6 +768,71 @@
 		);
 	}
 
+	/* ---------- Customer logo (direct request 2026-12-10) ---------- */
+
+	function logoField() {
+		return schema.field_schema.filter( function ( field ) { return 'logo' === field.type; } )[ 0 ] || null;
+	}
+
+	function logoUrl( code ) {
+		return window.YPLogoUpload ? window.YPLogoUpload.url( code ) : yeffoprintConfigurator.restUrl + 'logo-files/' + code;
+	}
+
+	/**
+	 * One logo for the whole batch: the box sits under the label fields
+	 * and its value goes on every label. Spots come from the template's
+	 * SVG (logo-<spot> rectangles); one the QR code is using is greyed.
+	 */
+	function mountLogoPanel() {
+		var field = logoField();
+		var spots = field && schema.svg && schema.svg.logos ? schema.svg.logos : [];
+		logoPanel = null;
+		if ( ! field || ! spots.length || ! window.YPLogoUpload ) {
+			return;
+		}
+		var host = document.createElement( 'div' );
+		host.className = 'yp-field yp-field--wide yp-logo-host';
+		fieldInputsEl.appendChild( host );
+		window.YPLogoUpload.setRestUrl( yeffoprintConfigurator.restUrl );
+		logoPanel = window.YPLogoUpload.panel( host, {
+			restUrl: yeffoprintConfigurator.restUrl,
+			nonce: yeffoprintConfigurator.nonce,
+			loggedIn: !! yeffoprintConfigurator.isLoggedIn,
+			spots: spots,
+			value: activeVariant() ? activeVariant().values[ field.id ] || '' : '',
+			blocked: function () {
+				var out = {};
+				var live = svgLabel && svgLabel.logoSpots ? svgLabel.logoSpots() : [];
+				live.forEach( function ( spot ) { out[ spot.key ] = spot.blocked; } );
+				return out;
+			},
+			dpi: logoDpi,
+			onChange: function ( value ) {
+				state.variants.forEach( function ( v ) { v.values[ field.id ] = value; } );
+				updateStageField( field.id );
+				updateActiveVariantCardSummary();
+			}
+		} );
+	}
+
+	/** Print resolution of a pxW × pxH logo in a spot at a size, or null when the label size isn't known. */
+	function logoDpi( spotKey, size, pxW, pxH ) {
+		var label = selectedSize();
+		var widthMm = label && label.print_width_mm > 0 ? label.print_width_mm : ( needsCustomSize() && parseFloat( state.customWidthIn ) > 0 ? parseFloat( state.customWidthIn ) * 25.4 : 0 );
+		var svg = svgLabel && svgLabel.svg;
+		var rect = svg ? svg.querySelector( '[data-yp-logo="' + spotKey + '"]' ) : null;
+		var vb = svg ? ( svg.getAttribute( 'viewBox' ) || '' ).split( /[\s,]+/ ).map( Number ) : [];
+		if ( ! widthMm || ! rect || vb.length !== 4 || ! vb[ 2 ] || ! pxW || ! pxH ) {
+			return null;
+		}
+		var k = { s: 0.7, m: 0.85, l: 1 }[ size ] || 1;
+		var boxW = ( parseFloat( rect.getAttribute( 'width' ) ) || 0 ) * k;
+		var boxH = ( parseFloat( rect.getAttribute( 'height' ) ) || 0 ) * k;
+		var drawnW = Math.min( boxW, boxH * pxW / pxH );
+		var inches = drawnW / vb[ 2 ] * widthMm / 25.4;
+		return inches > 0 ? pxW / inches : null;
+	}
+
 	/**
 	 * Every Template shares one global field set now (admin → Label
 	 * Fields), so the section is laid out once for all of them:
@@ -768,7 +840,7 @@
 	 * "Optional details", each keeping the admin's own order.
 	 */
 	function renderFieldInputStructure() {
-		var labelFields = schema.field_schema.filter( function ( field ) { return 'color_choice' !== field.type; } );
+		var labelFields = schema.field_schema.filter( function ( field ) { return 'color_choice' !== field.type && 'logo' !== field.type; } );
 		var required = labelFields.filter( function ( field ) { return field.required; } );
 		var optional = labelFields.filter( function ( field ) { return ! field.required; } );
 		var showTitles = required.length > 0 && optional.length > 0;
@@ -783,6 +855,7 @@
 
 		fieldInputsEl.innerHTML = ( groupHtml( 'On the label', required ) + groupHtml( 'Optional details', optional ) ) ||
 			'<p class="description">This design has no customization fields.</p>';
+		mountLogoPanel();
 
 		fieldInputsEl.querySelectorAll( '[data-tooltip-trigger]' ).forEach( function ( button ) {
 			button.addEventListener( 'click', function () {
@@ -2061,7 +2134,8 @@
 			font: schema.preview_font || '',
 			qrUrl: function ( text ) {
 				return yeffoprintConfigurator.restUrl + 'qr?format=png&text=' + encodeURIComponent( text );
-			}
+			},
+			logoUrl: logoUrl
 		};
 		var main = window.YPLabelSvg.mount( stageEl.querySelector( '[data-yp-stage-svg]' ), svgData, mountOptions );
 		if ( ! main ) {
@@ -2078,9 +2152,13 @@
 			setColors: function ( c ) { labels.forEach( function ( l ) { l.setColors( c ); } ); },
 			setValues: function ( v ) { labels.forEach( function ( l ) { l.setValues( v ); } ); },
 			highlight: function ( k ) { labels.forEach( function ( l ) { l.highlight( k ); } ); },
-			refit: function () { labels.forEach( function ( l ) { l.refit(); } ); }
+			refit: function () { labels.forEach( function ( l ) { l.refit(); } ); },
+			logoSpots: main.logoSpots
 		};
 		refreshColorwayText();
+		if ( logoPanel ) {
+			logoPanel.refresh();
+		}
 		applyStageFinish();
 		syncBoxMatchArt();
 	}
@@ -2280,7 +2358,8 @@
 				font: schema.preview_font || '',
 				qrUrl: function ( text ) {
 					return yeffoprintConfigurator.restUrl + 'qr?format=png&text=' + encodeURIComponent( text );
-				}
+				},
+				logoUrl: logoUrl
 			} );
 			if ( ! live ) {
 				offscreen.parentNode.removeChild( offscreen );
@@ -2292,7 +2371,8 @@
 				setColors: function ( c ) { live.setColors( c ); queueVialTexture(); },
 				setValues: function ( v ) { live.setValues( v ); queueVialTexture(); },
 				highlight: function () {},
-				refit: function () { live.refit(); queueVialTexture(); }
+				refit: function () { live.refit(); queueVialTexture(); },
+				logoSpots: live.logoSpots
 			};
 			if ( document.fonts && document.fonts.ready ) {
 				document.fonts.ready.then( function () { live.refit(); queueVialTexture(); } );
@@ -2496,6 +2576,9 @@
 				svgQrTimer = window.setTimeout( function () {
 					if ( svgLabel ) {
 						svgLabel.setValues( stageValues() );
+					}
+					if ( logoPanel ) {
+						logoPanel.refresh();
 					}
 				}, 400 );
 			} else {
@@ -2748,7 +2831,8 @@
 				colors: svgColors(),
 				values: stageValues(),
 				placeholders: svgPlaceholders(),
-				font: schema.preview_font || ''
+				font: schema.preview_font || '',
+				logoUrl: logoUrl
 			} );
 
 			el.querySelector( '[data-yp-box-match-switch]' ).addEventListener( 'change', function ( event ) {

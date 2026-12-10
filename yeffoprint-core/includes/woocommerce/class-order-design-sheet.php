@@ -98,7 +98,16 @@ class YeffoPrint_Order_Design_Sheet {
 			foreach ( $line['labels'] as $label ) {
 				$fields   = [];
 				$qr_codes = [];
+				$logo     = null;
 				foreach ( array_merge( $label['fields'], $extra_fields ) as $field ) {
+					// The customer's logo: its files for download, next to the label.
+					if ( 'logo' === $field['type'] && class_exists( 'YeffoPrint_Logo_Files' ) ) {
+						$parsed = YeffoPrint_Logo_Files::parse( (string) $field['value'] );
+						$info   = $parsed ? YeffoPrint_Logo_Files::info( $parsed['code'] ) : null;
+						if ( $info ) {
+							$logo = array_merge( YeffoPrint_Logo_Files::to_array( $info ), [ 'display' => (string) $field['display'], 'anyway' => $parsed['anyway'] ] );
+						}
+					}
 					// A QR link isn't text to retype: it gets its own code
 					// and downloads on the screen instead of a field value.
 					if ( 'qr_code' === $field['type'] ) {
@@ -138,6 +147,7 @@ class YeffoPrint_Order_Design_Sheet {
 					'image_url' => $product ? ( wp_get_attachment_image_url( $product->get_image_id(), 'medium' ) ?: null ) : null,
 					'fields'    => $fields,
 					'qr_codes'  => $qr_codes,
+					'logo'      => $logo,
 					'print'     => $print ? array_merge( $print, [
 						'values' => (object) self::raw_values( $label['fields'] ),
 						// The customer's Squared / Rounded pick, for the cut line.
