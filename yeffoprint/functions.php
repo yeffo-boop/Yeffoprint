@@ -783,6 +783,9 @@ add_action( 'wp_enqueue_scripts', function () {
 	// Food & pantry labels (/food-labels/): ingredients, allergens, net weight, maker and dates
 	// laid out on jar, pouch, box and lid labels, previewed in 3D.
 	if ( is_page() && in_array( get_page_template_slug(), [ 'food-labels', 'food-labels.html' ], true ) ) {
+		// Same dark header (no search row) as the other designers; the page's
+		// own hero is restyled to match the work-strip title (food-labels.css).
+		yeffoprint_mark_dark_page( 'work' );
 		wp_enqueue_style(
 			'yeffoprint-configurator',
 			get_theme_file_uri( 'assets/css/configurator.css' ),

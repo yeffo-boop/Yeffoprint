@@ -37,15 +37,15 @@
 	var INPUTS = { line: '#yp-sp-line', handle: '#yp-sp-handle', shop: '#yp-sp-shop', details: '#yp-sp-details', size_text: '#yp-sp-size-text', qr: '#yp-sp-qr' };
 	var COPY = {
 		'thank-you': {
-			title: 'Thank-you & packaging stickers',
+			title: 'Thank-you', em: 'stickers.',
 			lede: 'Ready-made designs in packs of 25, 50 or 100. Add your shop name, @handle, logo or a QR code, and you\u2019ll see exactly what prints. No design fee and no waiting for a proof.'
 		},
 		'vial': {
-			title: 'Vial-top QR stickers',
+			title: 'Vial-top', em: 'QR stickers.',
 			lede: 'Round stickers sized for vial caps: 0.5" for 2mL and 3mL vials, 0.75" for 10mL. Each QR code gets its own short link, so you can change what it opens later (a test report, your inventory, any link) without reprinting.'
 		},
 		'home': {
-			title: 'Candle & jar stickers',
+			title: 'Candle & jar', em: 'stickers.',
 			lede: 'Fill in your shop name, scent or product, and you\u2019ll see exactly what prints. Packs of 25, 50 or 100, or a pantry set with your own words. No design fee and no waiting for a proof.'
 		}
 	};
@@ -1027,8 +1027,18 @@
 	function selectCollection( key, designKey ) {
 		state.collection = collection( key ).key;
 		var copy = COPY[ state.collection ] || COPY[ 'thank-you' ];
-		$( '[data-sp-title]' ).textContent = copy.title;
-		$( '[data-sp-lede]' ).textContent = copy.lede;
+		// The title + lede live in the dark title strip (blocks/work-strip): "Vial-top <em>QR stickers.</em>"
+		var title = $( '[data-sp-title]' );
+		if ( title ) {
+			var em = document.createElement( 'em' );
+			em.textContent = copy.em;
+			title.textContent = copy.title + ' ';
+			title.appendChild( em );
+		}
+		var lede = $( '[data-sp-lede]' );
+		if ( lede ) {
+			lede.textContent = copy.lede;
+		}
 		drawTabs();
 		drawGrid();
 		drawPacks();

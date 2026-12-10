@@ -90,10 +90,11 @@
 	position: relative;
 	overflow: hidden;
 	color: #fff;
+	/* Same ink + glow as the work-page title strip (dark-pages.css .yp-ws). */
 	background:
-		radial-gradient(1200px 500px at 85% 10%, #22343A 0, transparent 60%),
-		radial-gradient(900px 500px at 10% 100%, #3A1730 0, transparent 60%),
-		var(--fl-dark);
+		radial-gradient(ellipse at 88% -20%, rgba(236, 0, 140, 0.38), transparent 55%),
+		radial-gradient(ellipse at 0 120%, rgba(0, 174, 239, 0.28), transparent 55%),
+		#0b0d18;
 	margin-inline: calc(-1 * var(--wp--preset--spacing--sm, 1rem));
 	padding-inline: var(--wp--preset--spacing--sm, 1rem);
 }
@@ -117,18 +118,27 @@
 }
 
 .yp-fl-hero .yp-fl-eyebrow {
-	color: var(--fl-cyan);
+	font-size: 0.75rem;
+	font-weight: 600;
+	letter-spacing: 0.22em;
+	color: #ffe600;
 }
 
+/* Serif title + gradient italic, like the work-page title strip. */
 .yp-fl-hero h1 {
 	margin: 0.75rem 0 1rem;
-	font: 700 clamp(2.4rem, 5vw, 3.5rem)/1.02 var(--fl-head);
+	font-family: "Fraunces", Georgia, "Times New Roman", serif;
+	font-size: clamp(2.4rem, 5vw, 3.75rem);
+	font-weight: 400;
+	line-height: 1;
+	letter-spacing: -0.03em;
 	color: #fff;
 }
 
 .yp-fl-hero h1 em {
-	font-style: normal;
-	background: linear-gradient(90deg, var(--fl-cyan), var(--fl-accent) 55%, #FFB000);
+	padding-right: 0.08em;
+	font-style: italic;
+	background: linear-gradient(90deg, #00aeef, #ec008c 55%, #ffe600);
 	-webkit-background-clip: text;
 	background-clip: text;
 	color: transparent;
