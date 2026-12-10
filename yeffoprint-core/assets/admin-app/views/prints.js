@@ -258,6 +258,14 @@
 								'<p class="yp-field__hint">The customer picks one. Give a size its own price, or leave the price empty to use the base price. A size\u2019s photo replaces the main photo while it\u2019s picked. No sizes means the item comes in one size.</p>' +
 								'<div class="yp-print-sizes-editor" data-yp-sizes></div>' +
 								'<button type="button" class="yp-row-action" data-yp-size-add>+ Add size</button>' +
+								( Object.keys( printModels ).length ?
+									'<p class="yp-field__hint" data-yp-item-model>Sold in one size? Its 3D model: ' +
+										'<select name="item_model" aria-label="3D model when there are no sizes" title="Live 3D preview on the product page">' +
+											'<option value="">No 3D model</option>' +
+											Object.keys( printModels ).map( function ( key ) {
+												return '<option value="' + YP.escapeAttr( key ) + '"' + ( key === ( sizeModels[ '*' ] || '' ) ? ' selected' : '' ) + '>' + YP.escapeHtml( printModels[ key ] ) + '</option>';
+											} ).join( '' ) +
+										'</select></p>' : '' ) +
 							'</div>' +
 							'<div class="yp-field"><label>Personalization</label>' +
 								'<p class="yp-field__hint">Paid extras the customer can tick on the product page. Both start unticked.</p>' +
@@ -728,6 +736,10 @@
 						body.meta[ META.sizeModels ][ name ] = size.model;
 					}
 				} );
+				// One-size items keep their 3D model under '*'.
+				if ( form.item_model && form.item_model.value ) {
+					body.meta[ META.sizeModels ][ '*' ] = form.item_model.value;
+				}
 				body.meta[ META.addons ] = {
 					area: form.addon_area.value.trim() || 'lid',
 					text: form.addon_text.checked,

@@ -50,11 +50,14 @@ def convert(src, dst):
 
 def convert_parts(got, dst):
     base = np.vstack([V for _, V, _ in got['Base']])
-    lid = np.vstack([V for _, V, _ in got['Lid']])
     cx = (base[:, 0].min() + base[:, 0].max()) / 2
     cy = (base[:, 1].min() + base[:, 1].max()) / 2
     bz = base[:, 2].max()
-    hy = (lid[:, 1].max() + base[:, 1].min()) / 2  # hinge line (3mf y)
+    if got.get('Lid'):
+        lid = np.vstack([V for _, V, _ in got['Lid']])
+        hy = (lid[:, 1].max() + base[:, 1].min()) / 2  # hinge line (3mf y)
+    else:  # one-piece print (pen station): no lid, hinge unused
+        hy = base[:, 1].max()
     # inserts placed below the bed in some files: drop them onto the floor
     for i, (n, V, T) in enumerate(got.get('Insert', [])):
         if V[:, 2].min() < 0: V[:, 2] += 3.9 - V[:, 2].min()
