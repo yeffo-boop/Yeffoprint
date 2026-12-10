@@ -40,6 +40,20 @@ $varied_sizes = count( $size_prices ) > 1;
 // the total starts at the cheapest size, same as the "From" price.
 $start_total  = $sizes ? ( 1 === count( $sizes ) ? $sizes[0]['price'] : $print['from_price'] ) : $print['price'];
 $area         = $addons['area'];
+// Build plate finish (top & bottom pattern): Standard starts picked when
+// offered, so the price shown never jumps on a choice the customer skipped.
+$plates        = $print['plates'] ?? [];
+$plate_default = '';
+foreach ( $plates as $plate ) {
+	if ( '' === $plate_default || 'standard' === $plate['key'] ) {
+		$plate_default = $plate['key'];
+	}
+}
+foreach ( $plates as $plate ) {
+	if ( $plate['key'] === $plate_default ) {
+		$start_total += $plate['price'];
+	}
+}
 
 /**
  * The default pick for a slot: its admin-set default when that color is
@@ -234,6 +248,9 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 				<div class="yp-print-3d__views" role="group" aria-label="<?php esc_attr_e( 'Preview', 'yeffoprint' ); ?>" data-yp-3d-views hidden>
 					<button type="button" data-yp-3d-view="open" aria-pressed="false"><?php esc_html_e( 'Open', 'yeffoprint' ); ?></button>
 					<button type="button" data-yp-3d-view="closed" aria-pressed="false"><?php esc_html_e( 'Closed', 'yeffoprint' ); ?></button>
+					<?php if ( $plates ) : ?>
+						<button type="button" data-yp-3d-view="bottom" aria-pressed="false"><?php esc_html_e( 'Bottom', 'yeffoprint' ); ?></button>
+					<?php endif; ?>
 					<button type="button" data-yp-3d-view="photo" aria-pressed="true" class="is-on"><?php esc_html_e( 'Photos', 'yeffoprint' ); ?></button>
 				</div>
 			<?php endif; ?>
@@ -363,6 +380,34 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					<p class="yp-print__note"><?php esc_html_e( 'Photos come from each filament brand. Colors can look slightly different in person.', 'yeffoprint' ); ?></p>
 				<?php endif; ?>
 
+				<?php if ( count( $plates ) > 1 ) : ?>
+					<fieldset class="yp-print-plates" data-yp-plates>
+						<legend class="yp-print__section-title"><?php esc_html_e( 'Top & bottom finish', 'yeffoprint' ); ?></legend>
+						<p class="yp-print-plates__hint"><?php esc_html_e( 'The pattern printed into the bottom of the case and the top of the lid.', 'yeffoprint' ); ?></p>
+						<div class="yp-print-plates__options">
+							<?php foreach ( $plates as $plate ) : ?>
+								<label class="yp-print-plate">
+									<input type="radio" name="plate" value="<?php echo esc_attr( $plate['key'] ); ?>" data-price="<?php echo esc_attr( (string) $plate['price'] ); ?>" data-name="<?php echo esc_attr( $plate['name'] ); ?>"<?php checked( $plate['key'], $plate_default ); ?> />
+									<span class="yp-print-plate__card">
+										<span class="yp-print-plate__swatch yp-print-plate__swatch--<?php echo esc_attr( $plate['key'] ); ?>" aria-hidden="true"></span>
+										<span class="yp-print-plate__text">
+											<strong>
+												<?php echo esc_html( $plate['name'] ); ?>
+												<?php if ( $plate['price'] > 0 ) : ?>
+													<em>+<?php echo esc_html( $money( $plate['price'] ) ); ?></em>
+												<?php endif; ?>
+											</strong>
+											<small><?php echo esc_html( $plate['blurb'] ); ?></small>
+										</span>
+									</span>
+								</label>
+							<?php endforeach; ?>
+						</div>
+					</fieldset>
+				<?php elseif ( 1 === count( $plates ) ) : ?>
+					<input type="hidden" name="plate" value="<?php echo esc_attr( $plates[0]['key'] ); ?>" data-price="<?php echo esc_attr( (string) $plates[0]['price'] ); ?>" data-name="<?php echo esc_attr( $plates[0]['name'] ); ?>" />
+				<?php endif; ?>
+
 				<?php if ( $addons['text'] || $addons['image'] ) : ?>
 					<?php // Both off until ticked, so the upcharge is always the customer's own choice. ?>
 					<div class="yp-print-addons" data-yp-addons>
@@ -434,7 +479,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 
 				<p class="yp-print__status" role="status" aria-live="polite" data-yp-status></p>
 
-				<?php if ( $slots || $sizes || $addons['text'] || $addons['image'] ) : ?>
+				<?php if ( $slots || $sizes || $plates || $addons['text'] || $addons['image'] ) : ?>
 					<p class="yp-print__summary" data-yp-summary></p>
 				<?php endif; ?>
 			</form>

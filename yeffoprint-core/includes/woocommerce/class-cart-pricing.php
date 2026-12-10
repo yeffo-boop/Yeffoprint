@@ -74,7 +74,8 @@ class YeffoPrint_Cart_Pricing {
 				(array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_COLORS ] ?? [] ),
 				(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_SIZE ] ?? '' ),
 				(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT ] ?? '' ),
-				(int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE ] ?? 0 )
+				(int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE ] ?? 0 ),
+				(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' )
 			);
 		}
 

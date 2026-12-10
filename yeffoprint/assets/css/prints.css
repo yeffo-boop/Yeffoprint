@@ -241,6 +241,114 @@
 	color: var(--wp--preset--color--charcoal);
 }
 
+/* Build plate finish: the pattern on the case bottom and lid top. */
+.yp-print-plates {
+	margin: 1.1rem 0 0.4rem;
+	padding: 0;
+	border: 0;
+}
+
+.yp-print-plates__hint {
+	margin: 0 0 0.6rem;
+	font-size: 0.85rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-print-plates__options {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+	gap: 0.6rem;
+}
+
+.yp-print-plate {
+	position: relative;
+	cursor: pointer;
+}
+
+.yp-print-plate input {
+	position: absolute;
+	opacity: 0;
+	width: 1px;
+	height: 1px;
+}
+
+.yp-print-plate__card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	height: 100%;
+	padding: 0.55rem;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--input);
+	background: var(--wp--preset--color--white);
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.yp-print-plate:hover .yp-print-plate__card {
+	border-color: var(--wp--preset--color--charcoal);
+}
+
+.yp-print-plate input:checked + .yp-print-plate__card {
+	border-color: var(--wp--preset--color--near-black);
+	box-shadow: inset 0 0 0 1px var(--wp--preset--color--near-black);
+}
+
+.yp-print-plate input:focus-visible + .yp-print-plate__card {
+	outline: 2px solid var(--wp--custom--focus-ring);
+	outline-offset: 2px;
+}
+
+.yp-print-plate__swatch {
+	display: block;
+	height: 3.2rem;
+	border-radius: 6px;
+	background-color: #2b2d31;
+}
+
+/* Textured PEI: fine sandy matte. */
+.yp-print-plate__swatch--standard {
+	background-image:
+		radial-gradient(rgba(255, 255, 255, 0.16) 0.6px, transparent 0.9px),
+		radial-gradient(rgba(0, 0, 0, 0.35) 0.6px, transparent 0.9px);
+	background-size: 4px 4px, 5px 5px;
+	background-position: 0 0, 2px 1px;
+}
+
+/* Carbon fiber: 2x2 twill weave with a soft sheen. */
+.yp-print-plate__swatch--carbon {
+	background-color: #1d1f22;
+	background-image:
+		linear-gradient(120deg, rgba(255, 255, 255, 0.12), transparent 45%, rgba(255, 255, 255, 0.08) 70%, transparent),
+		repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.09) 0 3px, transparent 3px 6px),
+		repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.45) 0 3px, transparent 3px 6px);
+}
+
+/* Prism: faceted low-poly pattern, like cut crystal. */
+.yp-print-plate__swatch--prism {
+	background-color: #1d1f22;
+	background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='100' height='100' viewBox='0 0 100 100'%3E%3Cpolygon points='-6.8,-13.0 9.3,-12.8 7.5,5.1' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='-6.8,-13.0 7.5,5.1 -16.5,9.1' fill='rgb%2895,95,101%29'/%3E%3Cpolygon points='9.3,-12.8 34.1,-7.2 7.5,5.1' fill='rgb%28160,160,166%29'/%3E%3Cpolygon points='34.1,-7.2 32.1,4.0 7.5,5.1' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='34.1,-7.2 46.4,-9.0 32.1,4.0' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='46.4,-9.0 50.5,8.1 32.1,4.0' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='46.4,-9.0 70.4,-4.7 50.5,8.1' fill='rgb%28125,125,131%29'/%3E%3Cpolygon points='70.4,-4.7 63.8,10.1 50.5,8.1' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='70.4,-4.7 93.2,-13.0 83.5,9.1' fill='rgb%2895,95,101%29'/%3E%3Cpolygon points='70.4,-4.7 83.5,9.1 63.8,10.1' fill='rgb%28160,160,166%29'/%3E%3Cpolygon points='93.2,-13.0 109.3,-12.8 107.5,5.1' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='93.2,-13.0 107.5,5.1 83.5,9.1' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='-16.5,9.1 7.5,5.1 4.0,24.3' fill='rgb%2895,95,101%29'/%3E%3Cpolygon points='-16.5,9.1 4.0,24.3 -8.9,28.6' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='7.5,5.1 32.1,4.0 28.9,34.6' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='7.5,5.1 28.9,34.6 4.0,24.3' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='32.1,4.0 50.5,8.1 44.7,26.1' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='32.1,4.0 44.7,26.1 28.9,34.6' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='50.5,8.1 63.8,10.1 71.8,36.3' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='50.5,8.1 71.8,36.3 44.7,26.1' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='63.8,10.1 83.5,9.1 91.1,28.6' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='63.8,10.1 91.1,28.6 71.8,36.3' fill='rgb%28125,125,131%29'/%3E%3Cpolygon points='83.5,9.1 107.5,5.1 104.0,24.3' fill='rgb%28125,125,131%29'/%3E%3Cpolygon points='83.5,9.1 104.0,24.3 91.1,28.6' fill='rgb%28160,160,166%29'/%3E%3Cpolygon points='-8.9,28.6 4.0,24.3 -14.5,51.1' fill='rgb%28125,125,131%29'/%3E%3Cpolygon points='4.0,24.3 16.7,43.7 -14.5,51.1' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='4.0,24.3 28.9,34.6 35.0,47.1' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='4.0,24.3 35.0,47.1 16.7,43.7' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='28.9,34.6 44.7,26.1 45.0,44.6' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='28.9,34.6 45.0,44.6 35.0,47.1' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='44.7,26.1 71.8,36.3 67.3,54.4' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='44.7,26.1 67.3,54.4 45.0,44.6' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='71.8,36.3 91.1,28.6 67.3,54.4' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='91.1,28.6 85.5,51.1 67.3,54.4' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='91.1,28.6 104.0,24.3 116.7,43.7' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='91.1,28.6 116.7,43.7 85.5,51.1' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='-14.5,51.1 16.7,43.7 11.9,68.2' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='-14.5,51.1 11.9,68.2 -12.6,71.2' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='16.7,43.7 35.0,47.1 11.9,68.2' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='35.0,47.1 30.7,63.9 11.9,68.2' fill='rgb%2895,95,101%29'/%3E%3Cpolygon points='35.0,47.1 45.0,44.6 30.7,63.9' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='45.0,44.6 43.8,65.9 30.7,63.9' fill='rgb%28160,160,166%29'/%3E%3Cpolygon points='45.0,44.6 67.3,54.4 43.8,65.9' fill='rgb%2895,95,101%29'/%3E%3Cpolygon points='67.3,54.4 72.5,69.0 43.8,65.9' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='67.3,54.4 85.5,51.1 87.4,71.2' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='67.3,54.4 87.4,71.2 72.5,69.0' fill='rgb%28125,125,131%29'/%3E%3Cpolygon points='85.5,51.1 116.7,43.7 111.9,68.2' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='85.5,51.1 111.9,68.2 87.4,71.2' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='-12.6,71.2 11.9,68.2 -6.8,87.0' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='11.9,68.2 9.3,87.2 -6.8,87.0' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='11.9,68.2 30.7,63.9 34.1,92.8' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='11.9,68.2 34.1,92.8 9.3,87.2' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='30.7,63.9 43.8,65.9 46.4,91.0' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='30.7,63.9 46.4,91.0 34.1,92.8' fill='rgb%2855,55,61%29'/%3E%3Cpolygon points='43.8,65.9 72.5,69.0 46.4,91.0' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='72.5,69.0 70.4,95.3 46.4,91.0' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='72.5,69.0 87.4,71.2 93.2,87.0' fill='rgb%2895,95,101%29'/%3E%3Cpolygon points='72.5,69.0 93.2,87.0 70.4,95.3' fill='rgb%2895,95,101%29'/%3E%3Cpolygon points='87.4,71.2 111.9,68.2 93.2,87.0' fill='rgb%2842,42,48%29'/%3E%3Cpolygon points='111.9,68.2 109.3,87.2 93.2,87.0' fill='rgb%28125,125,131%29'/%3E%3Cpolygon points='-6.8,87.0 9.3,87.2 7.5,105.1' fill='rgb%2895,95,101%29'/%3E%3Cpolygon points='-6.8,87.0 7.5,105.1 -16.5,109.1' fill='rgb%28125,125,131%29'/%3E%3Cpolygon points='9.3,87.2 34.1,92.8 32.1,104.0' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='9.3,87.2 32.1,104.0 7.5,105.1' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='34.1,92.8 46.4,91.0 50.5,108.1' fill='rgb%28160,160,166%29'/%3E%3Cpolygon points='34.1,92.8 50.5,108.1 32.1,104.0' fill='rgb%28160,160,166%29'/%3E%3Cpolygon points='46.4,91.0 70.4,95.3 63.8,110.1' fill='rgb%2895,95,101%29'/%3E%3Cpolygon points='46.4,91.0 63.8,110.1 50.5,108.1' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='70.4,95.3 93.2,87.0 63.8,110.1' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='93.2,87.0 83.5,109.1 63.8,110.1' fill='rgb%2830,30,36%29'/%3E%3Cpolygon points='93.2,87.0 109.3,87.2 83.5,109.1' fill='rgb%2870,70,76%29'/%3E%3Cpolygon points='109.3,87.2 107.5,105.1 83.5,109.1' fill='rgb%2830,30,36%29'/%3E%3C/svg%3E");
+	background-size: 60px 60px;
+}
+
+.yp-print-plate__text strong {
+	display: block;
+	font-size: 0.9rem;
+}
+
+.yp-print-plate__text strong em {
+	font-style: normal;
+	font-weight: 500;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-print-plate__text small {
+	display: block;
+	margin-top: 0.15rem;
+	font-size: 0.78rem;
+	line-height: 1.35;
+	color: var(--wp--preset--color--charcoal);
+}
+
 /* Optional paid lid text / lid image, below the colors. */
 .yp-print-addons {
 	margin: 1.1rem 0 0.4rem;
