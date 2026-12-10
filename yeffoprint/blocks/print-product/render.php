@@ -247,14 +247,6 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					<span class="yp-print-3d__badge" data-yp-3d-badge data-default="<?php esc_attr_e( 'Live 3D preview', 'yeffoprint' ); ?>"><?php esc_html_e( 'Live 3D preview', 'yeffoprint' ); ?></span>
 					<span class="yp-print-3d__hint" aria-hidden="true"><?php esc_html_e( 'Drag to turn', 'yeffoprint' ); ?></span>
 				</div>
-				<div class="yp-print-3d__views" role="group" aria-label="<?php esc_attr_e( 'Preview', 'yeffoprint' ); ?>" data-yp-3d-views hidden>
-					<button type="button" data-yp-3d-view="open" aria-pressed="false"><?php esc_html_e( 'Open', 'yeffoprint' ); ?></button>
-					<button type="button" data-yp-3d-view="closed" aria-pressed="false"><?php esc_html_e( 'Closed', 'yeffoprint' ); ?></button>
-					<?php if ( $plates ) : ?>
-						<button type="button" data-yp-3d-view="bottom" aria-pressed="false"><?php esc_html_e( 'Bottom', 'yeffoprint' ); ?></button>
-					<?php endif; ?>
-					<button type="button" data-yp-3d-view="photo" aria-pressed="true" class="is-on"><?php esc_html_e( 'Photos', 'yeffoprint' ); ?></button>
-				</div>
 			<?php endif; ?>
 			<?php
 			// A size's own photo replaces the main one while that size is
@@ -294,6 +286,15 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 				<?php endforeach; ?>
 			</div>
 			<?php if ( $has_models ) : ?>
+				<?php // After the photo, so the buttons stay under the picture in 3D and photo views. ?>
+				<div class="yp-print-3d__views" role="group" aria-label="<?php esc_attr_e( 'Preview', 'yeffoprint' ); ?>" data-yp-3d-views hidden>
+					<button type="button" data-yp-3d-view="open" aria-pressed="false"><?php esc_html_e( 'Open', 'yeffoprint' ); ?></button>
+					<button type="button" data-yp-3d-view="closed" aria-pressed="false"><?php esc_html_e( 'Closed', 'yeffoprint' ); ?></button>
+					<?php if ( $plates ) : ?>
+						<button type="button" data-yp-3d-view="bottom" aria-pressed="false"><?php esc_html_e( 'Bottom', 'yeffoprint' ); ?></button>
+					<?php endif; ?>
+					<button type="button" data-yp-3d-view="photo" aria-pressed="true" class="is-on"><?php esc_html_e( 'Photos', 'yeffoprint' ); ?></button>
+				</div>
 				<p class="yp-print__caption yp-print__caption--3d"><?php esc_html_e( 'Colors come from our filament list. Real filament can look slightly different.', 'yeffoprint' ); ?></p>
 			<?php endif; ?>
 			<?php if ( $slots && $print['image_url'] && ! $has_models ) : ?>
