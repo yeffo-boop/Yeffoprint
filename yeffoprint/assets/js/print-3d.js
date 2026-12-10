@@ -711,12 +711,20 @@
 			}
 		}
 		var useAlpha = clear > px.length / 4 * 0.05;
-		var col = new THREE.Color( hex );
-		var r = Math.round( col.r * 255 ), gg = Math.round( col.g * 255 ), b = Math.round( col.b * 255 );
+		// hex null = "match my logo's colors": keep each pixel's color and
+		// only drop the background (transparent, or white on a flat image).
+		var col = hex ? new THREE.Color( hex ) : null;
+		var r = col ? Math.round( col.r * 255 ) : 0, gg = col ? Math.round( col.g * 255 ) : 0, b = col ? Math.round( col.b * 255 ) : 0;
 		for ( i = 0; i < px.length; i += 4 ) {
 			var lum = ( px[ i ] * 0.299 + px[ i + 1 ] * 0.587 + px[ i + 2 ] * 0.114 ) / 255;
-			var on = useAlpha ? px[ i + 3 ] > 110 : lum < 0.55 && px[ i + 3 ] > 110;
-			px[ i ] = r; px[ i + 1 ] = gg; px[ i + 2 ] = b; px[ i + 3 ] = on ? 255 : 0;
+			var on;
+			if ( col ) {
+				on = useAlpha ? px[ i + 3 ] > 110 : lum < 0.55 && px[ i + 3 ] > 110;
+				px[ i ] = r; px[ i + 1 ] = gg; px[ i + 2 ] = b;
+			} else {
+				on = useAlpha ? px[ i + 3 ] > 110 : px[ i + 3 ] > 110 && ! ( px[ i ] > 235 && px[ i + 1 ] > 235 && px[ i + 2 ] > 235 );
+			}
+			px[ i + 3 ] = on ? 255 : 0;
 		}
 		g.putImageData( data, 0, 0 );
 		return c;
@@ -738,7 +746,20 @@
 		var textH = text ? ( showImage ? H * 0.32 : H * 0.6 ) : 0;
 		if ( showImage ) {
 			var ih = H - textH - ( text ? H * 0.06 : 0 );
-			g.drawImage( tinted( lidImage, ( imageColor || textColor || { hex: '#1d1d1f' } ).hex, Math.round( W * 0.9 ), Math.max( 1, Math.round( ih * 0.95 ) ) ), W * 0.05, 0 );
+			var modeInput = root.querySelector( 'input[name="image_mode"]:checked' );
+			var matching = modeInput && 'match' === modeInput.value;
+			var scaleIn = root.querySelector( '[data-yp-image-scale]' ), rotIn = root.querySelector( '[data-yp-image-rotate]' );
+			var sc = scaleIn ? ( parseInt( scaleIn.value, 10 ) || 100 ) / 100 : 1;
+			var rot = rotIn ? ( parseInt( rotIn.value, 10 ) || 0 ) * Math.PI / 180 : 0;
+			var iw = Math.round( W * 0.9 ), ihh = Math.max( 1, Math.round( ih * 0.95 ) );
+			var art = tinted( lidImage, matching ? null : ( imageColor || textColor || { hex: '#1d1d1f' } ).hex, iw, ihh );
+			// The customer's size and rotation, around the image's center.
+			g.save();
+			g.translate( W / 2, ihh / 2 );
+			g.rotate( rot );
+			g.scale( sc, sc );
+			g.drawImage( art, -iw / 2, -ihh / 2 );
+			g.restore();
 		}
 		if ( text ) {
 			var size = textH * 0.8;
@@ -964,10 +985,10 @@
 			}
 			return;
 		}
-		if ( t.matches( '[data-yp-text], [data-yp-addon-toggle], input[name="text_color"], input[name="image_color"]' ) ) {
+		if ( t.matches( '[data-yp-text], [data-yp-addon-toggle], input[name="text_color"], input[name="image_color"], input[name="image_mode"], [data-yp-image-scale], [data-yp-image-rotate]' ) ) {
 			refreshLid();
 			// Show the lid when the customer is working on it.
-			if ( ( t.matches( '[data-yp-text]' ) || t.checked ) && state.open && ! stageEl.hidden ) {
+			if ( ( t.matches( '[data-yp-text], [data-yp-image-scale], [data-yp-image-rotate]' ) || t.checked ) && state.open && ! stageEl.hidden ) {
 				setOpen( false );
 				setView( 'closed' );
 			}
@@ -975,7 +996,7 @@
 	}
 	form.addEventListener( 'change', onFormChange );
 	form.addEventListener( 'input', function ( event ) {
-		if ( event.target.matches( '[data-yp-text]' ) ) {
+		if ( event.target.matches( '[data-yp-text], [data-yp-image-scale], [data-yp-image-rotate]' ) ) {
 			onFormChange( event );
 		}
 	} );

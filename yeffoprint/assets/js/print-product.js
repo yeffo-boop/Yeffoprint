@@ -42,6 +42,15 @@
 	var photoEmpty = root.querySelector( '[data-yp-photo-empty]' );
 	var mainImage = photoEl ? photoEl.getAttribute( 'data-yp-main-image' ) : '';
 	var imageUploading = null;
+	var scaleInput = root.querySelector( '[data-yp-image-scale]' );
+	var rotateInput = root.querySelector( '[data-yp-image-rotate]' );
+	var scaleOut = root.querySelector( '[data-yp-image-scale-out]' );
+	var rotateOut = root.querySelector( '[data-yp-image-rotate-out]' );
+	var placeReset = root.querySelector( '[data-yp-image-reset]' );
+	var matchBox = root.querySelector( '[data-yp-image-match]' );
+	var singleBox = root.querySelector( '[data-yp-image-single]' );
+	var paletteEl = root.querySelector( '[data-yp-image-palette]' );
+	var imagePalette = [];
 
 	function money( amount ) {
 		return '$' + amount.toFixed( 2 );
@@ -309,6 +318,103 @@
 		return input;
 	}
 
+	// 'single' (one filament) or 'match' (match the logo's colors).
+	function imageMode() {
+		var input = form.querySelector( 'input[name="image_mode"]:checked' );
+		return input ? input.value : 'single';
+	}
+
+	function imageModePrice() {
+		var input = form.querySelector( 'input[name="image_mode"]:checked' );
+		return addonOn( imageAddon ) && input && 'match' === input.value ? parseFloat( input.getAttribute( 'data-price' ) ) || 0 : 0;
+	}
+
+	function imageStyle() {
+		return {
+			scale: scaleInput ? parseInt( scaleInput.value, 10 ) : 100,
+			rotate: rotateInput ? parseInt( rotateInput.value, 10 ) : 0,
+			mode: imageMode(),
+			palette: 'match' === imageMode() ? imagePalette : []
+		};
+	}
+
+	// The logo's main colors (up to 6), so the customer sees what we'll
+	// match and the order lists them. A picture without transparency
+	// loses its white background first.
+	function readPalette( file ) {
+		imagePalette = [];
+		if ( ! file || ! /^image\/(png|jpeg|svg\+xml)$/.test( file.type ) ) {
+			renderPalette();
+			return;
+		}
+		var url = URL.createObjectURL( file );
+		var img = new Image();
+		img.onload = function () {
+			var size = 64;
+			var c = document.createElement( 'canvas' );
+			c.width = c.height = size;
+			var g = c.getContext( '2d' );
+			var sc = Math.min( size / ( img.naturalWidth || size ), size / ( img.naturalHeight || size ) );
+			g.drawImage( img, 0, 0, ( img.naturalWidth || size ) * sc, ( img.naturalHeight || size ) * sc );
+			var px = g.getImageData( 0, 0, size, size ).data;
+			var clear = 0, i;
+			for ( i = 3; i < px.length; i += 4 ) {
+				if ( px[ i ] < 200 ) {
+					clear++;
+				}
+			}
+			var hasAlpha = clear > size * size * 0.05;
+			var buckets = {}, total = 0;
+			for ( i = 0; i < px.length; i += 4 ) {
+				if ( px[ i + 3 ] < 128 ) {
+					continue;
+				}
+				var r = px[ i ], gg = px[ i + 1 ], b = px[ i + 2 ];
+				if ( ! hasAlpha && r > 235 && gg > 235 && b > 235 ) {
+					continue; // white background
+				}
+				var key = ( r >> 5 ) + ',' + ( gg >> 5 ) + ',' + ( b >> 5 );
+				var bk = buckets[ key ] || ( buckets[ key ] = { n: 0, r: 0, g: 0, b: 0 } );
+				bk.n++; bk.r += r; bk.g += gg; bk.b += b; total++;
+			}
+			var list = Object.keys( buckets ).map( function ( k ) { return buckets[ k ]; } ).sort( function ( a, b2 ) { return b2.n - a.n; } );
+			var picked = [];
+			list.forEach( function ( bk ) {
+				if ( picked.length >= 6 || bk.n < total * 0.03 ) {
+					return;
+				}
+				var col = [ bk.r / bk.n, bk.g / bk.n, bk.b / bk.n ];
+				var near = picked.some( function ( p ) {
+					return Math.abs( p[ 0 ] - col[ 0 ] ) + Math.abs( p[ 1 ] - col[ 1 ] ) + Math.abs( p[ 2 ] - col[ 2 ] ) < 60;
+				} );
+				if ( ! near ) {
+					picked.push( col );
+				}
+			} );
+			imagePalette = picked.map( function ( col ) {
+				return '#' + col.map( function ( v ) { return ( '0' + Math.round( v ).toString( 16 ) ).slice( -2 ); } ).join( '' );
+			} );
+			URL.revokeObjectURL( url );
+			renderPalette();
+		};
+		img.src = url;
+	}
+
+	function renderPalette() {
+		if ( ! paletteEl ) {
+			return;
+		}
+		paletteEl.innerHTML = '';
+		imagePalette.forEach( function ( hex ) {
+			var chip = document.createElement( 'span' );
+			chip.className = 'yp-print-image-mode__chip';
+			chip.style.backgroundColor = hex;
+			chip.title = hex;
+			paletteEl.appendChild( chip );
+		} );
+		paletteEl.hidden = ! imagePalette.length;
+	}
+
 	function lidText() {
 		return textInput && addonOn( textAddon ) ? textInput.value.trim() : '';
 	}
@@ -329,7 +435,20 @@
 	}
 
 	function update() {
-		var unit = sizePrice() + platePrice() + addonPrice( textAddon ) + addonPrice( imageAddon );
+		var unit = sizePrice() + platePrice() + addonPrice( textAddon ) + addonPrice( imageAddon ) + imageModePrice();
+		var matching = 'match' === imageMode();
+		if ( matchBox ) {
+			matchBox.hidden = ! matching;
+		}
+		if ( singleBox ) {
+			singleBox.hidden = matching;
+		}
+		if ( scaleOut && scaleInput ) {
+			scaleOut.textContent = scaleInput.value + '%';
+		}
+		if ( rotateOut && rotateInput ) {
+			rotateOut.textContent = rotateInput.value + '°';
+		}
 		var parts = sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
 
 		pickers.forEach( renderChosen );
@@ -360,7 +479,7 @@
 			parts.push( 'Text “' + lidText() + '” in ' + ( addonColor( textAddon ) ? filamentLabel( addonColor( textAddon ) ) : '(filament not picked)' ) );
 		}
 		if ( addonOn( imageAddon ) ) {
-			parts.push( ( imageId ? 'Your image' : 'Image (not uploaded yet)' ) + ' in ' + ( addonColor( imageAddon ) ? filamentLabel( addonColor( imageAddon ) ) : '(filament not picked)' ) );
+			parts.push( ( imageId ? 'Your image' : 'Image (not uploaded yet)' ) + ( matching ? ' in your logo’s colors' : ' in ' + ( addonColor( imageAddon ) ? filamentLabel( addonColor( imageAddon ) ) : '(filament not picked)' ) ) );
 		}
 		if ( textCount && textInput ) {
 			textCount.textContent = textInput.value.length;
@@ -449,6 +568,7 @@
 		imageFile.addEventListener( 'change', function () {
 			var file = imageFile.files && imageFile.files[ 0 ];
 			imageId = 0;
+			readPalette( file );
 			if ( ! file ) {
 				imageLabel.textContent = 'Choose a logo or image';
 				update();
@@ -488,6 +608,21 @@
 					imageUploading = null;
 					update();
 				} );
+		} );
+	}
+
+	[ scaleInput, rotateInput ].forEach( function ( input ) {
+		if ( input ) {
+			input.addEventListener( 'input', update );
+		}
+	} );
+	if ( placeReset ) {
+		placeReset.addEventListener( 'click', function () {
+			scaleInput.value = 100;
+			rotateInput.value = 0;
+			// Tell the 3D preview too.
+			scaleInput.dispatchEvent( new Event( 'input', { bubbles: true } ) );
+			rotateInput.dispatchEvent( new Event( 'input', { bubbles: true } ) );
 		} );
 	}
 
@@ -535,7 +670,7 @@
 			return;
 		}
 
-		if ( addonOn( imageAddon ) && ! addonColor( imageAddon ) ) {
+		if ( addonOn( imageAddon ) && 'match' !== imageMode() && ! addonColor( imageAddon ) ) {
 			setStatus( 'Pick a filament for your image.', true );
 			openPicker( imageAddon.querySelector( '[data-yp-addon-colors]' ) );
 			return;
@@ -565,7 +700,8 @@
 				text: lidText(),
 				text_color: lidText() && addonColor( textAddon ) ? parseInt( addonColor( textAddon ).value, 10 ) : 0,
 				image_id: addonOn( imageAddon ) ? imageId : 0,
-				image_color: addonOn( imageAddon ) && addonColor( imageAddon ) ? parseInt( addonColor( imageAddon ).value, 10 ) : 0,
+				image_color: addonOn( imageAddon ) && 'match' !== imageMode() && addonColor( imageAddon ) ? parseInt( addonColor( imageAddon ).value, 10 ) : 0,
+				image_style: addonOn( imageAddon ) ? imageStyle() : null,
 				quantity: quantity()
 			} )
 		} )
