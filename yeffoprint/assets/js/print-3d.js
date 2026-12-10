@@ -1,0 +1,665 @@
+/**
+ * Live 3D preview on 3D print product pages (direct request: "3d renderings
+ * of my peptide boxes that change colors when users customize their item in
+ * the order form, like the labeler").
+ *
+ * Each size can point at one of Jeff's own case models (admin: Catalog >
+ * 3D Prints > Sizes > 3D model; files in assets/models/cases/, converted
+ * from his Bambu Studio projects). The page stays complete without this:
+ * it only adds a 3D view beside the photos and follows the form — the
+ * picked size swaps the model, each color choice recolors its part (by
+ * name: Lid, Insert, Base/Bottom/Box, Latch/Hinges), filament finish sets the look
+ * (matte, silk, sparkle, rainbow), and lid text / lid image show on the
+ * lid in their picked color. Hinges are part of the lid and base models,
+ * so each knuckle takes the color of the part it's attached to (Jeff).
+ * The TPU seal is always grey.
+ *
+ * three.js (assets/vendor/three) loads only when a model is shown.
+ */
+
+( function () {
+	'use strict';
+
+	var root = document.getElementById( 'yp-print' );
+	var cfg = window.yeffoprintPrint3d;
+	var stageEl = root && root.querySelector( '[data-yp-3d]' );
+	if ( ! root || ! cfg || ! stageEl ) {
+		return;
+	}
+
+	var mediaEl = root.querySelector( '.yp-print__media' );
+	var form = root.querySelector( '[data-yp-print-form]' );
+	var canvasWrap = stageEl.querySelector( '[data-yp-3d-canvas]' );
+	var badgeEl = stageEl.querySelector( '[data-yp-3d-badge]' );
+	var viewButtons = Array.prototype.slice.call( root.querySelectorAll( '[data-yp-3d-view]' ) );
+	var sizeInputs = Array.prototype.slice.call( root.querySelectorAll( 'input[name="size"]' ) );
+	var slotEls = Array.prototype.slice.call( root.querySelectorAll( '[data-yp-slot]' ) );
+
+	var SEAL_GREY = '#8d9094';
+	var ROLE_WORDS = [
+		[ 'Lid', /lid|top|cover/i ],
+		[ 'Insert', /insert|tray|foam/i ],
+		// The 10 mL listing calls its latches "Hinges"; the real hinge knuckles
+		// are part of the lid and base models.
+		[ 'Latch', /latch|clasp|clip|hinge/i ],
+		[ 'Base', /base|bottom|box|body/i ]
+	];
+
+	function webglOk() {
+		try {
+			var c = document.createElement( 'canvas' );
+			return !! ( window.WebGLRenderingContext && ( c.getContext( 'webgl2' ) || c.getContext( 'webgl' ) ) );
+		} catch ( e ) {
+			return false;
+		}
+	}
+
+	if ( ! webglOk() ) {
+		return; // Photos only; the 3D buttons stay hidden.
+	}
+
+	/* ---------- What the form says ---------- */
+
+	function slotRole( slotEl ) {
+		var label = slotEl.querySelector( '.yp-print-slot__label strong' );
+		var name = label ? label.textContent : '';
+		for ( var i = 0; i < ROLE_WORDS.length; i++ ) {
+			if ( ROLE_WORDS[ i ][ 1 ].test( name ) ) {
+				return ROLE_WORDS[ i ][ 0 ];
+			}
+		}
+		return '';
+	}
+
+	function filamentOf( input ) {
+		return input ? { name: input.getAttribute( 'data-name' ) || '', hex: input.getAttribute( 'data-hex' ) || '#cccccc', finish: input.getAttribute( 'data-finish' ) || 'solid' } : null;
+	}
+
+	// Role => picked filament. A role nobody picked yet shows the first
+	// color offered for it, so the case is never blank.
+	function pickedColors() {
+		var out = {};
+		slotEls.forEach( function ( slotEl ) {
+			var role = slotRole( slotEl );
+			if ( ! role || out[ role ] ) {
+				return;
+			}
+			out[ role ] = filamentOf( slotEl.querySelector( 'input[type="radio"]:checked' ) || slotEl.querySelector( 'input[type="radio"]:not([disabled])' ) );
+		} );
+		return out;
+	}
+
+	function pickedModel() {
+		var checked = sizeInputs.filter( function ( i ) { return i.checked; } )[ 0 ];
+		if ( checked ) {
+			return checked.getAttribute( 'data-model' ) || '';
+		}
+		// Nothing picked yet: preview the first size that has a model.
+		var first = sizeInputs.filter( function ( i ) { return i.getAttribute( 'data-model' ); } )[ 0 ];
+		return first ? first.getAttribute( 'data-model' ) : ( stageEl.getAttribute( 'data-yp-3d-model' ) || '' );
+	}
+
+	function addonOn( kind ) {
+		var box = root.querySelector( '[data-yp-addon="' + kind + '"] [data-yp-addon-toggle]' );
+		return !! ( box && box.checked );
+	}
+
+	function addonColor( name ) {
+		return filamentOf( root.querySelector( 'input[name="' + name + '"]:checked' ) );
+	}
+
+	/* ---------- Scene ---------- */
+
+	var THREE = null;
+	var renderer, scene, camera, rootGroup, lidPivot = null, lidMesh = null, lidBox = null;
+	var mats = {};
+	var modelCache = {};
+	var dims = null;
+	var state = { open: true, model: '', running: false };
+	var az = -0.45, el = 0.66, dist = 400, lidAngle = 1.38, lidTarget = 1.38, idle = 0;
+	var target = null;
+	var layerBump, sparkle, sparkleRough;
+	var lidImage = null; // tinted later; the uploaded picture as an <img>
+
+	function canvasTex( w, h, draw, repeat ) {
+		var c = document.createElement( 'canvas' );
+		c.width = w; c.height = h;
+		draw( c.getContext( '2d' ), w, h );
+		var t = new THREE.CanvasTexture( c );
+		t.wrapS = t.wrapT = THREE.RepeatWrapping;
+		if ( repeat ) {
+			t.repeat.set( repeat[ 0 ], repeat[ 1 ] );
+		}
+		t.anisotropy = 8;
+		return t;
+	}
+
+	function makeTextures() {
+		// 0.2 mm layer lines (UVs are in mm).
+		layerBump = canvasTex( 4, 32, function ( g, w, h ) {
+			for ( var y = 0; y < h; y++ ) {
+				var v = Math.round( 128 + 90 * Math.sin( ( y / 4 ) * Math.PI * 2 ) );
+				g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+				g.fillRect( 0, y, w, 1 );
+			}
+		}, [ 1, 1 / 1.6 ] );
+		var dots = function ( light ) {
+			return function ( g, w, h ) {
+				g.fillStyle = light ? '#fff' : '#c8c8c8';
+				g.fillRect( 0, 0, w, h );
+				for ( var i = 0; i < 900; i++ ) {
+					g.fillStyle = light ? ( Math.random() > 0.6 ? '#fff' : 'rgba(170,170,190,0.6)' ) : '#101010';
+					g.fillRect( Math.random() * w, Math.random() * h, 2.6, 2.6 );
+				}
+			};
+		};
+		sparkle = canvasTex( 256, 256, dots( true ), [ 1 / 110, 1 / 110 ] );
+		sparkle.colorSpace = THREE.SRGBColorSpace;
+		sparkleRough = canvasTex( 256, 256, dots( false ), [ 1 / 110, 1 / 110 ] );
+	}
+
+	function isRainbow( f ) {
+		return /rainbow|multi/i.test( f.name ) && 'specialty' === f.finish;
+	}
+
+	function filamentMaterial( f ) {
+		f = f || { name: '', hex: '#cccccc', finish: 'solid' };
+		var m = new THREE.MeshPhysicalMaterial( { color: new THREE.Color( f.hex ), bumpMap: layerBump, bumpScale: 0.35 } );
+		if ( 'matte' === f.finish ) {
+			m.roughness = 0.88;
+		} else if ( 'silk' === f.finish ) {
+			m.roughness = 0.2; m.metalness = 0.65; m.sheen = 1;
+			m.sheenColor = new THREE.Color( f.hex ).lerp( new THREE.Color( 0xffffff ), 0.5 );
+			m.bumpScale = 0.2;
+		} else if ( isRainbow( f ) ) {
+			m.color.set( 0xffffff ); m.vertexColors = true; m.roughness = 0.4; m.metalness = 0.25;
+		} else if ( 'specialty' === f.finish ) {
+			m.map = sparkle; m.roughnessMap = sparkleRough; m.roughness = 1; m.metalness = 0.35;
+		} else {
+			m.roughness = 0.5; m.clearcoat = 0.25; m.clearcoatRoughness = 0.5;
+		}
+		return m;
+	}
+
+	function addRainbow( geo ) {
+		var p = geo.attributes.position;
+		var col = new Float32Array( p.count * 3 );
+		var c = new THREE.Color();
+		for ( var i = 0; i < p.count; i++ ) {
+			c.setHSL( ( ( p.getX( i ) + p.getY( i ) * 0.6 ) / 260 + 2 ) % 1, 0.75, 0.55 );
+			c.toArray( col, i * 3 );
+		}
+		geo.setAttribute( 'color', new THREE.BufferAttribute( col, 3 ) );
+	}
+
+	function build3d() {
+		renderer = new THREE.WebGLRenderer( { antialias: true } );
+		renderer.setPixelRatio( Math.min( window.devicePixelRatio || 1, 2 ) );
+		renderer.toneMapping = THREE.ACESFilmicToneMapping;
+		renderer.outputColorSpace = THREE.SRGBColorSpace;
+		renderer.shadowMap.enabled = true;
+		renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+		renderer.domElement.className = 'yp-print-3d__canvas';
+		canvasWrap.appendChild( renderer.domElement );
+
+		scene = new THREE.Scene();
+		scene.background = new THREE.Color( 0xf4f4f6 );
+
+		// Soft studio boxes baked into an environment map: silk gets real highlights.
+		var s = new THREE.Scene();
+		s.add( new THREE.Mesh( new THREE.BoxGeometry( 100, 100, 100 ), new THREE.MeshBasicMaterial( { color: 0x8a8a90, side: THREE.BackSide } ) ) );
+		[ [ 60, 20, 0, 48, 0, 0xffffff ], [ 30, 40, -48, 10, 10, 0xe8eeff ], [ 30, 40, 48, 10, -10, 0xffffff ], [ 40, 20, 0, 10, 48, 0xd0d0d6 ] ].forEach( function ( p ) {
+			var m = new THREE.Mesh( new THREE.PlaneGeometry( p[ 0 ], p[ 1 ] ), new THREE.MeshBasicMaterial( { color: p[ 5 ], side: THREE.DoubleSide } ) );
+			m.position.set( p[ 2 ], p[ 3 ], p[ 4 ] );
+			m.lookAt( 0, 0, 0 );
+			s.add( m );
+		} );
+		var pm = new THREE.PMREMGenerator( renderer );
+		scene.environment = pm.fromScene( s, 0.04 ).texture;
+
+		var key = new THREE.DirectionalLight( 0xffffff, 1.5 );
+		key.position.set( -120, 260, 160 );
+		key.castShadow = true;
+		key.shadow.mapSize.set( 2048, 2048 );
+		key.shadow.camera.left = -320; key.shadow.camera.right = 320; key.shadow.camera.top = 320; key.shadow.camera.bottom = -320;
+		key.shadow.camera.far = 900;
+		key.shadow.radius = 5;
+		key.shadow.bias = -0.0004;
+		scene.add( key );
+		var fill = new THREE.DirectionalLight( 0xdfe8ff, 0.45 );
+		fill.position.set( 200, 80, 60 );
+		scene.add( fill );
+		scene.add( new THREE.HemisphereLight( 0xffffff, 0xd8d8dc, 0.35 ) );
+
+		var floor = new THREE.Mesh( new THREE.PlaneGeometry( 3000, 3000 ), new THREE.ShadowMaterial( { opacity: 0.16 } ) );
+		floor.rotation.x = -Math.PI / 2;
+		floor.receiveShadow = true;
+		scene.add( floor );
+
+		camera = new THREE.PerspectiveCamera( 28, 1, 5, 5000 );
+		target = new THREE.Vector3();
+		rootGroup = new THREE.Group();
+		scene.add( rootGroup );
+		makeTextures();
+		bindDrag();
+		new ResizeObserver( resize ).observe( canvasWrap );
+		resize();
+	}
+
+	/* ---------- Case models (.ypb, see assets/models/cases/README.md) ---------- */
+
+	function loadModel( key ) {
+		if ( ! modelCache[ key ] ) {
+			var url = cfg.models[ key ];
+			modelCache[ key ] = fetch( url ).then( function ( r ) {
+				if ( ! r.ok ) {
+					throw new Error( 'model ' + r.status );
+				}
+				return r.arrayBuffer();
+			} ).then( function ( buf ) {
+				var view = new DataView( buf );
+				if ( 'YPB1' !== String.fromCharCode( view.getUint8( 0 ), view.getUint8( 1 ), view.getUint8( 2 ), view.getUint8( 3 ) ) ) {
+					throw new Error( 'not a case model' );
+				}
+				var hlen = view.getUint32( 4, true );
+				var head = JSON.parse( new TextDecoder().decode( new Uint8Array( buf, 8, hlen ) ) );
+				var base = 8 + hlen;
+				head.parts.forEach( function ( p ) {
+					var q = new Int16Array( buf, base + p.pos, p.verts * 3 );
+					var pos = new Float32Array( q.length );
+					for ( var i = 0; i < q.length; i++ ) {
+						pos[ i ] = q[ i ] * head.scale;
+					}
+					var nrm = new Int8Array( buf, base + p.nrm, p.verts * 3 );
+					var idx = p.u32 ? new Uint32Array( buf, base + p.idx, p.count ) : new Uint16Array( buf, base + p.idx, p.count );
+					var g = new THREE.BufferGeometry();
+					g.setAttribute( 'position', new THREE.BufferAttribute( pos, 3 ) );
+					g.setAttribute( 'normal', new THREE.BufferAttribute( nrm, 3, true ) );
+					g.setIndex( new THREE.BufferAttribute( idx, 1 ) );
+					// Box-projected UVs in mm so the layer lines run around the sides.
+					var uv = new Float32Array( p.verts * 2 );
+					for ( var v = 0; v < p.verts; v++ ) {
+						var ax = Math.abs( nrm[ v * 3 ] ), ay = Math.abs( nrm[ v * 3 + 1 ] ), az2 = Math.abs( nrm[ v * 3 + 2 ] );
+						var x = pos[ v * 3 ], y = pos[ v * 3 + 1 ], z = pos[ v * 3 + 2 ];
+						if ( ay >= ax && ay >= az2 ) {
+							uv[ v * 2 ] = x; uv[ v * 2 + 1 ] = z;
+						} else if ( ax >= az2 ) {
+							uv[ v * 2 ] = z; uv[ v * 2 + 1 ] = y;
+						} else {
+							uv[ v * 2 ] = x; uv[ v * 2 + 1 ] = y;
+						}
+					}
+					g.setAttribute( 'uv', new THREE.BufferAttribute( uv, 2 ) );
+					addRainbow( g );
+					g.computeBoundingBox();
+					p.geometry = g;
+				} );
+				return head;
+			} );
+			modelCache[ key ].catch( function () {
+				delete modelCache[ key ];
+			} );
+		}
+		return modelCache[ key ];
+	}
+
+	var buildToken = 0;
+	function showModel( key ) {
+		var token = ++buildToken;
+		state.model = key;
+		stageEl.classList.add( 'is-loading' );
+		return loadModel( key ).then( function ( head ) {
+			if ( token !== buildToken ) {
+				return;
+			}
+			stageEl.classList.remove( 'is-loading' );
+			rootGroup.clear();
+			lidPivot = new THREE.Group();
+			lidPivot.position.set( head.hinge[ 0 ], head.hinge[ 1 ], head.hinge[ 2 ] );
+			rootGroup.add( lidPivot );
+			lidBox = new THREE.Box3();
+			var all = new THREE.Box3();
+			head.parts.forEach( function ( p ) {
+				var m = new THREE.Mesh( p.geometry, materialFor( p.role ) );
+				m.castShadow = true;
+				m.receiveShadow = true;
+				m.userData.role = p.role;
+				var onLid = 'Lid' === p.role || 'Latch' === p.role;
+				( onLid ? lidPivot : rootGroup ).add( m );
+				if ( 'Lid' === p.role ) {
+					lidBox.union( p.geometry.boundingBox );
+				} else if ( ! onLid ) {
+					all.union( p.geometry.boundingBox );
+				}
+			} );
+			// Lid text / image: on the lid's outside face, which lies face
+			// down in the file and turns up when the lid closes.
+			var lw = lidBox.max.x - lidBox.min.x, ld = lidBox.max.z - lidBox.min.z;
+			var tw = Math.min( lw * 0.8, ld * 1.6, 170 ), th = Math.min( tw / 2, ld * 0.8 );
+			lidMesh = new THREE.Mesh( new THREE.PlaneGeometry( tw, th ), new THREE.MeshStandardMaterial( { transparent: true, roughness: 0.6 } ) );
+			lidMesh.rotation.x = Math.PI / 2;
+			lidMesh.position.set( ( lidBox.min.x + lidBox.max.x ) / 2, lidBox.min.y - 0.35, ( lidBox.min.z + lidBox.max.z ) / 2 );
+			lidMesh.userData.aspect = tw / th;
+			lidPivot.add( lidMesh );
+			refreshLid();
+			dims = { W: all.max.x - all.min.x, D: all.max.z - all.min.z, H: head.hinge[ 1 ] };
+			frame();
+			lidAngle = lidTarget;
+		} ).catch( function () {
+			stageEl.classList.remove( 'is-loading' );
+			setView( 'photo' );
+			viewButtons.forEach( function ( b ) { b.hidden = true; } );
+		} );
+	}
+
+	function materialFor( role ) {
+		if ( 'Seal' === role ) {
+			if ( ! mats.Seal ) {
+				mats.Seal = filamentMaterial( { name: 'TPU', hex: SEAL_GREY, finish: 'matte' } );
+			}
+			return mats.Seal;
+		}
+		if ( ! mats[ role ] ) {
+			var picks = pickedColors();
+			// A case with no Latch choice prints its latches in the lid color.
+			mats[ role ] = filamentMaterial( picks[ role ] || ( 'Latch' === role ? picks.Lid : null ) || picks.Base );
+		}
+		return mats[ role ];
+	}
+
+	function recolor() {
+		[ 'Lid', 'Insert', 'Base', 'Latch' ].forEach( function ( role ) {
+			if ( mats[ role ] ) {
+				mats[ role ].dispose();
+				delete mats[ role ];
+			}
+		} );
+		rootGroup.traverse( function ( o ) {
+			if ( o.isMesh && o.userData.role && 'Seal' !== o.userData.role ) {
+				o.material = materialFor( o.userData.role );
+			}
+		} );
+	}
+
+	/* ---------- Lid text + image ---------- */
+
+	// A single-color print: dark parts of a flat picture (or the shape of a
+	// transparent PNG/SVG) become the picked filament color.
+	function tinted( img, hex, w, h ) {
+		var c = document.createElement( 'canvas' );
+		c.width = w; c.height = h;
+		var g = c.getContext( '2d' );
+		var s = Math.min( w / img.naturalWidth, h / img.naturalHeight );
+		var dw = img.naturalWidth * s, dh = img.naturalHeight * s;
+		g.drawImage( img, ( w - dw ) / 2, ( h - dh ) / 2, dw, dh );
+		var data = g.getImageData( 0, 0, w, h );
+		var px = data.data, clear = 0, i;
+		for ( i = 3; i < px.length; i += 4 ) {
+			if ( px[ i ] < 200 ) {
+				clear++;
+			}
+		}
+		var useAlpha = clear > px.length / 4 * 0.05;
+		var col = new THREE.Color( hex );
+		var r = Math.round( col.r * 255 ), gg = Math.round( col.g * 255 ), b = Math.round( col.b * 255 );
+		for ( i = 0; i < px.length; i += 4 ) {
+			var lum = ( px[ i ] * 0.299 + px[ i + 1 ] * 0.587 + px[ i + 2 ] * 0.114 ) / 255;
+			var on = useAlpha ? px[ i + 3 ] > 110 : lum < 0.55 && px[ i + 3 ] > 110;
+			px[ i ] = r; px[ i + 1 ] = gg; px[ i + 2 ] = b; px[ i + 3 ] = on ? 255 : 0;
+		}
+		g.putImageData( data, 0, 0 );
+		return c;
+	}
+
+	function refreshLid() {
+		if ( ! lidMesh ) {
+			return;
+		}
+		var W = 1024, H = Math.round( 1024 / lidMesh.userData.aspect );
+		var c = document.createElement( 'canvas' );
+		c.width = W; c.height = H;
+		var g = c.getContext( '2d' );
+		var textInput = root.querySelector( '[data-yp-text]' );
+		var text = addonOn( 'text' ) && textInput ? textInput.value.trim() : '';
+		var textColor = addonColor( 'text_color' );
+		var imageColor = addonColor( 'image_color' );
+		var showImage = addonOn( 'image' ) && lidImage;
+		var textH = text ? ( showImage ? H * 0.32 : H * 0.6 ) : 0;
+		if ( showImage ) {
+			var ih = H - textH - ( text ? H * 0.06 : 0 );
+			g.drawImage( tinted( lidImage, ( imageColor || textColor || { hex: '#1d1d1f' } ).hex, Math.round( W * 0.9 ), Math.max( 1, Math.round( ih * 0.95 ) ) ), W * 0.05, 0 );
+		}
+		if ( text ) {
+			var size = textH * 0.8;
+			var font = function () { return '800 ' + size + 'px -apple-system, "Segoe UI", Roboto, Helvetica, Arial, sans-serif'; };
+			g.font = font();
+			while ( g.measureText( text ).width > W * 0.94 && size > 20 ) {
+				size -= 4;
+				g.font = font();
+			}
+			g.textAlign = 'center';
+			g.textBaseline = 'middle';
+			var y = showImage ? H - textH / 2 : H / 2;
+			g.fillStyle = 'rgba(0,0,0,0.3)';
+			g.fillText( text, W / 2 + 2, y + 3 );
+			g.fillStyle = ( textColor || { hex: '#1d1d1f' } ).hex;
+			g.fillText( text, W / 2, y );
+		}
+		var t = new THREE.CanvasTexture( c );
+		t.colorSpace = THREE.SRGBColorSpace;
+		t.anisotropy = 8;
+		if ( lidMesh.material.map ) {
+			lidMesh.material.map.dispose();
+		}
+		lidMesh.material.map = t;
+		lidMesh.material.needsUpdate = true;
+	}
+
+	/* ---------- Camera, drag, open / close ---------- */
+
+	function frame() {
+		if ( ! dims ) {
+			return;
+		}
+		var span = state.open ? Math.max( dims.W * 1.05, dims.H + dims.D, 90 ) : Math.max( dims.W, dims.D * 1.1, 90 );
+		dist = span * ( state.open ? 3.0 : 2.6 );
+		target.set( 0, state.open ? dims.H + dims.D * 0.25 : dims.H * 0.85, state.open ? -dims.D * 0.15 : 0 );
+	}
+
+	function setOpen( open ) {
+		state.open = open;
+		lidTarget = open ? 1.38 : Math.PI;
+		frame();
+	}
+
+	function resize() {
+		var w = canvasWrap.clientWidth, h = canvasWrap.clientHeight;
+		if ( w && h ) {
+			renderer.setSize( w, h, false );
+			camera.aspect = w / h;
+			camera.updateProjectionMatrix();
+		}
+	}
+
+	var drag = null;
+	function bindDrag() {
+		var c = renderer.domElement;
+		c.addEventListener( 'pointerdown', function ( e ) {
+			drag = { x: e.clientX, y: e.clientY, az: az, el: el };
+			c.setPointerCapture( e.pointerId );
+		} );
+		c.addEventListener( 'pointermove', function ( e ) {
+			if ( ! drag ) {
+				return;
+			}
+			az = drag.az - ( e.clientX - drag.x ) * 0.008;
+			el = Math.min( 1.35, Math.max( 0.12, drag.el + ( e.clientY - drag.y ) * 0.006 ) );
+			idle = 0;
+		} );
+		[ 'pointerup', 'pointercancel' ].forEach( function ( type ) {
+			c.addEventListener( type, function () { drag = null; } );
+		} );
+	}
+
+	var reduceMotion = window.matchMedia && window.matchMedia( '(prefers-reduced-motion: reduce)' ).matches;
+	var last = 0;
+	function tick( now ) {
+		if ( ! state.running ) {
+			return;
+		}
+		var dt = Math.min( 0.05, ( now - ( last || now ) ) / 1000 );
+		last = now;
+		idle += dt;
+		if ( ! drag && ! reduceMotion && idle > 2.5 ) {
+			az += dt * 0.18;
+		}
+		lidAngle += ( lidTarget - lidAngle ) * Math.min( 1, dt * 6 );
+		if ( lidPivot ) {
+			lidPivot.rotation.x = lidAngle;
+		}
+		camera.position.set( target.x + dist * Math.cos( el ) * Math.sin( az ), target.y + dist * Math.sin( el ), target.z + dist * Math.cos( el ) * Math.cos( az ) );
+		camera.lookAt( target );
+		renderer.render( scene, camera );
+		window.requestAnimationFrame( tick );
+	}
+
+	/* ---------- Views + form wiring ---------- */
+
+	var started = null;
+	function start() {
+		if ( ! started ) {
+			started = import( cfg.threeUrl ).then( function ( mod ) {
+				THREE = mod;
+				build3d();
+			} );
+		}
+		return started;
+	}
+
+	function setView( view ) {
+		var is3d = '3d' === view || 'open' === view || 'closed' === view;
+		mediaEl.classList.toggle( 'is-3d', is3d );
+		stageEl.hidden = ! is3d;
+		viewButtons.forEach( function ( b ) {
+			var v = b.getAttribute( 'data-yp-3d-view' );
+			var on = is3d ? v === ( state.open ? 'open' : 'closed' ) : 'photo' === v;
+			b.classList.toggle( 'is-on', on );
+			b.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
+		} );
+		if ( is3d ) {
+			start().then( function () {
+				resize();
+				if ( ! state.running ) {
+					state.running = true;
+					last = 0;
+					window.requestAnimationFrame( tick );
+				}
+				var key = pickedModel();
+				if ( key && key !== state.model ) {
+					showModel( key );
+				}
+			} );
+		} else {
+			state.running = false;
+		}
+	}
+
+	viewButtons.forEach( function ( b ) {
+		b.addEventListener( 'click', function () {
+			var v = b.getAttribute( 'data-yp-3d-view' );
+			if ( 'open' === v || 'closed' === v ) {
+				setOpen( 'open' === v );
+			}
+			setView( v );
+		} );
+	} );
+
+	function flash( msg ) {
+		if ( ! badgeEl ) {
+			return;
+		}
+		badgeEl.textContent = msg;
+		window.clearTimeout( flash.t );
+		flash.t = window.setTimeout( function () { badgeEl.textContent = badgeEl.getAttribute( 'data-default' ); }, 1600 );
+	}
+
+	function onFormChange( event ) {
+		if ( ! THREE || ! rootGroup ) {
+			return;
+		}
+		var t = event.target;
+		if ( 'size' === t.name ) {
+			var key = pickedModel();
+			if ( key ) {
+				if ( stageEl.hidden ) {
+					setView( state.open ? 'open' : 'closed' );
+				} else if ( key !== state.model ) {
+					showModel( key );
+				}
+			} else if ( ! stageEl.hidden ) {
+				setView( 'photo' ); // This size has no 3D model.
+			}
+			syncButtons();
+			return;
+		}
+		if ( /^color_\d+$/.test( t.name ) ) {
+			recolor();
+			var slot = t.closest( '[data-yp-slot]' );
+			var label = slot && slot.querySelector( '.yp-print-slot__label strong' );
+			flash( ( label ? label.textContent + ': ' : '' ) + ( t.getAttribute( 'data-name' ) || '' ) );
+			return;
+		}
+		if ( t.matches( '[data-yp-text], [data-yp-addon-toggle], input[name="text_color"], input[name="image_color"]' ) ) {
+			refreshLid();
+			// Show the lid when the customer is working on it.
+			if ( ( t.matches( '[data-yp-text]' ) || t.checked ) && state.open && ! stageEl.hidden ) {
+				setOpen( false );
+				setView( 'closed' );
+			}
+		}
+	}
+	form.addEventListener( 'change', onFormChange );
+	form.addEventListener( 'input', function ( event ) {
+		if ( event.target.matches( '[data-yp-text]' ) ) {
+			onFormChange( event );
+		}
+	} );
+
+	var fileInput = root.querySelector( '[data-yp-image-file]' );
+	if ( fileInput ) {
+		fileInput.addEventListener( 'change', function () {
+			var file = fileInput.files && fileInput.files[ 0 ];
+			lidImage = null;
+			if ( ! file || ! /^image\/(png|jpeg|svg\+xml)$/.test( file.type ) ) {
+				refreshLid(); // PDFs can't be drawn here; the order still has the file.
+				return;
+			}
+			var url = URL.createObjectURL( file );
+			var img = new Image();
+			img.onload = function () {
+				lidImage = img;
+				if ( THREE ) {
+					refreshLid();
+					if ( state.open && ! stageEl.hidden ) {
+						setOpen( false );
+						setView( 'closed' );
+					}
+				}
+			};
+			img.src = url;
+		} );
+	}
+
+	// The 3D buttons only show while the picked (or first) size has a model.
+	function syncButtons() {
+		var has = !! pickedModel();
+		viewButtons.forEach( function ( b ) { b.hidden = ! has; } );
+		root.querySelector( '[data-yp-3d-views]' ).hidden = ! has;
+	}
+
+	syncButtons();
+	if ( pickedModel() ) {
+		// Start in 3D once the page is idle so the photo paints first.
+		( window.requestIdleCallback || window.setTimeout )( function () { setView( 'open' ); } );
+	}
+}() );

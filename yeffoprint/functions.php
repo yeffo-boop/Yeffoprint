@@ -336,6 +336,23 @@ add_action( 'wp_enqueue_scripts', function () {
 			'restUrl' => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
 			'nonce'   => wp_create_nonce( 'wp_rest' ),
 		] );
+
+		// Live 3D case preview, only on items with a size that has a case
+		// model (assets/models/cases). three.js loads only when it shows.
+		$print_models = class_exists( 'YeffoPrint_Print_Meta' ) ? YeffoPrint_Print_Meta::item_model_urls( (int) get_queried_object_id() ) : [];
+		if ( $print_models ) {
+			wp_enqueue_script(
+				'yeffoprint-print-3d',
+				get_theme_file_uri( 'assets/js/print-3d.js' ),
+				[ 'yeffoprint-print-product' ],
+				yeffoprint_asset_version( 'assets/js/print-3d.js' ),
+				[ 'strategy' => 'defer' ]
+			);
+			wp_localize_script( 'yeffoprint-print-3d', 'yeffoprintPrint3d', [
+				'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
+				'models'   => $print_models,
+			] );
+		}
 	}
 
 	if ( is_singular( 'yp_template' ) ) {

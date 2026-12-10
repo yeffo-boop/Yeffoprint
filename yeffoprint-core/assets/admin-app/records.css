@@ -2439,7 +2439,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 
 .yp-print-size-row {
 	display: grid;
-	grid-template-columns: minmax(0, 1fr) 8rem auto auto auto;
+	grid-template-columns: minmax(0, 1fr) 8rem auto minmax(0, 12rem) auto auto;
 	gap: 0.5rem;
 	align-items: center;
 }
@@ -2456,11 +2456,13 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	}
 
 	.yp-print-size-row > [data-yp-size-field="name"],
+	.yp-print-size-row > [data-yp-size-field="model"],
 	.yp-print-size-row > .yp-print-size-row__photo {
 		grid-column: 1 / -1;
 	}
 
-	.yp-print-size-row > .yp-print-size-row__photo {
+	.yp-print-size-row > .yp-print-size-row__photo,
+	.yp-print-size-row > [data-yp-size-field="model"] {
 		order: 5;
 	}
 }

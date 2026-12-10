@@ -225,6 +225,8 @@ class YeffoPrint_Admin_App {
 				'qrMaxChars'           => YeffoPrint_Field_Schema::QR_MAX_CHARS,
 				'cornerStyleOptions'   => YeffoPrint_Field_Schema::CORNER_STYLE_OPTIONS,
 			],
+			// 3D Prints editor: each size's "3D model" select (theme case models).
+			'printModels'     => class_exists( 'YeffoPrint_Print_Meta' ) ? YeffoPrint_Print_Meta::models() : [],
 			// Materials screen's "Swatch finish" select.
 			'swatchFinishes'          => YeffoPrint_Commerce_Record_Meta::SWATCH_FINISHES,
 			'badges'                  => $badges,
