@@ -107,6 +107,10 @@ class YeffoPrint_Admin_Pricing_Controller {
 			YeffoPrint_Car_Decals::save_settings( $params['car_decals'] );
 		}
 
+		if ( isset( $params['pen_wraps'] ) && is_array( $params['pen_wraps'] ) && class_exists( 'YeffoPrint_Pen_Wraps' ) ) {
+			YeffoPrint_Pen_Wraps::save_settings( $params['pen_wraps'] );
+		}
+
 		if ( isset( $params['sticker_packs'] ) && class_exists( 'YeffoPrint_Sticker_Packs' ) ) {
 			YeffoPrint_Sticker_Packs::save_prices( $params['sticker_packs'] );
 		}
@@ -140,6 +144,11 @@ class YeffoPrint_Admin_Pricing_Controller {
 				'page_status'      => $decal_page ? $decal_page->post_status : '',
 				'lettering_ready'  => (bool) YeffoPrint_Car_Decals::lettering_material_id(),
 				'printed_materials' => count( YeffoPrint_Car_Decals::printed_materials() ),
+			] ) : null,
+			'pen_wraps'         => class_exists( 'YeffoPrint_Pen_Wraps' ) ? array_merge( YeffoPrint_Pen_Wraps::settings(), [
+				'page_url'  => ( $wrap_page = get_page_by_path( YeffoPrint_Pen_Wraps::PAGE_SLUG ) ) ? (string) get_permalink( $wrap_page ) : '',
+				'templates' => count( YeffoPrint_Pen_Wraps::gallery_templates() ),
+				'sizes'     => count( YeffoPrint_Pen_Wraps::sizes() ),
 			] ) : null,
 			'food_labels'       => class_exists( 'YeffoPrint_Food_Labels' ) ? [
 				'statement_discount' => YeffoPrint_Food_Labels::statement_discount(),

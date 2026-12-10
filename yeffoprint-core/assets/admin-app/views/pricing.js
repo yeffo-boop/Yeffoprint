@@ -149,6 +149,7 @@
 				packPanelHtml( schema.sticker_packs ) +
 				foodPanelHtml( schema.food_labels ) +
 				decalPanelHtml( schema.car_decals ) +
+				wrapPanelHtml( schema.pen_wraps ) +
 
 				'<button type="button" class="wp-block-button__link is-style-accent" data-yp-save>Save Pricing</button>';
 
@@ -158,6 +159,15 @@
 				viewEl.querySelector( '[data-yp-add-decal-tier]' ).addEventListener( 'click', function () {
 					decalTierBody.insertAdjacentHTML( 'beforeend', decalTierRowHtml( null ) );
 					wireRemoveButtons( decalTierBody );
+				} );
+			}
+
+			var wrapTierBody = viewEl.querySelector( '[data-yp-wrap-tiers]' );
+			if ( wrapTierBody ) {
+				wireRemoveButtons( wrapTierBody );
+				viewEl.querySelector( '[data-yp-add-wrap-tier]' ).addEventListener( 'click', function () {
+					wrapTierBody.insertAdjacentHTML( 'beforeend', wrapTierRowHtml( null ) );
+					wireRemoveButtons( wrapTierBody );
 				} );
 			}
 
@@ -290,6 +300,57 @@
 			'</div>';
 		}
 
+		// YeffoWraps pen wraps (/yeffowraps/): open switch, price per wrap and
+		// "N or more wraps = $X each" pack tiers (class-pen-wraps.php).
+		function wrapTierRowHtml( t ) {
+			return '<tr data-yp-wrap-tier>' +
+				'<td><input type="number" min="2" step="1" aria-label="Min. wraps" data-yp-wrap-th value="' + YP.escapeAttr( t ? t.threshold : '' ) + '" /></td>' +
+				'<td><input type="number" min="0" step="0.01" aria-label="Price per wrap" data-yp-wrap-val value="' + YP.escapeAttr( t ? t.value : '' ) + '" /></td>' +
+				'<td class="yp-stack-remove yp-stack-half"><button type="button" class="yp-row-action" data-yp-remove-row aria-label="Remove tier">&times;</button></td>' +
+			'</tr>';
+		}
+
+		function wrapPanelHtml( w ) {
+			if ( ! w ) {
+				return '';
+			}
+			var example = function ( n ) {
+				var each = w.price;
+				( w.tiers || [] ).forEach( function ( t ) { if ( n >= t.threshold ) { each = t.value; } } );
+				return n + ' for $' + ( Math.round( each * n * 100 ) / 100 ).toFixed( 2 ).replace( /\.00$/, '' );
+			};
+			var page = w.page_url
+				? '<a href="' + YP.escapeAttr( w.page_url ) + '" target="_blank" rel="noopener">Open the YeffoWraps page</a>'
+				: 'The YeffoWraps page hasn’t been created yet.';
+			return '<div class="yp-panel">' +
+				'<div class="yp-panel__head"><h2>Pen Wraps (YeffoWraps)</h2></div>' +
+				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-wrap-open"' + ( w.enabled ? ' checked' : '' ) + ' /><label for="yp-wrap-open">Pen wraps open for orders</label></div>' +
+				'<p class="yp-panel__hint">While closed, only you see the wrap designs; shoppers get “Coming soon”. ' + page + '. ' + ( w.templates || 0 ) + ' wrap design' + ( 1 === w.templates ? '' : 's' ) + ', ' + ( w.sizes || 0 ) + ' pen size' + ( 1 === w.sizes ? '' : 's' ) + '.</p>' +
+				'<div class="yp-form__row">' +
+					'<div class="yp-field"><label for="yp-wrap-price">Price for 1 wrap ($)</label><input type="number" step="0.01" min="0" id="yp-wrap-price" value="' + YP.escapeAttr( w.price ) + '" /></div>' +
+				'</div>' +
+				'<h3 class="yp-panel__sub">Pack prices</h3>' +
+				'<table class="yp-tier-table yp-stack-rows"><thead><tr><th>Wraps in cart (at least)</th><th>Price per wrap ($)</th><th></th></tr></thead>' +
+					'<tbody data-yp-wrap-tiers>' + ( w.tiers || [] ).map( wrapTierRowHtml ).join( '' ) + '</tbody></table>' +
+				'<button type="button" class="wp-block-button__link is-style-outline" data-yp-add-wrap-tier>+ Add tier</button>' +
+				'<p class="yp-panel__hint">Now: ' + [ 1, 3, 5, 10 ].map( example ).join( ' · ' ) + '. All wraps in the cart count together (any pen, any design); they never count toward label tiers. Material and size price adjustments don’t apply to wraps. Wrap sizes are Catalog › Sizes with “Used for: Pen wrap”; wrap designs are templates with the Pen Wraps product type.</p>' +
+			'</div>';
+		}
+
+		function readWraps() {
+			var open = viewEl.querySelector( '#yp-wrap-open' );
+			if ( ! open ) {
+				return null;
+			}
+			return {
+				enabled: open.checked,
+				price: parseFloat( viewEl.querySelector( '#yp-wrap-price' ).value ) || 0,
+				tiers: Array.prototype.map.call( viewEl.querySelectorAll( '[data-yp-wrap-tier]' ), function ( row ) {
+					return { threshold: parseInt( row.querySelector( '[data-yp-wrap-th]' ).value, 10 ) || 0, type: 'fixed', value: parseFloat( row.querySelector( '[data-yp-wrap-val]' ).value ) || 0 };
+				} )
+			};
+		}
+
 		function readDecals() {
 			var open = viewEl.querySelector( '#yp-decal-open' );
 			if ( ! open ) {
@@ -350,6 +411,10 @@
 			var decals = readDecals();
 			if ( decals ) {
 				body.car_decals = decals;
+			}
+			var wraps = readWraps();
+			if ( wraps ) {
+				body.pen_wraps = wraps;
 			}
 			var foodOff = viewEl.querySelector( '#yp-food-statement-off' );
 			if ( foodOff ) {

@@ -189,6 +189,11 @@
 			"postTypes": [ "page" ]
 		},
 		{
+			"name": "yeffowraps",
+			"title": "YeffoWraps (pen wraps)",
+			"postTypes": [ "page" ]
+		},
+		{
 			"name": "peptide-calculator",
 			"title": "Peptide & Hormone Calculator",
 			"postTypes": [ "page" ]

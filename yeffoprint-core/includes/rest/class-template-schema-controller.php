@@ -59,7 +59,8 @@ class YeffoPrint_Template_Schema_Controller {
 		$template_id = absint( $request->get_param( 'id' ) );
 		$template    = get_post( $template_id );
 
-		if ( ! $template || 'yp_template' !== $template->post_type || 'publish' !== $template->post_status || ! YeffoPrint_Customer_Template::can_access( $template->ID ) ) {
+		if ( ! $template || 'yp_template' !== $template->post_type || 'publish' !== $template->post_status || ! YeffoPrint_Customer_Template::can_access( $template->ID )
+			|| ( class_exists( 'YeffoPrint_Pen_Wraps' ) && ! YeffoPrint_Pen_Wraps::can_order() && YeffoPrint_Pen_Wraps::is_wrap_template( $template->ID ) ) ) {
 			return new \WP_Error(
 				'yeffoprint_template_not_found',
 				__( 'This design is not available.', 'yeffoprint-core' ),
@@ -78,7 +79,7 @@ class YeffoPrint_Template_Schema_Controller {
 			} ) );
 		}
 
-		return rest_ensure_response( [
+		$data = [
 			'id'                    => $template->ID,
 			// Raw post_title, not get_the_title() — see format_size()
 			// below for why (configurator.js sets this straight via
@@ -119,7 +120,23 @@ class YeffoPrint_Template_Schema_Controller {
 			'caps'                  => class_exists( 'YeffoPrint_Cap_Stickers' ) ? YeffoPrint_Cap_Stickers::schema_payload( $field_schema ) : null,
 			'sizes'                 => $sizes,
 			'materials'             => $this->records( YeffoPrint_Template_Meta::COMPATIBLE_MATERIALS, $template->ID, [ $this, 'format_material' ] ),
-		] );
+			// What one piece is called in prices and buttons ("label", or "wrap" for pen wraps).
+			'unit_noun'             => 'label',
+		];
+
+		// YeffoWraps: wraps have their own price, pack tiers and quantities (class-pen-wraps.php).
+		if ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_template( $template->ID ) ) {
+			$data = array_merge( $data, YeffoPrint_Pen_Wraps::schema_overrides() );
+			// One price per wrap: material and size adjustments don't apply.
+			foreach ( [ 'sizes', 'materials' ] as $list ) {
+				$data[ $list ] = array_map( static function ( array $row ): array {
+					$row['price_adjustment'] = 0.0;
+					return $row;
+				}, $data[ $list ] );
+			}
+		}
+
+		return rest_ensure_response( $data );
 	}
 
 	private function product_type_slugs( int $template_id ): array {

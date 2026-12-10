@@ -640,6 +640,37 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
+	// YeffoWraps (/yeffowraps/): pen wrap designs on 3D pens (blocks/pen-wraps, class-pen-wraps.php).
+	if ( is_page() && in_array( get_page_template_slug(), [ 'yeffowraps', 'yeffowraps.html' ], true ) ) {
+		wp_enqueue_style(
+			'yeffoprint-pen-wraps',
+			get_theme_file_uri( 'assets/css/pen-wraps.css' ),
+			[ 'yeffoprint-global' ],
+			yeffoprint_asset_version( 'assets/css/pen-wraps.css' )
+		);
+		if ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::can_order() ) {
+			if ( ! wp_script_is( 'yeffoprint-vial-3d', 'registered' ) ) {
+				wp_register_script(
+					'yeffoprint-vial-3d',
+					get_theme_file_uri( 'assets/js/vial-3d.js' ),
+					[],
+					yeffoprint_asset_version( 'assets/js/vial-3d.js' ),
+					[ 'strategy' => 'defer' ]
+				);
+			}
+			wp_enqueue_script(
+				'yeffoprint-pen-wraps',
+				get_theme_file_uri( 'assets/js/pen-wraps.js' ),
+				[ 'yeffoprint-vial-3d' ],
+				yeffoprint_asset_version( 'assets/js/pen-wraps.js' ),
+				[ 'strategy' => 'defer' ]
+			);
+			wp_localize_script( 'yeffoprint-pen-wraps', 'yeffoprintPenWraps', [
+				'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
+			] );
+		}
+	}
+
 	// Car decals (/car-decals/): printed decals (the Sticker Designer in its
 	// decal mode) and vinyl lettering (class-car-decals.php).
 	if ( is_page() && in_array( get_page_template_slug(), [ 'car-decals', 'car-decals.html' ], true ) ) {
@@ -1278,6 +1309,7 @@ add_action( 'init', function () {
 	register_block_type( get_theme_file_path( 'blocks/page-hero' ) );
 	register_block_type( get_theme_file_path( 'blocks/page-band' ) );
 	register_block_type( get_theme_file_path( 'blocks/work-strip' ) );
+	register_block_type( get_theme_file_path( 'blocks/pen-wraps' ) );
 } );
 
 /**

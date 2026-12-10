@@ -51,6 +51,13 @@
 		nasal: { kind: 'nasal', R: 11.5, bodyTop: 40, shoulder: 6, neckR: 6.8, H: 50, label: { w: 60, h: 30 } },
 		// Reusable peptide pen, 16 mm across.
 		pen: { kind: 'pen', R: 8, label: { w: 51, h: 45 } },
+		// YeffoWraps pen wraps (class-pen-wraps.php): the wrap goes all the
+		// way round the barrel, centred between the dose window and the
+		// cartridge holder. Stand-in sizes until Jeff's measurements; the
+		// wrap's own mm (the Size) always sets the wrap.
+		penV2: { kind: 'pen', wrap: true, R: 8, bodyLen: 70, tint: 0xe9eaec, label: { w: 51, h: 45 } },
+		penV3: { kind: 'pen', wrap: true, R: 8.25, bodyLen: 74, tint: 0x2b2e33, label: { w: 52, h: 48 } },
+		penSavvio: { kind: 'pen', wrap: true, R: 8.5, bodyLen: 66, tint: 0xb9bec6, knobLen: 18, label: { w: 54, h: 42 } },
 		// 24 oz insulated stainless water bottle (Sticker Designer "On
 		// bottle"): 73 mm across, 26 cm tall with its loop cap. The sticker
 		// is a die-cut decal, not a wrap-around label.
@@ -96,6 +103,9 @@
 			return 'box';
 		}
 		var key = ( ( size.slug || '' ) + ' ' + ( size.name || '' ) ).toLowerCase();
+		if ( 'wrap' === size.layout ) {
+			return /savvio/.test( key ) ? 'penSavvio' : ( /(^|[^a-z0-9])v3([^a-z0-9]|$)/.test( key ) ? 'penV3' : 'penV2' );
+		}
 		if ( /pen/.test( key ) ) {
 			return 'pen';
 		}
@@ -565,28 +575,35 @@
 			/* --- Pen, standing: its label's width wraps around it, so the text reads across --- */
 
 			function buildPen( c, mm ) {
-				var R = c.R;
+				var R = c.R, knobLen = c.knobLen || 15;
 				var knob = track( new THREE.MeshPhysicalMaterial( { color: 0x9ea3a9, metalness: 0.9, roughness: 0.32 } ) );
-				var body = track( new THREE.MeshPhysicalMaterial( { color: 0xeeeeec, roughness: 0.55, clearcoat: 0.2 } ) );
+				var body = track( new THREE.MeshPhysicalMaterial( { color: c.tint || 0xeeeeec, roughness: 0.55, clearcoat: 0.2 } ) );
 				var ribs = [];
 				for ( var i = 0; i <= 18; i++ ) {
-					ribs.push( [ R - 1.4 + ( i % 2 ? 0.35 : 0 ), i * 0.8 ] );
+					ribs.push( [ R - 1.4 + ( i % 2 ? 0.35 : 0 ), i * ( knobLen - 0.6 ) / 18 ] );
 				}
-				mesh( lathe( [ [ 0, 0 ], [ R - 2.6, 0 ], [ R - 1.4, 0.6 ] ].concat( ribs ).concat( [ [ R - 0.8, 15 ] ] ), 72 ), knob );
-				var bodyLen = 66;
-				mesh( lathe( [ [ R - 0.8, 15 ], [ R, 15.6 ], [ R, 15 + bodyLen ], [ R - 0.5, 15.4 + bodyLen ] ], 96 ), body );
-				// Dose window: a dark inset near the knob end, opposite the label seam.
+				var b0 = knobLen;
+				mesh( lathe( [ [ 0, 0 ], [ R - 2.6, 0 ], [ R - 1.4, 0.6 ] ].concat( ribs ).concat( [ [ R - 0.8, b0 ] ] ), 72 ), knob );
+				// A wrap needs the barrel to be at least as long as the wrap plus the dose window.
+				var bodyLen = c.wrap ? Math.max( c.bodyLen || 66, mm.h + 16 ) : 66;
+				mesh( lathe( [ [ R - 0.8, b0 ], [ R, b0 + 0.6 ], [ R, b0 + bodyLen ], [ R - 0.5, b0 + 0.4 + bodyLen ] ], 96 ), body );
+				// Dose window: a dark inset near the knob end, opposite the label seam (wraps leave it clear).
 				var windowMesh = mesh( track( new THREE.CylinderGeometry( R + 0.02, R + 0.02, 8, 24, 1, true, Math.PI - 0.32, 0.64 ) ), track( new THREE.MeshPhysicalMaterial( { color: 0x23272e, roughness: 0.15, clearcoat: 1 } ) ), { noShadow: true } );
-				windowMesh.position.y = 21;
+				windowMesh.position.y = b0 + 6;
 				// Clear cartridge holder with the cartridge inside.
-				var holderStart = 15.4 + bodyLen;
+				var holderStart = b0 + 0.4 + bodyLen;
 				glassMesh( lathe( [ [ R - 0.5, holderStart ], [ R - 0.6, holderStart + 34 ], [ R - 2.4, holderStart + 38 ], [ 2.6, holderStart + 40 ], [ 2.6, holderStart + 44 ], [ 1.5, holderStart + 44.3 ] ], 72 ) );
 				var cart = mesh( track( new THREE.CylinderGeometry( R - 2, R - 2, 30, 48 ) ), track( new THREE.MeshPhysicalMaterial( { color: 0xeee8d6, transparent: true, opacity: 0.3, roughness: 0.04, clearcoat: 1, depthWrite: false } ) ), { noShadow: true } );
 				cart.position.y = holderStart + 18;
 				var plunger = mesh( track( new THREE.CylinderGeometry( R - 2.05, R - 2.05, 4, 48 ) ), track( new THREE.MeshStandardMaterial( { color: 0x3b3f46, roughness: 0.7 } ) ) );
 				plunger.position.y = holderStart + 5;
 
-				addLabel( R + 0.06, 15.6 + bodyLen - mm.h / 2 - 6, mm );
+				if ( c.wrap ) {
+					// Between the dose window (ends b0 + 10) and the holder.
+					addLabel( R + 0.06, ( b0 + 11 + holderStart - 1 ) / 2, mm );
+				} else {
+					addLabel( R + 0.06, b0 + 0.6 + bodyLen - mm.h / 2 - 6, mm );
+				}
 				return { height: holderStart + 44.3, width: R * 2, horizontal: false };
 			}
 

@@ -91,6 +91,14 @@ class YeffoPrint_Pages_Setup_Command {
 			'car-decals.html'
 		);
 
+		// YeffoWraps pen wraps (class-pen-wraps.php); Coming soon until opened.
+		$this->create_page(
+			'yeffowraps',
+			'YeffoWraps',
+			'',
+			'yeffowraps.html'
+		);
+
 		// No FSE template — the Label Designer moved into Custom Design as
 		// a choice (blocks/label-designer-choice), so this page only
 		// exists to 301 to /custom-design/ (functions.php's own
