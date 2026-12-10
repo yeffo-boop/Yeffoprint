@@ -107,6 +107,12 @@ class YeffoPrint_Cart_Pricing {
 			return (float) YeffoPrint_Pricing_Rule::get_custom_design_fee();
 		}
 
+		// Pen wrap (YeffoWraps): flat price per wrap with its own pack
+		// tiers, counted on the wraps in the cart (class-pen-wraps.php).
+		if ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_item( $cart_item ) ) {
+			return (float) YeffoPrint_Pen_Wraps::calculate_for_cart_item( $cart_item )['unit_price_after_discount'];
+		}
+
 		// Both a normal Template batch and a Custom Order's own labels
 		// line item reach here and price identically — the formula
 		// only needs size/material/quantity, never a template_id.
@@ -143,6 +149,11 @@ class YeffoPrint_Cart_Pricing {
 		foreach ( $cart->get_cart() as $key => $cart_item ) {
 			if ( $exclude_cart_item_key && $key === $exclude_cart_item_key ) {
 				continue; // The item currently being edited — its own (possibly stale) quantity would double-count against the new one a caller is about to preview.
+			}
+
+			// Pen wraps have their own tiers and never push labels into a bigger one.
+			if ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_item( $cart_item ) ) {
+				continue;
 			}
 
 			$total += (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 );
@@ -227,6 +238,11 @@ class YeffoPrint_Cart_Pricing {
 		if ( $width_mm > 0 && $height_mm > 0 ) {
 			$base_price_override = YeffoPrint_Pricing_Rule::dynamic_base_price( $width_mm, $height_mm );
 			return YeffoPrint_Pricing_Rule::calculate( $material_adjustment, 0.0, $quantity, $tier_quantity ?? self::combined_label_quantity(), $base_price_override );
+		}
+
+		// Pen wraps: their own price and tiers (the label tier quantity passed in doesn't apply).
+		if ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_item( $cart_item ) ) {
+			return YeffoPrint_Pen_Wraps::calculate_for_cart_item( $cart_item );
 		}
 
 		$size_adjustment = self::adjustment( 'yp_size', (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::SIZE_ID ] ?? 0 ) );

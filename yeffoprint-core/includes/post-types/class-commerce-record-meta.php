@@ -150,8 +150,10 @@ class YeffoPrint_Commerce_Record_Meta {
 	public const LAYOUT = '_yp_size_layout';
 
 	public const LAYOUTS = [
-		''    => 'Label',
-		'box' => 'Vial box',
+		''     => 'Label',
+		'box'  => 'Vial box',
+		// YeffoWraps: a wrap all the way round a peptide pen (class-pen-wraps.php).
+		'wrap' => 'Pen wrap',
 	];
 
 	public static function size_layout( int $size_id ): string {

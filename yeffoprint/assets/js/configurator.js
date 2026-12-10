@@ -166,6 +166,26 @@
 		root.removeAttribute( 'data-loading' );
 
 		titleEl.textContent = schema.title || '';
+		// YeffoWraps: "+ Add another wrap" (one row per compound, each its own wrap).
+		if ( 'label' !== unitNoun() ) {
+			root.classList.add( 'yp-configurator--' + unitNoun() );
+			if ( addVariantButton ) {
+				addVariantButton.textContent = '+ Add another ' + unitNoun();
+			}
+			var variantsBlurb = root.querySelector( '.yp-variants-blurb' );
+			if ( variantsBlurb ) {
+				variantsBlurb.textContent = 'Add another ' + unitNoun() + ' for a different compound or strength. Same design, pen and material; every ' + unitNoun() + ' in your cart counts toward the pack price.';
+			}
+			// Wraps open on the 3D pen; the flat view is the print layout.
+			var flatTab = root.querySelector( '[data-yp-view="label"]' );
+			var penTab = root.querySelector( '[data-yp-view="vial"]' );
+			if ( flatTab ) {
+				flatTab.textContent = 'Flat ' + unitNoun();
+			}
+			if ( penTab && uses3dVial() ) {
+				window.setTimeout( function () { activateViewTab( penTab, false ); }, 0 );
+			}
+		}
 		document.title = schema.title ? schema.title + ' — YeffoDesign' : document.title;
 
 		if ( descriptionEl ) {
@@ -341,6 +361,16 @@
 		} else if ( typeof desktopMq.addListener === 'function' ) {
 			desktopMq.addListener( sync );
 		}
+	}
+
+	/* "label", or "wrap" on YeffoWraps pen wrap designs (schema.unit_noun). */
+	function unitNoun() {
+		return ( schema && schema.unit_noun ) || 'label';
+	}
+
+	function unitTitle() {
+		var n = unitNoun();
+		return n.charAt( 0 ).toUpperCase() + n.slice( 1 );
 	}
 
 	function createVariant() {
@@ -1855,7 +1885,7 @@
 
 	function variantCardSummaryHtml( variant, index ) {
 		return '<span class="yp-variant-card__index">' + ( index + 1 ) + '</span>' +
-			'<span class="yp-variant-card__text"><strong>Label ' + ( index + 1 ) + '</strong>' + escapeHtml( variantSummaryLabel( variant ) ) + ' &middot; ' + variant.quantity + ' units</span>';
+			'<span class="yp-variant-card__text"><strong>' + unitTitle() + ' ' + ( index + 1 ) + '</strong>' + escapeHtml( variantSummaryLabel( variant ) ) + ' &middot; ' + variant.quantity + ' units</span>';
 	}
 
 	// The full rebuild below only runs on switch/add/duplicate/remove/
@@ -2290,7 +2320,7 @@
 		return w > 0 && h > 0 ? { w: w * 25.4, h: h * 25.4 } : null;
 	}
 
-	var VIAL_TAB_NAMES = { pen: 'On pen', nasal: 'On bottle', box: 'On box' };
+	var VIAL_TAB_NAMES = { pen: 'On pen', penV2: 'On pen', penV3: 'On pen', penSavvio: 'On pen', nasal: 'On bottle', box: 'On box' };
 
 	/** "Vial View" says pen/bottle when the picked Size is for one. */
 	function renameVialTab() {
@@ -3109,7 +3139,7 @@
 
 		el.innerHTML =
 			'<table class="yp-bulk-pricing-table">' +
-				'<thead><tr><th>Quantity</th><th>Price per label</th><th>You save</th></tr></thead>' +
+				'<thead><tr><th>Quantity</th><th>Price per ' + unitNoun() + '</th><th>You save</th></tr></thead>' +
 				'<tbody>' +
 					rows.map( function ( row, index ) {
 						var discountedBase = Math.max( 0, base - row.discountPerUnit );
@@ -3137,9 +3167,9 @@
 			label: 'Estimated total',
 			total: perUnit * qty,
 			lines: [
-				'Base: ' + formatCurrency( schema.base_unit_price ) + '/label',
-				adjustments.material ? 'Material: ' + signedCurrency( adjustments.material ) + '/label' : null,
-				adjustments.size ? 'Size: ' + signedCurrency( adjustments.size ) + '/label' : null,
+				'Base: ' + formatCurrency( schema.base_unit_price ) + '/' + unitNoun(),
+				adjustments.material ? 'Material: ' + signedCurrency( adjustments.material ) + '/' + unitNoun() : null,
+				adjustments.size ? 'Size: ' + signedCurrency( adjustments.size ) + '/' + unitNoun() : null,
 				'Quantity: ' + qty
 			],
 			note: 'Confirming final price…'
@@ -3181,11 +3211,11 @@
 			label: 'Total',
 			total: data.total,
 			lines: [
-				'Base: ' + formatCurrency( data.base_unit_price ) + '/label',
-				data.material_adjustment ? 'Material: ' + signedCurrency( data.material_adjustment ) + '/label' : null,
-				data.size_adjustment ? 'Size: ' + signedCurrency( data.size_adjustment ) + '/label' : null,
+				'Base: ' + formatCurrency( data.base_unit_price ) + '/' + unitNoun(),
+				data.material_adjustment ? 'Material: ' + signedCurrency( data.material_adjustment ) + '/' + unitNoun() : null,
+				data.size_adjustment ? 'Size: ' + signedCurrency( data.size_adjustment ) + '/' + unitNoun() : null,
 				'Quantity: ' + data.quantity,
-				data.applied_tier ? 'Bulk discount: −' + formatCurrency( data.discount_per_unit ) + '/label' : null
+				data.applied_tier ? 'Bulk discount: −' + formatCurrency( data.discount_per_unit ) + '/' + unitNoun() : null
 			],
 			note: 'Before shipping — confirmed at checkout.',
 			nudge: tierNudgeHtml( data.next_tier )
@@ -3231,7 +3261,7 @@
 			( summary.nudge || '' );
 
 		if ( stickyTotalEl ) {
-			stickyTotalEl.textContent = formatCurrency( summary.total ) + ' (' + totalQuantity() + ' labels)';
+			stickyTotalEl.textContent = formatCurrency( summary.total ) + ' (' + totalQuantity() + ' ' + unitNoun() + 's)';
 		}
 	}
 

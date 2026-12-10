@@ -51,6 +51,15 @@ class YeffoPrint_Pages_Setup_Command {
 			'track-order.html'
 		);
 
+		// YeffoWraps pen measurement form: private link only
+		// (class-pen-measurements.php 404s it without the ?k= key).
+		$this->create_page(
+			'pen-measurements',
+			__( 'Pen Measurement Guide', 'yeffoprint-core' ),
+			'',
+			'pen-measurements.html'
+		);
+
 		$this->create_page(
 			'custom-stickers',
 			__( 'Custom Stickers', 'yeffoprint-core' ),
@@ -89,6 +98,14 @@ class YeffoPrint_Pages_Setup_Command {
 			__( 'Car Decals', 'yeffoprint-core' ),
 			'',
 			'car-decals.html'
+		);
+
+		// YeffoWraps pen wraps (class-pen-wraps.php); Coming soon until opened.
+		$this->create_page(
+			'yeffowraps',
+			'YeffoWraps',
+			'',
+			'yeffowraps.html'
 		);
 
 		// No FSE template — the Label Designer moved into Custom Design as

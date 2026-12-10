@@ -25,10 +25,12 @@ class YeffoPrint_Messages {
 	private const META_REPLY  = '_yp_message_reply_via';
 	private const META_STATE  = '_yp_message_state';
 	private const META_DONE   = '_yp_message_done_at';
+	private const META_PHOTOS = '_yp_message_photos';
 
 	public const KINDS = [
 		'contact' => 'Contact form',
 		'quote'   => 'Web design quote',
+		'pen'     => 'Pen measurements',
 	];
 
 	private const REPLY_LABELS = [
@@ -95,7 +97,27 @@ class YeffoPrint_Messages {
 		return (int) $id;
 	}
 
-	/** @param string $filter new | done | contact | quote | all */
+	/** Photos sent with a message (pen measurements), as attachment IDs. */
+	public static function set_photos( int $id, array $attachment_ids ): void {
+		update_post_meta( $id, self::META_PHOTOS, array_map( 'intval', $attachment_ids ) );
+	}
+
+	/** @return array<int,array{full:string,thumb:string}> */
+	private static function photos( int $id ): array {
+		$ids    = get_post_meta( $id, self::META_PHOTOS, true );
+		$photos = [];
+		foreach ( is_array( $ids ) ? $ids : [] as $attachment_id ) {
+			$full = wp_get_attachment_url( (int) $attachment_id );
+			if ( ! $full ) {
+				continue;
+			}
+			$thumb    = wp_get_attachment_image_url( (int) $attachment_id, 'medium' );
+			$photos[] = [ 'full' => $full, 'thumb' => $thumb ? $thumb : $full ];
+		}
+		return $photos;
+	}
+
+	/** @param string $filter new | done | contact | quote | pen | all */
 	public static function list( string $filter, int $page = 1 ): array {
 		$args = [
 			'post_type'      => self::POST_TYPE,
@@ -145,6 +167,7 @@ class YeffoPrint_Messages {
 			'message'    => (string) $post->post_content,
 			'status'     => 'done' === get_post_meta( $post->ID, self::META_STATE, true ) ? 'done' : 'new',
 			'date'       => get_post_datetime( $post ) ? get_post_datetime( $post )->format( 'c' ) : null,
+			'photos'     => self::photos( $post->ID ),
 		];
 	}
 

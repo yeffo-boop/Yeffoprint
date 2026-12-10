@@ -103,6 +103,11 @@ class YeffoPrint_Cart_Controller {
 			return new \WP_Error( 'yeffoprint_invalid_template', __( 'This design is not available.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
+		// YeffoWraps is Coming soon until Jeff opens it (class-pen-wraps.php).
+		if ( class_exists( 'YeffoPrint_Pen_Wraps' ) && ! YeffoPrint_Pen_Wraps::can_order() && YeffoPrint_Pen_Wraps::is_wrap_template( $template_id ) ) {
+			return new \WP_Error( 'yeffoprint_wraps_soon', __( 'Pen wraps are coming soon.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+
 		$product_id = YeffoPrint_Linked_Product::get_linked_product_id( $template_id );
 		if ( ! $product_id ) {
 			return new \WP_Error( 'yeffoprint_no_product', __( 'This design is not orderable yet.', 'yeffoprint-core' ), [ 'status' => 400 ] );

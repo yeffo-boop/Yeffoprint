@@ -1,0 +1,177 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- wp:yeffoprint/work-strip {"page":"pen-measurements"} /-->
+
+<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"860px"}} -->
+<main class="wp-block-group">
+
+	<!-- wp:html -->
+	<div id="yp-pen-measure" class="yp-pm yp-section">
+
+		<div class="yp-pm__share" data-yp-pm-share hidden>
+			<p><strong>Only you see this box.</strong> Send people this link. The page won't open without it, and it's hidden from Google and the site menus.</p>
+			<div class="yp-pm__share-row">
+				<input type="text" readonly data-yp-pm-share-url aria-label="Link to share">
+				<button type="button" class="wp-block-button__link" data-yp-pm-copy>Copy link</button>
+			</div>
+		</div>
+
+		<form class="yp-pm__form" data-yp-pm-form novalidate>
+
+			<section class="yp-pm__card">
+				<h2><span class="yp-pm__num">1</span> Identify your pen</h2>
+
+				<div class="yp-pm__grid">
+					<div class="yp-field">
+						<label for="yp-pm-model">Model <span class="yp-pm__req">*</span></label>
+						<select id="yp-pm-model" name="model" required>
+							<option value="">Pick your pen&hellip;</option>
+							<option value="v2">V2 pen</option>
+							<option value="v3">V3 pen</option>
+							<option value="savvio">HumaPen Savvio</option>
+							<option value="other">Other (type it in)</option>
+						</select>
+					</div>
+					<div class="yp-field">
+						<label for="yp-pm-brand">Brand / seller</label>
+						<input id="yp-pm-brand" name="brand" type="text" maxlength="120" autocomplete="off">
+					</div>
+					<div class="yp-field yp-pm__other" data-yp-pm-other hidden>
+						<label for="yp-pm-model-other">Which pen? <span class="yp-pm__req">*</span></label>
+						<input id="yp-pm-model-other" name="model_other" type="text" maxlength="80" placeholder="Pen name or model number">
+					</div>
+				</div>
+
+				<ul class="yp-pm__tips">
+					<li>Use <strong>millimeters (mm)</strong>. Zero your calipers first. Measure an empty, inactive pen.</li>
+					<li>Don't force parts apart. Measure only the outside; stay clear of needles and moving parts.</li>
+					<li>Leave a box blank if you can't measure it.</li>
+				</ul>
+			</section>
+
+			<section class="yp-pm__card">
+				<h2><span class="yp-pm__num">2</span> Measure the straight outside surfaces</h2>
+
+				<figure class="yp-pm__diagram yp-pm__diagram--wide">
+					<svg viewBox="0 0 840 190" role="img" aria-label="Pen diagram: A is the cap's usable length, B is the barrel's usable length, C is the cap diameter, D is the barrel diameter">
+						<defs>
+							<marker id="ypPmArr" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10" fill="none" stroke="#1a7f9a" stroke-width="1.6"/></marker>
+						</defs>
+						<text x="190" y="30" class="yp-pm__dl">A  Cap usable length</text>
+						<line x1="50" y1="46" x2="340" y2="46" class="yp-pm__arrow" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<text x="540" y="30" class="yp-pm__dl">B  Barrel usable length</text>
+						<line x1="346" y1="46" x2="736" y2="46" class="yp-pm__arrow" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<rect x="76" y="62" width="156" height="7" rx="3.5" fill="#55606e"/>
+						<rect x="50" y="68" width="290" height="52" rx="10" fill="#b0bac5"/>
+						<rect x="346" y="71" width="390" height="46" rx="8" fill="#142538"/>
+						<rect x="650" y="83" width="38" height="22" rx="5" fill="#fff"/>
+						<rect x="742" y="76" width="56" height="36" rx="6" fill="#7c8a99"/>
+						<line x1="30" y1="68" x2="30" y2="120" class="yp-pm__arrow" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<text x="14" y="99" class="yp-pm__dl">C</text>
+						<line x1="726" y1="71" x2="726" y2="117" class="yp-pm__arrow yp-pm__arrow--light" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<text x="190" y="152" class="yp-pm__dn">C = cap diameter</text>
+						<text x="540" y="152" class="yp-pm__dn">D = barrel diameter</text>
+					</svg>
+				</figure>
+
+				<div class="yp-pm__grid">
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-a"><b>A</b> Cap usable length</label><span><input id="yp-pm-a" name="m_a" type="text" inputmode="decimal"><i>mm</i></span></div>
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-b"><b>B</b> Barrel usable length</label><span><input id="yp-pm-b" name="m_b" type="text" inputmode="decimal"><i>mm</i></span></div>
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-c"><b>C</b> Cap outer diameter</label><span><input id="yp-pm-c" name="m_c" type="text" inputmode="decimal"><i>mm</i></span></div>
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-d"><b>D</b> Barrel outer diameter</label><span><input id="yp-pm-d" name="m_d" type="text" inputmode="decimal"><i>mm</i></span></div>
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-d2"><b>D2</b> Barrel diameter, other end <small>(only if it tapers)</small></label><span><input id="yp-pm-d2" name="m_d2" type="text" inputmode="decimal"><i>mm</i></span></div>
+				</div>
+			</section>
+
+			<section class="yp-pm__card">
+				<h2><span class="yp-pm__num">3</span> Measure the dose window and clip</h2>
+
+				<figure class="yp-pm__diagram">
+					<div class="yp-pm__diagram-pair">
+					<svg viewBox="0 0 430 160" role="img" aria-label="Window diagram: E is from the barrel edge to the near edge of the window, F is window width, G is window height">
+						<text x="150" y="24" class="yp-pm__dl">E  Barrel edge to window</text>
+						<line x1="10" y1="38" x2="298" y2="38" class="yp-pm__arrow" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<rect x="10" y="50" width="410" height="58" rx="8" fill="#142538"/>
+						<rect x="298" y="62" width="60" height="32" rx="7" fill="#fff"/>
+						<line x1="374" y1="62" x2="374" y2="94" class="yp-pm__arrow yp-pm__arrow--light" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<text x="396" y="85" class="yp-pm__dl yp-pm__dl--light">G</text>
+						<line x1="298" y1="124" x2="358" y2="124" class="yp-pm__arrow" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<text x="328" y="152" class="yp-pm__dl">F</text>
+					</svg>
+					<svg viewBox="0 0 400 160" role="img" aria-label="Clip diagram: H is clip length, I is clip width, J is the clip's offset from the cap end">
+						<text x="165" y="24" class="yp-pm__dl">H  Clip length</text>
+						<line x1="54" y1="38" x2="276" y2="38" class="yp-pm__arrow" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<rect x="10" y="50" width="340" height="58" rx="10" fill="#b0bac5"/>
+						<rect x="54" y="72" width="222" height="14" rx="7" fill="#55606e"/>
+						<line x1="294" y1="68" x2="294" y2="90" class="yp-pm__arrow" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<text x="314" y="86" class="yp-pm__dl">I</text>
+						<line x1="10" y1="124" x2="54" y2="124" class="yp-pm__arrow" marker-start="url(#ypPmArr)" marker-end="url(#ypPmArr)"/>
+						<text x="32" y="152" class="yp-pm__dl">J</text>
+					</svg>
+					</div>
+				</figure>
+
+				<div class="yp-pm__grid">
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-e"><b>E</b> Window offset</label><span><input id="yp-pm-e" name="m_e" type="text" inputmode="decimal"><i>mm</i></span></div>
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-f"><b>F</b> Window width</label><span><input id="yp-pm-f" name="m_f" type="text" inputmode="decimal"><i>mm</i></span></div>
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-g"><b>G</b> Window height</label><span><input id="yp-pm-g" name="m_g" type="text" inputmode="decimal"><i>mm</i></span></div>
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-h"><b>H</b> Clip length</label><span><input id="yp-pm-h" name="m_h" type="text" inputmode="decimal"><i>mm</i></span></div>
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-i"><b>I</b> Clip width</label><span><input id="yp-pm-i" name="m_i" type="text" inputmode="decimal"><i>mm</i></span></div>
+					<div class="yp-field yp-pm__mm"><label for="yp-pm-j"><b>J</b> Clip offset from cap end</label><span><input id="yp-pm-j" name="m_j" type="text" inputmode="decimal"><i>mm</i></span></div>
+				</div>
+			</section>
+
+			<section class="yp-pm__card">
+				<h2><span class="yp-pm__num">4</span> Photos and extra details</h2>
+				<p class="yp-pm__hint">Two photos help a lot: the <strong>front</strong> (dose window facing the camera) and the <strong>back</strong>, with a millimeter ruler beside the pen. Note any other openings or seams below.</p>
+
+				<div class="yp-field">
+					<label for="yp-pm-photos">Photos <small>(up to 4, JPG or PNG)</small></label>
+					<input id="yp-pm-photos" name="photos[]" type="file" accept="image/jpeg,image/png" multiple data-yp-pm-photos>
+					<div class="yp-pm__thumbs" data-yp-pm-thumbs></div>
+				</div>
+
+				<div class="yp-field">
+					<label for="yp-pm-notes">Notes / extra measurements</label>
+					<textarea id="yp-pm-notes" name="notes" rows="4" maxlength="3000"></textarea>
+				</div>
+			</section>
+
+			<section class="yp-pm__card">
+				<h2><span class="yp-pm__num">5</span> Who's sending this?</h2>
+				<div class="yp-pm__grid">
+					<div class="yp-field">
+						<label for="yp-pm-name">Your name <span class="yp-pm__req">*</span></label>
+						<input id="yp-pm-name" name="name" type="text" maxlength="120" autocomplete="name" required>
+					</div>
+					<div class="yp-field">
+						<label for="yp-pm-email">Email <small>(optional, in case we have a question)</small></label>
+						<input id="yp-pm-email" name="email" type="email" autocomplete="email">
+					</div>
+				</div>
+				<div class="yp-pm__hp" aria-hidden="true"><label>Website <input type="text" name="website" tabindex="-1" autocomplete="off"></label></div>
+
+				<p class="yp-pm__error" role="alert" data-yp-pm-error hidden></p>
+				<button type="submit" class="wp-block-button__link is-style-accent yp-pm__submit" data-yp-pm-submit>Send measurements</button>
+				<p class="yp-pm__foot">Illustrations are generic, not to scale.</p>
+			</section>
+		</form>
+
+		<div class="yp-pm__done" data-yp-pm-done hidden tabindex="-1">
+			<h2>Thank you!</h2>
+			<p>Your measurements are on their way to YeffoDesign. They help us make accurate, model-specific wraps.</p>
+			<div class="yp-pm__coupon" data-yp-pm-coupon hidden>
+				<p class="yp-pm__coupon-lead">As a thank-you, here's <strong data-yp-pm-coupon-pct>50%</strong> off your next order:</p>
+				<button type="button" class="yp-pm__coupon-code" data-yp-pm-coupon-code title="Tap to copy"></button>
+				<p class="yp-pm__coupon-fine">Tap the code to copy it. Enter it at checkout on yeffodesign.com. One use, good until <span data-yp-pm-coupon-exp></span>. Take a screenshot so you don't lose it.</p>
+			</div>
+			<button type="button" class="wp-block-button__link" data-yp-pm-again>Measure another pen</button>
+		</div>
+
+	</div>
+	<!-- /wp:html -->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

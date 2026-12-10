@@ -66,12 +66,30 @@ switch ( $yp_page ) {
 		] );
 		break;
 
+	case 'pen-measurements':
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'YeffoWraps', 'yeffoprint' ),
+			'h1'   => __( 'Pen measurement', 'yeffoprint' ),
+			'em'   => __( 'guide.', 'yeffoprint' ),
+			'lede' => __( 'For V2, V3 and HumaPen Savvio pens. A few quick caliper measurements help us make wraps that fit your exact pen.', 'yeffoprint' ),
+		] );
+		break;
+
 	case 'car-decals':
 		$strip = array_merge( $strip, [
 			'eb'   => __( 'Car decals', 'yeffoprint' ),
 			'h1'   => __( 'Decals made for', 'yeffoprint' ),
 			'em'   => __( 'the road.', 'yeffoprint' ),
 			'lede' => __( 'Full-color printed decals or cut vinyl lettering for windows, doors, bumpers, boats and trailers. Outdoor vinyl, see it on a car at true size, order just one.', 'yeffoprint' ),
+		] );
+		break;
+
+	case 'yeffowraps':
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'YeffoWraps', 'yeffoprint' ),
+			'h1'   => __( 'Wraps made for', 'yeffoprint' ),
+			'em'   => __( 'your pens.', 'yeffoprint' ),
+			'lede' => __( 'Printed, laminated wraps for V2, V3 and Savvio peptide pens. Pick a design, add your compound and strength, and see it on your pen in 3D.', 'yeffoprint' ),
 		] );
 		break;
 

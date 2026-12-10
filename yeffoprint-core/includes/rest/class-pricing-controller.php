@@ -112,6 +112,13 @@ class YeffoPrint_Pricing_Controller {
 		$exclude_cart_item_key = (string) $request->get_param( 'exclude_cart_item_key' );
 		$tier_quantity         = (int) $quantity + YeffoPrint_Cart_Pricing::combined_label_quantity( null, $exclude_cart_item_key ?: null );
 
+		// Pen wrap size: the wrap price and pack tiers, counted on the wraps in the cart (class-pen-wraps.php).
+		if ( ! empty( $size_id ) && class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_size( (int) $size_id ) ) {
+			$result              = YeffoPrint_Pen_Wraps::calculate( (int) $quantity, (int) $quantity + YeffoPrint_Pen_Wraps::combined_quantity( null, $exclude_cart_item_key ?: null ) );
+			$result['next_tier'] = null;
+			return rest_ensure_response( $result );
+		}
+
 		$result = YeffoPrint_Pricing_Rule::calculate( (float) $material_adjustment, (float) $size_adjustment, (int) $quantity, $tier_quantity );
 
 		// "Add 150 more labels and every label drops to $0.20" (class-tier-nudge.php).
