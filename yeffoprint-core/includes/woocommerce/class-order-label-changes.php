@@ -317,6 +317,15 @@ class YeffoPrint_Order_Label_Changes {
 			foreach ( YeffoPrint_Field_Schema::YES_NO_OPTIONS as $key => $label ) {
 				$options[] = [ 'value' => $key, 'label' => $label ];
 			}
+		} elseif ( 'logo' === $type && class_exists( 'YeffoPrint_Logo_Files' ) ) {
+			// Move the customer's logo to another of the template's spots, or take it off ("—").
+			$logo = YeffoPrint_Logo_Files::parse( $value );
+			if ( $logo ) {
+				foreach ( (array) ( $field['options'] ?? [] ) as $spot ) {
+					$moved     = implode( '|', array_filter( [ $logo['code'], (string) ( $spot['key'] ?? '' ), $logo['size'], $logo['color'], $logo['anyway'] ? 'anyway' : '' ] ) );
+					$options[] = [ 'value' => $moved, 'label' => YeffoPrint_Logo_Files::display( $field, $moved ) ];
+				}
+			}
 		}
 
 		return [

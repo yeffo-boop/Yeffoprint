@@ -1732,3 +1732,59 @@ body.yp-has-sticky-bar .yp-chat-widget {
 	color: #1f7a4d;
 	font-weight: 700;
 }
+
+/* ---------- Customer logo box (logo-upload.js, direct request 2026-12-10) ---------- */
+
+.yp-logo-host { margin-top: 6px; }
+.yp-logo__head { margin-bottom: 8px; }
+.yp-logo__opt { color: #66645e; font-size: 0.85em; }
+.yp-logo__drop {
+	display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
+	padding: 18px 14px; border: 1.5px dashed var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 14px;
+	background: var(--wp--preset--color--white, #fff); color: var(--wp--preset--color--near-black, #14131a);
+	font: inherit; cursor: pointer; transition: border-color 150ms ease;
+}
+.yp-logo__drop:hover { border-color: var(--wp--preset--color--cyan, #00aeef); }
+.yp-logo__drop small { color: #66645e; }
+.yp-logo__file {
+	display: flex; gap: 12px; align-items: center; padding: 10px;
+	border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 12px;
+}
+.yp-logo__thumb {
+	flex: 0 0 auto; width: 110px; height: 56px; padding: 6px; border-radius: 8px;
+	display: flex; align-items: center; justify-content: center;
+	background: repeating-conic-gradient(#e7e8ee 0 25%, #fff 0 50%) 0 0 / 14px 14px;
+}
+.yp-logo__thumb img { max-width: 100%; max-height: 100%; display: block; }
+.yp-logo__meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.yp-logo__meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yp-logo__meta small { color: #66645e; }
+.yp-logo__link { padding: 0; border: 0; background: none; font: inherit; font-size: 0.9em; text-decoration: underline; cursor: pointer; color: inherit; }
+.yp-logo__chk { margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 0.9em; line-height: 1.4; }
+.yp-logo__chk.is-ok { background: #e9f8ef; color: #14532d; }
+.yp-logo__chk.is-warn { background: #fff6e0; color: #7a4b00; }
+.yp-logo__chk.is-bad { background: #fdecee; color: #8a1c2b; }
+.yp-logo__inline { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; cursor: pointer; }
+.yp-logo__save { margin-top: 10px; font-size: 0.9em; }
+.yp-logo__h { margin: 14px 0 6px; font-weight: 600; font-size: 0.95em; }
+.yp-logo__spots { display: flex; flex-wrap: wrap; gap: 8px; }
+.yp-logo__chip {
+	display: flex; flex-direction: column; align-items: center; min-width: 110px; padding: 9px 14px;
+	border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 12px;
+	background: var(--wp--preset--color--white, #fff); color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+}
+.yp-logo__chip small { font-weight: 400; font-size: 0.75em; color: #66645e; }
+.yp-logo__chip.is-on { border-color: var(--wp--preset--color--cyan, #00aeef); box-shadow: 0 0 0 3px rgba(0, 174, 239, 0.2); }
+.yp-logo__chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.yp-logo__row { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.yp-logo__seg { display: inline-flex; border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 10px; overflow: hidden; }
+.yp-logo__seg button { padding: 7px 14px; border: 0; background: none; font: inherit; font-size: 0.9em; cursor: pointer; color: inherit; }
+.yp-logo__seg button + button { border-left: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); }
+.yp-logo__seg button.is-on { background: var(--wp--preset--color--near-black, #14131a); color: #fff; }
+.yp-logo__saved { display: flex; flex-wrap: wrap; gap: 8px; }
+.yp-logo__savedbtn {
+	width: 96px; height: 52px; padding: 6px; border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 10px; cursor: pointer;
+	background: repeating-conic-gradient(#e7e8ee 0 25%, #fff 0 50%) 0 0 / 14px 14px;
+}
+.yp-logo__savedbtn img { max-width: 100%; max-height: 100%; display: block; margin: auto; }
+.yp-logo__savedbtn:hover { border-color: var(--wp--preset--color--cyan, #00aeef); }

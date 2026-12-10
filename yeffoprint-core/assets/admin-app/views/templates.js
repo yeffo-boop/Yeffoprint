@@ -171,7 +171,7 @@
 			container.innerHTML = ( isBox
 				? '<p class="yp-field__hint">Optional tall version of this design for the Vial Box sticker (0.875&Prime; &times; 2.25&Prime;). Use the same part names and {slots} as the label file. With a file here, sizes set to “Vial box” show on this template’s product page and preview with it; without one they’re hidden.</p>'
 				: '<p class="yp-field__hint">Upload the label as an SVG and the product page draws it live: customers recolor its named parts and their text drops into its {slots}. ' +
-					'Name color layers <code>bg</code>, <code>text</code>, <code>accent</code>, <code>stripe-1</code>… (or <code>color-anything</code>); type <code>{compound}</code>, <code>{strength}</code>, <code>{batch}</code>, <code>{exp}</code> where customer text goes; an optional rectangle named <code>box-compound</code> is the space that text shrinks to fit (name it <code>box-compound-wrap</code> to let a long name break onto a second line instead); a rectangle named <code>qr</code> holds the QR code. Without a file, the artwork image above is used as before.</p>' ) +
+					'Name color layers <code>bg</code>, <code>text</code>, <code>accent</code>, <code>stripe-1</code>… (or <code>color-anything</code>); type <code>{compound}</code>, <code>{strength}</code>, <code>{batch}</code>, <code>{exp}</code> where customer text goes; an optional rectangle named <code>box-compound</code> is the space that text shrinks to fit (name it <code>box-compound-wrap</code> to let a long name break onto a second line instead); a rectangle named <code>qr</code> holds the QR code. Rectangles named <code>logo-top-right</code>, <code>logo-bottom</code>… are spots where customers can place their own logo (a group named <code>logo-top-right-on</code> only shows while the logo sits there). Without a file, the artwork image above is used as before.</p>' ) +
 				'<div class="yp-svg-editor__buttons">' +
 					'<label class="wp-block-button__link is-style-outline yp-svg-editor__pick">' + ( data ? 'Replace SVG' : 'Choose SVG file' ) + '<input type="file" accept=".svg,image/svg+xml" data-yp-svg-file hidden /></label>' +
 					( data ? '<button type="button" class="yp-row-action" data-yp-svg-remove>Remove SVG</button>' : '' ) +
@@ -195,6 +195,7 @@
 								} ).join( '' ) + '</ul>'
 								: '<p class="yp-field__hint">None found.</p>' ) +
 								( data.qr ? '<p class="yp-field__hint">QR code spot found.</p>' : '' ) +
+								( data.logos && data.logos.length ? '<p class="yp-field__hint">Customer logo spots: ' + data.logos.map( function ( l ) { return YP.escapeHtml( l.label ); } ).join( ', ' ) + '.</p>' : '' ) +
 							'</div>' +
 						'</div>' +
 						( isBox ? '' : '<h3 class="yp-svg-editor__subhead">Colorways</h3>' +

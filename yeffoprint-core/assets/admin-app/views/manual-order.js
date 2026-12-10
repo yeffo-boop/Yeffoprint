@@ -1128,6 +1128,8 @@
 
 			YP.request( coreEndpoint( 'templates/' + id + '/configurator' ) )
 				.then( function ( data ) {
+					// A customer logo is picked on the template page (logo-upload.js), not typed here.
+					data.field_schema = ( data.field_schema || [] ).filter( function ( field ) { return 'logo' !== field.type; } );
 					state.templateData = data;
 					renderTemplatePanel();
 					// A size/material filled in ahead of time (from an email) only has options to match now.

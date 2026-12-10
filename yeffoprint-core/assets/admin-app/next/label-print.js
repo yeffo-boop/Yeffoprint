@@ -159,7 +159,49 @@
 	 * colors applied), then bakes it into a self-contained SVG string
 	 * (fonts and QR codes inlined) and returns its size.
 	 */
+	/*
+	 * A customer logo (logo-upload.js) is a picture on the site; an SVG
+	 * drawn as an image can't load outside pictures, so each logo is
+	 * fetched once and inlined as a data URL before the label is drawn.
+	 */
+	var logoDataCache = {};
+
+	function logoBase() {
+		var root = window.yeffoprintAdminApp && window.yeffoprintAdminApp.restUrl ? window.yeffoprintAdminApp.restUrl : '/wp-json/yeffoprint-core/v1/';
+		return root + 'logo-files/';
+	}
+
+	function logoCodes( values ) {
+		var codes = [];
+		Object.keys( values || {} ).forEach( function ( key ) {
+			var m = /^([A-Z0-9]{12})\|[a-z0-9-]+\|(s|m|l)\|(orig|text)/.exec( String( values[ key ] || '' ) );
+			if ( m ) {
+				codes.push( m[ 1 ] );
+			}
+		} );
+		return codes;
+	}
+
+	function loadLogos( values ) {
+		return Promise.all( logoCodes( values ).map( function ( code ) {
+			if ( ! logoDataCache[ code ] ) {
+				logoDataCache[ code ] = toDataUrl( logoBase() + code ).catch( function () { return ''; } );
+			}
+			return logoDataCache[ code ].then( function ( data ) { return [ code, data ]; } );
+		} ) ).then( function ( pairs ) {
+			var out = {};
+			pairs.forEach( function ( p ) { out[ p[ 0 ] ] = p[ 1 ]; } );
+			return out;
+		} );
+	}
+
 	function bake( svgData, values, opts ) {
+		return loadLogos( values ).then( function ( logos ) {
+			return bakeWithLogos( svgData, values, opts, logos );
+		} );
+	}
+
+	function bakeWithLogos( svgData, values, opts, logos ) {
 		loadPreviewFont( svgData.preview_font );
 		var box = document.createElement( 'div' );
 		box.style.width = '480px';
@@ -176,6 +218,9 @@
 			font: svgData.preview_font || '',
 			qrUrl: function ( text ) {
 				return qrSvgs[ text ] ? svgDataUrl( qrSvgs[ text ] ) : '';
+			},
+			logoUrl: function ( code ) {
+				return logos[ code ] || '';
 			}
 		} );
 		if ( ! label ) {
