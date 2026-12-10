@@ -184,6 +184,11 @@
 			"postTypes": [ "page" ]
 		},
 		{
+			"name": "pen-measurements",
+			"title": "Pen Measurements (private link)",
+			"postTypes": [ "page" ]
+		},
+		{
 			"name": "car-decals",
 			"title": "Car Decals",
 			"postTypes": [ "page" ]

@@ -18,6 +18,7 @@
 		{ filter: 'new', label: 'New' },
 		{ filter: 'contact', label: 'Contact form' },
 		{ filter: 'quote', label: 'Quote requests' },
+		{ filter: 'pen', label: 'Pen measurements' },
 		{ filter: 'done', label: 'Done' },
 		{ filter: 'all', label: 'All' }
 	];
@@ -27,7 +28,9 @@
 	}
 
 	function mailto( message ) {
-		var subject = 'quote' === message.kind ? 'Your web design quote request' : 'Re: your message to YeffoDesign';
+		var subject = 'quote' === message.kind ? 'Your web design quote request'
+			: 'pen' === message.kind ? 'Your pen measurements'
+			: 'Re: your message to YeffoDesign';
 		var quoted  = message.message.split( '\n' ).map( function ( line ) {
 			return '> ' + line;
 		} ).join( '\n' );
@@ -42,7 +45,7 @@
 		var page = 1;
 
 		viewEl.innerHTML =
-			'<p class="yp-app__intro">Contact form messages and web design quote requests from the website. Reply by email; the address is filled in. They still arrive by email and as a phone alert too.</p>' +
+			'<p class="yp-app__intro">Contact form messages, web design quote requests and pen measurements from the website. Reply by email; the address is filled in. They still arrive by email and as a phone alert too.</p>' +
 			'<div class="yp-settings-tabs" role="tablist">' +
 				TABS.map( function ( tab ) {
 					return '<button type="button" class="yp-settings-tabs__tab' + ( tab.filter === filter ? ' is-active' : '' ) + '" data-yp-msg-tab="' + tab.filter + '" role="tab" aria-selected="' + ( tab.filter === filter ? 'true' : 'false' ) + '">' + tab.label + '<span data-yp-msg-count="' + tab.filter + '"></span></button>';
@@ -122,6 +125,9 @@
 						'</header>' +
 						( m.reply_via ? '<p class="yp-field__hint">Prefers to hear back on ' + YP.escapeHtml( m.reply_via ) + '</p>' : '' ) +
 						'<p class="yp-review-admin__text" style="white-space:pre-line">' + YP.escapeHtml( m.message ) + '</p>' +
+						( m.photos && m.photos.length ? '<div style="display:flex;flex-wrap:wrap;gap:8px;margin:.5rem 0">' + m.photos.map( function ( p ) {
+							return '<a href="' + YP.escapeAttr( p.full ) + '" target="_blank" rel="noopener"><img src="' + YP.escapeAttr( p.thumb ) + '" alt="Pen photo" loading="lazy" style="width:120px;height:120px;object-fit:cover;border-radius:8px;border:1px solid #ddd"></a>';
+						} ).join( '' ) + '</div>' : '' ) +
 						'<div class="yp-review-admin__actions">' + actions.join( ' ' ) + '</div>' +
 					'</article>'
 				);

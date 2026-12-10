@@ -1,0 +1,253 @@
+/*
+ * YeffoWraps pen measurement form (templates/pen-measurements.html,
+ * assets/js/pen-measure.js). Private-link page: see yeffoprint-core
+ * class-pen-measurements.php. Reuses .yp-field from configurator.css.
+ */
+
+.yp-pm {
+	padding-block: var(--wp--preset--spacing--md) var(--wp--preset--spacing--xl);
+}
+
+.yp-pm__share {
+	border: 1px dashed var(--wp--preset--color--cyan-deep);
+	background: #eef8fc;
+	border-radius: var(--wp--custom--radius--card);
+	padding: 1rem 1.25rem;
+	margin-bottom: 1.5rem;
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.yp-pm__share p {
+	margin: 0 0 0.6rem;
+}
+
+.yp-pm__share-row {
+	display: flex;
+	gap: 0.5rem;
+}
+
+.yp-pm__share-row input {
+	flex: 1;
+	min-width: 0;
+	font-family: ui-monospace, monospace;
+	font-size: 0.8rem;
+}
+
+.yp-pm__card {
+	background: #fff;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--card);
+	padding: 1.25rem 1.5rem 0.5rem;
+	margin-bottom: 1.25rem;
+}
+
+.yp-pm__card h2 {
+	font-size: 1.15rem;
+	margin: 0 0 1rem;
+	display: flex;
+	align-items: center;
+	gap: 0.6rem;
+}
+
+.yp-pm__num {
+	display: inline-grid;
+	place-items: center;
+	width: 1.75rem;
+	height: 1.75rem;
+	border-radius: 999px;
+	background: #142538;
+	color: #fff;
+	font-size: 0.85rem;
+	flex: none;
+}
+
+.yp-pm__grid {
+	display: grid;
+	grid-template-columns: repeat(2, minmax(0, 1fr));
+	column-gap: 1.25rem;
+}
+
+@media (max-width: 600px) {
+	.yp-pm__grid {
+		grid-template-columns: 1fr;
+	}
+	.yp-pm__card {
+		padding-inline: 1rem;
+	}
+}
+
+.yp-pm .yp-field label {
+	display: block;
+	font-weight: 600;
+	margin-bottom: 0.35rem;
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.yp-pm .yp-field label small {
+	font-weight: 400;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-pm .yp-field input[type="text"],
+.yp-pm .yp-field input[type="email"],
+.yp-pm .yp-field select,
+.yp-pm .yp-field textarea {
+	width: 100%;
+	box-sizing: border-box;
+}
+
+.yp-pm__req {
+	color: var(--wp--preset--color--magenta-deep);
+}
+
+.yp-pm__mm label b {
+	display: inline-block;
+	min-width: 1.6rem;
+	color: #1a7f9a;
+}
+
+.yp-pm__mm span {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.yp-pm__mm i {
+	font-style: normal;
+	color: var(--wp--preset--color--charcoal);
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.yp-pm__mm input.is-invalid {
+	border-color: var(--wp--preset--color--magenta-deep) !important;
+}
+
+.yp-pm__tips {
+	margin: 0 0 1rem;
+	padding-left: 1.1rem;
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-pm__hint {
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+	margin-top: 0;
+}
+
+.yp-pm__diagram {
+	margin: 0 0 1.25rem;
+	background: #eef3f6;
+	border-radius: 14px;
+	padding: 0.75rem;
+}
+
+.yp-pm__diagram svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.yp-pm__diagram-pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 1rem;
+}
+
+@media (max-width: 600px) {
+	.yp-pm__diagram-pair {
+		grid-template-columns: 1fr;
+	}
+
+	/* The long pen diagram scrolls sideways rather than shrinking its
+	   labels to unreadable on a phone. */
+	.yp-pm__diagram--wide {
+		overflow-x: auto;
+	}
+
+	.yp-pm__diagram--wide svg {
+		min-width: 620px;
+	}
+}
+
+.yp-pm__arrow {
+	stroke: #1a7f9a;
+	stroke-width: 1.6;
+}
+
+.yp-pm__arrow--light {
+	stroke: #7fd3ea;
+}
+
+.yp-pm__dl {
+	fill: #1a7f9a;
+	font: 700 17px system-ui, sans-serif;
+	text-anchor: middle;
+}
+
+.yp-pm__dl--light {
+	fill: #7fd3ea;
+}
+
+.yp-pm__dn {
+	fill: #3a3a3c;
+	font: 14px system-ui, sans-serif;
+	text-anchor: middle;
+}
+
+.yp-pm__thumbs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
+	margin-top: 0.6rem;
+}
+
+.yp-pm__thumbs img {
+	width: 84px;
+	height: 84px;
+	object-fit: cover;
+	border-radius: 8px;
+	border: 1px solid var(--wp--preset--color--light-gray);
+}
+
+.yp-pm__hp {
+	position: absolute;
+	left: -9999px;
+	width: 1px;
+	height: 1px;
+	overflow: hidden;
+}
+
+.yp-pm__error {
+	color: var(--wp--preset--color--magenta-deep);
+	font-weight: 600;
+}
+
+.yp-pm__submit {
+	width: 100%;
+	justify-content: center;
+	cursor: pointer;
+}
+
+.yp-pm__submit[disabled] {
+	opacity: 0.6;
+	cursor: wait;
+}
+
+.yp-pm__foot {
+	font-size: 0.75rem;
+	color: var(--wp--preset--color--charcoal);
+	text-align: center;
+}
+
+.yp-pm__done {
+	text-align: center;
+	background: #fff;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--card);
+	padding: 2.5rem 1.5rem;
+}
+
+.yp-pm__done:focus {
+	outline: none;
+}

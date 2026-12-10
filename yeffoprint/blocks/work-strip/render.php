@@ -44,6 +44,15 @@ switch ( $yp_page ) {
 		] );
 		break;
 
+	case 'pen-measurements':
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'YeffoWraps', 'yeffoprint' ),
+			'h1'   => __( 'Pen measurement', 'yeffoprint' ),
+			'em'   => __( 'guide.', 'yeffoprint' ),
+			'lede' => __( 'For V2, V3 and HumaPen Savvio pens. A few quick caliper measurements help us make wraps that fit your exact pen.', 'yeffoprint' ),
+		] );
+		break;
+
 	case 'car-decals':
 		$strip = array_merge( $strip, [
 			'eb'   => __( 'Car decals', 'yeffoprint' ),

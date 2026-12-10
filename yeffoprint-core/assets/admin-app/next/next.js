@@ -2566,7 +2566,7 @@
 	YP.views.people = function ( viewEl ) {
 		viewEl.innerHTML = tilesHtml( [
 			[ 'customers', 'Customers', 'Everyone who has ordered, with their history.', CY ],
-			[ 'messages', 'Messages', 'Contact form messages and web design quote requests.', ORA ],
+			[ 'messages', 'Messages', 'Contact form messages, web design quotes and pen measurements.', ORA ],
 			[ 'reviews', 'Reviews', 'Approve new reviews and photos.', YEL ],
 			[ 'tracker-feedback', 'Tracker Feedback', 'Help requests and ideas from the Dose Tracker.', GRN ],
 			[ 'rewards', 'Rewards', 'Points and reward settings.', MAG ],

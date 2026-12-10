@@ -972,6 +972,39 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
+	// YeffoWraps pen measurement form (private link, yeffoprint-core
+	// class-pen-measurements.php gates it by the ?k= key).
+	if ( is_page() && in_array( get_page_template_slug(), [ 'pen-measurements', 'pen-measurements.html' ], true ) ) {
+		wp_enqueue_style(
+			'yeffoprint-configurator',
+			get_theme_file_uri( 'assets/css/configurator.css' ),
+			[ 'yeffoprint-global' ],
+			yeffoprint_asset_version( 'assets/css/configurator.css' )
+		);
+
+		wp_enqueue_style(
+			'yeffoprint-pen-measure',
+			get_theme_file_uri( 'assets/css/pen-measure.css' ),
+			[ 'yeffoprint-configurator' ],
+			yeffoprint_asset_version( 'assets/css/pen-measure.css' )
+		);
+
+		wp_enqueue_script(
+			'yeffoprint-pen-measure',
+			get_theme_file_uri( 'assets/js/pen-measure.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/pen-measure.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+
+		$is_admin_viewer = current_user_can( 'manage_options' );
+		wp_localize_script( 'yeffoprint-pen-measure', 'yeffoprintPenMeasure', [
+			'restUrl'  => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
+			'shareUrl' => $is_admin_viewer && class_exists( 'YeffoPrint_Pen_Measurements' ) ? YeffoPrint_Pen_Measurements::share_url() : '',
+		] );
+	}
+
 	if ( is_page() && in_array( get_page_template_slug(), [ 'track-order', 'track-order.html' ], true ) ) {
 		wp_enqueue_style(
 			'yeffoprint-configurator',
