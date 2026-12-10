@@ -30,8 +30,16 @@
 		sizeImages: '_yp_print_size_images',
 		sizeModels: '_yp_print_size_models',
 		shipping: '_yp_print_shipping',
-		addons: '_yp_print_addons'
+		addons: '_yp_print_addons',
+		plates: '_yp_print_plates'
 	};
+
+	// Build plates (YeffoPrint_Print_Meta::PLATE_TYPES).
+	var PLATES = [
+		[ 'standard', 'Standard (textured)' ],
+		[ 'carbon', 'Carbon fiber' ],
+		[ 'prism', 'Prism' ]
+	];
 
 	var MAX_SLOTS = 8;
 
@@ -214,6 +222,7 @@
 				'</select>';
 			}
 			var addons = meta[ META.addons ] || {};
+			var plates = meta[ META.plates ] || {};
 			var activeSlot = slots.length ? 0 : -1;
 			var photoUrl = isEdit ? imageUrl( print ) : '';
 
@@ -259,6 +268,16 @@
 									'<div class="yp-field"><label for="yp-pr-text-max">Max characters</label><input type="number" step="1" min="1" max="200" id="yp-pr-text-max" name="addon_text_max" value="' + ( parseInt( addons.text_max, 10 ) || 30 ) + '" /></div>' +
 									'<div class="yp-field yp-field--checkbox"><input type="checkbox" id="yp-pr-image" name="addon_image"' + ( addons.image ? ' checked' : '' ) + ' /><label for="yp-pr-image">Offer custom image</label></div>' +
 									'<div class="yp-field"><label for="yp-pr-image-price">Image charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-image-price" name="addon_image_price" value="' + ( parseFloat( addons.image_price ) || '' ) + '" /></div>' +
+								'</div>' +
+							'</div>' +
+							'<div class="yp-field"><label>Top & bottom finish</label>' +
+								'<p class="yp-field__hint">Build plates the customer can pick for the pattern on the case bottom and lid top. Tick two or more to show the choice (Standard starts picked). One ticked is used without asking; none hides it.</p>' +
+								'<div class="yp-print-addons-editor">' +
+									PLATES.map( function ( plate ) {
+										var on = Object.prototype.hasOwnProperty.call( plates, plate[ 0 ] );
+										return '<div class="yp-field yp-field--checkbox"><input type="checkbox" id="yp-pr-plate-' + plate[ 0 ] + '" name="plate_' + plate[ 0 ] + '"' + ( on ? ' checked' : '' ) + ' /><label for="yp-pr-plate-' + plate[ 0 ] + '">' + plate[ 1 ] + '</label></div>' +
+											'<div class="yp-field"><label for="yp-pr-plate-' + plate[ 0 ] + '-price">' + plate[ 1 ] + ' charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-plate-' + plate[ 0 ] + '-price" name="plate_' + plate[ 0 ] + '_price" value="' + ( on && parseFloat( plates[ plate[ 0 ] ] ) ? parseFloat( plates[ plate[ 0 ] ] ) : '' ) + '" /></div>';
+									} ).join( '' ) +
 								'</div>' +
 							'</div>' +
 
@@ -715,6 +734,12 @@
 					image: form.addon_image.checked,
 					image_price: Math.max( 0, parseFloat( form.addon_image_price.value ) || 0 )
 				};
+				body.meta[ META.plates ] = {};
+				PLATES.forEach( function ( plate ) {
+					if ( form[ 'plate_' + plate[ 0 ] ].checked ) {
+						body.meta[ META.plates ][ plate[ 0 ] ] = Math.max( 0, Math.round( ( parseFloat( form[ 'plate_' + plate[ 0 ] + '_price' ].value ) || 0 ) * 100 ) / 100 );
+					}
+				} );
 				body.meta[ META.slots ] = slots.map( function ( slot ) {
 					return {
 						name: slot.name.trim(),

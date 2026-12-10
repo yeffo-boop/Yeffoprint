@@ -241,6 +241,115 @@
 	color: var(--wp--preset--color--charcoal);
 }
 
+/* Build plate finish: the pattern on the case bottom and lid top. */
+.yp-print-plates {
+	margin: 1.1rem 0 0.4rem;
+	padding: 0;
+	border: 0;
+}
+
+.yp-print-plates__hint {
+	margin: 0 0 0.6rem;
+	font-size: 0.85rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-print-plates__options {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr));
+	gap: 0.6rem;
+}
+
+.yp-print-plate {
+	position: relative;
+	cursor: pointer;
+}
+
+.yp-print-plate input {
+	position: absolute;
+	opacity: 0;
+	width: 1px;
+	height: 1px;
+}
+
+.yp-print-plate__card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.5rem;
+	height: 100%;
+	padding: 0.55rem;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--input);
+	background: var(--wp--preset--color--white);
+	transition: border-color 120ms ease, box-shadow 120ms ease;
+}
+
+.yp-print-plate:hover .yp-print-plate__card {
+	border-color: var(--wp--preset--color--charcoal);
+}
+
+.yp-print-plate input:checked + .yp-print-plate__card {
+	border-color: var(--wp--preset--color--near-black);
+	box-shadow: inset 0 0 0 1px var(--wp--preset--color--near-black);
+}
+
+.yp-print-plate input:focus-visible + .yp-print-plate__card {
+	outline: 2px solid var(--wp--custom--focus-ring);
+	outline-offset: 2px;
+}
+
+.yp-print-plate__swatch {
+	display: block;
+	height: 3.2rem;
+	border-radius: 6px;
+	background-color: #2b2d31;
+}
+
+/* Textured PEI: fine sandy matte. */
+.yp-print-plate__swatch--standard {
+	background-image:
+		radial-gradient(rgba(255, 255, 255, 0.16) 0.6px, transparent 0.9px),
+		radial-gradient(rgba(0, 0, 0, 0.35) 0.6px, transparent 0.9px);
+	background-size: 4px 4px, 5px 5px;
+	background-position: 0 0, 2px 1px;
+}
+
+/* Carbon fiber: 2x2 twill weave with a soft sheen. */
+.yp-print-plate__swatch--carbon {
+	background-color: #1d1f22;
+	background-image:
+		linear-gradient(120deg, rgba(255, 255, 255, 0.12), transparent 45%, rgba(255, 255, 255, 0.08) 70%, transparent),
+		repeating-linear-gradient(45deg, rgba(255, 255, 255, 0.09) 0 3px, transparent 3px 6px),
+		repeating-linear-gradient(-45deg, rgba(0, 0, 0, 0.45) 0 3px, transparent 3px 6px);
+}
+
+/* Prism: glossy holographic rainbow. */
+.yp-print-plate__swatch--prism {
+	background-color: #16171a;
+	background-image:
+		repeating-linear-gradient(100deg, rgba(255, 255, 255, 0.10) 0 1px, transparent 1px 3px),
+		linear-gradient(115deg, rgba(255, 0, 128, 0.55), rgba(255, 200, 0, 0.5) 25%, rgba(0, 220, 140, 0.5) 50%, rgba(0, 150, 255, 0.55) 75%, rgba(170, 60, 255, 0.55));
+}
+
+.yp-print-plate__text strong {
+	display: block;
+	font-size: 0.9rem;
+}
+
+.yp-print-plate__text strong em {
+	font-style: normal;
+	font-weight: 500;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-print-plate__text small {
+	display: block;
+	margin-top: 0.15rem;
+	font-size: 0.78rem;
+	line-height: 1.35;
+	color: var(--wp--preset--color--charcoal);
+}
+
 /* Optional paid lid text / lid image, below the colors. */
 .yp-print-addons {
 	margin: 1.1rem 0 0.4rem;

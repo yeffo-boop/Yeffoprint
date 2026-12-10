@@ -365,13 +365,16 @@ class YeffoPrint_Order_Item_Meta {
 		$text     = (string) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT ] ?? '' );
 		$image_id = (int) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE ] ?? 0 );
 		$addons   = YeffoPrint_Print_Meta::get_addons( $print_id );
+		$plate    = (string) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' );
 
 		$item->add_meta_data( '_yp_print_snapshot', wp_json_encode( [
 			'id'          => $print_id,
 			'title'       => get_the_title( $print_id ),
 			'base_price'  => YeffoPrint_Print_Meta::price_for_size( $print_id, $size ),
-			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id ),
+			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate ),
 			'size'        => $size,
+			'plate'       => $plate,
+			'plate_price' => YeffoPrint_Print_Meta::plate_price( $print_id, $plate ),
 			'shipping'    => YeffoPrint_Print_Meta::get_shipping( $print_id ),
 			'colors'      => array_values( $picks ),
 			'text'        => $text,

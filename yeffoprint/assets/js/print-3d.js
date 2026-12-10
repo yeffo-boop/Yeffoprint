@@ -12,7 +12,9 @@
  * (matte, silk, sparkle, rainbow), and lid text / lid image show on the
  * lid in their picked color. Hinges are part of the lid and base models,
  * so each knuckle takes the color of the part it's attached to (Jeff).
- * The TPU seal is always grey.
+ * The TPU seal is always grey. The build plate finish (Standard textured,
+ * Carbon fiber, Prism) shows on the faces printed against the plate: the
+ * bottom of the base and the outside of the lid ("Bottom" flips the case).
  *
  * three.js (assets/vendor/three) loads only when a model is shown.
  */
@@ -99,6 +101,11 @@
 		return first ? first.getAttribute( 'data-model' ) : ( stageEl.getAttribute( 'data-yp-3d-model' ) || '' );
 	}
 
+	function pickedPlate() {
+		var input = form.querySelector( 'input[name="plate"]:checked, input[type="hidden"][name="plate"]' );
+		return input ? input.value : '';
+	}
+
 	function addonOn( kind ) {
 		var box = root.querySelector( '[data-yp-addon="' + kind + '"] [data-yp-addon-toggle]' );
 		return !! ( box && box.checked );
@@ -115,10 +122,11 @@
 	var mats = {};
 	var modelCache = {};
 	var dims = null;
-	var state = { open: true, model: '', running: false };
+	var state = { open: true, model: '', running: false, view: 'open' };
+	var flip = 0, flipTarget = 0;
 	var az = -0.45, el = 0.66, dist = 400, lidAngle = 1.38, lidTarget = 1.38, idle = 0;
 	var target = null;
-	var layerBump, sparkle, sparkleRough;
+	var layerBump, sparkle, sparkleRough, peiBump, carbonBump, carbonRough, carbonMap, prismBump;
 	var lidImage = null; // tinted later; the uploaded picture as an <img>
 
 	function canvasTex( w, h, draw, repeat ) {
@@ -156,6 +164,175 @@
 		sparkle = canvasTex( 256, 256, dots( true ), [ 1 / 110, 1 / 110 ] );
 		sparkle.colorSpace = THREE.SRGBColorSpace;
 		sparkleRough = canvasTex( 256, 256, dots( false ), [ 1 / 110, 1 / 110 ] );
+
+		// Textured PEI: fine sandy grain, ~0.5 mm (texture covers 40 mm).
+		peiBump = canvasTex( 256, 256, function ( g, w, h ) {
+			g.fillStyle = '#808080';
+			g.fillRect( 0, 0, w, h );
+			for ( var i = 0; i < 9000; i++ ) {
+				var v = Math.round( 40 + Math.random() * 180 );
+				g.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.7)';
+				g.beginPath();
+				g.arc( Math.random() * w, Math.random() * h, 1 + Math.random() * 1.6, 0, Math.PI * 2 );
+				g.fill();
+			}
+		}, [ 1 / 40, 1 / 40 ] );
+
+		// Carbon fiber: 2x2 twill, 2 mm tows (texture covers 16 mm, 8x8 cells).
+		var twill = function ( kind ) {
+			return function ( g, w, h ) {
+				var n = 8, cell = w / n;
+				for ( var cy = 0; cy < n; cy++ ) {
+					for ( var cx = 0; cx < n; cx++ ) {
+						var across = ( cx + cy ) % 4 < 2;
+						for ( var k = 0; k < cell; k++ ) {
+							// Each tow is rounded across its width, with fine fibers along it.
+							var t = k / cell;
+							var round = Math.sin( t * Math.PI );
+							var v;
+							if ( 'bump' === kind ) {
+								v = Math.round( 60 + 170 * round );
+							} else if ( 'rough' === kind ) {
+								v = across ? 55 : 190;
+							} else {
+								v = Math.round( ( across ? 225 : 175 ) * ( 0.82 + 0.18 * round ) );
+							}
+							g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+							if ( across ) {
+								g.fillRect( cx * cell, cy * cell + k, cell, 1 );
+							} else {
+								g.fillRect( cx * cell + k, cy * cell, 1, cell );
+							}
+						}
+						if ( 'bump' === kind ) {
+							g.fillStyle = 'rgba(0,0,0,0.25)';
+							for ( var f = 2; f < cell; f += 4 ) {
+								if ( across ) {
+									g.fillRect( cx * cell, cy * cell + f, cell, 1 );
+								} else {
+									g.fillRect( cx * cell + f, cy * cell, 1, cell );
+								}
+							}
+						}
+					}
+				}
+			};
+		};
+		carbonBump = canvasTex( 256, 256, twill( 'bump' ), [ 1 / 12, 1 / 12 ] );
+		carbonRough = canvasTex( 256, 256, twill( 'rough' ), [ 1 / 12, 1 / 12 ] );
+		carbonMap = canvasTex( 256, 256, twill( 'map' ), [ 1 / 12, 1 / 12 ] );
+		carbonMap.colorSpace = THREE.SRGBColorSpace;
+
+		// Prism: a fine diffraction grating (texture covers 4 mm).
+		prismBump = canvasTex( 64, 64, function ( g, w, h ) {
+			for ( var x = 0; x < w; x++ ) {
+				var v = Math.round( 128 + 100 * Math.sin( ( x / 4 ) * Math.PI * 2 ) );
+				g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+				g.fillRect( x, 0, 1, h );
+			}
+		}, [ 1 / 4, 1 / 4 ] );
+	}
+
+	// The face printed against the build plate takes the plate's surface
+	// instead of layer lines; the filament color and finish stay.
+	function plateMaterial( f, plate ) {
+		f = f || { name: '', hex: '#cccccc', finish: 'solid' };
+		var m = filamentMaterial( f );
+		m.clearcoat = 0;
+		m.sheen = 0;
+		if ( 'carbon' === plate ) {
+			m.bumpMap = carbonBump; m.bumpScale = 0.6;
+			m.roughnessMap = carbonRough; m.roughness = 1; m.metalness = 'silk' === f.finish ? 0.45 : 0.15;
+			if ( ! m.map ) {
+				m.map = carbonMap;
+			}
+		} else if ( 'prism' === plate ) {
+			m.bumpMap = prismBump; m.bumpScale = 0.05;
+			m.roughness = 0.12; m.roughnessMap = null; m.metalness = 0.2;
+			m.clearcoat = 1; m.clearcoatRoughness = 0.05;
+			m.iridescence = 0.5; m.iridescenceIOR = 1.6; m.iridescenceThicknessRange = [ 200, 700 ];
+			addPrismShimmer( m );
+		} else {
+			// Standard (textured PEI): fine sandy matte whose grains catch the light.
+			m.bumpMap = peiBump; m.bumpScale = 1.1;
+			m.roughness = 'specialty' === f.finish ? 1 : 0.72; m.metalness = 'silk' === f.finish ? 0.2 : 0;
+		}
+		m.needsUpdate = true;
+		return m;
+	}
+
+	// Holographic plate: the grating splits light into a rainbow whose
+	// color moves with the viewing angle and across the surface. Added as
+	// a glow on top of the filament color, stronger on dark filament
+	// (where the effect shows best in real prints).
+	function addPrismShimmer( m ) {
+		m.onBeforeCompile = function ( shader ) {
+			shader.fragmentShader = shader.fragmentShader.replace( '#include <emissivemap_fragment>', [
+				'#include <emissivemap_fragment>',
+				'{',
+				'	vec3 ypView = normalize( vViewPosition );',
+				'	vec2 ypUv = vBumpMapUv;', // 4 mm units
+				'	float ypHue = fract( ypView.x * 0.9 + ypView.y * 0.6 + ( ypUv.x * 0.5 + ypUv.y ) / 18.0 );',
+				'	vec3 ypRainbow = clamp( abs( mod( ypHue * 6.0 + vec3( 0.0, 4.0, 2.0 ), 6.0 ) - 3.0 ) - 1.0, 0.0, 1.0 );',
+				'	float ypDark = 1.0 - 0.7 * dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );',
+				'	float ypBand = 0.75 + 0.25 * sin( ypUv.y * 0.5 + ypView.x * 3.0 );',
+				'	totalEmissiveRadiance += ypRainbow * 0.24 * ypBand * ypDark;',
+				'}'
+			].join( '\n' ) );
+		};
+		m.customProgramCacheKey = function () {
+			return 'yp-prism';
+		};
+	}
+
+	// Puts the triangles printed against the plate first, as group 1 (the
+	// rest is group 0): the biggest flat downward face of a part as it lies
+	// in the file, which is the base's bottom and the lid's outside.
+	function splitPlateFaces( g ) {
+		var pos = g.attributes.position, idx = g.index.array, tri = idx.length / 3;
+		var a = new THREE.Vector3(), b = new THREE.Vector3(), c = new THREE.Vector3(), n = new THREE.Vector3();
+		var down = [], buckets = {};
+		for ( var t = 0; t < tri; t++ ) {
+			a.fromBufferAttribute( pos, idx[ t * 3 ] );
+			b.fromBufferAttribute( pos, idx[ t * 3 + 1 ] );
+			c.fromBufferAttribute( pos, idx[ t * 3 + 2 ] );
+			n.crossVectors( b.clone().sub( a ), c.clone().sub( a ) );
+			var area = n.length() / 2;
+			if ( area > 0 && n.y / ( area * 2 ) < -0.98 ) {
+				var y = ( a.y + b.y + c.y ) / 3;
+				var key = Math.round( y / 0.2 );
+				buckets[ key ] = ( buckets[ key ] || 0 ) + area;
+				down.push( [ t, y ] );
+			}
+		}
+		var best = null;
+		Object.keys( buckets ).forEach( function ( k ) {
+			if ( null === best || buckets[ k ] > buckets[ best ] ) {
+				best = k;
+			}
+		} );
+		if ( null === best ) {
+			return;
+		}
+		var plateY = best * 0.2, isPlate = new Uint8Array( tri ), count = 0;
+		down.forEach( function ( d ) {
+			if ( Math.abs( d[ 1 ] - plateY ) < 0.3 ) {
+				isPlate[ d[ 0 ] ] = 1;
+				count++;
+			}
+		} );
+		var out = new idx.constructor( idx.length ), o = 0;
+		[ 1, 0 ].forEach( function ( want ) {
+			for ( var t2 = 0; t2 < tri; t2++ ) {
+				if ( isPlate[ t2 ] === want ) {
+					out[ o++ ] = idx[ t2 * 3 ]; out[ o++ ] = idx[ t2 * 3 + 1 ]; out[ o++ ] = idx[ t2 * 3 + 2 ];
+				}
+			}
+		} );
+		g.setIndex( new THREE.BufferAttribute( out, 1 ) );
+		g.clearGroups();
+		g.addGroup( 0, count * 3, 1 );
+		g.addGroup( count * 3, ( tri - count ) * 3, 0 );
 	}
 
 	function isRainbow( f ) {
@@ -291,6 +468,9 @@
 					}
 					g.setAttribute( 'uv', new THREE.BufferAttribute( uv, 2 ) );
 					addRainbow( g );
+					if ( 'Base' === p.role || 'Lid' === p.role ) {
+						splitPlateFaces( g );
+					}
 					g.computeBoundingBox();
 					p.geometry = g;
 				} );
@@ -320,7 +500,7 @@
 			lidBox = new THREE.Box3();
 			var all = new THREE.Box3();
 			head.parts.forEach( function ( p ) {
-				var m = new THREE.Mesh( p.geometry, materialFor( p.role ) );
+				var m = new THREE.Mesh( p.geometry, materialFor( p.role, p.geometry ) );
 				m.castShadow = true;
 				m.receiveShadow = true;
 				m.userData.role = p.role;
@@ -342,7 +522,7 @@
 			lidMesh.userData.aspect = tw / th;
 			lidPivot.add( lidMesh );
 			refreshLid();
-			dims = { W: all.max.x - all.min.x, D: all.max.z - all.min.z, H: head.hinge[ 1 ] };
+			dims = { W: all.max.x - all.min.x, D: all.max.z - all.min.z, H: head.hinge[ 1 ], T: lidBox.max.y - lidBox.min.y };
 			frame();
 			lidAngle = lidTarget;
 		} ).catch( function () {
@@ -352,7 +532,29 @@
 		} );
 	}
 
-	function materialFor( role ) {
+	// A Base or Lid mesh with plate faces gets [ part, plate ] materials.
+	function materialFor( role, geometry ) {
+		if ( geometry && geometry.groups.length ) {
+			return [ partMaterial( role ), platePartMaterial( role ) ];
+		}
+		return partMaterial( role );
+	}
+
+	function roleFilament( role ) {
+		var picks = pickedColors();
+		// A case with no Latch choice prints its latches in the lid color.
+		return picks[ role ] || ( 'Latch' === role ? picks.Lid : null ) || picks.Base;
+	}
+
+	function platePartMaterial( role ) {
+		var k = role + '|plate';
+		if ( ! mats[ k ] ) {
+			mats[ k ] = plateMaterial( roleFilament( role ), pickedPlate() || 'standard' );
+		}
+		return mats[ k ];
+	}
+
+	function partMaterial( role ) {
 		if ( 'Seal' === role ) {
 			if ( ! mats.Seal ) {
 				mats.Seal = filamentMaterial( { name: 'TPU', hex: SEAL_GREY, finish: 'matte' } );
@@ -360,15 +562,13 @@
 			return mats.Seal;
 		}
 		if ( ! mats[ role ] ) {
-			var picks = pickedColors();
-			// A case with no Latch choice prints its latches in the lid color.
-			mats[ role ] = filamentMaterial( picks[ role ] || ( 'Latch' === role ? picks.Lid : null ) || picks.Base );
+			mats[ role ] = filamentMaterial( roleFilament( role ) );
 		}
 		return mats[ role ];
 	}
 
 	function recolor() {
-		[ 'Lid', 'Insert', 'Base', 'Latch' ].forEach( function ( role ) {
+		[ 'Lid', 'Insert', 'Base', 'Latch', 'Lid|plate', 'Base|plate' ].forEach( function ( role ) {
 			if ( mats[ role ] ) {
 				mats[ role ].dispose();
 				delete mats[ role ];
@@ -376,7 +576,7 @@
 		} );
 		rootGroup.traverse( function ( o ) {
 			if ( o.isMesh && o.userData.role && 'Seal' !== o.userData.role ) {
-				o.material = materialFor( o.userData.role );
+				o.material = materialFor( o.userData.role, o.geometry );
 			}
 		} );
 	}
@@ -466,10 +666,24 @@
 		target.set( 0, state.open ? dims.H + dims.D * 0.25 : dims.H * 0.85, state.open ? -dims.D * 0.15 : 0 );
 	}
 
-	function setOpen( open ) {
+	// 'open', 'closed' or 'bottom' (closed and turned upside down).
+	function setOpen( open, bottom ) {
 		state.open = open;
+		state.view = open ? 'open' : ( bottom ? 'bottom' : 'closed' );
 		lidTarget = open ? 1.38 : Math.PI;
+		flipTarget = bottom ? Math.PI : 0;
+		if ( bottom && el < 0.5 ) {
+			el = 0.75;
+		}
 		frame();
+	}
+
+	// Turns the case over around its middle so the bottom faces up,
+	// resting on its lid.
+	function placeFlip() {
+		var h = dims ? ( dims.H + dims.T ) / 2 : 0;
+		rootGroup.rotation.x = flip;
+		rootGroup.position.set( 0, h * ( 1 - Math.cos( flip ) ), -h * Math.sin( flip ) );
 	}
 
 	function resize() {
@@ -517,6 +731,15 @@
 		if ( lidPivot ) {
 			lidPivot.rotation.x = lidAngle;
 		}
+		// The lid shuts before the case turns over, and opens after it's upright.
+		var lidShut = Math.abs( lidAngle - Math.PI ) < 0.05;
+		if ( flipTarget > flip ? lidShut : true ) {
+			flip += ( flipTarget - flip ) * Math.min( 1, dt * 5 );
+		}
+		if ( flip > 0.01 && 0 === flipTarget && state.open ) {
+			lidPivot.rotation.x = lidAngle = Math.PI; // Stay shut until upright.
+		}
+		placeFlip();
 		camera.position.set( target.x + dist * Math.cos( el ) * Math.sin( az ), target.y + dist * Math.sin( el ), target.z + dist * Math.cos( el ) * Math.cos( az ) );
 		camera.lookAt( target );
 		renderer.render( scene, camera );
@@ -537,12 +760,12 @@
 	}
 
 	function setView( view ) {
-		var is3d = '3d' === view || 'open' === view || 'closed' === view;
+		var is3d = '3d' === view || 'open' === view || 'closed' === view || 'bottom' === view;
 		mediaEl.classList.toggle( 'is-3d', is3d );
 		stageEl.hidden = ! is3d;
 		viewButtons.forEach( function ( b ) {
 			var v = b.getAttribute( 'data-yp-3d-view' );
-			var on = is3d ? v === ( state.open ? 'open' : 'closed' ) : 'photo' === v;
+			var on = is3d ? v === state.view : 'photo' === v;
 			b.classList.toggle( 'is-on', on );
 			b.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
 		} );
@@ -567,8 +790,8 @@
 	viewButtons.forEach( function ( b ) {
 		b.addEventListener( 'click', function () {
 			var v = b.getAttribute( 'data-yp-3d-view' );
-			if ( 'open' === v || 'closed' === v ) {
-				setOpen( 'open' === v );
+			if ( 'open' === v || 'closed' === v || 'bottom' === v ) {
+				setOpen( 'open' === v, 'bottom' === v );
 			}
 			setView( v );
 		} );
@@ -592,7 +815,7 @@
 			var key = pickedModel();
 			if ( key ) {
 				if ( stageEl.hidden ) {
-					setView( state.open ? 'open' : 'closed' );
+					setView( state.view );
 				} else if ( key !== state.model ) {
 					showModel( key );
 				}
@@ -607,6 +830,22 @@
 			var slot = t.closest( '[data-yp-slot]' );
 			var label = slot && slot.querySelector( '.yp-print-slot__label strong' );
 			flash( ( label ? label.textContent + ': ' : '' ) + ( t.getAttribute( 'data-name' ) || '' ) );
+			return;
+		}
+		if ( 'plate' === t.name ) {
+			[ 'Lid|plate', 'Base|plate' ].forEach( function ( k ) {
+				if ( mats[ k ] ) {
+					mats[ k ].dispose();
+					delete mats[ k ];
+				}
+			} );
+			recolor();
+			flash( 'Finish: ' + ( t.getAttribute( 'data-name' ) || '' ) );
+			// Show the patterned lid top.
+			if ( state.open && ! stageEl.hidden ) {
+				setOpen( false );
+				setView( 'closed' );
+			}
 			return;
 		}
 		if ( t.matches( '[data-yp-text], [data-yp-addon-toggle], input[name="text_color"], input[name="image_color"]' ) ) {

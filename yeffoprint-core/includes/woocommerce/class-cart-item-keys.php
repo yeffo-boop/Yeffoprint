@@ -137,4 +137,7 @@ class YeffoPrint_Cart_Item_Keys {
 	// null when that add-on wasn't added.
 	public const PRINT_TEXT_COLOR  = 'yp_print_text_color';
 	public const PRINT_IMAGE_COLOR = 'yp_print_image_color';
+	// Build plate finish key (YeffoPrint_Print_Meta::PLATE_TYPES), ''
+	// when the item offers no choice.
+	public const PRINT_PLATE       = 'yp_print_plate';
 }

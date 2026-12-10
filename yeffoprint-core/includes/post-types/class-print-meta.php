@@ -37,6 +37,20 @@ class YeffoPrint_Print_Meta {
 	public const MODELS_DIR    = 'assets/models/cases';
 	public const ADDONS        = '_yp_print_addons';
 	public const SHIPPING      = '_yp_print_shipping';
+	public const PLATES        = '_yp_print_plates';
+
+	/**
+	 * Build plates Jeff can print on (direct request: "3 different types
+	 * of build plates I can use to change the pattern on the top/bottom
+	 * of the case"). The plate's surface prints into the face that
+	 * touches it: the bottom of the base and the outside of the lid.
+	 * Key => [ name, short line for the customer ].
+	 */
+	public const PLATE_TYPES = [
+		'standard' => [ 'Standard', 'Fine, even matte texture.' ],
+		'carbon'   => [ 'Carbon fiber', 'Woven carbon fiber pattern with a soft sheen.' ],
+		'prism'    => [ 'Prism', 'Glossy rainbow shimmer that shifts as it turns. Best on dark colors.' ],
+	];
 
 	/** Longest lid text a customer can type, when the item doesn't set its own. */
 	public const DEFAULT_TEXT_MAX = 30;
@@ -215,6 +229,23 @@ class YeffoPrint_Print_Meta {
 						'image'       => [ 'type' => 'boolean' ],
 						'image_price' => [ 'type' => 'number' ],
 					],
+				],
+			],
+		] );
+
+		// Build plate finishes this item offers: plate key => extra
+		// charge (0 = no charge). A key left out isn't offered; an empty
+		// object hides the choice.
+		register_post_meta( 'yp_print', self::PLATES, [
+			'type'              => 'object',
+			'single'            => true,
+			'default'           => [],
+			'sanitize_callback' => [ __CLASS__, 'sanitize_plates' ],
+			'auth_callback'     => [ $this, 'can_edit' ],
+			'show_in_rest'      => [
+				'schema' => [
+					'type'                 => 'object',
+					'additionalProperties' => [ 'type' => 'number' ],
 				],
 			],
 		] );
@@ -509,6 +540,65 @@ class YeffoPrint_Print_Meta {
 		];
 	}
 
+	/** Plate key => extra charge, known plates only, in PLATE_TYPES order. */
+	public static function sanitize_plates( $value ): array {
+		$value  = is_array( $value ) ? $value : [];
+		$plates = [];
+		foreach ( array_keys( self::PLATE_TYPES ) as $key ) {
+			if ( isset( $value[ $key ] ) && is_numeric( $value[ $key ] ) ) {
+				$plates[ $key ] = max( 0.0, round( (float) $value[ $key ], 2 ) );
+			}
+		}
+		return $plates;
+	}
+
+	/** The plates an item offers: [ [ key, name, blurb, price ], … ] (empty = no choice). */
+	public static function get_plates( int $print_id ): array {
+		$plates = [];
+		foreach ( self::sanitize_plates( get_post_meta( $print_id, self::PLATES, true ) ) as $key => $price ) {
+			$plates[] = [
+				'key'   => $key,
+				'name'  => self::PLATE_TYPES[ $key ][0],
+				'blurb' => self::PLATE_TYPES[ $key ][1],
+				'price' => $price,
+			];
+		}
+		return $plates;
+	}
+
+	/** A plate key's customer-facing name ('' for none/unknown). */
+	public static function plate_name( string $key ): string {
+		return isset( self::PLATE_TYPES[ $key ] ) ? self::PLATE_TYPES[ $key ][0] : '';
+	}
+
+	/**
+	 * The customer's plate pick checked against the item's offered
+	 * plates: the key, '' when the item offers none, or a WP_Error.
+	 * An item offering exactly one plate uses it without asking.
+	 */
+	public static function resolve_plate( int $print_id, $plate ) {
+		$offered = self::sanitize_plates( get_post_meta( $print_id, self::PLATES, true ) );
+		if ( ! $offered ) {
+			return '';
+		}
+
+		$plate = is_scalar( $plate ) ? sanitize_key( (string) $plate ) : '';
+		if ( 1 === count( $offered ) && '' === $plate ) {
+			return (string) array_key_first( $offered );
+		}
+		if ( ! isset( $offered[ $plate ] ) ) {
+			return new \WP_Error( 'yeffoprint_print_plate_missing', __( 'Pick a top & bottom finish.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+
+		return $plate;
+	}
+
+	/** A plate's extra charge on this item at today's price (0 for none). */
+	public static function plate_price( int $print_id, string $plate ): float {
+		$offered = self::sanitize_plates( get_post_meta( $print_id, self::PLATES, true ) );
+		return (float) ( $offered[ $plate ] ?? 0 );
+	}
+
 	public static function get_addons( int $print_id ): array {
 		return self::sanitize_addons( get_post_meta( $print_id, self::ADDONS, true ) );
 	}
@@ -666,6 +756,7 @@ class YeffoPrint_Print_Meta {
 			'sizes'        => array_column( $size_options, 'name' ),
 			'size_options' => $size_options,
 			'addons'       => self::get_addons( $print_id ),
+			'plates'       => self::get_plates( $print_id ),
 			// Lid text / image print in any active filament color.
 			'addon_colors' => array_values( $filaments ),
 			'slots'        => $slots,
@@ -832,6 +923,11 @@ class YeffoPrint_Print_Meta {
 		$image_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE ] ?? 0 );
 		$rows     = [];
 
+		$plate = self::plate_name( (string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' ) );
+		if ( '' !== $plate ) {
+			$rows[] = [ 'label' => __( 'Top & bottom finish', 'yeffoprint-core' ), 'value' => $plate, 'url' => '' ];
+		}
+
 		$text_color  = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR ] ?? [] );
 		$image_color = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? [] );
 
@@ -877,8 +973,8 @@ class YeffoPrint_Print_Meta {
 	 * charge plus any lid text / image charge, per item — read live,
 	 * never cached in the cart.
 	 */
-	public static function unit_price( int $print_id, array $picks, string $size = '', string $text = '', int $image_id = 0 ): float {
-		$price = self::price_for_size( $print_id, $size ) + self::addons_price( $print_id, $text, $image_id );
+	public static function unit_price( int $print_id, array $picks, string $size = '', string $text = '', int $image_id = 0, string $plate = '' ): float {
+		$price = self::price_for_size( $print_id, $size ) + self::addons_price( $print_id, $text, $image_id ) + self::plate_price( $print_id, $plate );
 
 		foreach ( $picks as $pick ) {
 			$filament_id = absint( $pick['filament_id'] ?? 0 );

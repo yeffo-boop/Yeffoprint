@@ -284,6 +284,17 @@
 		photoEl.classList.toggle( 'is-size-photo', !! sizeImage && sizeImage !== mainImage );
 	}
 
+	// Build plate finish: a radio group, or one hidden input when the
+	// item offers a single plate (nothing to choose, still priced/sent).
+	function pickedPlate() {
+		return form.querySelector( 'input[name="plate"]:checked, input[type="hidden"][name="plate"]' );
+	}
+
+	function platePrice() {
+		var input = pickedPlate();
+		return input ? parseFloat( input.getAttribute( 'data-price' ) ) || 0 : 0;
+	}
+
 	function addonOn( addonEl ) {
 		var toggle = addonEl ? addonEl.querySelector( '[data-yp-addon-toggle]' ) : null;
 		return !! toggle && toggle.checked;
@@ -318,7 +329,7 @@
 	}
 
 	function update() {
-		var unit = sizePrice() + addonPrice( textAddon ) + addonPrice( imageAddon );
+		var unit = sizePrice() + platePrice() + addonPrice( textAddon ) + addonPrice( imageAddon );
 		var parts = sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
 
 		pickers.forEach( renderChosen );
@@ -342,6 +353,9 @@
 				dotColor.classList.toggle( 'is-silk', !! input && ! image && 'silk' === input.getAttribute( 'data-finish' ) );
 			}
 		} );
+		if ( pickedPlate() && form.querySelector( '[data-yp-plates]' ) ) {
+			parts.push( pickedPlate().getAttribute( 'data-name' ) + ' finish' );
+		}
 		if ( lidText() ) {
 			parts.push( 'Text “' + lidText() + '” in ' + ( addonColor( textAddon ) ? filamentLabel( addonColor( textAddon ) ) : '(filament not picked)' ) );
 		}
@@ -546,6 +560,7 @@
 			body: JSON.stringify( {
 				print_id: parseInt( root.getAttribute( 'data-yp-print-id' ), 10 ),
 				size: pickedSize(),
+				plate: pickedPlate() ? pickedPlate().value : '',
 				colors: colors,
 				text: lidText(),
 				text_color: lidText() && addonColor( textAddon ) ? parseInt( addonColor( textAddon ).value, 10 ) : 0,
