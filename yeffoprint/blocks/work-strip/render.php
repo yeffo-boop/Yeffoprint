@@ -30,6 +30,7 @@ $strip = [
 	'match'  => [],
 	'on'     => -1,
 	'join'   => false,
+	'data'   => '', // data-* attribute pair for JS that rewrites the title/lede (e.g. 'sp' -> data-sp-title / data-sp-lede).
 ];
 
 switch ( $yp_page ) {
@@ -41,6 +42,27 @@ switch ( $yp_page ) {
 			'lede'  => __( 'Upload your art and watch it become a sticker. Pick how it\'s cut, the shape, size and material, and see the price as you go. A designer still checks every file before it prints.', 'yeffoprint' ),
 			'steps' => [ __( 'Artwork', 'yeffoprint' ), __( 'Cut', 'yeffoprint' ), __( 'Size', 'yeffoprint' ), __( 'Material', 'yeffoprint' ), __( 'Quantity', 'yeffoprint' ) ],
 			'jump'  => '.yp-sd__step',
+		] );
+		break;
+
+	case 'sticker-packs':
+		// assets/js/sticker-packs.js swaps the title and lede when the
+		// shopper changes tabs (its COPY list holds the same words).
+		$packs = [
+			'thank-you' => [ __( 'Thank-you', 'yeffoprint' ), __( 'stickers.', 'yeffoprint' ), __( 'Ready-made designs in packs of 25, 50 or 100. Add your shop name, @handle, logo or a QR code, and you\'ll see exactly what prints. No design fee and no waiting for a proof.', 'yeffoprint' ) ],
+			'vial'      => [ __( 'Vial-top', 'yeffoprint' ), __( 'QR stickers.', 'yeffoprint' ), __( 'Round stickers sized for vial caps: 0.5" for 2mL and 3mL vials, 0.75" for 10mL. Each QR code gets its own short link, so you can change what it opens later (a test report, your inventory, any link) without reprinting.', 'yeffoprint' ) ],
+			'home'      => [ __( 'Candle & jar', 'yeffoprint' ), __( 'stickers.', 'yeffoprint' ), __( 'Fill in your shop name, scent or product, and you\'ll see exactly what prints. Packs of 25, 50 or 100, or a pantry set with your own words. No design fee and no waiting for a proof.', 'yeffoprint' ) ],
+		];
+		$pick = sanitize_key( wp_unslash( $_GET['collection'] ?? '' ) ); // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+		$pack = $packs[ $pick ] ?? $packs['thank-you'];
+		$strip = array_merge( $strip, [
+			'eb'    => __( 'Sticker packs', 'yeffoprint' ),
+			'h1'    => $pack[0],
+			'em'    => $pack[1],
+			'lede'  => $pack[2],
+			'steps' => [ __( 'Design', 'yeffoprint' ), __( 'Make it yours', 'yeffoprint' ), __( 'Material', 'yeffoprint' ), __( 'Pack size', 'yeffoprint' ) ],
+			'jump'  => '.yp-sp__h',
+			'data'  => 'sp',
 		] );
 		break;
 
@@ -142,8 +164,43 @@ switch ( $yp_page ) {
 		}
 		break;
 
+	case 'legal':
+		$strip = array_merge( $strip, [
+			'eb' => __( 'Legal', 'yeffoprint' ),
+			'h1' => get_the_title(),
+		] );
+		break;
+
+	case 'review':
+		// assets/js/leave-review.js swaps the title once a review is sent.
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'Your review', 'yeffoprint' ),
+			'h1'   => __( 'How did', 'yeffoprint' ),
+			'em'   => __( 'we do?', 'yeffoprint' ),
+			'data' => 'yp-lr',
+		] );
+		break;
+
+	case 'page':
+		// Generic pages (page.html / index.html): the page's own title.
+		$strip = array_merge( $strip, [
+			'eb' => function_exists( 'is_account_page' ) && is_account_page() ? __( 'Your account', 'yeffoprint' ) : '',
+			'h1' => is_404() ? __( 'Page not', 'yeffoprint' ) : get_the_title(),
+			'em' => is_404() ? __( 'found.', 'yeffoprint' ) : '',
+		] );
+		break;
+
 	default:
-		return;
+		// Any other page names its words in the block attributes.
+		if ( '' === trim( (string) ( $attributes['title'] ?? '' ) ) ) {
+			return;
+		}
+		$strip = array_merge( $strip, [
+			'eb'   => (string) ( $attributes['eyebrow'] ?? '' ),
+			'h1'   => (string) $attributes['title'],
+			'em'   => (string) ( $attributes['em'] ?? '' ),
+			'lede' => (string) ( $attributes['lede'] ?? '' ),
+		] );
 }
 
 if ( function_exists( 'yeffoprint_mark_dark_page' ) ) {
@@ -163,10 +220,12 @@ $tag = 'h1' === $strip['tag'] ? 'h1' : 'p';
 					<span aria-current="page"><?php echo esc_html( $strip['h1'] ); ?></span>
 				</nav>
 			<?php endif; ?>
-			<p class="yp-ws__eyebrow"><?php echo esc_html( $strip['eb'] ); ?></p>
-			<<?php echo $tag; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> class="yp-ws__title"<?php echo 'p' === $tag ? ' aria-hidden="true"' : ''; ?>><?php echo esc_html( $strip['h1'] ); ?><?php if ( $strip['em'] ) : ?><?php echo $strip['join'] ? '' : ' '; ?><em><?php echo esc_html( $strip['em'] ); ?></em><?php endif; ?></<?php echo $tag; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+			<?php if ( $strip['eb'] ) : ?>
+				<p class="yp-ws__eyebrow"><?php echo esc_html( $strip['eb'] ); ?></p>
+			<?php endif; ?>
+			<<?php echo $tag; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> class="yp-ws__title"<?php echo $strip['data'] ? ' data-' . esc_attr( $strip['data'] ) . '-title' : ''; ?><?php echo 'p' === $tag ? ' aria-hidden="true"' : ''; ?>><?php echo esc_html( $strip['h1'] ); ?><?php if ( $strip['em'] ) : ?><?php echo $strip['join'] ? '' : ' '; ?><em><?php echo esc_html( $strip['em'] ); ?></em><?php endif; ?></<?php echo $tag; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 			<?php if ( $strip['lede'] ) : ?>
-				<p class="yp-ws__lede"><?php echo esc_html( $strip['lede'] ); ?></p>
+				<p class="yp-ws__lede"<?php echo $strip['data'] ? ' data-' . esc_attr( $strip['data'] ) . '-lede' : ''; ?>><?php echo esc_html( $strip['lede'] ); ?></p>
 			<?php endif; ?>
 		</div>
 		<?php if ( $strip['steps'] ) : ?>

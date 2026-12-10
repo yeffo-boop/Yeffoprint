@@ -4,9 +4,13 @@
 	"name": "yeffoprint/work-strip",
 	"title": "Work page title strip",
 	"category": "theme",
-	"description": "Dark title strip (serif title, step chips) under a dark header, for the pages where people build an order: designers, product pages, cart and checkout.",
+	"description": "Dark title strip (serif title, step chips) under a dark header, for every page without a photo hero: designers, product pages, cart, checkout, customer links (proofs, tracking, reviews), legal pages. Pages not named in render.php use the eyebrow/title/em/lede attributes.",
 	"attributes": {
-		"page": { "type": "string", "default": "" }
+		"page": { "type": "string", "default": "" },
+		"eyebrow": { "type": "string", "default": "" },
+		"title": { "type": "string", "default": "" },
+		"em": { "type": "string", "default": "" },
+		"lede": { "type": "string", "default": "" }
 	},
 	"supports": {
 		"html": false
