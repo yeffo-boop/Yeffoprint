@@ -8,7 +8,7 @@
  * from his Bambu Studio projects). The page stays complete without this:
  * it only adds a 3D view beside the photos and follows the form — the
  * picked size swaps the model, each color choice recolors its part (by
- * name: Lid, Insert, Base/Bottom, Latch), filament finish sets the look
+ * name: Lid, Insert, Base/Bottom/Box, Latch/Hinges), filament finish sets the look
  * (matte, silk, sparkle, rainbow), and lid text / lid image show on the
  * lid in their picked color. Hinges are part of the lid and base models,
  * so each knuckle takes the color of the part it's attached to (Jeff).
@@ -39,7 +39,9 @@
 	var ROLE_WORDS = [
 		[ 'Lid', /lid|top|cover/i ],
 		[ 'Insert', /insert|tray|foam/i ],
-		[ 'Latch', /latch|clasp|clip/i ],
+		// The 10 mL listing calls its latches "Hinges"; the real hinge knuckles
+		// are part of the lid and base models.
+		[ 'Latch', /latch|clasp|clip|hinge/i ],
 		[ 'Base', /base|bottom|box|body/i ]
 	];
 
