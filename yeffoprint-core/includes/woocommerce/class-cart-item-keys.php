@@ -71,6 +71,9 @@ class YeffoPrint_Cart_Item_Keys {
 	/** Food & pantry label: the label's food details (product, net, ingredients, allergens, maker...) (class-food-labels.php). Priced by the sticker formula like any custom-size sticker. */
 	public const FOOD_LABEL       = 'yp_food_label';
 
+	/** Car decal (printed or vinyl lettering): { kind, width_in, height_in, placement, colors, lines, font... } (class-car-decals.php). Priced by the decal formula and decal tiers, not the sticker ones. */
+	public const CAR_DECAL        = 'yp_car_decal';
+
 	/** Holographic material only: 'yes' or 'no' to a thin unprinted holo border (class-holographic-vinyl.php). */
 	public const HOLO_BORDER = 'yp_holo_border';
 

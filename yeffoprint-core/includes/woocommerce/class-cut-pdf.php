@@ -21,6 +21,12 @@
  *    radius saved as 'corner_in'; older orders: 0.06" food, 0.14" packs)
  *    and the bleed is made here by smearing the art's edge outward.
  *
+ *  - Car decal vinyl lettering (class-car-decals.php): solid-color
+ *    letters printed on white outdoor vinyl (Jeff prints his colors
+ *    rather than stocking colored cut vinyl), laminated, then cut around
+ *    each letter and inside a weeding box. The PDF is vector: filled
+ *    letters plus the CutContour lines, one page.
+ *
  * Template labels and Custom Design labels are designed in the shop's
  * own design software, so they have no site-drawn final art to export.
  */
@@ -74,6 +80,10 @@ class YeffoPrint_Cut_Pdf {
 			return $source;
 		}
 
+		if ( 'lettering' === $source['kind'] ) {
+			return self::lettering_pdf( $source['page_w'], $source['page_h'], $source['layers'] );
+		}
+
 		if ( 'saved' === $source['kind'] ) {
 			$image = self::jpeg_from_file( $source['file'] );
 			if ( is_wp_error( $image ) ) {
@@ -104,6 +114,27 @@ class YeffoPrint_Cut_Pdf {
 
 		$design = json_decode( (string) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::STICKER_DESIGN, true ), true );
 		$design = is_array( $design ) ? $design : [];
+
+		// Car decal vinyl lettering: vector letters + cut lines.
+		$lettering = is_array( $design['lettering'] ?? null ) ? $design['lettering'] : [];
+		if ( $lettering && ! empty( $lettering['layers'] ) ) {
+			$layers = [];
+			foreach ( (array) $lettering['layers'] as $layer ) {
+				$paths = self::parse_paths( (string) ( $layer['paths'] ?? '' ) );
+				if ( $paths ) {
+					$layers[] = [ 'hex' => (string) ( $layer['hex'] ?? '' ), 'paths' => $paths ];
+				}
+			}
+			if ( ! $layers || (float) ( $lettering['page_w'] ?? 0 ) <= 0 || (float) ( $lettering['page_h'] ?? 0 ) <= 0 ) {
+				return new \WP_Error( 'yeffoprint_cut_pdf_missing', __( 'This order’s cut file is missing.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+			}
+			return [
+				'kind'   => 'lettering',
+				'page_w' => (float) $lettering['page_w'],
+				'page_h' => (float) $lettering['page_h'],
+				'layers' => $layers,
+			];
+		}
 
 		// Sticker Designer: print image + traced cut saved by the browser.
 		$cut = is_array( $design['cut'] ?? null ) ? $design['cut'] : [];
@@ -359,6 +390,96 @@ class YeffoPrint_Cut_Pdf {
 	/* ---------------------------------------------------------------
 	 * The PDF itself.
 	 * ------------------------------------------------------------- */
+
+	/** CutContour path operators for subpaths in inches from the top-left of a page $page_h tall. */
+	private static function cut_ops( array $paths, float $page_h ): string {
+		$pt  = static function ( float $v ): string {
+			return rtrim( rtrim( number_format( $v, 3, '.', '' ), '0' ), '.' ) ?: '0';
+		};
+		$x   = static function ( float $in ) use ( $pt ) { return $pt( $in * 72 ); };
+		$y   = static function ( float $in ) use ( $pt, $page_h ) { return $pt( ( $page_h - $in ) * 72 ); };
+		$cut = '';
+		foreach ( $paths as $path ) {
+			foreach ( $path as $op ) {
+				switch ( $op[0] ) {
+					case 'M':
+						$cut .= $x( $op[1] ) . ' ' . $y( $op[2] ) . " m\n";
+						break;
+					case 'L':
+						$cut .= $x( $op[1] ) . ' ' . $y( $op[2] ) . " l\n";
+						break;
+					case 'C':
+						$cut .= $x( $op[1] ) . ' ' . $y( $op[2] ) . ' ' . $x( $op[3] ) . ' ' . $y( $op[4] ) . ' ' . $x( $op[5] ) . ' ' . $y( $op[6] ) . " c\n";
+						break;
+					case 'Z':
+						$cut .= "h\n";
+						break;
+				}
+			}
+		}
+		return $cut;
+	}
+
+	/**
+	 * Vinyl lettering, print and cut on one page: each color's letters
+	 * filled in that color (nonzero winding, like the font), then every
+	 * letter outline plus one weeding box in CutContour.
+	 *
+	 * @param array $layers [ [ 'hex' => '#RRGGBB', 'paths' => subpaths ], ... ];
+	 *                      each layer's last subpath is the weeding box.
+	 */
+	public static function lettering_pdf( float $page_w, float $page_h, array $layers ): string {
+		$pt   = static function ( float $v ): string {
+			return rtrim( rtrim( number_format( $v, 3, '.', '' ), '0' ), '.' ) ?: '0';
+		};
+		$box  = '0 0 ' . $pt( $page_w * 72 ) . ' ' . $pt( $page_h * 72 );
+		$fill = '';
+		$cut  = '';
+		$weed = [];
+		foreach ( $layers as $layer ) {
+			$paths   = array_values( $layer['paths'] );
+			$weed    = $weed ?: array_slice( $paths, -1 );
+			$letters = array_slice( $paths, 0, -1 );
+			if ( ! $letters ) {
+				continue;
+			}
+			$hex = ltrim( (string) ( $layer['hex'] ?? '' ), '#' );
+			$hex = preg_match( '/^[0-9a-fA-F]{6}$/', $hex ) ? $hex : '000000';
+			$rgb = array_map( static function ( $c ) use ( $pt ) { return $pt( hexdec( $c ) / 255 ); }, str_split( $hex, 2 ) );
+			$ops = self::cut_ops( $letters, $page_h );
+			// White letters are bare white vinyl: nothing to print.
+			if ( 'ffffff' !== strtolower( $hex ) ) {
+				$fill .= implode( ' ', $rgb ) . " rg\n" . $ops . "f\n";
+			}
+			$cut .= $ops;
+		}
+		$cut    .= self::cut_ops( $weed, $page_h );
+		$content = "q\n" . $fill . "Q\nq /GS0 gs /CS0 CS 1 SCN " . self::STROKE_PT . " w 1 J 1 j\n" . $cut . "S Q\n";
+
+		$objects = [
+			'<< /Type /Catalog /Pages 2 0 R >>',
+			'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
+			'<< /Type /Page /Parent 2 0 R /MediaBox [' . $box . '] /TrimBox [' . $box . '] /Resources << /ColorSpace << /CS0 5 0 R >> /ExtGState << /GS0 6 0 R >> >> /Contents 4 0 R >>',
+			'<< /Length ' . strlen( $content ) . " >>\nstream\n" . $content . 'endstream',
+			'[/Separation /CutContour /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>]',
+			'<< /Type /ExtGState /OP true /op true /OPM 1 >>',
+		];
+
+		$pdf     = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
+		$offsets = [];
+		foreach ( $objects as $i => $body ) {
+			$offsets[] = strlen( $pdf );
+			$pdf      .= ( $i + 1 ) . " 0 obj\n" . $body . "\nendobj\n";
+		}
+		$xref  = strlen( $pdf );
+		$count = count( $objects ) + 1;
+		$pdf  .= "xref\n0 {$count}\n0000000000 65535 f \n";
+		foreach ( $offsets as $offset ) {
+			$pdf .= sprintf( "%010d 00000 n \n", $offset );
+		}
+		$pdf .= "trailer\n<< /Size {$count} /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF";
+		return $pdf;
+	}
 
 	/**
 	 * @param float $page_w Page width, inches.

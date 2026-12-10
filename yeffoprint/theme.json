@@ -184,6 +184,11 @@
 			"postTypes": [ "page" ]
 		},
 		{
+			"name": "car-decals",
+			"title": "Car Decals",
+			"postTypes": [ "page" ]
+		},
+		{
 			"name": "peptide-calculator",
 			"title": "Peptide & Hormone Calculator",
 			"postTypes": [ "page" ]

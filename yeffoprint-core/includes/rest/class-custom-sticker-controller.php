@@ -151,13 +151,26 @@ class YeffoPrint_Custom_Sticker_Controller {
 		}
 
 		$quantity     = absint( $request->get_param( 'quantity' ) );
+
+		// Car decal from /car-decals/ (the designer's decal mode): its own
+		// materials, sizes, minimum of 1 and prices (class-car-decals.php).
+		$decal = null;
+		if ( rest_sanitize_boolean( $request->get_param( 'decal' ) ) && class_exists( 'YeffoPrint_Car_Decals' ) ) {
+			$decal = YeffoPrint_Car_Decals::check_printed( $request, $material_id, $sticker_type, (float) $request->get_param( 'custom_width_in' ), (float) $request->get_param( 'custom_height_in' ), $quantity );
+			if ( is_wp_error( $decal ) ) {
+				return $decal;
+			}
+		} elseif ( class_exists( 'YeffoPrint_Car_Decals' ) && YeffoPrint_Car_Decals::is_printed_material( $material_id ) ) {
+			return new \WP_Error( 'yeffoprint_invalid_material', __( 'Please choose a valid material.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+
 		$is_sheet     = 'sheet' === $sticker_type;
 		// Sheets: quantity is sheets, and there's no minimum (Jeff, 2026-11-30).
 		$min_quantity = $is_sheet ? 1 : YeffoPrint_Sticker_Pricing::get_min_quantity();
 		if ( $is_sheet && $quantity < 1 ) {
 			return new \WP_Error( 'yeffoprint_invalid_quantity', __( 'Please choose how many sheets.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
-		if ( $quantity < $min_quantity ) {
+		if ( ! $decal && $quantity < $min_quantity ) {
 			/* translators: %d: minimum stickers per design */
 			return new \WP_Error( 'yeffoprint_invalid_quantity', sprintf( __( 'Stickers start at %d per design.', 'yeffoprint-core' ), $min_quantity ), [ 'status' => 400 ] );
 		}
@@ -184,7 +197,7 @@ class YeffoPrint_Custom_Sticker_Controller {
 			$pricing_check = YeffoPrint_Sticker_Pricing::calculate_sheet( $design['sheet']['key'], $material_id, $quantity, $quantity * $design['sheet']['per_sheet'] );
 		} else {
 			unset( $design['sheet'] );
-			$pricing_check = YeffoPrint_Sticker_Pricing::calculate( $size_id, $custom_width_in, $custom_height_in, $material_id, $sticker_type, $shape, $quantity );
+			$pricing_check = $decal ? true : YeffoPrint_Sticker_Pricing::calculate( $size_id, $custom_width_in, $custom_height_in, $material_id, $sticker_type, $shape, $quantity );
 		}
 		if ( is_wp_error( $pricing_check ) ) {
 			return $pricing_check;
@@ -197,7 +210,9 @@ class YeffoPrint_Custom_Sticker_Controller {
 		$custom_order_id = wp_insert_post( [
 			'post_type'   => 'yp_custom_order',
 			'post_status' => 'draft', // Publishes once payment completes — see class-custom-order-payment.php.
-			'post_title'  => sprintf( /* translators: %s: submission date/time */ __( 'Custom Stickers — %s', 'yeffoprint-core' ), current_time( 'Y-m-d H:i' ) ),
+			'post_title'  => $decal
+				? sprintf( /* translators: %s: submission date/time */ __( 'Car Decal — %s', 'yeffoprint-core' ), current_time( 'Y-m-d H:i' ) )
+				: sprintf( /* translators: %s: submission date/time */ __( 'Custom Stickers — %s', 'yeffoprint-core' ), current_time( 'Y-m-d H:i' ) ),
 		], true );
 
 		if ( is_wp_error( $custom_order_id ) ) {
@@ -245,6 +260,9 @@ class YeffoPrint_Custom_Sticker_Controller {
 			YeffoPrint_Cart_Item_Keys::CUSTOM_HEIGHT_IN   => $custom_height_in,
 			YeffoPrint_Cart_Item_Keys::TOTAL_QTY          => $quantity,
 		];
+		if ( $decal ) {
+			$cart_item_data[ YeffoPrint_Cart_Item_Keys::CAR_DECAL ] = $decal;
+		}
 		if ( $design ) {
 			// The cut path for the print PDF stays on the custom order only (it can be long).
 			$cart_item_data[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] = array_diff_key( $design, [ 'cut' => true ] );

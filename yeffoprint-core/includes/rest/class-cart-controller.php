@@ -479,6 +479,10 @@ class YeffoPrint_Cart_Controller {
 		if ( $food ) {
 			$title = YeffoPrint_Food_Labels::title( $food );
 		}
+		$decal = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::CAR_DECAL ] ?? [] );
+		if ( $decal && class_exists( 'YeffoPrint_Car_Decals' ) ) {
+			$title = YeffoPrint_Car_Decals::title( $decal );
+		}
 		$edit_url = $template_id ? add_query_arg( 'edit', $cart_item_key, get_permalink( $template_id ) ) : '';
 		?>
 		<div class="yp-cart-drawer__item">
@@ -490,10 +494,16 @@ class YeffoPrint_Cart_Controller {
 				<span>
 					<?php
 					echo esc_html( implode( ' · ', array_filter( [
-						$size ? $size->post_title : '',
-						$material ? $material->post_title : '',
+						$decal ? ( (float) ( $decal['width_in'] ?? 0 ) . '″ × ' . (float) ( $decal['height_in'] ?? 0 ) . '″' ) : ( $size ? $size->post_title : '' ),
+						$decal && 'lettering' === ( $decal['kind'] ?? '' ) ? implode( ', ', (array) ( $decal['colors'] ?? [] ) ) . ' ' . __( 'vinyl', 'yeffoprint-core' ) : ( $material ? $material->post_title : '' ),
 						'no' === ( $cart_item[ YeffoPrint_Cart_Item_Keys::HOLO_BORDER ] ?? '' ) ? __( 'No border', 'yeffoprint-core' ) : ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::HOLO_BORDER ] ) ? __( 'Holo border', 'yeffoprint-core' ) : '' ),
-						$is_sticker
+						$decal
+							? sprintf(
+								/* translators: %d: quantity */
+								_n( '%d decal', '%d decals', (int) $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ], 'yeffoprint-core' ),
+								(int) $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ]
+							)
+							: ( $is_sticker
 							? sprintf(
 								/* translators: %d: quantity */
 								_n( '%d sticker', '%d stickers', (int) $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ], 'yeffoprint-core' ),
@@ -503,7 +513,7 @@ class YeffoPrint_Cart_Controller {
 								/* translators: %d: quantity */
 								_n( '%d label', '%d labels', (int) $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ], 'yeffoprint-core' ),
 								(int) $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ]
-							),
+							) ),
 					] ) ) );
 					?>
 				</span>

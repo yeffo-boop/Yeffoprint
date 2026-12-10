@@ -83,6 +83,14 @@ class YeffoPrint_Pages_Setup_Command {
 			'food-labels.html'
 		);
 
+		// Car decals: printed decals + vinyl lettering (class-car-decals.php).
+		$this->create_page(
+			'car-decals',
+			__( 'Car Decals', 'yeffoprint-core' ),
+			'',
+			'car-decals.html'
+		);
+
 		// No FSE template — the Label Designer moved into Custom Design as
 		// a choice (blocks/label-designer-choice), so this page only
 		// exists to 301 to /custom-design/ (functions.php's own

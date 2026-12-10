@@ -460,6 +460,16 @@ class YeffoPrint_Order_Item_Meta {
 			}
 		}
 
+		// Car decal: printed or vinyl lettering, size, where it goes, the lettering lines.
+		$decal = (array) ( $values[ YeffoPrint_Cart_Item_Keys::CAR_DECAL ] ?? [] );
+		if ( $decal && class_exists( 'YeffoPrint_Car_Decals' ) ) {
+			$item->add_meta_data( YeffoPrint_Car_Decals::ITEM_META, wp_json_encode( $decal ), true );
+			foreach ( YeffoPrint_Car_Decals::display_rows( $decal ) as $row ) {
+				$item->add_meta_data( $row['key'], $row['value'], true );
+			}
+		}
+		$is_lettering = 'lettering' === ( $decal['kind'] ?? '' );
+
 		// Thank-you / packaging sticker pack: its own readable rows (design, pack, text, QR link).
 		if ( $pack ) {
 			$item->add_meta_data( YeffoPrint_Sticker_Packs::ITEM_META, wp_json_encode( $pack ), true );
@@ -468,8 +478,11 @@ class YeffoPrint_Order_Item_Meta {
 			}
 		}
 
-		$item->add_meta_data( __( 'Type', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::TYPES[ $sticker_type ] ?? '—', true );
-		$item->add_meta_data( __( 'Shape', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::SHAPES[ $shape ] ?? '—', true );
+		// Lettering is cut from solid vinyl: no die-cut type or shape to show.
+		if ( ! $is_lettering ) {
+			$item->add_meta_data( __( 'Type', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::TYPES[ $sticker_type ] ?? '—', true );
+			$item->add_meta_data( __( 'Shape', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::SHAPES[ $shape ] ?? '—', true );
+		}
 		$item->add_meta_data(
 			__( 'Size', 'yeffoprint-core' ),
 			$is_custom_size
@@ -484,7 +497,7 @@ class YeffoPrint_Order_Item_Meta {
 		$design = (array) ( $values[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] ?? [] );
 		if ( $design ) {
 			$item->add_meta_data( YeffoPrint_Sticker_Design::ITEM_META, wp_json_encode( $design ), true );
-			foreach ( YeffoPrint_Sticker_Design::display_rows( $design, $shape, $material_id ) as $row ) {
+			foreach ( $is_lettering ? [] : YeffoPrint_Sticker_Design::display_rows( $design, $shape, $material_id ) as $row ) {
 				$item->add_meta_data( $row['key'], $row['value'], true );
 			}
 			if ( ! empty( $design['preview_id'] ) ) {

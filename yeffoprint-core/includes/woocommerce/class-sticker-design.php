@@ -46,8 +46,9 @@ class YeffoPrint_Sticker_Design {
 			'corner_pct'     => (int) $clamp( $raw['corner_pct'] ?? 0, 0, 50 ),
 			'remove_bg'      => ! empty( $raw['remove_bg'] ),
 			'white_underlay' => ! empty( $raw['white_underlay'] ),
-			'width_in'       => $clamp( $raw['width_in'] ?? 0, 0, 24 ),
-			'height_in'      => $clamp( $raw['height_in'] ?? 0, 0, 24 ),
+			// Custom sizes and car decals go up to 48" on the long side.
+			'width_in'       => $clamp( $raw['width_in'] ?? 0, 0, 48 ),
+			'height_in'      => $clamp( $raw['height_in'] ?? 0, 0, 48 ),
 			'preview_id'     => 0,
 			// Printed from the Enhance copy; the customer's original is the second upload.
 			'enhanced'       => ! empty( $raw['enhanced'] ),
@@ -156,7 +157,7 @@ class YeffoPrint_Sticker_Design {
 		$page_h  = (float) ( $raw['page_h'] ?? 0 );
 		$trim    = array_map( 'floatval', array_slice( is_array( $raw['trim'] ?? null ) ? $raw['trim'] : [], 0, 4 ) );
 		$paths   = (string) ( $raw['paths'] ?? '' );
-		if ( ! self::is_image_id( $file_id ) || $page_w <= 0 || $page_h <= 0 || $page_w > 30 || $page_h > 30 || 4 !== count( $trim ) ) {
+		if ( ! self::is_image_id( $file_id ) || $page_w <= 0 || $page_h <= 0 || $page_w > 50 || $page_h > 50 || 4 !== count( $trim ) ) {
 			return [];
 		}
 		if ( ! class_exists( 'YeffoPrint_Cut_Pdf' ) || ! YeffoPrint_Cut_Pdf::parse_paths( $paths ) ) {
