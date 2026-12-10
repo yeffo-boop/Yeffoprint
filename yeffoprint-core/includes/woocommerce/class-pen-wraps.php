@@ -217,6 +217,11 @@ class YeffoPrint_Pen_Wraps {
 	private static function product_type_id(): int {
 		static $id = null;
 		if ( null === $id ) {
+			// get_term_by() runs get_terms(), which fires the get_terms_args
+			// filter (hide_product_type) that calls back in here. Set $id
+			// first so that nested call returns 0 instead of recursing
+			// forever (that recursion took the whole site down, 2026-12-10).
+			$id   = 0;
 			$term = get_term_by( 'slug', self::PRODUCT_TYPE, 'yp_product_type' );
 			$id   = $term ? (int) $term->term_id : 0;
 		}
@@ -267,8 +272,12 @@ class YeffoPrint_Pen_Wraps {
 		if ( ! in_array( 'yp_product_type', $taxonomies, true ) || ! empty( $args['object_ids'] ) || ! self::is_storefront() ) {
 			return $args;
 		}
+		// A lookup by slug or ID (get_term_by included) is never a chip list.
+		if ( ! empty( $args['include'] ) || ! empty( $args['slug'] ) ) {
+			return $args;
+		}
 		$term_id = self::product_type_id();
-		if ( $term_id && empty( $args['include'] ) && empty( $args['slug'] ) ) {
+		if ( $term_id ) {
 			$args['exclude'] = array_merge( wp_parse_id_list( $args['exclude'] ?? [] ), [ $term_id ] );
 		}
 		return $args;
