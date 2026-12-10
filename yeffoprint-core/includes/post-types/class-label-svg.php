@@ -364,11 +364,7 @@ class YeffoPrint_Label_Svg {
 		$slot_fields = (array) $payload['slot_fields'];
 		$markup      = preg_replace_callback( '/data-yp-slot="([^"]*)">[^<]*</', static function ( $m ) use ( $slot_fields, $values ) {
 			$template = html_entity_decode( $m[1], ENT_QUOTES | ENT_XML1, 'UTF-8' );
-			$text     = preg_replace_callback( '/\{([a-z0-9_-]+)\}/i', static function ( $slot ) use ( $slot_fields, $values ) {
-				$field = $slot_fields[ $slot[1] ] ?? '';
-				$value = $field ? ( $values[ $field ] ?? '' ) : '';
-				return is_scalar( $value ) ? (string) $value : '';
-			}, $template );
+			$text     = self::fill_slot_text( $template, $slot_fields, $values );
 			return 'data-yp-slot="' . $m[1] . '">' . htmlspecialchars( trim( $text ), ENT_QUOTES | ENT_XML1, 'UTF-8' ) . '<';
 		}, $payload['markup'] );
 
@@ -384,6 +380,38 @@ class YeffoPrint_Label_Svg {
 		}
 
 		return (string) $markup;
+	}
+
+	/**
+	 * One slot's text with the customer's answers. Pieces split at their
+	 * separators ("LOT {batch} · EXP {exp}"); a piece whose fields are all
+	 * blank drops off with its fixed words, so no lone "LOT" prints.
+	 * Mirrors fillSlot() in assets/frontend/label-svg.js.
+	 */
+	public static function fill_slot_text( string $template, array $slot_fields, array $values ): string {
+		$bits = preg_split( '/(\s+[\x{00B7}\x{2022}|\/]\s+|\s{2,})/u', $template, -1, PREG_SPLIT_DELIM_CAPTURE );
+		$out  = '';
+		$kept = 0;
+		for ( $i = 0, $n = count( $bits ); $i < $n; $i += 2 ) {
+			$has_slot  = false;
+			$any_value = false;
+			$text      = preg_replace_callback( '/\{([a-z0-9_-]+)\}/i', static function ( $slot ) use ( $slot_fields, $values, &$has_slot, &$any_value ) {
+				$has_slot = true;
+				$field    = $slot_fields[ $slot[1] ] ?? '';
+				$value    = $field ? ( $values[ $field ] ?? '' ) : '';
+				$value    = is_scalar( $value ) ? trim( (string) $value ) : '';
+				if ( '' !== $value ) {
+					$any_value = true;
+				}
+				return $value;
+			}, $bits[ $i ] );
+			if ( $has_slot && ! $any_value ) {
+				continue;
+			}
+			$out .= ( $kept > 0 && $i > 0 ? $bits[ $i - 1 ] : '' ) . $text;
+			$kept++;
+		}
+		return trim( (string) preg_replace( '/\s{2,}/u', ' ', $out ) );
 	}
 
 	/** Which Label Fields id a {slot} fills: exact id, then the alias list, then an id starting with it. */
