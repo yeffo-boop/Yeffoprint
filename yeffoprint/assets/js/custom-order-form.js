@@ -784,6 +784,36 @@
 		if ( compoundInput && window.YPLabelProofing ) {
 			window.YPLabelProofing.attachSpellCheck( compoundInput, { anchor: compoundInput.closest( '.yp-field' ) } );
 		}
+
+		var strength = strengthField();
+		var strengthInput = strength ? rowEl.querySelector( '[data-row-value="' + strength.id + '"]' ) : null;
+		if ( strengthInput && window.YPLabelProofing && window.YPLabelProofing.attachUnitCheck ) {
+			window.YPLabelProofing.attachUnitCheck( strengthInput, { anchor: strengthInput.closest( '.yp-field' ) } );
+		}
+	}
+
+	/** The shared field set's "Strength (mg or iu)", found by its label. */
+	function strengthField() {
+		return labelFields.filter( function ( field ) {
+			return 'text' === field.type && /strength/i.test( field.label );
+		} )[ 0 ] || null;
+	}
+
+	/**
+	 * Direct request: a new design's strength needs a unit (10 mg, not
+	 * 10). The first row missing one, as { index, row, field }, or null.
+	 */
+	function firstStrengthWithoutUnit() {
+		var field = strengthField();
+		if ( 'new_design' !== state.mode || ! field || ! window.YPLabelProofing || ! window.YPLabelProofing.strengthNeedsUnit ) {
+			return null;
+		}
+		for ( var i = 0; i < batchRows.length; i++ ) {
+			if ( window.YPLabelProofing.strengthNeedsUnit( batchRows[ i ].values[ field.id ] ) ) {
+				return { index: i, row: batchRows[ i ], field: field };
+			}
+		}
+		return null;
 	}
 
 	/** The first required Label Field left blank, as { row, field }, for a new design. */
@@ -2241,6 +2271,18 @@
 				fieldEl.classList.add( 'is-invalid' );
 				fieldEl.scrollIntoView( { behavior: 'smooth', block: 'center' } );
 				fieldEl.focus( { preventScroll: true } );
+			}
+			return;
+		}
+
+		var unitless = firstStrengthWithoutUnit();
+		if ( unitless ) {
+			var unitEl = batchContainerEl.querySelector( '[data-row-id="' + unitless.row.id + '"] [data-row-value="' + unitless.field.id + '"]' );
+			showFormError( 'Label ' + ( unitless.index + 1 ) + ': ' + window.YPLabelProofing.STRENGTH_UNIT_MESSAGE );
+			if ( unitEl ) {
+				unitEl.classList.add( 'is-invalid' );
+				unitEl.scrollIntoView( { behavior: 'smooth', block: 'center' } );
+				unitEl.focus( { preventScroll: true } );
 			}
 			return;
 		}
