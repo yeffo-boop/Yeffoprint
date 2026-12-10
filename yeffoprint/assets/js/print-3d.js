@@ -81,13 +81,23 @@
 	// color offered for it, so the case is never blank.
 	function pickedColors() {
 		var out = {};
+		var spare = null;
 		slotEls.forEach( function ( slotEl ) {
 			var role = slotRole( slotEl );
-			if ( ! role || out[ role ] ) {
+			var pick = filamentOf( slotEl.querySelector( 'input[type="radio"]:checked' ) || slotEl.querySelector( 'input[type="radio"]:not([disabled])' ) );
+			if ( ! role ) {
+				// A slot with another name ("Product", "Color") colors the
+				// body when no slot is called Base/Box/Body.
+				spare = spare || pick;
 				return;
 			}
-			out[ role ] = filamentOf( slotEl.querySelector( 'input[type="radio"]:checked' ) || slotEl.querySelector( 'input[type="radio"]:not([disabled])' ) );
+			if ( ! out[ role ] ) {
+				out[ role ] = pick;
+			}
 		} );
+		if ( ! out.Base && spare ) {
+			out.Base = spare;
+		}
 		return out;
 	}
 
