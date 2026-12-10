@@ -46,9 +46,18 @@
 			.replace( refRe, function ( m, prefix, id ) { return prefix + id + suffix; } );
 	}
 
-	function fillSlot( template, slotFields, values, placeholders ) {
+	/**
+	 * Splits a slot's text into pieces at its separators ("LOT {batch} · EXP {exp}"
+	 * -> "LOT {batch}", "EXP {exp}"), so a piece the customer left blank can
+	 * drop off with its fixed words while the rest still prints.
+	 */
+	var PIECE_SPLIT = /(\s+[\u00b7\u2022|\/]\s+|\s{2,})/;
+
+	function fillPiece( piece, slotFields, values, placeholders ) {
+		var hasSlot = false;
 		var anyValue = false;
-		var text = template.replace( /\{([a-z0-9_-]+)\}/g, function ( m, slot ) {
+		var text = piece.replace( /\{([a-z0-9_-]+)\}/g, function ( m, slot ) {
+			hasSlot = true;
 			var fieldId = slotFields[ slot ];
 			var value = fieldId && values[ fieldId ] ? String( values[ fieldId ] ).trim() : '';
 			if ( value ) {
@@ -57,6 +66,26 @@
 			}
 			return fieldId && placeholders[ fieldId ] ? placeholders[ fieldId ] : '';
 		} );
+		return { text: text, hasSlot: hasSlot, anyValue: anyValue };
+	}
+
+	function fillSlot( template, slotFields, values, placeholders ) {
+		var bits = template.split( PIECE_SPLIT );
+		var pieces = [];
+		for ( var i = 0; i < bits.length; i += 2 ) {
+			var filled = fillPiece( bits[ i ], slotFields, values, placeholders );
+			filled.sep = i > 0 ? bits[ i - 1 ] : '';
+			pieces.push( filled );
+		}
+		var anyValue = pieces.some( function ( p ) { return p.anyValue; } );
+		// Once something is filled in, a piece whose fields are all blank
+		// drops off (no lone "LOT" beside a real EXP date).
+		if ( anyValue ) {
+			pieces = pieces.filter( function ( p ) { return ! p.hasSlot || p.anyValue; } );
+		}
+		var text = pieces.map( function ( p, n ) {
+			return ( n > 0 ? p.sep : '' ) + p.text;
+		} ).join( '' );
 		return { text: text.replace( /\s{2,}/g, ' ' ).trim(), anyValue: anyValue };
 	}
 
