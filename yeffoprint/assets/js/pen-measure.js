@@ -132,7 +132,17 @@
 					return body;
 				} );
 			} )
-			.then( function () {
+			.then( function ( body ) {
+				var couponBox = root.querySelector( '[data-yp-pm-coupon]' );
+				if ( body && body.coupon ) {
+					var codeBtn = couponBox.querySelector( '[data-yp-pm-coupon-code]' );
+					codeBtn.textContent = body.coupon;
+					couponBox.querySelector( '[data-yp-pm-coupon-pct]' ).textContent = ( body.percent || 50 ) + '%';
+					couponBox.querySelector( '[data-yp-pm-coupon-exp]' ).textContent = body.expires || '';
+					couponBox.hidden = false;
+				} else {
+					couponBox.hidden = true;
+				}
 				form.hidden = true;
 				done.hidden = false;
 				done.focus();
@@ -145,6 +155,17 @@
 				submit.disabled    = false;
 				submit.textContent = 'Send measurements';
 			} );
+	} );
+
+	root.querySelector( '[data-yp-pm-coupon-code]' ).addEventListener( 'click', function ( e ) {
+		var btn  = e.currentTarget;
+		var code = btn.textContent;
+		if ( navigator.clipboard && code ) {
+			navigator.clipboard.writeText( code ).then( function () {
+				btn.setAttribute( 'data-copied', '' );
+				setTimeout( function () { btn.removeAttribute( 'data-copied' ); }, 2000 );
+			} );
+		}
 	} );
 
 	root.querySelector( '[data-yp-pm-again]' ).addEventListener( 'click', function () {

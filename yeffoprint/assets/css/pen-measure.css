@@ -251,3 +251,47 @@
 .yp-pm__done:focus {
 	outline: none;
 }
+
+.yp-pm__coupon {
+	margin: 1.5rem auto;
+	max-width: 30rem;
+	border: 2px dashed var(--wp--preset--color--magenta);
+	border-radius: var(--wp--custom--radius--card);
+	background: #fff5fb;
+	padding: 1.25rem;
+}
+
+.yp-pm__coupon-lead {
+	margin: 0 0 0.75rem;
+}
+
+.yp-pm__coupon-code {
+	font: 700 1.5rem/1.2 ui-monospace, monospace;
+	letter-spacing: 0.06em;
+	white-space: nowrap;
+	max-width: 100%;
+	background: #fff;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: 10px;
+	padding: 0.6rem 1rem;
+	cursor: pointer;
+	color: var(--wp--preset--color--near-black);
+	position: relative;
+}
+
+.yp-pm__coupon-code[data-copied]::after {
+	content: "Copied!";
+	position: absolute;
+	left: 50%;
+	top: 100%;
+	transform: translate(-50%, 0.35rem);
+	font: 600 0.75rem system-ui, sans-serif;
+	letter-spacing: 0;
+	color: #16875a;
+}
+
+.yp-pm__coupon-fine {
+	margin: 1rem 0 0;
+	font-size: 0.8rem;
+	color: var(--wp--preset--color--charcoal);
+}

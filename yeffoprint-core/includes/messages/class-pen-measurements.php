@@ -27,6 +27,11 @@ class YeffoPrint_Pen_Measurements {
 	private const NAMESPACE  = 'yeffoprint-core/v1';
 	private const MAX_PHOTOS = 4;
 
+	/** Thank-you code for whoever sends measurements (Jeff 2026-12-10). */
+	private const THANKS_PERCENT = 50;
+	private const THANKS_DAYS    = 180;
+	private const THANKS_META    = '_yp_pen_thanks_email';
+
 	/** Dropdown choices for "Model". `other` asks for a typed name. */
 	public const MODELS = [
 		'v2'     => 'V2 pen',
@@ -227,6 +232,11 @@ class YeffoPrint_Pen_Measurements {
 		$lines[] = sprintf( 'Photos: %d', count( $photo_ids ) );
 		$body = implode( "\n", $lines );
 
+		$code = $this->thanks_coupon( $name, $email );
+		if ( '' !== $code ) {
+			$body .= "\nThank-you code given: {$code} (" . self::THANKS_PERCENT . '% off next order)';
+		}
+
 		$message_id = YeffoPrint_Messages::store( 'pen', $name, $email, $body, '' );
 		if ( $message_id && $photo_ids ) {
 			YeffoPrint_Messages::set_photos( $message_id, $photo_ids );
@@ -240,7 +250,50 @@ class YeffoPrint_Pen_Measurements {
 			isset( $values['b'], $values['d'] ) ? sprintf( 'Barrel %s × %s mm', $values['b'], $values['d'] ) : '',
 		] ), [ 'section' => 'messages' ] );
 
-		return rest_ensure_response( [ 'success' => true ] );
+		return rest_ensure_response( [
+			'success' => true,
+			'coupon'  => $code,
+			'percent' => self::THANKS_PERCENT,
+			'expires' => '' !== $code ? wp_date( 'F j, Y', time() + self::THANKS_DAYS * DAY_IN_SECONDS ) : '',
+		] );
+	}
+
+	/**
+	 * One-time 50% off code for the sender's next order. Same email
+	 * sending again gets the same code back instead of a second one.
+	 */
+	private function thanks_coupon( string $name, string $email ): string {
+		if ( ! class_exists( 'WC_Coupon' ) ) {
+			return '';
+		}
+
+		if ( '' !== $email ) {
+			$existing = get_posts( [
+				'post_type'      => 'shop_coupon',
+				'post_status'    => 'publish',
+				'posts_per_page' => 1,
+				'meta_key'       => self::THANKS_META, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key
+				'meta_value'     => strtolower( $email ), // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value
+			] );
+			if ( $existing ) {
+				return strtoupper( (string) get_the_title( $existing[0] ) );
+			}
+		}
+
+		$code   = 'PEN50-' . strtoupper( wp_generate_password( 6, false, false ) );
+		$coupon = new \WC_Coupon();
+		$coupon->set_code( $code );
+		$coupon->set_discount_type( 'percent' );
+		$coupon->set_amount( self::THANKS_PERCENT );
+		$coupon->set_individual_use( true );
+		$coupon->set_usage_limit( 1 );
+		$coupon->set_date_expires( time() + self::THANKS_DAYS * DAY_IN_SECONDS );
+		$coupon->set_description( sprintf( 'Thank-you for YeffoWraps pen measurements from %s (created automatically).', $name . ( '' !== $email ? " <{$email}>" : '' ) ) );
+		if ( '' !== $email ) {
+			$coupon->update_meta_data( self::THANKS_META, strtolower( $email ) );
+		}
+
+		return $coupon->save() ? strtoupper( $code ) : '';
 	}
 
 	/** @return int[]|\WP_Error attachment IDs */
