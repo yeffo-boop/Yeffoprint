@@ -351,6 +351,10 @@ add_action( 'wp_enqueue_scripts', function () {
 			wp_localize_script( 'yeffoprint-print-3d', 'yeffoprintPrint3d', [
 				'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
 				'models'   => $print_models,
+				// Desk photo behind the 3D case (Jeff picked it 2026-12-10).
+				'backdrop' => [
+					'photo' => add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/images/print-3d-desk.jpg' ) ), get_theme_file_uri( 'assets/images/print-3d-desk.jpg' ) ),
+				],
 			] );
 		}
 	}

@@ -410,7 +410,8 @@
 	}
 
 	function build3d() {
-		renderer = new THREE.WebGLRenderer( { antialias: true } );
+		var backdrop = cfg.backdrop && cfg.backdrop.photo ? cfg.backdrop : null;
+		renderer = new THREE.WebGLRenderer( { antialias: true, alpha: !! backdrop } );
 		renderer.setPixelRatio( Math.min( window.devicePixelRatio || 1, 2 ) );
 		renderer.toneMapping = THREE.ACESFilmicToneMapping;
 		renderer.outputColorSpace = THREE.SRGBColorSpace;
@@ -420,7 +421,16 @@
 		canvasWrap.appendChild( renderer.domElement );
 
 		scene = new THREE.Scene();
-		scene.background = new THREE.Color( 0xf4f4f6 );
+		if ( backdrop ) {
+			// The case sits on a desk (Jeff's photo: navy wall, oak desk).
+			// The photo sits behind a see-through canvas and stays put while
+			// the case turns; the floor only draws the case's shadow on it.
+			canvasWrap.style.backgroundImage = 'url("' + String( backdrop.photo ).replace( /"/g, '%22' ) + '")';
+			canvasWrap.style.backgroundSize = 'cover';
+			canvasWrap.style.backgroundPosition = 'center';
+		} else {
+			scene.background = new THREE.Color( 0xf4f4f6 );
+		}
 
 		// Soft studio boxes baked into an environment map: silk gets real highlights.
 		var s = new THREE.Scene();
@@ -448,10 +458,13 @@
 		scene.add( fill );
 		scene.add( new THREE.HemisphereLight( 0xffffff, 0xd8d8dc, 0.35 ) );
 
-		var floor = new THREE.Mesh( new THREE.PlaneGeometry( 3000, 3000 ), new THREE.ShadowMaterial( { opacity: 0.16 } ) );
+		var floor = new THREE.Mesh( new THREE.PlaneGeometry( 3000, 3000 ), new THREE.ShadowMaterial( { opacity: backdrop ? 0.3 : 0.16 } ) );
 		floor.rotation.x = -Math.PI / 2;
 		floor.receiveShadow = true;
 		scene.add( floor );
+		if ( backdrop ) {
+			el = 0.3; // Low enough to see the wall behind the desk.
+		}
 
 		camera = new THREE.PerspectiveCamera( 28, 1, 5, 5000 );
 		target = new THREE.Vector3();
@@ -760,7 +773,7 @@
 			return;
 		}
 		var span = state.open ? Math.max( dims.W * 1.05, dims.H + dims.D, 90 ) : Math.max( dims.W, dims.D * 1.1, 90 );
-		dist = span * ( state.open ? 3.0 : 2.6 );
+		dist = span * ( state.open ? 3.0 : 2.6 ) * ( cfg.backdrop && cfg.backdrop.photo ? 1.45 : 1 );
 		target.set( 0, state.open ? dims.H + dims.D * 0.25 : dims.H * 0.85, state.open ? -dims.D * 0.15 : 0 );
 	}
 
@@ -789,6 +802,11 @@
 		if ( w && h ) {
 			renderer.setSize( w, h, false );
 			camera.aspect = w / h;
+			// On a desk photo the case sits low, on the desktop, not in
+			// front of the wall.
+			if ( cfg.backdrop && cfg.backdrop.photo ) {
+				camera.setViewOffset( w, h, 0, -h * 0.16, w, h );
+			}
 			camera.updateProjectionMatrix();
 		}
 	}
