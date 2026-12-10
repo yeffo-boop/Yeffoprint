@@ -384,12 +384,13 @@ class YeffoPrint_Label_Svg {
 
 	/**
 	 * One slot's text with the customer's answers. Pieces split at their
-	 * separators ("LOT {batch} · EXP {exp}"); a piece whose fields are all
+	 * separators ("LOT {batch} · EXP {exp}", or a plain space between two
+	 * fields: "LOT: {batch} EXP: {exp}"); a piece whose fields are all
 	 * blank drops off with its fixed words, so no lone "LOT" prints.
 	 * Mirrors fillSlot() in assets/frontend/label-svg.js.
 	 */
 	public static function fill_slot_text( string $template, array $slot_fields, array $values ): string {
-		$bits = preg_split( '/(\s+[\x{00B7}\x{2022}|\/]\s+|\s{2,})/u', $template, -1, PREG_SPLIT_DELIM_CAPTURE );
+		$bits = preg_split( '/(\s+[\x{00B7}\x{2022}|\/]\s+|\s{2,}|(?<=\})\s+(?=[^{}]*\{))/u', $template, -1, PREG_SPLIT_DELIM_CAPTURE );
 		$out  = '';
 		$kept = 0;
 		for ( $i = 0, $n = count( $bits ); $i < $n; $i += 2 ) {
