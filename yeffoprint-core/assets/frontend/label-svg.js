@@ -226,6 +226,9 @@
 			}
 			el.style.dominantBaseline = '';
 			el.style.fontSize = slot.baseSize + 'px';
+			if ( slot.wrap && purityTail( el.textContent ) && nameAndTail( slot, purityTail( el.textContent ) ) ) {
+				return;
+			}
 			var t = el.getBoundingClientRect();
 			var b = slot.box.getBoundingClientRect();
 			if ( ! t.width || ! b.width ) {
@@ -296,6 +299,65 @@
 				el.style.dominantBaseline = '';
 				el.style.fontSize = oneLineSize + 'px';
 			}
+		}
+
+		/*
+		 * Customers often type the purity into the name ("Tesamorelin+
+		 * Ipamorelin >99% Purity", YP-982). Printed the same size it reads
+		 * as part of the compound (Jeff, 2026-12-09), so on a wrap box the
+		 * purity goes on its own line under the name at half the size.
+		 */
+		var PURITY_TAIL = /^(.*\S)\s+((?:[>≥]\s*)?\d+(?:\.\d+)?\s*%\s*pur(?:e|ity)|pur(?:e|ity)\s*:?\s*(?:[>≥]\s*)?\d+(?:\.\d+)?\s*%)$/i;
+		var TAIL_SCALE = 0.5;
+
+		function purityTail( text ) {
+			var m = PURITY_TAIL.exec( String( text || '' ).trim() );
+			return m ? [ m[ 1 ], m[ 2 ] ] : null;
+		}
+
+		function nameAndTail( slot, parts ) {
+			var el = slot.el;
+			var x = el.getAttribute( 'x' ) || '0';
+			var box = slot.box.getBBox();
+			if ( ! box.width || ! box.height ) {
+				return false;
+			}
+			var cy = box.y + box.height / 2;
+			// Name cap height ~0.72em, then the half-size purity line.
+			var step = 0.36 + 0.42; // gap from name baseline to purity baseline, in name ems
+			var block = 0.72 + step;
+			el.textContent = '';
+			el.style.dominantBaseline = 'alphabetic';
+			var spans = parts.map( function ( line, i ) {
+				var span = document.createElementNS( 'http://www.w3.org/2000/svg', 'tspan' );
+				span.setAttribute( 'x', x );
+				if ( i ) {
+					span.style.fontSize = TAIL_SCALE + 'em';
+				}
+				span.textContent = line;
+				el.appendChild( span );
+				return span;
+			} );
+			var place = function ( size ) {
+				el.style.fontSize = size + 'px';
+				var first = cy - block * size / 2 + 0.72 * size;
+				spans[ 0 ].setAttribute( 'y', first );
+				spans[ 1 ].setAttribute( 'y', first + step * size );
+			};
+			var size = Math.min( slot.baseSize, box.height / ( block + 0.25 ) );
+			place( size );
+			var t = el.getBoundingClientRect();
+			var b = slot.box.getBoundingClientRect();
+			if ( ! t.width || ! b.width ) {
+				el.textContent = slot.text != null ? slot.text : parts.join( ' ' );
+				el.style.dominantBaseline = '';
+				return false;
+			}
+			var ratio = Math.min( 1, b.width / t.width );
+			if ( ratio < 1 ) {
+				place( size * ratio * 0.98 );
+			}
+			return true;
 		}
 
 		function breakPoint( text ) {
