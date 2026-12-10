@@ -49,7 +49,7 @@ class YeffoPrint_Print_Meta {
 	public const PLATE_TYPES = [
 		'standard' => [ 'Standard', 'Fine, even matte texture.' ],
 		'carbon'   => [ 'Carbon fiber', 'Woven carbon fiber pattern with a soft sheen.' ],
-		'prism'    => [ 'Prism', 'Glossy rainbow shimmer that shifts as it turns. Best on dark colors.' ],
+		'prism'    => [ 'Prism', 'Faceted geometric pattern, like cut crystal, that catches the light.' ],
 	];
 
 	/** Longest lid text a customer can type, when the item doesn't set its own. */

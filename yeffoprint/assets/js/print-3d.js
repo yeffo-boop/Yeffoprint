@@ -13,7 +13,7 @@
  * lid in their picked color. Hinges are part of the lid and base models,
  * so each knuckle takes the color of the part it's attached to (Jeff).
  * The TPU seal is always grey. The build plate finish (Standard textured,
- * Carbon fiber, Prism) shows on the faces printed against the plate: the
+ * Carbon fiber, Prism facets) shows on the faces printed against the plate: the
  * bottom of the base and the outside of the lid ("Bottom" flips the case).
  *
  * three.js (assets/vendor/three) loads only when a model is shown.
@@ -126,7 +126,7 @@
 	var flip = 0, flipTarget = 0;
 	var az = -0.45, el = 0.66, dist = 400, lidAngle = 1.38, lidTarget = 1.38, idle = 0;
 	var target = null;
-	var layerBump, sparkle, sparkleRough, peiBump, carbonBump, carbonRough, carbonMap, prismBump;
+	var layerBump, sparkle, sparkleRough, peiBump, carbonBump, carbonRough, carbonMap, prismNormal, prismMap;
 	var lidImage = null; // tinted later; the uploaded picture as an <img>
 
 	function canvasTex( w, h, draw, repeat ) {
@@ -223,14 +223,75 @@
 		carbonMap = canvasTex( 256, 256, twill( 'map' ), [ 1 / 12, 1 / 12 ] );
 		carbonMap.colorSpace = THREE.SRGBColorSpace;
 
-		// Prism: a fine diffraction grating (texture covers 4 mm).
-		prismBump = canvasTex( 64, 64, function ( g, w, h ) {
-			for ( var x = 0; x < w; x++ ) {
-				var v = Math.round( 128 + 100 * Math.sin( ( x / 4 ) * Math.PI * 2 ) );
-				g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
-				g.fillRect( x, 0, 1, h );
+		// Prism: a faceted, low-poly pattern (like cut crystal). A tiling
+		// mesh of random triangles, ~10 mm each, each tilted its own way so
+		// the gloss catches the light facet by facet (texture covers 60 mm).
+		var facets = ( function () {
+			var n = 6, pts = [];
+			for ( var j = 0; j <= n; j++ ) {
+				pts[ j ] = [];
+				for ( var i = 0; i <= n; i++ ) {
+					// Edge points repeat the opposite edge so the texture tiles.
+					var src = pts[ j % n ] && pts[ j % n ][ i % n ] && ( i === n || j === n ) ? pts[ j % n ][ i % n ] : null;
+					var jx = src ? src.jx : ( Math.random() - 0.5 ) * 0.7, jy = src ? src.jy : ( Math.random() - 0.5 ) * 0.7;
+					pts[ j ][ i ] = { jx: jx, jy: jy, x: ( i + 0.5 + jx ) / n, y: ( j + 0.5 + jy ) / n };
+				}
 			}
-		}, [ 1 / 4, 1 / 4 ] );
+			var tris = [];
+			for ( var b = -1; b < n; b++ ) {
+				for ( var a = -1; a < n; a++ ) {
+					var P = function ( i, k ) {
+						var q = pts[ ( k + n ) % n ][ ( i + n ) % n ];
+						return [ q.x + Math.floor( i / n ) + ( i < 0 ? 0 : 0 ), q.y + Math.floor( k / n ) ];
+					};
+					var p00 = P( a, b ), p10 = P( a + 1, b ), p01 = P( a, b + 1 ), p11 = P( a + 1, b + 1 );
+					var flipT = Math.random() > 0.5;
+					var t1 = flipT ? [ p00, p10, p11 ] : [ p00, p10, p01 ];
+					var t2 = flipT ? [ p00, p11, p01 ] : [ p10, p11, p01 ];
+					[ t1, t2 ].forEach( function ( t ) {
+						var ang = Math.random() * Math.PI * 2, tilt = 0.25 + Math.random() * 0.45;
+						tris.push( { p: t, n: [ Math.cos( ang ) * tilt, Math.sin( ang ) * tilt ], shade: Math.random() } );
+					} );
+				}
+			}
+			return tris;
+		}() );
+		var drawFacets = function ( kind ) {
+			return function ( g, w, h ) {
+				g.fillStyle = 'normal' === kind ? 'rgb(128,128,255)' : '#fff';
+				g.fillRect( 0, 0, w, h );
+				[ -1, 0, 1 ].forEach( function ( ox ) {
+					[ -1, 0, 1 ].forEach( function ( oy ) {
+						facets.forEach( function ( f ) {
+							g.beginPath();
+							f.p.forEach( function ( pt, k ) {
+								var x = ( pt[ 0 ] + ox ) * w, y = ( pt[ 1 ] + oy ) * h;
+								if ( k ) {
+									g.lineTo( x, y );
+								} else {
+									g.moveTo( x, y );
+								}
+							} );
+							g.closePath();
+							if ( 'normal' === kind ) {
+								var nz = Math.sqrt( Math.max( 0, 1 - f.n[ 0 ] * f.n[ 0 ] - f.n[ 1 ] * f.n[ 1 ] ) );
+								g.fillStyle = 'rgb(' + Math.round( ( f.n[ 0 ] * 0.5 + 0.5 ) * 255 ) + ',' + Math.round( ( f.n[ 1 ] * 0.5 + 0.5 ) * 255 ) + ',' + Math.round( ( nz * 0.5 + 0.5 ) * 255 ) + ')';
+							} else {
+								var v = Math.round( 200 + f.shade * 55 );
+								g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
+							}
+							g.fill();
+							g.strokeStyle = g.fillStyle;
+							g.lineWidth = 1;
+							g.stroke();
+						} );
+					} );
+				} );
+			};
+		};
+		prismNormal = canvasTex( 512, 512, drawFacets( 'normal' ), [ 1 / 60, 1 / 60 ] );
+		prismMap = canvasTex( 512, 512, drawFacets( 'map' ), [ 1 / 60, 1 / 60 ] );
+		prismMap.colorSpace = THREE.SRGBColorSpace;
 	}
 
 	// The face printed against the build plate takes the plate's surface
@@ -247,11 +308,14 @@
 				m.map = carbonMap;
 			}
 		} else if ( 'prism' === plate ) {
-			m.bumpMap = prismBump; m.bumpScale = 0.05;
-			m.roughness = 0.12; m.roughnessMap = null; m.metalness = 0.2;
-			m.clearcoat = 1; m.clearcoatRoughness = 0.05;
-			m.iridescence = 0.5; m.iridescenceIOR = 1.6; m.iridescenceThicknessRange = [ 200, 700 ];
-			addPrismShimmer( m );
+			// Glossy facets: the pattern shows through how each one reflects.
+			m.bumpMap = null;
+			m.normalMap = prismNormal; m.normalScale = new THREE.Vector2( 1, 1 );
+			m.roughness = 0.18; m.roughnessMap = null; m.metalness = 'silk' === f.finish ? 0.5 : 0.25;
+			m.clearcoat = 0.6; m.clearcoatRoughness = 0.15;
+			if ( ! m.map ) {
+				m.map = prismMap;
+			}
 		} else {
 			// Standard (textured PEI): fine sandy matte whose grains catch the light.
 			m.bumpMap = peiBump; m.bumpScale = 1.1;
@@ -259,30 +323,6 @@
 		}
 		m.needsUpdate = true;
 		return m;
-	}
-
-	// Holographic plate: the grating splits light into a rainbow whose
-	// color moves with the viewing angle and across the surface. Added as
-	// a glow on top of the filament color, stronger on dark filament
-	// (where the effect shows best in real prints).
-	function addPrismShimmer( m ) {
-		m.onBeforeCompile = function ( shader ) {
-			shader.fragmentShader = shader.fragmentShader.replace( '#include <emissivemap_fragment>', [
-				'#include <emissivemap_fragment>',
-				'{',
-				'	vec3 ypView = normalize( vViewPosition );',
-				'	vec2 ypUv = vBumpMapUv;', // 4 mm units
-				'	float ypHue = fract( ypView.x * 0.9 + ypView.y * 0.6 + ( ypUv.x * 0.5 + ypUv.y ) / 18.0 );',
-				'	vec3 ypRainbow = clamp( abs( mod( ypHue * 6.0 + vec3( 0.0, 4.0, 2.0 ), 6.0 ) - 3.0 ) - 1.0, 0.0, 1.0 );',
-				'	float ypDark = 1.0 - 0.7 * dot( diffuseColor.rgb, vec3( 0.299, 0.587, 0.114 ) );',
-				'	float ypBand = 0.75 + 0.25 * sin( ypUv.y * 0.5 + ypView.x * 3.0 );',
-				'	totalEmissiveRadiance += ypRainbow * 0.24 * ypBand * ypDark;',
-				'}'
-			].join( '\n' ) );
-		};
-		m.customProgramCacheKey = function () {
-			return 'yp-prism';
-		};
 	}
 
 	// Puts the triangles printed against the plate first, as group 1 (the
