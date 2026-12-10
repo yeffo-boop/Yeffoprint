@@ -170,6 +170,17 @@ class YeffoPrint_Admin_Template_Controller {
 				YeffoPrint_Label_Svg::remove( $post_id, 'box' );
 			}
 		}
+		// Square/tall copy for jar, dropper and bag sizes, same rules.
+		if ( array_key_exists( 'svg_tall', $params ) ) {
+			if ( is_string( $params['svg_tall'] ) && '' !== trim( $params['svg_tall'] ) ) {
+				$saved = YeffoPrint_Label_Svg::save( $post_id, $params['svg_tall'], 'tall' );
+				if ( is_wp_error( $saved ) ) {
+					return $saved;
+				}
+			} else {
+				YeffoPrint_Label_Svg::remove( $post_id, 'tall' );
+			}
+		}
 		if ( array_key_exists( 'svg_colorways', $params ) ) {
 			YeffoPrint_Label_Svg::update_colorways( $post_id, $params['svg_colorways'] );
 		}
@@ -219,6 +230,7 @@ class YeffoPrint_Admin_Template_Controller {
 			// The stored (already cleaned) file, or null.
 			'svg'                  => $this->svg_payload( $post_id ),
 			'svg_box'              => $this->svg_payload( $post_id, 'box' ),
+			'svg_tall'             => $this->svg_payload( $post_id, 'tall' ),
 			'svg_colorways'        => YeffoPrint_Label_Svg::get_colorways( $post_id ),
 			// Customer design: who it belongs to ({id,name,email}) or null.
 			'customer'             => YeffoPrint_Customer_Template::owner_summary( $post_id ),

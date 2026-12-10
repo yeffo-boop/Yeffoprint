@@ -250,17 +250,23 @@ class YeffoPrint_Order_Design_Sheet {
 		$size    = json_decode( (string) $item->get_meta( '_yp_size_snapshot' ), true );
 		$size_id = (int) ( $size['id'] ?? 0 );
 
-		// The tall Vial Box copy when that's the size ordered, like the site.
-		$variant = $size_id && 'box' === YeffoPrint_Commerce_Record_Meta::size_layout( $size_id ) && YeffoPrint_Label_Svg::has( $template_id, 'box' ) ? 'box' : '';
-		if ( ! YeffoPrint_Label_Svg::has( $template_id, $variant ) ) {
-			return null;
-		}
-
 		$w = (float) $item->get_meta( '_yp_custom_width_in' );
 		$h = (float) $item->get_meta( '_yp_custom_height_in' );
 		if ( ( $w <= 0 || $h <= 0 ) && $size_id ) {
 			$w = (float) get_post_meta( $size_id, YeffoPrint_Commerce_Record_Meta::PRINT_WIDTH_MM, true ) / 25.4;
 			$h = (float) get_post_meta( $size_id, YeffoPrint_Commerce_Record_Meta::PRINT_HEIGHT_MM, true ) / 25.4;
+		}
+
+		// The tall Vial Box copy when that's the size ordered, or the
+		// square/tall copy on a jar/dropper/bag size, like the site.
+		$variant = '';
+		if ( $size_id && 'box' === YeffoPrint_Commerce_Record_Meta::size_layout( $size_id ) ) {
+			$variant = YeffoPrint_Label_Svg::has( $template_id, 'box' ) ? 'box' : '';
+		} elseif ( YeffoPrint_Label_Svg::is_tall_size( $w, $h ) && YeffoPrint_Label_Svg::has( $template_id, 'tall' ) ) {
+			$variant = 'tall';
+		}
+		if ( ! YeffoPrint_Label_Svg::has( $template_id, $variant ) ) {
+			return null;
 		}
 
 		return [

@@ -108,6 +108,9 @@ class YeffoPrint_Template_Schema_Controller {
 			// Size with layout 'box' is picked (null when there is none,
 			// and then box sizes are left out of 'sizes' below).
 			'svg_box'               => $svg_box,
+			// Square/tall copy, drawn on sizes that aren't wide
+			// (YeffoPrint_Label_Svg::is_tall_size()); null when there is none.
+			'svg_tall'              => YeffoPrint_Label_Svg::customer_payload( $template->ID, $field_schema, 'tall' ),
 			// Product Type slugs (e.g. "peptide-vial-labels") —
 			// configurator.js shows its reconstitution/dose tip only on
 			// peptide templates, not on the cosmetics/skincare ones.

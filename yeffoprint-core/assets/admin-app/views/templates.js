@@ -127,10 +127,12 @@
 	 */
 	function createSvgEditor( config ) {
 		var container = config.container;
-		// config.box: the tall single-vial box copy (sent as svg_box). Same
-		// part names as the label file, so it uses the label's colorways
-		// and has no colorway editor of its own.
-		var isBox = !! config.box;
+		// config.box: the tall single-vial box copy (sent as svg_box).
+		// config.tall: the square/tall copy for jar, dropper and bag sizes
+		// (sent as svg_tall). Same part names as the label file, so they
+		// use the label's colorways and have no colorway editor of their own.
+		var isTall = !! config.tall;
+		var isBox = !! config.box || isTall;
 		var state = {
 			data: config.svg || null,          // Analysis (parts, slots, markup…) of the file shown.
 			upload: null,                     // Raw text of a newly picked file, sent on Save.
@@ -168,7 +170,9 @@
 			var data = state.data;
 			var slotFields = data && data.slot_fields ? data.slot_fields : {};
 
-			container.innerHTML = ( isBox
+			container.innerHTML = ( isTall
+				? '<p class="yp-field__hint">Optional square or tall version of this design, for sizes that aren&rsquo;t wide (jar, dropper, bag: any size less than 1.3&times; as wide as it is tall). Without one, those sizes print the label file above cropped to their shape. Make it about 4:5 (e.g. 800&times;1000) and keep text inside the middle square so a square jar label keeps it all. Same part names and {slots} as the label file.</p>'
+				: isBox
 				? '<p class="yp-field__hint">Optional tall version of this design for the Vial Box sticker (0.875&Prime; &times; 2.25&Prime;). Use the same part names and {slots} as the label file. With a file here, sizes set to “Vial box” show on this template’s product page and preview with it; without one they’re hidden.</p>'
 				: '<p class="yp-field__hint">Upload the label as an SVG and the product page draws it live: customers recolor its named parts and their text drops into its {slots}. ' +
 					'Name color layers <code>bg</code>, <code>text</code>, <code>accent</code>, <code>stripe-1</code>… (or <code>color-anything</code>); type <code>{compound}</code>, <code>{strength}</code>, <code>{batch}</code>, <code>{exp}</code> where customer text goes; an optional rectangle named <code>box-compound</code> is the space that text shrinks to fit (name it <code>box-compound-wrap</code> to let a long name break onto a second line instead); a rectangle named <code>qr</code> holds the QR code. Rectangles named <code>logo-top-right</code>, <code>logo-bottom</code>… are spots where customers can place their own logo (a group named <code>logo-top-right-on</code> only shows while the logo sits there). Without a file, the artwork image above is used as before.</p>' ) +
@@ -292,7 +296,7 @@
 			hasSvg: function () { return !! state.data; },
 			/** Fields for the gap endpoint: `svg` only when it changed. */
 			getPayload: function () {
-				var key = isBox ? 'svg_box' : 'svg';
+				var key = isTall ? 'svg_tall' : isBox ? 'svg_box' : 'svg';
 				var out = isBox ? {} : { svg_colorways: state.colorways };
 				if ( state.upload ) {
 					out[ key ] = state.upload;
@@ -657,6 +661,10 @@
 							'<div class="yp-panel__head"><h2>Vial Box file (SVG)</h2></div>' +
 							'<div data-yp-svg-box-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
 						'</div>' +
+						'<div class="yp-panel">' +
+							'<div class="yp-panel__head"><h2>Square / tall file (SVG)</h2></div>' +
+							'<div data-yp-svg-tall-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
+						'</div>' +
 						'<div class="yp-field" data-yp-shop-only><label>Vial mockup image</label>' +
 							'<p class="yp-field__hint">Square (e.g. 800&times;800px) for Vial View and the gallery card hover-swap.</p>' +
 							'<div class="yp-media-field">' +
@@ -723,6 +731,7 @@
 		var colorChoicesEditor = null;
 		var svgEditor = null;
 		var svgBoxEditor = null;
+		var svgTallEditor = null;
 		var pendingPreviewUrl = featuredMediaUrl;
 
 		YP.bindMediaPicker( {
@@ -874,6 +883,11 @@
 					svg: results2[ 0 ].svg_box || null,
 					box: true
 				} );
+				svgTallEditor = createSvgEditor( {
+					container: drawer.querySelector( '[data-yp-svg-tall-container]' ),
+					svg: results2[ 0 ].svg_tall || null,
+					tall: true
+				} );
 
 				saveButtonEl.disabled = false;
 			} );
@@ -906,7 +920,7 @@
 
 		drawer.querySelector( '[data-yp-form]' ).addEventListener( 'submit', function ( event ) {
 			event.preventDefault();
-			save( template, drawer, opts, customerPicker, function () { return fieldSchemaEditor.getFields(); }, function () { return colorChoicesEditor ? colorChoicesEditor.getChoices() : null; }, function () { return Object.assign( {}, svgEditor ? svgEditor.getPayload() : {}, svgBoxEditor ? svgBoxEditor.getPayload() : {} ); } );
+			save( template, drawer, opts, customerPicker, function () { return fieldSchemaEditor.getFields(); }, function () { return colorChoicesEditor ? colorChoicesEditor.getChoices() : null; }, function () { return Object.assign( {}, svgEditor ? svgEditor.getPayload() : {}, svgBoxEditor ? svgBoxEditor.getPayload() : {}, svgTallEditor ? svgTallEditor.getPayload() : {} ); } );
 		} );
 	}
 
