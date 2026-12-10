@@ -59,12 +59,11 @@ $html = str_replace(
 	(string) file_get_contents( $file ) // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents
 );
 
-[ $title, $updated ] = $docs[ $slug ];
+[ , $updated ] = $docs[ $slug ];
 ?>
 <div class="yp-legal">
 	<header class="yp-legal__head">
-		<p class="yp-legal__eyebrow"><?php esc_html_e( 'Legal', 'yeffoprint' ); ?></p>
-		<h1><?php echo esc_html( $title ); ?></h1>
+		<?php /* Eyebrow + title are in the dark title strip (blocks/work-strip, page "legal"). */ ?>
 		<p class="yp-legal__date">
 			<?php
 			/* translators: %s: date the policy was last changed */

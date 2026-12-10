@@ -30,7 +30,7 @@ $strip = [
 	'match'  => [],
 	'on'     => -1,
 	'join'   => false,
-	'attr'   => '',
+	'data'   => '', // data-* attribute pair for JS that rewrites the title/lede (e.g. 'sp' -> data-sp-title / data-sp-lede).
 ];
 
 switch ( $yp_page ) {
@@ -62,7 +62,7 @@ switch ( $yp_page ) {
 			'lede'  => $pack[2],
 			'steps' => [ __( 'Design', 'yeffoprint' ), __( 'Make it yours', 'yeffoprint' ), __( 'Material', 'yeffoprint' ), __( 'Pack size', 'yeffoprint' ) ],
 			'jump'  => '.yp-sp__h',
-			'attr'  => 'sp',
+			'data'  => 'sp',
 		] );
 		break;
 
@@ -146,8 +146,43 @@ switch ( $yp_page ) {
 		}
 		break;
 
+	case 'legal':
+		$strip = array_merge( $strip, [
+			'eb' => __( 'Legal', 'yeffoprint' ),
+			'h1' => get_the_title(),
+		] );
+		break;
+
+	case 'review':
+		// assets/js/leave-review.js swaps the title once a review is sent.
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'Your review', 'yeffoprint' ),
+			'h1'   => __( 'How did', 'yeffoprint' ),
+			'em'   => __( 'we do?', 'yeffoprint' ),
+			'data' => 'yp-lr',
+		] );
+		break;
+
+	case 'page':
+		// Generic pages (page.html / index.html): the page's own title.
+		$strip = array_merge( $strip, [
+			'eb' => function_exists( 'is_account_page' ) && is_account_page() ? __( 'Your account', 'yeffoprint' ) : '',
+			'h1' => is_404() ? __( 'Page not', 'yeffoprint' ) : get_the_title(),
+			'em' => is_404() ? __( 'found.', 'yeffoprint' ) : '',
+		] );
+		break;
+
 	default:
-		return;
+		// Any other page names its words in the block attributes.
+		if ( '' === trim( (string) ( $attributes['title'] ?? '' ) ) ) {
+			return;
+		}
+		$strip = array_merge( $strip, [
+			'eb'   => (string) ( $attributes['eyebrow'] ?? '' ),
+			'h1'   => (string) $attributes['title'],
+			'em'   => (string) ( $attributes['em'] ?? '' ),
+			'lede' => (string) ( $attributes['lede'] ?? '' ),
+		] );
 }
 
 if ( function_exists( 'yeffoprint_mark_dark_page' ) ) {
@@ -167,10 +202,12 @@ $tag = 'h1' === $strip['tag'] ? 'h1' : 'p';
 					<span aria-current="page"><?php echo esc_html( $strip['h1'] ); ?></span>
 				</nav>
 			<?php endif; ?>
-			<p class="yp-ws__eyebrow"><?php echo esc_html( $strip['eb'] ); ?></p>
-			<<?php echo $tag; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> class="yp-ws__title"<?php echo 'sp' === $strip['attr'] ? ' data-sp-title' : ''; ?><?php echo 'p' === $tag ? ' aria-hidden="true"' : ''; ?>><?php echo esc_html( $strip['h1'] ); ?><?php if ( $strip['em'] ) : ?><?php echo $strip['join'] ? '' : ' '; ?><em><?php echo esc_html( $strip['em'] ); ?></em><?php endif; ?></<?php echo $tag; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
+			<?php if ( $strip['eb'] ) : ?>
+				<p class="yp-ws__eyebrow"><?php echo esc_html( $strip['eb'] ); ?></p>
+			<?php endif; ?>
+			<<?php echo $tag; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?> class="yp-ws__title"<?php echo $strip['data'] ? ' data-' . esc_attr( $strip['data'] ) . '-title' : ''; ?><?php echo 'p' === $tag ? ' aria-hidden="true"' : ''; ?>><?php echo esc_html( $strip['h1'] ); ?><?php if ( $strip['em'] ) : ?><?php echo $strip['join'] ? '' : ' '; ?><em><?php echo esc_html( $strip['em'] ); ?></em><?php endif; ?></<?php echo $tag; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped ?>>
 			<?php if ( $strip['lede'] ) : ?>
-				<p class="yp-ws__lede"<?php echo 'sp' === $strip['attr'] ? ' data-sp-lede' : ''; ?>><?php echo esc_html( $strip['lede'] ); ?></p>
+				<p class="yp-ws__lede"<?php echo $strip['data'] ? ' data-' . esc_attr( $strip['data'] ) . '-lede' : ''; ?>><?php echo esc_html( $strip['lede'] ); ?></p>
 			<?php endif; ?>
 		</div>
 		<?php if ( $strip['steps'] ) : ?>

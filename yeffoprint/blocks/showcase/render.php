@@ -32,10 +32,7 @@ $package_class = static function ( string $package ): string {
 ?>
 <section class="yp-showcase yp-section">
 	<header class="yp-showcase__hero">
-		<p class="yp-showcase__eyebrow"><?php esc_html_e( 'Web Design · Our Work', 'yeffoprint' ); ?></p>
-		<h1><?php esc_html_e( 'Our work', 'yeffoprint' ); ?></h1>
-		<p class="yp-showcase__intro"><?php esc_html_e( "A closer look at the stores we've launched: what each customer needed, what we built, and what they said after.", 'yeffoprint' ); ?></p>
-
+		<?php /* Eyebrow, title and intro are in the dark title strip (blocks/work-strip, page "our-work"). */ ?>
 		<?php if ( count( $entries ) > 1 ) : ?>
 			<nav class="yp-showcase__jump" aria-label="<?php esc_attr_e( 'Jump to a project', 'yeffoprint' ); ?>">
 				<?php foreach ( $entries as $entry ) : ?>
