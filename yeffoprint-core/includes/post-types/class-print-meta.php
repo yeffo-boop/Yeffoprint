@@ -489,6 +489,17 @@ class YeffoPrint_Print_Meta {
 	}
 
 	/**
+	 * The 3D model of an item sold without sizes (stored under the size
+	 * name '*' in the size models), or '' when it has none or the theme
+	 * doesn't ship that model.
+	 */
+	public static function item_model( int $print_id ): string {
+		$models = self::sanitize_size_models( get_post_meta( $print_id, self::SIZE_MODELS, true ) );
+		$key    = $models['*'] ?? '';
+		return '' !== $key && isset( self::models()[ $key ] ) ? $key : '';
+	}
+
+	/**
 	 * The 3D case models the theme ships: key => label, from
 	 * assets/models/cases/index.json, only keys whose file is there.
 	 */
@@ -525,6 +536,10 @@ class YeffoPrint_Print_Meta {
 			if ( '' !== $option['model'] && ! isset( $urls[ $option['model'] ] ) ) {
 				$urls[ $option['model'] ] = self::model_url( $option['model'] );
 			}
+		}
+		$item = self::get_sizes( $print_id ) ? '' : self::item_model( $print_id );
+		if ( '' !== $item ) {
+			$urls[ $item ] = self::model_url( $item );
 		}
 		return $urls;
 	}

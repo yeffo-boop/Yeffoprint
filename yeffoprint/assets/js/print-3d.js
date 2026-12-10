@@ -569,6 +569,17 @@
 					all.union( p.geometry.boundingBox );
 				}
 			} );
+			// One-piece prints (pen stations, stands) have no lid: no lid
+			// overlay, no open/closed, framed around the whole piece.
+			state.noLid = lidBox.isEmpty();
+			lidButtons();
+			if ( state.noLid ) {
+				lidMesh = null;
+				dims = { W: all.max.x - all.min.x, D: all.max.z - all.min.z, H: all.max.y, T: 0 };
+				state.open = true;
+				frame();
+				return;
+			}
 			// Lid text / image: on the lid's outside face, which lies face
 			// down in the file and turns up when the lid closes.
 			var lw = lidBox.max.x - lidBox.min.x, ld = lidBox.max.z - lidBox.min.z;
@@ -791,6 +802,11 @@
 
 	function frame() {
 		if ( ! dims ) {
+			return;
+		}
+		if ( state.noLid ) {
+			dist = Math.max( dims.W, dims.D * 1.1, dims.H * 1.2, 60 ) * 2.6 * ( cfg.backdrop && cfg.backdrop.photo ? 1.45 : 1 );
+			target.set( 0, dims.H * 0.5, 0 );
 			return;
 		}
 		var span = state.open ? Math.max( dims.W * 1.05, dims.H + dims.D, 90 ) : Math.max( dims.W, dims.D * 1.1, 90 );
@@ -1031,6 +1047,23 @@
 		var has = !! pickedModel();
 		viewButtons.forEach( function ( b ) { b.hidden = ! has; } );
 		root.querySelector( '[data-yp-3d-views]' ).hidden = ! has;
+		lidButtons();
+	}
+
+	// Without a lid there's nothing to open or close: "Open" becomes the
+	// plain 3D view and "Closed" goes away.
+	function lidButtons() {
+		viewButtons.forEach( function ( b ) {
+			var v = b.getAttribute( 'data-yp-3d-view' );
+			if ( 'open' === v ) {
+				if ( ! b.hasAttribute( 'data-label' ) ) {
+					b.setAttribute( 'data-label', b.textContent );
+				}
+				b.textContent = state.noLid ? '3D view' : b.getAttribute( 'data-label' );
+			} else if ( 'closed' === v ) {
+				b.hidden = !! state.noLid || ! pickedModel();
+			}
+		} );
 	}
 
 	syncButtons();

@@ -10,5 +10,7 @@
 	"pep10-10": "10 mL case · 10 vials",
 	"pep10-20": "10 mL case · 20 vials",
 	"pep10-40": "10 mL case · 40 vials",
-	"pep10-80": "10 mL case · 80 vials"
+	"pep10-80": "10 mL case · 80 vials",
+	"recon-station": "YeffoRecon Pen Station",
+	"travel-pen": "YeffoTravel Pen + Oil Case"
 }

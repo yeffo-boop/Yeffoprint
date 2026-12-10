@@ -237,10 +237,12 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 			<?php
 			// Live 3D case (assets/js/print-3d.js): shown when a size has
 			// one of Jeff's case models; the photo stays one tap away.
-			$has_models = (bool) array_filter( array_column( $sizes, 'model' ) );
+			// An item without sizes can have one model of its own.
+			$item_model = ! $sizes && class_exists( 'YeffoPrint_Print_Meta' ) ? YeffoPrint_Print_Meta::item_model( (int) $print_id ) : '';
+			$has_models = $item_model || array_filter( array_column( $sizes, 'model' ) );
 			if ( $has_models ) :
 				?>
-				<div class="yp-print-3d" data-yp-3d hidden>
+				<div class="yp-print-3d" data-yp-3d<?php echo $item_model ? ' data-yp-3d-model="' . esc_attr( $item_model ) . '"' : ''; ?> hidden>
 					<div class="yp-print-3d__canvas-wrap" data-yp-3d-canvas></div>
 					<span class="yp-print-3d__badge" data-yp-3d-badge data-default="<?php esc_attr_e( 'Live 3D preview', 'yeffoprint' ); ?>"><?php esc_html_e( 'Live 3D preview', 'yeffoprint' ); ?></span>
 					<span class="yp-print-3d__hint" aria-hidden="true"><?php esc_html_e( 'Drag to turn', 'yeffoprint' ); ?></span>
