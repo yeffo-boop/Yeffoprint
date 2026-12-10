@@ -447,7 +447,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 									<span>
 										<?php /* translators: %s: where on the print, e.g. "lid" */ ?>
 										<strong><?php echo esc_html( sprintf( __( 'Add an image to the %s', 'yeffoprint' ), $area ) ); ?></strong>
-										<small><?php esc_html_e( 'Single-color design', 'yeffoprint' ); ?></small>
+										<small><?php echo esc_html( $addons['image_multi'] ? __( 'One color, or matched to your logo', 'yeffoprint' ) : __( 'Single-color design', 'yeffoprint' ) ); ?></small>
 										<?php if ( $addons['image_price'] > 0 ) : ?>
 											<em>+<?php echo esc_html( $money( $addons['image_price'] ) ); ?></em>
 										<?php endif; ?>
@@ -458,8 +458,40 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 										<input type="file" accept=".png,.jpg,.jpeg,.svg,.pdf,image/png,image/jpeg,image/svg+xml,application/pdf" data-yp-image-file />
 										<span data-yp-image-label><?php esc_html_e( 'Choose a logo or image', 'yeffoprint' ); ?></span>
 									</label>
-									<p class="yp-print-addon__hint"><?php esc_html_e( 'Your image is printed in one color, so use a simple, single-color design like a logo, icon or silhouette. Photos, gradients and shading won’t come through. PNG, JPG, SVG or PDF, up to 10MB.', 'yeffoprint' ); ?></p>
-									<?php $addon_swatches( 'image_color', __( 'Image color', 'yeffoprint' ) ); ?>
+									<p class="yp-print-addon__hint"><?php esc_html_e( 'Use a simple design like a logo, icon or silhouette. Photos, gradients and shading won’t come through. PNG, JPG, SVG or PDF, up to 10MB.', 'yeffoprint' ); ?></p>
+									<div class="yp-print-image-place" data-yp-image-place>
+										<label class="yp-print-image-place__row">
+											<span><?php esc_html_e( 'Size', 'yeffoprint' ); ?> <output data-yp-image-scale-out>100%</output></span>
+											<input type="range" min="25" max="200" step="5" value="100" data-yp-image-scale />
+										</label>
+										<label class="yp-print-image-place__row">
+											<span><?php esc_html_e( 'Rotate', 'yeffoprint' ); ?> <output data-yp-image-rotate-out>0°</output></span>
+											<input type="range" min="-180" max="180" step="5" value="0" data-yp-image-rotate />
+										</label>
+										<button type="button" class="yp-print-image-place__reset" data-yp-image-reset><?php esc_html_e( 'Reset size and rotation', 'yeffoprint' ); ?></button>
+									</div>
+									<?php if ( $addons['image_multi'] ) : ?>
+										<fieldset class="yp-print-image-mode" data-yp-image-mode>
+											<legend class="yp-print-addon__colors-head"><?php esc_html_e( 'Image colors', 'yeffoprint' ); ?></legend>
+											<label><input type="radio" name="image_mode" value="single" checked /> <span><?php esc_html_e( 'One filament color', 'yeffoprint' ); ?></span></label>
+											<label>
+												<input type="radio" name="image_mode" value="match" data-price="<?php echo esc_attr( (string) $addons['image_multi_price'] ); ?>" />
+												<span>
+													<?php esc_html_e( 'Match my logo’s colors', 'yeffoprint' ); ?>
+													<?php if ( $addons['image_multi_price'] > 0 ) : ?>
+														<em>+<?php echo esc_html( $money( $addons['image_multi_price'] ) ); ?></em>
+													<?php endif; ?>
+												</span>
+											</label>
+											<div class="yp-print-image-mode__match" data-yp-image-match hidden>
+												<p class="yp-print-addon__hint"><?php esc_html_e( 'We’ll match each color in your logo with the closest filament we have.', 'yeffoprint' ); ?></p>
+												<div class="yp-print-image-mode__chips" data-yp-image-palette></div>
+											</div>
+										</fieldset>
+									<?php endif; ?>
+									<div data-yp-image-single>
+										<?php $addon_swatches( 'image_color', __( 'Image color', 'yeffoprint' ) ); ?>
+									</div>
 								</div>
 							</div>
 						<?php endif; ?>

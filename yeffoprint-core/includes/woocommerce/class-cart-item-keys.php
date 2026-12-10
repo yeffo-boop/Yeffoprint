@@ -140,4 +140,7 @@ class YeffoPrint_Cart_Item_Keys {
 	// Build plate finish key (YeffoPrint_Print_Meta::PLATE_TYPES), ''
 	// when the item offers no choice.
 	public const PRINT_PLATE       = 'yp_print_plate';
+	// The image's placement and color mode (sanitize_image_style()), or
+	// null when no image was added.
+	public const PRINT_IMAGE_STYLE = 'yp_print_image_style';
 }

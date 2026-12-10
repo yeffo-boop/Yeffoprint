@@ -268,6 +268,8 @@
 									'<div class="yp-field"><label for="yp-pr-text-max">Max characters</label><input type="number" step="1" min="1" max="200" id="yp-pr-text-max" name="addon_text_max" value="' + ( parseInt( addons.text_max, 10 ) || 30 ) + '" /></div>' +
 									'<div class="yp-field yp-field--checkbox"><input type="checkbox" id="yp-pr-image" name="addon_image"' + ( addons.image ? ' checked' : '' ) + ' /><label for="yp-pr-image">Offer custom image</label></div>' +
 									'<div class="yp-field"><label for="yp-pr-image-price">Image charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-image-price" name="addon_image_price" value="' + ( parseFloat( addons.image_price ) || '' ) + '" /></div>' +
+									'<div class="yp-field yp-field--checkbox"><input type="checkbox" id="yp-pr-image-multi" name="addon_image_multi"' + ( addons.image_multi ? ' checked' : '' ) + ' /><label for="yp-pr-image-multi">Offer \u201cMatch my logo\u2019s colors\u201d</label></div>' +
+									'<div class="yp-field"><label for="yp-pr-image-multi-price">Logo colors charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-image-multi-price" name="addon_image_multi_price" value="' + ( parseFloat( addons.image_multi_price ) || '' ) + '" /></div>' +
 								'</div>' +
 							'</div>' +
 							'<div class="yp-field"><label>Top & bottom finish</label>' +
@@ -732,7 +734,9 @@
 					text_price: Math.max( 0, parseFloat( form.addon_text_price.value ) || 0 ),
 					text_max: Math.max( 1, Math.min( 200, parseInt( form.addon_text_max.value, 10 ) || 30 ) ),
 					image: form.addon_image.checked,
-					image_price: Math.max( 0, parseFloat( form.addon_image_price.value ) || 0 )
+					image_price: Math.max( 0, parseFloat( form.addon_image_price.value ) || 0 ),
+					image_multi: form.addon_image_multi.checked,
+					image_multi_price: Math.max( 0, parseFloat( form.addon_image_multi_price.value ) || 0 )
 				};
 				body.meta[ META.plates ] = {};
 				PLATES.forEach( function ( plate ) {

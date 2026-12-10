@@ -138,7 +138,8 @@ class YeffoPrint_Print_Controller {
 			$request->get_param( 'text' ),
 			$request->get_param( 'image_id' ),
 			$request->get_param( 'text_color' ),
-			$request->get_param( 'image_color' )
+			$request->get_param( 'image_color' ),
+			$request->get_param( 'image_style' )
 		);
 		if ( is_wp_error( $addons ) ) {
 			return $addons;
@@ -160,6 +161,7 @@ class YeffoPrint_Print_Controller {
 			YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR  => $addons['text_color'],
 			YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR => $addons['image_color'],
 			YeffoPrint_Cart_Item_Keys::PRINT_PLATE       => $plate,
+			YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE => $addons['image_style'],
 		] );
 		YeffoPrint_Cart_Pricing::allow_next_add( false );
 

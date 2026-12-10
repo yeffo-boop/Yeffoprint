@@ -366,12 +366,13 @@ class YeffoPrint_Order_Item_Meta {
 		$image_id = (int) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE ] ?? 0 );
 		$addons   = YeffoPrint_Print_Meta::get_addons( $print_id );
 		$plate    = (string) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' );
+		$style    = $image_id && isset( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) ? YeffoPrint_Print_Meta::sanitize_image_style( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) : null;
 
 		$item->add_meta_data( '_yp_print_snapshot', wp_json_encode( [
 			'id'          => $print_id,
 			'title'       => get_the_title( $print_id ),
 			'base_price'  => YeffoPrint_Print_Meta::price_for_size( $print_id, $size ),
-			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate ),
+			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate, $style['mode'] ?? 'single' ),
 			'size'        => $size,
 			'plate'       => $plate,
 			'plate_price' => YeffoPrint_Print_Meta::plate_price( $print_id, $plate ),
@@ -384,6 +385,8 @@ class YeffoPrint_Order_Item_Meta {
 			'image_url'   => $image_id ? (string) wp_get_attachment_url( $image_id ) : '',
 			'image_price' => $image_id ? $addons['image_price'] : 0,
 			'image_color' => $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? null,
+			'image_style' => $style,
+			'image_multi_price' => $style && 'match' === $style['mode'] ? $addons['image_multi_price'] : 0,
 		] ), true );
 
 		if ( '' !== $size ) {
