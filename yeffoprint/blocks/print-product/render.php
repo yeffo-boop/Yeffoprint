@@ -274,7 +274,8 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 
 				<?php foreach ( $slots as $index => $slot ) : ?>
 					<?php
-					if ( null === $slot['x'] || null === $slot['y'] || ! $print['image_url'] ) {
+					// The live 3D preview already shows each part in its color, so dots are only for items without one.
+					if ( $has_models || null === $slot['x'] || null === $slot['y'] || ! $print['image_url'] ) {
 						continue;
 					}
 					$picked = null;
@@ -293,7 +294,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 			<?php if ( $has_models ) : ?>
 				<p class="yp-print__caption yp-print__caption--3d"><?php esc_html_e( 'Colors come from our filament list. Real filament can look slightly different.', 'yeffoprint' ); ?></p>
 			<?php endif; ?>
-			<?php if ( $slots && $print['image_url'] ) : ?>
+			<?php if ( $slots && $print['image_url'] && ! $has_models ) : ?>
 				<p class="yp-print__caption yp-print__caption--dots"><?php esc_html_e( 'Numbered dots show which part each filament is for.', 'yeffoprint' ); ?></p>
 			<?php endif; ?>
 		</div>
