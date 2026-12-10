@@ -422,8 +422,9 @@
 
 		scene = new THREE.Scene();
 		if ( backdrop ) {
-			// A desk in an office: the office photo sits behind a see-through
-			// canvas (it doesn't turn with the case), the desk is 3D.
+			// The case sits on a desk (Jeff's photo: navy wall, oak desk).
+			// The photo sits behind a see-through canvas and stays put while
+			// the case turns; the floor only draws the case's shadow on it.
 			canvasWrap.style.backgroundImage = 'url("' + String( backdrop.photo ).replace( /"/g, '%22' ) + '")';
 			canvasWrap.style.backgroundSize = 'cover';
 			canvasWrap.style.backgroundPosition = 'center';
@@ -462,11 +463,7 @@
 		floor.receiveShadow = true;
 		scene.add( floor );
 		if ( backdrop ) {
-			// A photo that already shows the desk only needs the shadows.
-			if ( 'wood' === backdrop.desk || 'white' === backdrop.desk ) {
-				addDesk( backdrop );
-			}
-			el = 0.3; // Low enough to see the office behind the desk.
+			el = 0.3; // Low enough to see the wall behind the desk.
 		}
 
 		camera = new THREE.PerspectiveCamera( 28, 1, 5, 5000 );
@@ -477,49 +474,6 @@
 		bindDrag();
 		new ResizeObserver( resize ).observe( canvasWrap );
 		resize();
-	}
-
-	// The desktop: wood veneer or a white laminate, fading out at its far
-	// edges into the office photo.
-	function addDesk( backdrop ) {
-		var size = 900;
-		var fade = canvasTex( 256, 256, function ( g, w, h ) {
-			var grad = g.createRadialGradient( w / 2, h / 2, w * 0.12, w / 2, h / 2, w * 0.48 );
-			grad.addColorStop( 0, '#fff' );
-			grad.addColorStop( 1, '#000' );
-			g.fillStyle = grad;
-			g.fillRect( 0, 0, w, h );
-		} );
-		fade.wrapS = fade.wrapT = THREE.ClampToEdgeWrapping;
-		var m = new THREE.MeshStandardMaterial( { alphaMap: fade, transparent: true, depthWrite: false } );
-		if ( 'white' === backdrop.desk ) {
-			m.color = new THREE.Color( 0xffffff );
-			m.emissive = new THREE.Color( 0x6b6b68 ); // reads as white under the studio lights
-			m.roughness = 0.35;
-			m.bumpMap = canvasTex( 128, 128, function ( g, w, h ) {
-				g.fillStyle = '#808080';
-				g.fillRect( 0, 0, w, h );
-				for ( var i = 0; i < 2500; i++ ) {
-					var v = Math.round( 100 + Math.random() * 60 );
-					g.fillStyle = 'rgb(' + v + ',' + v + ',' + v + ')';
-					g.fillRect( Math.random() * w, Math.random() * h, 1, 1 );
-				}
-			}, [ 30, 30 ] );
-			m.bumpScale = 0.15;
-		} else {
-			var wood = new THREE.TextureLoader().load( backdrop.wood );
-			wood.colorSpace = THREE.SRGBColorSpace;
-			wood.wrapS = wood.wrapT = THREE.RepeatWrapping;
-			wood.repeat.set( size / 450, size / 450 );
-			wood.anisotropy = 8;
-			m.map = wood;
-			m.roughness = 0.5;
-		}
-		var desk = new THREE.Mesh( new THREE.PlaneGeometry( size, size ), m );
-		desk.rotation.x = -Math.PI / 2;
-		desk.position.y = -0.05;
-		desk.renderOrder = -1;
-		scene.add( desk );
 	}
 
 	/* ---------- Case models (.ypb, see assets/models/cases/README.md) ---------- */
