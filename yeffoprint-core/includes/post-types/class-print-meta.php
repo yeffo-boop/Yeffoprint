@@ -32,6 +32,9 @@ class YeffoPrint_Print_Meta {
 	public const SIZES         = '_yp_print_sizes';
 	public const SIZE_PRICES   = '_yp_print_size_prices';
 	public const SIZE_IMAGES   = '_yp_print_size_images';
+	public const SIZE_MODELS   = '_yp_print_size_models';
+	/** Theme folder holding the 3D case models (*.ypb + index.json). */
+	public const MODELS_DIR    = 'assets/models/cases';
 	public const ADDONS        = '_yp_print_addons';
 	public const SHIPPING      = '_yp_print_shipping';
 
@@ -168,6 +171,24 @@ class YeffoPrint_Print_Meta {
 				'schema' => [
 					'type'                 => 'object',
 					'additionalProperties' => [ 'type' => 'integer' ],
+				],
+			],
+		] );
+
+		// Size name => 3D case model key (direct request: 3D renderings of
+		// the peptide boxes that change color as customers customize). The
+		// key names a file in the theme's assets/models/cases; the product
+		// page shows that model live for the picked size.
+		register_post_meta( 'yp_print', self::SIZE_MODELS, [
+			'type'              => 'object',
+			'single'            => true,
+			'default'           => [],
+			'sanitize_callback' => [ __CLASS__, 'sanitize_size_models' ],
+			'auth_callback'     => [ $this, 'can_edit' ],
+			'show_in_rest'      => [
+				'schema' => [
+					'type'                 => 'object',
+					'additionalProperties' => [ 'type' => 'string' ],
 				],
 			],
 		] );
@@ -414,6 +435,65 @@ class YeffoPrint_Print_Meta {
 		return $images;
 	}
 
+	/** Size name => model key (lowercase letters, digits, dashes). */
+	public static function sanitize_size_models( $value ): array {
+		if ( ! is_array( $value ) ) {
+			return [];
+		}
+
+		$models = [];
+		foreach ( $value as $size => $key ) {
+			$size = sanitize_text_field( (string) $size );
+			$key  = strtolower( (string) $key );
+			if ( '' !== $size && preg_match( '/^[a-z0-9-]{1,40}$/', $key ) ) {
+				$models[ $size ] = $key;
+			}
+		}
+
+		return $models;
+	}
+
+	/**
+	 * The 3D case models the theme ships: key => label, from
+	 * assets/models/cases/index.json, only keys whose file is there.
+	 */
+	public static function models(): array {
+		static $models = null;
+		if ( null !== $models ) {
+			return $models;
+		}
+
+		$models = [];
+		$index  = get_theme_file_path( self::MODELS_DIR . '/index.json' );
+		$list   = file_exists( $index ) ? json_decode( (string) file_get_contents( $index ), true ) : null; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- local theme file.
+		foreach ( is_array( $list ) ? $list : [] as $key => $label ) {
+			$key = (string) $key;
+			if ( preg_match( '/^[a-z0-9-]{1,40}$/', $key ) && file_exists( get_theme_file_path( self::MODELS_DIR . '/' . $key . '.ypb' ) ) ) {
+				$models[ $key ] = sanitize_text_field( (string) $label );
+			}
+		}
+
+		return $models;
+	}
+
+	/** Public URL of a model file, versioned by its contents so a new export isn't cached. */
+	public static function model_url( string $key ): string {
+		$path = get_theme_file_path( self::MODELS_DIR . '/' . $key . '.ypb' );
+		$hash = file_exists( $path ) ? substr( (string) md5_file( $path ), 0, 12 ) : '';
+		return add_query_arg( 'ver', $hash, get_theme_file_uri( self::MODELS_DIR . '/' . $key . '.ypb' ) );
+	}
+
+	/** Model key => URL for the models this item's sizes use (empty: no 3D preview). */
+	public static function item_model_urls( int $print_id ): array {
+		$urls = [];
+		foreach ( self::get_size_options( $print_id ) as $option ) {
+			if ( '' !== $option['model'] && ! isset( $urls[ $option['model'] ] ) ) {
+				$urls[ $option['model'] ] = self::model_url( $option['model'] );
+			}
+		}
+		return $urls;
+	}
+
 	public static function sanitize_addons( $value ): array {
 		$value = is_array( $value ) ? $value : [];
 		$area  = sanitize_text_field( (string) ( $value['area'] ?? '' ) );
@@ -435,12 +515,15 @@ class YeffoPrint_Print_Meta {
 
 	/**
 	 * One entry per size, in admin order, each with the price it sells
-	 * at and its own photo ('' when it uses the main photo).
+	 * at, its own photo ('' when it uses the main photo) and its 3D case
+	 * model key ('' for none).
 	 */
 	public static function get_size_options( int $print_id ): array {
 		$base    = (float) get_post_meta( $print_id, self::PRICE, true );
 		$prices  = self::sanitize_size_prices( get_post_meta( $print_id, self::SIZE_PRICES, true ) );
 		$images  = self::sanitize_size_images( get_post_meta( $print_id, self::SIZE_IMAGES, true ) );
+		$models  = self::sanitize_size_models( get_post_meta( $print_id, self::SIZE_MODELS, true ) );
+		$known   = $models ? self::models() : [];
 		$options = [];
 
 		foreach ( self::get_sizes( $print_id ) as $size ) {
@@ -449,6 +532,7 @@ class YeffoPrint_Print_Meta {
 				'price'     => $prices[ $size ] ?? $base,
 				'image_id'  => $images[ $size ] ?? 0,
 				'image_url' => isset( $images[ $size ] ) ? (string) wp_get_attachment_image_url( $images[ $size ], 'large' ) : '',
+				'model'     => isset( $models[ $size ], $known[ $models[ $size ] ] ) ? $models[ $size ] : '',
 			];
 		}
 

@@ -221,6 +221,23 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 
 		<div class="yp-print__media">
 			<?php
+			// Live 3D case (assets/js/print-3d.js): shown when a size has
+			// one of Jeff's case models; the photo stays one tap away.
+			$has_models = (bool) array_filter( array_column( $sizes, 'model' ) );
+			if ( $has_models ) :
+				?>
+				<div class="yp-print-3d" data-yp-3d hidden>
+					<div class="yp-print-3d__canvas-wrap" data-yp-3d-canvas></div>
+					<span class="yp-print-3d__badge" data-yp-3d-badge data-default="<?php esc_attr_e( 'Live 3D preview', 'yeffoprint' ); ?>"><?php esc_html_e( 'Live 3D preview', 'yeffoprint' ); ?></span>
+					<span class="yp-print-3d__hint" aria-hidden="true"><?php esc_html_e( 'Drag to turn', 'yeffoprint' ); ?></span>
+				</div>
+				<div class="yp-print-3d__views" role="group" aria-label="<?php esc_attr_e( 'Preview', 'yeffoprint' ); ?>" data-yp-3d-views hidden>
+					<button type="button" data-yp-3d-view="open" aria-pressed="false"><?php esc_html_e( 'Open', 'yeffoprint' ); ?></button>
+					<button type="button" data-yp-3d-view="closed" aria-pressed="false"><?php esc_html_e( 'Closed', 'yeffoprint' ); ?></button>
+					<button type="button" data-yp-3d-view="photo" aria-pressed="true" class="is-on"><?php esc_html_e( 'Photos', 'yeffoprint' ); ?></button>
+				</div>
+			<?php endif; ?>
+			<?php
 			// A size's own photo replaces the main one while that size is
 			// picked (print-product.js). The color dots are placed on the
 			// main photo, so they hide while a size photo shows.
@@ -256,8 +273,11 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					</span>
 				<?php endforeach; ?>
 			</div>
+			<?php if ( $has_models ) : ?>
+				<p class="yp-print__caption yp-print__caption--3d"><?php esc_html_e( 'Colors come from our filament list. Real filament can look slightly different.', 'yeffoprint' ); ?></p>
+			<?php endif; ?>
 			<?php if ( $slots && $print['image_url'] ) : ?>
-				<p class="yp-print__caption"><?php esc_html_e( 'Numbered dots show which part each filament is for.', 'yeffoprint' ); ?></p>
+				<p class="yp-print__caption yp-print__caption--dots"><?php esc_html_e( 'Numbered dots show which part each filament is for.', 'yeffoprint' ); ?></p>
 			<?php endif; ?>
 		</div>
 
@@ -307,7 +327,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 							<div class="yp-print-sizes__options">
 								<?php foreach ( $sizes as $size ) : ?>
 									<label class="yp-print-size">
-										<input type="radio" name="size" value="<?php echo esc_attr( $size['name'] ); ?>" data-price="<?php echo esc_attr( (string) $size['price'] ); ?>" data-image="<?php echo esc_attr( $size['image_url'] ); ?>"<?php checked( 1 === count( $sizes ) ); ?> />
+										<input type="radio" name="size" value="<?php echo esc_attr( $size['name'] ); ?>" data-price="<?php echo esc_attr( (string) $size['price'] ); ?>" data-image="<?php echo esc_attr( $size['image_url'] ); ?>" data-model="<?php echo esc_attr( $size['model'] ?? '' ); ?>"<?php checked( 1 === count( $sizes ) ); ?> />
 										<span>
 											<?php echo esc_html( $size['name'] ); ?>
 											<?php if ( $varied_sizes ) : ?>

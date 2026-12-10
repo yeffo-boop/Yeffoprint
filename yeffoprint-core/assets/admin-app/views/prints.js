@@ -28,6 +28,7 @@
 		sizes: '_yp_print_sizes',
 		sizePrices: '_yp_print_size_prices',
 		sizeImages: '_yp_print_size_images',
+		sizeModels: '_yp_print_size_models',
 		shipping: '_yp_print_shipping',
 		addons: '_yp_print_addons'
 	};
@@ -194,9 +195,24 @@
 			} );
 			var sizePrices = meta[ META.sizePrices ] || {};
 			var sizeImages = meta[ META.sizeImages ] || {};
+			var sizeModels = meta[ META.sizeModels ] || {};
 			var sizes = ( meta[ META.sizes ] || [] ).map( function ( name ) {
-				return { name: name, price: sizePrices[ name ] ? String( sizePrices[ name ] ) : '', imageId: parseInt( sizeImages[ name ], 10 ) || 0, imageUrl: '' };
+				return { name: name, price: sizePrices[ name ] ? String( sizePrices[ name ] ) : '', imageId: parseInt( sizeImages[ name ], 10 ) || 0, imageUrl: '', model: sizeModels[ name ] || '' };
 			} );
+			// Theme case models for the live 3D preview (assets/models/cases).
+			var printModels = ( window.yeffoprintAdminApp && window.yeffoprintAdminApp.printModels ) || {};
+			function modelSelect( current ) {
+				var keys = Object.keys( printModels );
+				if ( ! keys.length ) {
+					return '';
+				}
+				return '<select data-yp-size-field="model" aria-label="3D model for this size" title="Live 3D preview on the product page">' +
+					'<option value="">No 3D model</option>' +
+					keys.map( function ( key ) {
+						return '<option value="' + YP.escapeAttr( key ) + '"' + ( key === current ? ' selected' : '' ) + '>' + YP.escapeHtml( printModels[ key ] ) + '</option>';
+					} ).join( '' ) +
+				'</select>';
+			}
 			var addons = meta[ META.addons ] || {};
 			var activeSlot = slots.length ? 0 : -1;
 			var photoUrl = isEdit ? imageUrl( print ) : '';
@@ -303,11 +319,19 @@
 							'<button type="button" class="yp-row-action" data-yp-size-photo>' + ( size.imageId ? 'Change photo' : 'Add photo' ) + '</button>' +
 							( size.imageId ? '<button type="button" class="yp-row-action" data-yp-size-photo-remove aria-label="Remove this size\u2019s photo">&times;</button>' : '' ) +
 						'</span>' +
+						modelSelect( size.model ) +
 						'<button type="button" class="yp-row-action" data-yp-size-up aria-label="Move up"' + ( i ? '' : ' disabled' ) + '>&uarr;</button>' +
 						'<button type="button" class="yp-row-action" data-yp-size-remove>Remove</button>' +
 					'</div>';
 				} ).join( '' );
 			}
+
+			sizesEl.addEventListener( 'change', function ( event ) {
+				var row = event.target.closest( '[data-yp-size]' );
+				if ( row && 'model' === event.target.getAttribute( 'data-yp-size-field' ) ) {
+					sizes[ parseInt( row.getAttribute( 'data-yp-size' ), 10 ) ].model = event.target.value;
+				}
+			} );
 
 			sizesEl.addEventListener( 'input', function ( event ) {
 				var row = event.target.closest( '[data-yp-size]' );
@@ -343,7 +367,7 @@
 			} );
 
 			drawer.querySelector( '[data-yp-size-add]' ).addEventListener( 'click', function () {
-				sizes.push( { name: '', price: '', imageId: 0, imageUrl: '' } );
+				sizes.push( { name: '', price: '', imageId: 0, imageUrl: '', model: '' } );
 				renderSizes();
 				var inputs = sizesEl.querySelectorAll( '[data-yp-size-field="name"]' );
 				inputs[ inputs.length - 1 ].focus();
@@ -664,6 +688,7 @@
 				body.meta[ META.sizes ] = [];
 				body.meta[ META.sizePrices ] = {};
 				body.meta[ META.sizeImages ] = {};
+				body.meta[ META.sizeModels ] = {};
 				sizes.forEach( function ( size ) {
 					var name = size.name.trim();
 					var price = parseFloat( size.price );
@@ -677,6 +702,9 @@
 					}
 					if ( size.imageId ) {
 						body.meta[ META.sizeImages ][ name ] = size.imageId;
+					}
+					if ( size.model ) {
+						body.meta[ META.sizeModels ][ name ] = size.model;
 					}
 				} );
 				body.meta[ META.addons ] = {
