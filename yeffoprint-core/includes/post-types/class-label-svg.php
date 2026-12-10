@@ -85,11 +85,28 @@ class YeffoPrint_Label_Svg {
 	 */
 	public const META_BOX = '_yp_label_svg_box';
 
+	/**
+	 * Square/tall copy of the same design for sizes that aren't wide
+	 * (jar, dropper, bag: see is_tall_size()). Wide label art printed
+	 * on those is cropped to their shape, losing its sides. Same part
+	 * names, so colors and colorways carry over.
+	 */
+	public const META_TALL = '_yp_label_svg_tall';
+
 	/** Variant => meta key. '' is the normal label file. */
 	public const VARIANTS = [
-		''    => self::META,
-		'box' => self::META_BOX,
+		''     => self::META,
+		'box'  => self::META_BOX,
+		'tall' => self::META_TALL,
 	];
+
+	/** A size at most this many times as wide as tall draws the 'tall' copy. */
+	public const TALL_MAX_RATIO = 1.3;
+
+	/** True for a label size (any unit) that should draw the 'tall' copy when there is one. */
+	public static function is_tall_size( float $width, float $height ): bool {
+		return $width > 0 && $height > 0 && $width / $height <= self::TALL_MAX_RATIO;
+	}
 
 	public const MAX_BYTES = 1572864; // 1.5 MB.
 

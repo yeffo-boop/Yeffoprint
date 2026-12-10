@@ -2077,10 +2077,23 @@
 		return !! ( schema && schema.svg && schema.svg.markup && window.YPLabelSvg );
 	}
 
-	/** The SVG to draw: the tall box copy when a Vial Box size is picked. */
+	/**
+	 * The SVG to draw: the tall box copy when a Vial Box size is picked,
+	 * the square/tall copy on a size that isn't wide (jar, dropper, bag;
+	 * same 1.3 cutoff as YeffoPrint_Label_Svg::is_tall_size()), else the label file.
+	 */
 	function activeSvg() {
 		var size = selectedSize();
-		return size && 'box' === size.layout && schema.svg_box && schema.svg_box.markup ? schema.svg_box : schema.svg;
+		if ( size && 'box' === size.layout ) {
+			return schema.svg_box && schema.svg_box.markup ? schema.svg_box : schema.svg;
+		}
+		if ( schema.svg_tall && schema.svg_tall.markup ) {
+			var mm = vialLabelMm();
+			if ( mm && mm.w / mm.h <= 1.3 ) {
+				return schema.svg_tall;
+			}
+		}
+		return schema.svg;
 	}
 
 	/** Each part's current pick on the active label, as { part: hex }. */
