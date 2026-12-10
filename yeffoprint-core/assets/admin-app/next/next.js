@@ -373,6 +373,8 @@
 		);
 	}
 	YP.next.linkedOrdersHtml = linkedOrdersHtml;
+	// The production view edits one label's fields with the same boxes (design-sheet.js).
+	YP.next.labelFieldHtml = function ( itemId, index, field ) { return labelFieldHtml( itemId, index, field ); };
 
 	/** Today's Ready to ship row: the other orders going in the box, red while one still needs printing. */
 	function todayLinkedHtml( o ) {
