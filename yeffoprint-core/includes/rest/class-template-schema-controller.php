@@ -112,6 +112,9 @@ class YeffoPrint_Template_Schema_Controller {
 			// Square/tall copy, drawn on sizes that aren't wide
 			// (YeffoPrint_Label_Svg::is_tall_size()); null when there is none.
 			'svg_tall'              => YeffoPrint_Label_Svg::customer_payload( $template->ID, $field_schema, 'tall' ),
+			// A Size's own file, keyed by size ID (e.g. a 60x30 10mL layout
+			// of a 3mL design); drawn instead of any other copy on that size.
+			'svg_sizes'             => $this->size_svgs( $template->ID, $field_schema ),
 			// Product Type slugs (e.g. "peptide-vial-labels") —
 			// configurator.js shows its reconstitution/dose tip only on
 			// peptide templates, not on the cosmetics/skincare ones.
@@ -220,5 +223,18 @@ class YeffoPrint_Template_Schema_Controller {
 			'swatch_finish'    => YeffoPrint_Commerce_Record_Meta::swatch_finish( $material ),
 			'thickness_mil'    => (float) get_post_meta( $material->ID, YeffoPrint_Commerce_Record_Meta::THICKNESS_MIL, true ),
 		];
+	}
+
+	/** @return array<string, array>|null Size ID => SVG payload, or null when no size has its own file. */
+	private function size_svgs( int $template_id, array $field_schema ): ?array {
+		$out = [];
+		$ids = (array) get_post_meta( $template_id, YeffoPrint_Template_Meta::COMPATIBLE_SIZES, true );
+		foreach ( YeffoPrint_Label_Svg::size_file_ids( $template_id, $ids ) as $size_id ) {
+			$payload = YeffoPrint_Label_Svg::customer_payload( $template_id, $field_schema, YeffoPrint_Label_Svg::size_variant( $size_id ) );
+			if ( $payload ) {
+				$out[ (string) $size_id ] = $payload;
+			}
+		}
+		return $out ? $out : null;
 	}
 }

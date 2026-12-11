@@ -181,6 +181,24 @@ class YeffoPrint_Admin_Template_Controller {
 				YeffoPrint_Label_Svg::remove( $post_id, 'tall' );
 			}
 		}
+		// One Size's own file: { sizeId: markup } sets it, { sizeId: null/"" } removes it.
+		if ( isset( $params['svg_sizes'] ) && is_array( $params['svg_sizes'] ) ) {
+			foreach ( $params['svg_sizes'] as $size_id => $raw ) {
+				$size_id = absint( $size_id );
+				if ( ! $size_id ) {
+					continue;
+				}
+				$variant = YeffoPrint_Label_Svg::size_variant( $size_id );
+				if ( is_string( $raw ) && '' !== trim( $raw ) ) {
+					$saved = YeffoPrint_Label_Svg::save( $post_id, $raw, $variant );
+					if ( is_wp_error( $saved ) ) {
+						return $saved;
+					}
+				} else {
+					YeffoPrint_Label_Svg::remove( $post_id, $variant );
+				}
+			}
+		}
 		if ( array_key_exists( 'svg_colorways', $params ) ) {
 			YeffoPrint_Label_Svg::update_colorways( $post_id, $params['svg_colorways'] );
 		}
@@ -203,6 +221,22 @@ class YeffoPrint_Admin_Template_Controller {
 		}
 
 		return rest_ensure_response( $this->template_payload( $post_id ) );
+	}
+
+	/** @return array<string, array> */
+	private function size_svg_payloads( int $post_id ): array {
+		$out = [];
+		$ids = array_map( 'absint', (array) get_post_meta( $post_id, YeffoPrint_Template_Meta::COMPATIBLE_SIZES, true ) );
+		// Also any stored for a size no longer ticked, so it can be removed.
+		foreach ( array_keys( (array) get_post_meta( $post_id ) ) as $key ) {
+			if ( 0 === strpos( (string) $key, YeffoPrint_Label_Svg::META_SIZE_PREFIX ) ) {
+				$ids[] = (int) substr( (string) $key, strlen( YeffoPrint_Label_Svg::META_SIZE_PREFIX ) );
+			}
+		}
+		foreach ( YeffoPrint_Label_Svg::size_file_ids( $post_id, array_unique( $ids ) ) as $size_id ) {
+			$out[ (string) $size_id ] = $this->svg_payload( $post_id, YeffoPrint_Label_Svg::size_variant( $size_id ) );
+		}
+		return $out;
 	}
 
 	/** @return int|\WP_Error Post ID on success. */
@@ -231,6 +265,8 @@ class YeffoPrint_Admin_Template_Controller {
 			'svg'                  => $this->svg_payload( $post_id ),
 			'svg_box'              => $this->svg_payload( $post_id, 'box' ),
 			'svg_tall'             => $this->svg_payload( $post_id, 'tall' ),
+			// Size ID => that size's own file (only sizes that have one).
+			'svg_sizes'            => $this->size_svg_payloads( $post_id ),
 			'svg_colorways'        => YeffoPrint_Label_Svg::get_colorways( $post_id ),
 			// Customer design: who it belongs to ({id,name,email}) or null.
 			'customer'             => YeffoPrint_Customer_Template::owner_summary( $post_id ),

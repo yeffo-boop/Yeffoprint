@@ -2110,12 +2110,17 @@
 	}
 
 	/**
-	 * The SVG to draw: the tall box copy when a Vial Box size is picked,
+	 * The SVG to draw: the picked size's own file when it has one, the
+	 * tall box copy when a Vial Box size is picked,
 	 * the square/tall copy on a size that isn't wide (jar, dropper, bag;
 	 * same 1.3 cutoff as YeffoPrint_Label_Svg::is_tall_size()), else the label file.
 	 */
 	function activeSvg() {
 		var size = selectedSize();
+		// A file made for this exact size (e.g. the 10mL layout of a 3mL design).
+		if ( size && schema.svg_sizes && schema.svg_sizes[ size.id ] && schema.svg_sizes[ size.id ].markup ) {
+			return schema.svg_sizes[ size.id ];
+		}
 		if ( size && 'box' === size.layout ) {
 			return schema.svg_box && schema.svg_box.markup ? schema.svg_box : schema.svg;
 		}
