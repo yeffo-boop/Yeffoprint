@@ -3,7 +3,7 @@
  * "Your design is ready" (customer) email, sent by yeffoprint-core's
  * class-design-ready-notice.php when a custom design is added to the
  * customer's account. Same header/footer/styles as every other email in
- * this theme; reuses the yp-cart-* rows and the yp-review-cta card.
+ * this theme; reuses the yp-review-cta card; design cards are inline-styled.
  *
  * @see https://woocommerce.com/document/template-structure/
  */
@@ -25,14 +25,18 @@ echo esc_html( $several
 	: __( 'Good news: your label design is now saved in your YeffoDesign account. Next time you need labels, there’s no need to send artwork again. Open My Designs, pick your design, fill in the compound, strength and LOT / EXP, and check out.', 'yeffoprint-core' ) );
 ?></p>
 
-<table class="yp-cart-items" role="presentation" cellpadding="0" cellspacing="0" width="100%">
+<table class="yp-design-cards" role="presentation" cellpadding="0" cellspacing="0" width="100%" style="margin:0 0 24px;border-collapse:separate;">
 	<?php foreach ( $designs as $design ) : ?>
-	<tr>
-		<?php if ( ! empty( $design['image'] ) ) : ?>
-		<td class="yp-cart-thumb" width="164"><a href="<?php echo esc_url( $design['url'] ); ?>"><img src="<?php echo esc_url( $design['image'] ); ?>" alt="" width="150" /></a></td>
-		<?php endif; ?>
-		<td class="yp-cart-line"><span class="yp-cart-line-name"><a href="<?php echo esc_url( $design['url'] ); ?>"><?php echo esc_html( $design['name'] ); ?></a></span></td>
-	</tr>
+	<tr><td style="padding:0 0 12px;">
+		<table role="presentation" cellpadding="0" cellspacing="0" width="100%" style="border:1px solid #E8E6E1;border-radius:12px;border-collapse:separate;">
+			<tr><td align="center" style="padding:20px 20px 14px;">
+				<?php if ( ! empty( $design['image'] ) ) : ?>
+				<a href="<?php echo esc_url( $design['url'] ); ?>"><img src="<?php echo esc_url( $design['image'] ); ?>" alt="<?php echo esc_attr( $design['name'] ); ?>" width="320" style="display:block;width:100%;max-width:320px;height:auto;border-radius:6px;" /></a>
+				<?php endif; ?>
+				<a href="<?php echo esc_url( $design['url'] ); ?>" style="display:block;margin-top:12px;font-weight:700;font-size:16px;color:#141414;text-decoration:none;"><?php echo esc_html( $design['name'] ); ?></a>
+			</td></tr>
+		</table>
+	</td></tr>
 	<?php endforeach; ?>
 </table>
 
