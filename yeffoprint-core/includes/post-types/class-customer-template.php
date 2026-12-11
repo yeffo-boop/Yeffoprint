@@ -238,11 +238,20 @@ class YeffoPrint_Customer_Template {
 	 * straight to it (guard_single_page()). Unknown, unpublished or no
 	 * longer a customer design: the regular "page not found".
 	 */
+	/** Template ID a retired design was folded into; its /d/ link goes there. */
+	public const META_MERGED_INTO = '_yp_merged_into';
+
 	public function maybe_serve_short_link( \WP $wp ): void {
 		if ( ! preg_match( '#^d/([A-Za-z0-9]{4,10})/?$#i', (string) $wp->request, $m ) ) {
 			return;
 		}
 		$id = self::find_by_code( $m[1] );
+		// A design folded into another one (e.g. its 10mL copy moved onto
+		// the 3mL design as a size file): old links go to the one kept.
+		$merged = $id ? (int) get_post_meta( $id, self::META_MERGED_INTO, true ) : 0;
+		if ( $merged && 'publish' !== get_post_status( $id ) ) {
+			$id = $merged;
+		}
 		if ( ! $id || 'publish' !== get_post_status( $id ) || ! self::is_customer_design( $id ) ) {
 			return; // WordPress serves its normal 404.
 		}
