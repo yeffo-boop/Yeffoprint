@@ -120,6 +120,12 @@ switch ( $yp_page ) {
 			'jump'   => '#yp-configurator h2',
 			'match'  => [ 'Size', 'Material', 'colors', 'Customize' ],
 		] );
+		// YeffoWraps pen wrap design: back to the YeffoWraps page, "Pen wrap" eyebrow.
+		if ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_template( (int) get_the_ID() ) ) {
+			$strip['crumbs'] = [ [ 'YeffoWraps', home_url( '/' . YeffoPrint_Pen_Wraps::PAGE_SLUG . '/' ) ] ];
+			$strip['eb']     = __( 'Pen wrap', 'yeffoprint' );
+			$strip['steps']  = [ __( 'Pen', 'yeffoprint' ), __( 'Material', 'yeffoprint' ), __( 'Colors', 'yeffoprint' ), __( 'Your details', 'yeffoprint' ) ];
+		}
 		break;
 
 	case 'print':

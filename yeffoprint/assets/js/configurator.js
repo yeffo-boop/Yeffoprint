@@ -130,8 +130,10 @@
 	function init() {
 		var url = yeffoprintConfigurator.restUrl + 'templates/' + yeffoprintConfigurator.templateId + '/configurator';
 
-		// Private customer designs are only served to their signed-in owner.
-		fetch( url, yeffoprintConfigurator.privateDesign ? { headers: { 'X-WP-Nonce': yeffoprintConfigurator.nonce } } : undefined )
+		// Private customer designs are only served to their signed-in owner, and
+		// YeffoWraps designs to shop managers while wraps are Coming soon: a
+		// signed-in visitor sends the nonce so REST knows who they are.
+		fetch( url, ( yeffoprintConfigurator.privateDesign || yeffoprintConfigurator.isLoggedIn ) ? { headers: { 'X-WP-Nonce': yeffoprintConfigurator.nonce } } : undefined )
 			.then( function ( response ) {
 				if ( ! response.ok ) {
 					throw new Error( 'not-ok' );
