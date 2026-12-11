@@ -7,8 +7,9 @@
  *
  * - Fires when a design is published, has an owner and has an SVG, and
  *   hasn't been announced before (meta _yp_design_ready_sent).
- * - Waits 10 minutes and sends ONE email per customer for everything
- *   added in that time, so a 3mL + 10mL pair is a single email.
+ * - Sends right when the design is saved (end of that request), ONE
+ *   email per customer. A 3mL + 10mL pair is one design with a size
+ *   file (PR #516), so it's one email.
  * - Designs that existed before this shipped are marked as already
  *   announced on first run, so nobody gets a surprise email.
  * - Customers drawer › Custom designs › "Email customer" sends it by
@@ -22,7 +23,6 @@ class YeffoPrint_Design_Ready_Notice {
 	public const META_SENT = '_yp_design_ready_sent';
 	public const HOOK      = 'yeffoprint_design_ready_email';
 	private const SEEDED   = 'yeffoprint_design_ready_seeded';
-	private const DELAY    = 10 * MINUTE_IN_SECONDS;
 
 	public function __construct() {
 		add_action( self::HOOK, [ __CLASS__, 'run' ], 10, 1 );
@@ -51,10 +51,51 @@ class YeffoPrint_Design_Ready_Notice {
 		if ( ! self::is_ready( $template_id ) || get_post_meta( $template_id, self::META_SENT, true ) ) {
 			return;
 		}
+		// Jeff 2026-12-10: send right when the design is saved, not 10
+		// minutes later (WP-cron only runs on site visits, so the wait could
+		// run long). Sent once at the end of the request, so the several
+		// hooks one save fires (owner, SVG, size files, publish) are one email.
 		$owner = YeffoPrint_Customer_Template::owner( $template_id );
-		if ( ! wp_next_scheduled( self::HOOK, [ $owner ] ) ) {
-			wp_schedule_single_event( time() + self::DELAY, self::HOOK, [ $owner ] );
+		if ( ! isset( self::$pending[ $owner ] ) ) {
+			self::$pending[ $owner ] = true;
+			if ( 1 === count( self::$pending ) ) {
+				add_action( 'shutdown', [ __CLASS__, 'flush' ] );
+			}
 		}
+	}
+
+	/** @var array<int, true> Owners to email at the end of this request. */
+	private static $pending = [];
+
+	/** Sends the queued owners' emails (end of the request). */
+	public static function flush(): void {
+		$owners       = array_keys( self::$pending );
+		self::$pending = [];
+		foreach ( $owners as $owner ) {
+			// The admin app saves each design's picture right after the
+			// save (its own request, which queues again). Until then, wait,
+			// with a cron fallback in case the picture never comes.
+			if ( self::waiting_for_picture( (int) $owner ) ) {
+				if ( ! wp_next_scheduled( self::HOOK, [ (int) $owner ] ) ) {
+					wp_schedule_single_event( time() + self::PICTURE_WAIT, self::HOOK, [ (int) $owner ] );
+				}
+				continue;
+			}
+			self::send( (int) $owner, false );
+		}
+	}
+
+	/** How long the cron fallback waits for a picture that never came. */
+	private const PICTURE_WAIT = 2 * MINUTE_IN_SECONDS;
+
+	/** True while one of the owner's unannounced designs has no picture yet. */
+	private static function waiting_for_picture( int $owner ): bool {
+		foreach ( YeffoPrint_Customer_Template::get_for_customer( $owner ) as $id ) {
+			if ( self::is_ready( $id ) && ! get_post_meta( $id, self::META_SENT, true ) && '' === YeffoPrint_Customer_Template::picture_path( $id ) ) {
+				return true;
+			}
+		}
+		return false;
 	}
 
 	private static function is_ready( int $template_id ): bool {
@@ -88,7 +129,7 @@ class YeffoPrint_Design_Ready_Notice {
 		}
 	}
 
-	/** Cron: the owner's designs not announced yet, in one email. */
+	/** Cron fallback: the owner's designs not announced yet, in one email (with or without pictures). */
 	public static function run( $user_id ): void {
 		self::send( (int) $user_id, false );
 	}

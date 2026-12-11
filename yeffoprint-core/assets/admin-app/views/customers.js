@@ -324,7 +324,7 @@
 				'<div class="yp-panel__head"><h2>Custom designs</h2><span>' +
 					( designs.some( function ( d ) { return 'publish' === d.status; } ) ? '<button type="button" class="ypn-btn" data-yp-email-designs>Email customer</button> ' : '' ) +
 					'<button type="button" class="ypn-btn" data-yp-add-design>+ Add a design</button></span></div>' +
-				'<p class="yp-panel__hint">Their own label designs as SVG templates. Only ' + who + ' sees these (My Account › My Designs) and can order them; the Production view makes the print PDFs. A new published design emails them automatically about 10 minutes after it’s saved (one email for designs added together).</p>' +
+				'<p class="yp-panel__hint">Their own label designs as SVG templates. Only ' + who + ' sees these (My Account › My Designs) and can order them; the Production view makes the print PDFs. A new published design emails them automatically as soon as it’s saved (right after its picture is made).</p>' +
 				'<div data-yp-design-email-status></div>' +
 				( designs.length
 					? '<div class="yp-customer-designs__grid">' + designs.map( function ( d ) {
