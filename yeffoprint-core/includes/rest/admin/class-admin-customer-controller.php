@@ -53,6 +53,13 @@ class YeffoPrint_Admin_Customer_Controller {
 			],
 		] );
 
+		// "Your design is ready" email by hand (class-design-ready-notice.php).
+		register_rest_route( self::NAMESPACE, '/admin/customer/(?P<id>\d+)/design-email', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'send_design_email' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+
 		register_rest_route( self::NAMESPACE, '/admin/customer/(?P<id>\d+)/password-reset', [
 			'methods'             => \WP_REST_Server::CREATABLE,
 			'callback'            => [ $this, 'send_password_reset' ],
@@ -146,6 +153,7 @@ class YeffoPrint_Admin_Customer_Controller {
 						'preview' => YeffoPrint_Customer_Template::preview_markup( $template_id ),
 						'url'     => (string) get_permalink( $template_id ),
 						'short_url' => YeffoPrint_Customer_Template::short_url( $template_id ),
+						'emailed'   => (bool) get_post_meta( $template_id, YeffoPrint_Design_Ready_Notice::META_SENT, true ),
 					];
 				}, YeffoPrint_Customer_Template::get_for_customer( $user->ID, false ) ),
 				'recent_orders' => array_map( static function ( \WC_Order $order ): array {
@@ -234,6 +242,21 @@ class YeffoPrint_Admin_Customer_Controller {
 	 *
 	 * @return \WP_REST_Response|\WP_Error
 	 */
+	public function send_design_email( \WP_REST_Request $request ) {
+		$user = get_userdata( (int) $request['id'] );
+		if ( ! $user ) {
+			return new \WP_Error( 'yeffoprint_customer_not_found', __( 'That customer could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+		$count = YeffoPrint_Design_Ready_Notice::send( $user->ID, true );
+		if ( is_wp_error( $count ) ) {
+			return $count;
+		}
+		if ( ! $count ) {
+			return new \WP_Error( 'yeffoprint_design_email', __( 'They have no published designs with a label file yet.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		return rest_ensure_response( [ 'sent' => true, 'count' => $count, 'email' => $user->user_email ] );
+	}
+
 	public function send_password_reset( \WP_REST_Request $request ) {
 		$user = get_userdata( (int) $request['id'] );
 		if ( ! $user ) {

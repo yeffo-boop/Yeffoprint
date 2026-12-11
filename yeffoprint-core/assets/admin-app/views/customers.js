@@ -321,14 +321,18 @@
 			var designs = customer.designs || [];
 			var who = YP.escapeHtml( customer.first_name || customer.name || 'this customer' );
 			return '<div class="yp-panel yp-customer-designs">' +
-				'<div class="yp-panel__head"><h2>Custom designs</h2><button type="button" class="ypn-btn" data-yp-add-design>+ Add a design</button></div>' +
-				'<p class="yp-panel__hint">Their own label designs as SVG templates. Only ' + who + ' sees these (My Account › My Designs) and can order them; the Production view makes the print PDFs.</p>' +
+				'<div class="yp-panel__head"><h2>Custom designs</h2><span>' +
+					( designs.some( function ( d ) { return 'publish' === d.status; } ) ? '<button type="button" class="ypn-btn" data-yp-email-designs>Email customer</button> ' : '' ) +
+					'<button type="button" class="ypn-btn" data-yp-add-design>+ Add a design</button></span></div>' +
+				'<p class="yp-panel__hint">Their own label designs as SVG templates. Only ' + who + ' sees these (My Account › My Designs) and can order them; the Production view makes the print PDFs. A new published design emails them automatically about 10 minutes after it’s saved (one email for designs added together).</p>' +
+				'<div data-yp-design-email-status></div>' +
 				( designs.length
 					? '<div class="yp-customer-designs__grid">' + designs.map( function ( d ) {
 						return '<div class="yp-customer-designs__card">' +
 							'<div class="yp-customer-designs__art">' + ( d.preview || '<span class="yp-field__hint">No SVG yet</span>' ) + '</div>' +
 							'<strong>' + YP.escapeHtml( d.title ) + '</strong>' +
 							( 'publish' !== d.status ? ' <span class="yp-pill yp-pill--neutral">Draft</span>' : '' ) +
+							( 'publish' === d.status && d.emailed ? ' <span class="yp-pill yp-pill--neutral" title="They got the “design is ready” email">Emailed</span>' : '' ) +
 							'<div class="yp-customer-designs__acts">' +
 								( d.short_url && 'publish' === d.status ? '<button type="button" class="yp-row-action" data-yp-copy-design="' + YP.escapeAttr( d.short_url ) + '" title="' + YP.escapeAttr( d.short_url ) + '">Copy link</button>' : '' ) +
 								'<button type="button" class="yp-row-action" data-yp-edit-design="' + d.id + '">Edit</button>' +
@@ -342,6 +346,25 @@
 		function bindDesignActions( customer, drawer, bodyEl ) {
 			var reload = function () { loadCustomerDetail( customer.id, drawer ); };
 			var owner = { id: customer.id, name: [ customer.first_name, customer.last_name ].join( ' ' ).trim() || customer.name, email: customer.email };
+			var emailButton = bodyEl.querySelector( '[data-yp-email-designs]' );
+			if ( emailButton ) {
+				emailButton.addEventListener( 'click', function () {
+					var statusEl = bodyEl.querySelector( '[data-yp-design-email-status]' );
+					YP.confirmModal( {
+						title: 'Email them about their designs?',
+						message: customer.email + ' gets the “your design is ready” email with a link to order. If every design was already announced, it lists all of them again.',
+						confirmLabel: 'Send email',
+						onConfirm: function () {
+							emailButton.disabled = true;
+							YP.request( endpoint( 'customer/' + customer.id + '/design-email' ), { method: 'POST' } ).then( function ( res ) {
+								statusEl.innerHTML = '<p class="yp-field__hint">Sent to ' + YP.escapeHtml( customer.email ) + ' (' + res.count + ' design' + ( 1 === res.count ? '' : 's' ) + ').</p>';
+							} ).catch( function ( error ) {
+								statusEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+							} ).then( function () { emailButton.disabled = false; } );
+						}
+					} );
+				} );
+			}
 			var addButton = bodyEl.querySelector( '[data-yp-add-design]' );
 			if ( addButton ) {
 				addButton.addEventListener( 'click', function () {
