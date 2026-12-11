@@ -109,6 +109,10 @@ class YeffoPrint_Admin_Template_Controller {
 		}
 		$params = $request->get_json_params() ?: [];
 		$saved  = YeffoPrint_Customer_Template::save_picture( $post_id, (string) ( $params['png'] ?? '' ) );
+		if ( ! is_wp_error( $saved ) && class_exists( 'YeffoPrint_Design_Ready_Notice' ) ) {
+			// The design-ready email waits for this picture (it shows it).
+			YeffoPrint_Design_Ready_Notice::queue( $post_id );
+		}
 		return is_wp_error( $saved ) ? $saved : rest_ensure_response( [ 'saved' => true ] );
 	}
 
