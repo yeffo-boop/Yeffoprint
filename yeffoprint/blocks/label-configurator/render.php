@@ -44,9 +44,13 @@ $title = $seo['title'] ?? get_the_title( $post_id );
  * under the label preview. Each count bubble's title lists the names.
  */
 $spec_chips = [];
+// YeffoWraps pen wrap design: priced per wrap (class-pen-wraps.php), not per label.
+$yp_is_wrap = $post_id && class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_template( (int) $post_id );
 if ( $seo ) {
+	$yp_wrap_price = $yp_is_wrap ? YeffoPrint_Pen_Wraps::settings()['price'] : 0;
 	$spec_chips[] = [
-		'text'  => $seo['starting_price'],
+		/* translators: %s: price of one pen wrap */
+		'text'  => $yp_is_wrap ? sprintf( __( '%s/wrap', 'yeffoprint' ), '$' . ( floor( $yp_wrap_price ) == $yp_wrap_price ? number_format_i18n( $yp_wrap_price ) : number_format_i18n( $yp_wrap_price, 2 ) ) ) : $seo['starting_price'], // phpcs:ignore Universal.Operators.StrictComparisons.LooseEqual
 		'title' => '',
 		'class' => 'is-price',
 	];
@@ -54,8 +58,8 @@ if ( $seo ) {
 	$size_count = count( $seo['size_names'] );
 	if ( $size_count ) {
 		$spec_chips[] = [
-			/* translators: %d: number of available sizes */
-			'text'  => sprintf( _n( '%d size', '%d sizes', $size_count, 'yeffoprint' ), $size_count ),
+			/* translators: %d: number of available sizes (pens, on a YeffoWraps design) */
+			'text'  => $yp_is_wrap ? sprintf( _n( '%d pen', '%d pens', $size_count, 'yeffoprint' ), $size_count ) : sprintf( _n( '%d size', '%d sizes', $size_count, 'yeffoprint' ), $size_count ),
 			'title' => implode( ', ', $seo['size_names'] ),
 			'class' => '',
 		];
@@ -155,7 +159,7 @@ if ( $seo ) {
 			</div>
 			<div class="yp-configurator__section" data-yp-section="bulk-pricing" data-yp-bulk-pricing-section hidden>
 				<h2><?php esc_html_e( 'Bulk Pricing', 'yeffoprint' ); ?></h2>
-				<p class="yp-bulk-pricing__intro"><?php esc_html_e( "The more you order, the less each label costs. Discounts apply to your whole order across every design you add, not just this one.", 'yeffoprint' ); ?></p>
+				<p class="yp-bulk-pricing__intro"><?php echo esc_html( $yp_is_wrap ? __( 'The more wraps you get, the less each one costs. Every wrap in your cart counts, any pen and any design.', 'yeffoprint' ) : __( "The more you order, the less each label costs. Discounts apply to your whole order across every design you add, not just this one.", 'yeffoprint' ) ); ?></p>
 				<div data-yp-bulk-pricing-table></div>
 			</div>
 			<div class="yp-configurator__section" data-yp-section="variants">

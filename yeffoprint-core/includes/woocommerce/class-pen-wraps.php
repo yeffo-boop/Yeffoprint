@@ -32,7 +32,14 @@ class YeffoPrint_Pen_Wraps {
 
 	public const OPTION = 'yeffoprint_pen_wraps';
 
-	private const SEEDED_OPTION = 'yeffoprint_pen_wraps_seeded';
+	/*
+	 * v2: the first setup (option yeffoprint_pen_wraps_seeded) marked
+	 * itself done before creating anything, then crashed in the
+	 * 2026-12-10 term lookup loop, so the live site never got its
+	 * product type, sizes or page. Setup now only marks itself done once
+	 * everything exists, and each step skips what's already there.
+	 */
+	private const SEEDED_OPTION = 'yeffoprint_pen_wraps_seeded_v2';
 
 	/** Product Type (yp_product_type) slug every wrap template carries. */
 	public const PRODUCT_TYPE = 'pen-wraps';
@@ -343,7 +350,11 @@ class YeffoPrint_Pen_Wraps {
 		if ( get_option( self::SEEDED_OPTION ) || ! post_type_exists( 'yp_size' ) || ! taxonomy_exists( 'yp_product_type' ) || ! class_exists( 'YeffoPrint_Commerce_Record_Meta' ) ) {
 			return;
 		}
-		update_option( self::SEEDED_OPTION, 1, false );
+		// One request at a time (a few minutes), so two page loads don't both create sizes.
+		if ( get_transient( 'yeffoprint_pen_wraps_seeding' ) ) {
+			return;
+		}
+		set_transient( 'yeffoprint_pen_wraps_seeding', 1, 5 * MINUTE_IN_SECONDS );
 
 		if ( ! term_exists( self::PRODUCT_TYPE, 'yp_product_type' ) ) {
 			wp_insert_term( 'Pen Wraps', 'yp_product_type', [ 'slug' => self::PRODUCT_TYPE ] );
@@ -382,5 +393,11 @@ class YeffoPrint_Pen_Wraps {
 				update_post_meta( $page_id, '_wp_page_template', 'yeffowraps' );
 			}
 		}
+
+		$done = term_exists( self::PRODUCT_TYPE, 'yp_product_type' ) && self::sizes() && get_page_by_path( self::PAGE_SLUG );
+		if ( $done ) {
+			update_option( self::SEEDED_OPTION, 1, false );
+		}
+		delete_transient( 'yeffoprint_pen_wraps_seeding' );
 	}
 }
