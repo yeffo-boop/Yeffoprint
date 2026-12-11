@@ -100,6 +100,31 @@ class YeffoPrint_Label_Svg {
 		'tall' => self::META_TALL,
 	];
 
+	/**
+	 * Copy of the design for one label Size (direct request 2026-12-10:
+	 * a customer whose design comes in 3mL and 10mL picks the size on one
+	 * page, and the 10mL draws its own 60x30 layout). Variant 'size-<id>',
+	 * stored under this prefix + the size ID. Wins over 'box'/'tall'.
+	 */
+	public const META_SIZE_PREFIX = '_yp_label_svg_size_';
+
+	/** The variant name for one Size's own file. */
+	public static function size_variant( int $size_id ): string {
+		return 'size-' . $size_id;
+	}
+
+	/**
+	 * Size IDs (of the given ones) that have a file of their own.
+	 *
+	 * @param int[] $size_ids
+	 * @return int[]
+	 */
+	public static function size_file_ids( int $template_id, array $size_ids ): array {
+		return array_values( array_filter( array_map( 'absint', $size_ids ), static function ( $size_id ) use ( $template_id ) {
+			return $size_id && self::has( $template_id, self::size_variant( $size_id ) );
+		} ) );
+	}
+
 	/** A size at most this many times as wide as tall draws the 'tall' copy. */
 	public const TALL_MAX_RATIO = 1.3;
 
@@ -273,6 +298,9 @@ class YeffoPrint_Label_Svg {
 	}
 
 	private static function meta_key( string $variant ): string {
+		if ( preg_match( '/^size-(\d+)$/', $variant, $m ) ) {
+			return self::META_SIZE_PREFIX . (int) $m[1];
+		}
 		return self::VARIANTS[ $variant ] ?? self::META;
 	}
 

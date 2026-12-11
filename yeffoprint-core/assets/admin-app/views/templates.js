@@ -131,8 +131,11 @@
 		// config.tall: the square/tall copy for jar, dropper and bag sizes
 		// (sent as svg_tall). Same part names as the label file, so they
 		// use the label's colorways and have no colorway editor of their own.
+		// config.sizeId: one Size's own file (sent as svg_sizes[id]), e.g. a
+		// 60x30 10mL layout of a 3mL design. Drawn and printed on that size only.
+		var sizeId = config.sizeId || 0;
 		var isTall = !! config.tall;
-		var isBox = !! config.box || isTall;
+		var isBox = !! config.box || isTall || !! sizeId;
 		var state = {
 			data: config.svg || null,          // Analysis (parts, slots, markup…) of the file shown.
 			upload: null,                     // Raw text of a newly picked file, sent on Save.
@@ -170,7 +173,9 @@
 			var data = state.data;
 			var slotFields = data && data.slot_fields ? data.slot_fields : {};
 
-			container.innerHTML = ( isTall
+			container.innerHTML = ( sizeId
+				? '<p class="yp-field__hint"><strong>' + YP.escapeHtml( config.sizeName || 'This size' ) + ':</strong> optional file drawn and printed only on this size, so one design can come in several sizes on one page (e.g. a 60&times;30 10mL layout of a 3mL label). Same part names and {slots} as the label file. Without one, this size uses the label file.</p>'
+				: isTall
 				? '<p class="yp-field__hint">Optional square or tall version of this design, for sizes that aren&rsquo;t wide (jar, dropper, bag: any size less than 1.3&times; as wide as it is tall). Without one, those sizes print the label file above cropped to their shape. Make it about 4:5 (e.g. 800&times;1000) and keep text inside the middle square so a square jar label keeps it all. Same part names and {slots} as the label file.</p>'
 				: isBox
 				? '<p class="yp-field__hint">Optional tall version of this design for the Vial Box sticker (0.875&Prime; &times; 2.25&Prime;). Use the same part names and {slots} as the label file. With a file here, sizes set to “Vial box” show on this template’s product page and preview with it; without one they’re hidden.</p>'
@@ -298,10 +303,15 @@
 			getPayload: function () {
 				var key = isTall ? 'svg_tall' : isBox ? 'svg_box' : 'svg';
 				var out = isBox ? {} : { svg_colorways: state.colorways };
-				if ( state.upload ) {
-					out[ key ] = state.upload;
-				} else if ( state.removed ) {
-					out[ key ] = null;
+				var value = state.upload ? state.upload : state.removed ? null : undefined;
+				if ( undefined === value ) {
+					return out;
+				}
+				if ( sizeId ) {
+					out.svg_sizes = {};
+					out.svg_sizes[ sizeId ] = value;
+				} else {
+					out[ key ] = value;
 				}
 				return out;
 			}
@@ -665,6 +675,11 @@
 							'<div class="yp-panel__head"><h2>Square / tall file (SVG)</h2></div>' +
 							'<div data-yp-svg-tall-container><p class="yp-field__hint">Loading&hellip;</p></div>' +
 						'</div>' +
+						'<div class="yp-panel" data-yp-svg-sizes-panel hidden>' +
+							'<div class="yp-panel__head"><h2>Files for one size (SVG)</h2></div>' +
+							'<p class="yp-field__hint">One for each size ticked above. Leave empty to use the label file on that size.</p>' +
+							'<div data-yp-svg-sizes-container></div>' +
+						'</div>' +
 						'<div class="yp-field" data-yp-shop-only><label>Vial mockup image</label>' +
 							'<p class="yp-field__hint">Square (e.g. 800&times;800px) for Vial View and the gallery card hover-swap.</p>' +
 							'<div class="yp-media-field">' +
@@ -732,6 +747,7 @@
 		var svgEditor = null;
 		var svgBoxEditor = null;
 		var svgTallEditor = null;
+		var svgSizeEditors = {};
 		var pendingPreviewUrl = featuredMediaUrl;
 
 		YP.bindMediaPicker( {
@@ -889,6 +905,37 @@
 					tall: true
 				} );
 
+				// One file per ticked size; shown/hidden as sizes are ticked.
+				var sizeFiles = results2[ 0 ].svg_sizes || {};
+				var sizesBox = drawer.querySelector( '[data-yp-svg-sizes-container]' );
+				function syncSizeEditors() {
+					var any = false;
+					sizes.forEach( function ( size ) {
+						var box = drawer.querySelector( '[data-compat-size="' + size.id + '"]' );
+						var on = !! ( box && box.checked ) || !! sizeFiles[ size.id ];
+						var holder = sizesBox.querySelector( '[data-yp-svg-size="' + size.id + '"]' );
+						if ( on && ! holder ) {
+							holder = document.createElement( 'div' );
+							holder.className = 'yp-svg-size-file';
+							holder.setAttribute( 'data-yp-svg-size', size.id );
+							sizesBox.appendChild( holder );
+							svgSizeEditors[ size.id ] = createSvgEditor( {
+								container: holder,
+								svg: sizeFiles[ size.id ] || null,
+								sizeId: size.id,
+								sizeName: size.title && size.title.rendered ? size.title.rendered : 'Size ' + size.id
+							} );
+						}
+						if ( holder ) {
+							holder.hidden = ! on;
+							any = any || on;
+						}
+					} );
+					drawer.querySelector( '[data-yp-svg-sizes-panel]' ).hidden = ! any;
+				}
+				syncSizeEditors();
+				drawer.querySelector( '[data-yp-sizes-checklist]' ).addEventListener( 'change', syncSizeEditors );
+
 				saveButtonEl.disabled = false;
 			} );
 		} ).catch( function ( error ) {
@@ -920,8 +967,17 @@
 
 		drawer.querySelector( '[data-yp-form]' ).addEventListener( 'submit', function ( event ) {
 			event.preventDefault();
-			save( template, drawer, opts, customerPicker, function () { return fieldSchemaEditor.getFields(); }, function () { return colorChoicesEditor ? colorChoicesEditor.getChoices() : null; }, function () { return Object.assign( {}, svgEditor ? svgEditor.getPayload() : {}, svgBoxEditor ? svgBoxEditor.getPayload() : {}, svgTallEditor ? svgTallEditor.getPayload() : {} ); } );
+			save( template, drawer, opts, customerPicker, function () { return fieldSchemaEditor.getFields(); }, function () { return colorChoicesEditor ? colorChoicesEditor.getChoices() : null; }, function () { return Object.assign( {}, svgEditor ? svgEditor.getPayload() : {}, svgBoxEditor ? svgBoxEditor.getPayload() : {}, svgTallEditor ? svgTallEditor.getPayload() : {}, sizeSvgPayload() ); } );
 		} );
+
+		/** Every size file that changed, as { svg_sizes: { id: markup|null } }. */
+		function sizeSvgPayload() {
+			var files = {};
+			Object.keys( svgSizeEditors ).forEach( function ( id ) {
+				Object.assign( files, svgSizeEditors[ id ].getPayload().svg_sizes || {} );
+			} );
+			return Object.keys( files ).length ? { svg_sizes: files } : {};
+		}
 	}
 
 	function save( existing, drawer, opts, customerPicker, getFields, getColorChoices, getSvg ) {

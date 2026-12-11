@@ -259,8 +259,11 @@ class YeffoPrint_Order_Design_Sheet {
 
 		// The tall Vial Box copy when that's the size ordered, or the
 		// square/tall copy on a jar/dropper/bag size, like the site.
+		// A file made for this exact size wins (e.g. a 10mL layout of a 3mL design).
 		$variant = '';
-		if ( $size_id && 'box' === YeffoPrint_Commerce_Record_Meta::size_layout( $size_id ) ) {
+		if ( $size_id && YeffoPrint_Label_Svg::has( $template_id, YeffoPrint_Label_Svg::size_variant( $size_id ) ) ) {
+			$variant = YeffoPrint_Label_Svg::size_variant( $size_id );
+		} elseif ( $size_id && 'box' === YeffoPrint_Commerce_Record_Meta::size_layout( $size_id ) ) {
 			$variant = YeffoPrint_Label_Svg::has( $template_id, 'box' ) ? 'box' : '';
 		} elseif ( YeffoPrint_Label_Svg::is_tall_size( $w, $h ) && YeffoPrint_Label_Svg::has( $template_id, 'tall' ) ) {
 			$variant = 'tall';
