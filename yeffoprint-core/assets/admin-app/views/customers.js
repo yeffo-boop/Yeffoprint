@@ -333,6 +333,8 @@
 							'<strong>' + YP.escapeHtml( d.title ) + '</strong>' +
 							( 'publish' !== d.status ? ' <span class="yp-pill yp-pill--neutral">Draft</span>' : '' ) +
 							( 'publish' === d.status && d.emailed ? ' <span class="yp-pill yp-pill--neutral" title="They got the “design is ready” email">Emailed</span>' : '' ) +
+							( d.shared_from ? '<div class="yp-field__hint">Shared by ' + YP.escapeHtml( d.shared_from.name || d.shared_from.email ) + '</div>' : '' ) +
+							( ! d.shared_from && d.shared_with && d.shared_with.length ? '<div class="yp-field__hint">Also shared with ' + d.shared_with.map( function ( p ) { return YP.escapeHtml( p.name || p.email ); } ).join( ', ' ) + '</div>' : '' ) +
 							'<div class="yp-customer-designs__acts">' +
 								( d.short_url && 'publish' === d.status ? '<button type="button" class="yp-row-action" data-yp-copy-design="' + YP.escapeAttr( d.short_url ) + '" title="' + YP.escapeAttr( d.short_url ) + '">Copy link</button>' : '' ) +
 								'<button type="button" class="yp-row-action" data-yp-edit-design="' + d.id + '">Edit</button>' +

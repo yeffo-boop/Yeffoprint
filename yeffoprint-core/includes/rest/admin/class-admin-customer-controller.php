@@ -145,7 +145,8 @@ class YeffoPrint_Admin_Customer_Controller {
 				'shipping'      => $this->address_payload( $user->ID, 'shipping' ),
 				'notes'         => YeffoPrint_Customer_Notes::get_notes( $user->user_email ),
 				// Customer designs: private templates only this customer sees.
-				'designs'       => array_map( static function ( int $template_id ): array {
+				'designs'       => array_map( static function ( int $template_id ) use ( $user ): array {
+					$owner = YeffoPrint_Customer_Template::owner( $template_id );
 					return [
 						'id'      => $template_id,
 						'title'   => html_entity_decode( get_the_title( $template_id ), ENT_QUOTES, 'UTF-8' ),
@@ -153,7 +154,10 @@ class YeffoPrint_Admin_Customer_Controller {
 						'preview' => YeffoPrint_Customer_Template::preview_markup( $template_id ),
 						'url'     => (string) get_permalink( $template_id ),
 						'short_url' => YeffoPrint_Customer_Template::short_url( $template_id ),
-						'emailed'   => (bool) get_post_meta( $template_id, YeffoPrint_Design_Ready_Notice::META_SENT, true ),
+						'emailed'   => YeffoPrint_Design_Ready_Notice::was_sent( $template_id, (int) $user->ID ),
+						// Another account's design shared with this one: whose it is.
+						'shared_from' => $owner && $owner !== (int) $user->ID ? YeffoPrint_Customer_Template::owner_summary( $template_id ) : null,
+						'shared_with' => YeffoPrint_Customer_Template::shared_summaries( $template_id ),
 					];
 				}, YeffoPrint_Customer_Template::get_for_customer( $user->ID, false ) ),
 				'recent_orders' => array_map( static function ( \WC_Order $order ): array {
