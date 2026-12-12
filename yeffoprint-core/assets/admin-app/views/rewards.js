@@ -1,5 +1,5 @@
 /**
- * Rewards — points/referral rates, a customer lookup (balance + full
+ * Rewards — referrals list, points/referral rates, a customer lookup (balance + full
  * history), a manual adjust form, and the global recent-adjustments
  * log (docs/ARCHITECTURE.md, Phase 7). Four REST routes
  * (class-admin-rewards-controller.php) back the four sections the
@@ -26,7 +26,13 @@
 
 	YP.views.rewards = function ( viewEl ) {
 		viewEl.innerHTML =
-			'<p class="yp-app__intro">Points/referral rates, manual balance adjustments, and per-customer lookups.</p>' +
+			'<p class="yp-app__intro">Referrals, points rates, manual balance adjustments, and per-customer lookups.</p>' +
+
+			'<div class="yp-panel">' +
+				'<div class="yp-panel__head"><h2>Referrals</h2></div>' +
+				'<p class="yp-panel__hint">Friends get a discount on their first order with a customer’s link (yeffodesign.com/r/CODE) or code. The customer gets store credit once that order ships. Orders from returning customers, the same email or the same address as the referrer don’t pay out.</p>' +
+				'<div data-yp-referrals><p class="yp-field__hint">Loading&hellip;</p></div>' +
+			'</div>' +
 
 			'<div class="yp-panel">' +
 				'<div class="yp-panel__head"><h2>Points &amp; Referral Rates</h2></div>' +
@@ -64,6 +70,7 @@
 			'</div>';
 
 		loadRates();
+		loadReferrals();
 		loadHistory();
 
 		viewEl.querySelector( '[data-yp-lookup-go]' ).addEventListener( 'click', lookup );
@@ -87,7 +94,11 @@
 				'<div class="yp-form__row">' +
 					'<div class="yp-field"><label for="yp-rw-ppd">Points earned per $1 spent</label><input type="number" step="0.01" min="0" id="yp-rw-ppd" value="' + YP.escapeAttr( rates.points_per_dollar ) + '" /></div>' +
 					'<div class="yp-field"><label for="yp-rw-dpp">Redemption value per point</label><input type="number" step="0.001" min="0" id="yp-rw-dpp" value="' + YP.escapeAttr( rates.dollars_per_point ) + '" /><p class="yp-field__hint">Default 0.01 means 100 points = $1.</p></div>' +
-					'<div class="yp-field"><label for="yp-rw-ref">Points per successful referral</label><input type="number" step="1" min="0" id="yp-rw-ref" value="' + YP.escapeAttr( rates.referral_points ) + '" /><p class="yp-field__hint">0 turns referral rewards off entirely.</p></div>' +
+				'</div>' +
+				'<div class="yp-form__row">' +
+					'<div class="yp-field"><label for="yp-rw-pct">Friend’s discount on first order (%)</label><input type="number" step="1" min="0" max="100" id="yp-rw-pct" value="' + YP.escapeAttr( rates.referral_percent ) + '" /></div>' +
+					'<div class="yp-field"><label for="yp-rw-cap">Most the friend’s discount can be ($)</label><input type="number" step="1" min="0" id="yp-rw-cap" value="' + YP.escapeAttr( rates.referral_cap ) + '" /><p class="yp-field__hint">0 means no cap.</p></div>' +
+					'<div class="yp-field"><label for="yp-rw-ref">Store credit for the referrer ($)</label><input type="number" step="1" min="0" id="yp-rw-ref" value="' + YP.escapeAttr( rates.referral_credit ) + '" /><p class="yp-field__hint">Paid as points when the friend’s order ships. 0 turns referrals off.</p></div>' +
 				'</div>';
 
 			viewEl.querySelector( '[data-yp-save-rates]' ).onclick = function () {
@@ -103,7 +114,9 @@
 					body: JSON.stringify( {
 						points_per_dollar: parseFloat( viewEl.querySelector( '#yp-rw-ppd' ).value ) || 0,
 						dollars_per_point: parseFloat( viewEl.querySelector( '#yp-rw-dpp' ).value ) || 0,
-						referral_points: parseFloat( viewEl.querySelector( '#yp-rw-ref' ).value ) || 0
+						referral_credit: parseFloat( viewEl.querySelector( '#yp-rw-ref' ).value ) || 0,
+						referral_percent: parseFloat( viewEl.querySelector( '#yp-rw-pct' ).value ) || 0,
+						referral_cap: parseFloat( viewEl.querySelector( '#yp-rw-cap' ).value ) || 0
 					} )
 				} ).then( function ( updated ) {
 					renderRates( updated );
@@ -116,6 +129,47 @@
 					statusEl.innerHTML = '<p class="yp-form__error">Couldn’t save: ' + YP.escapeHtml( error.message ) + '</p>';
 				} );
 			};
+		}
+
+		/* ---------- Referrals ---------- */
+
+		function money( value ) {
+			var n = Math.round( ( Number( value ) || 0 ) * 100 ) / 100;
+			return '$' + ( n % 1 === 0 ? n.toLocaleString() : n.toFixed( 2 ) );
+		}
+
+		function loadReferrals() {
+			var el = viewEl.querySelector( '[data-yp-referrals]' );
+			YP.request( endpoint( 'referrals' ) )
+				.then( function ( data ) {
+					var t = data.totals || {};
+					var rows = data.rows || [];
+					var summary =
+						'<p>' + ( t.count || 0 ) + ' referred order' + ( 1 === t.count ? '' : 's' ) +
+						' · ' + money( t.sales ) + ' in sales · ' + money( t.discount ) + ' in friend discounts · ' +
+						money( t.credit ) + ' credit paid (' + ( t.credited || 0 ) + ')</p>';
+					if ( ! rows.length ) {
+						el.innerHTML = summary + '<p class="yp-field__hint">No referred orders yet.</p>';
+						return;
+					}
+					el.innerHTML = summary +
+						'<div style="overflow-x:auto"><table class="yp-record-table"><thead><tr><th>Date</th><th>Order</th><th>Referred by</th><th>Friend</th><th>Total</th><th>Discount</th><th>Credit</th></tr></thead><tbody>' +
+						rows.map( function ( r ) {
+							return '<tr>' +
+								'<td>' + ( r.date ? new Date( r.date ).toLocaleDateString() : '—' ) + '</td>' +
+								'<td><a href="#/order/' + encodeURIComponent( r.order_id ) + '">#' + YP.escapeHtml( r.order_number ) + '</a></td>' +
+								'<td>' + YP.escapeHtml( r.referrer ) + '<br><span class="yp-field__hint">' + YP.escapeHtml( r.code ) + '</span></td>' +
+								'<td>' + YP.escapeHtml( r.friend || r.friend_email ) + '<br><span class="yp-field__hint">' + YP.escapeHtml( r.friend_email ) + '</span></td>' +
+								'<td>' + money( r.total ) + '</td>' +
+								'<td>' + money( r.discount ) + '</td>' +
+								'<td>' + YP.escapeHtml( r.label ) + '</td>' +
+							'</tr>';
+						} ).join( '' ) +
+						'</tbody></table></div>';
+				} )
+				.catch( function ( error ) {
+					el.innerHTML = '<p class="yp-form__error">Couldn’t load: ' + YP.escapeHtml( error.message ) + '</p>';
+				} );
 		}
 
 		/* ---------- Lookup ---------- */

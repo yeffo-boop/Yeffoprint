@@ -363,48 +363,75 @@ class YeffoPrint_Account_Endpoints {
 	}
 
 	private function render_referrals( int $user_id ): void {
-		$link     = YeffoPrint_Referrals::referral_link( $user_id );
-		$joined   = YeffoPrint_Referrals::count_referred( $user_id );
-		$rewarded = YeffoPrint_Referrals::count_rewarded_referrals( $user_id );
-		$points   = YeffoPrint_Referrals::points_per_referral();
-
-		if ( $points <= 0 ) {
-			return; // Admin has turned referral rewards off (Dashboard → YeffoPrint → Settings) — nothing to show or share.
+		if ( ! YeffoPrint_Referrals::enabled() ) {
+			return; // Referrals turned off (admin app › Rewards) — nothing to show or share.
 		}
+
+		$code    = YeffoPrint_Referrals::get_or_create_code( $user_id );
+		$link    = YeffoPrint_Referrals::short_url( $code );
+		$stats   = YeffoPrint_Referrals::stats_for( $user_id );
+		$credit  = YeffoPrint_Referrals::money( YeffoPrint_Referrals::credit_dollars() );
+		$pct     = rtrim( rtrim( number_format( YeffoPrint_Referrals::friend_percent(), 2 ), '0' ), '.' );
+		$svg     = class_exists( 'YeffoPrint_Qr_Renderer' ) ? YeffoPrint_Qr_Renderer::render_svg( $link ) : '';
+		$svg     = is_wp_error( $svg ) ? '' : (string) $svg;
+		$earned  = YeffoPrint_Referrals::money( YeffoPrint_Rewards::points_to_dollars( $stats['earned_points'] ) );
 		?>
 		<div class="yp-referrals">
-			<h3><?php esc_html_e( 'Refer a Friend', 'yeffoprint-core' ); ?></h3>
+			<h3><?php esc_html_e( 'Refer a friend', 'yeffoprint-core' ); ?></h3>
 			<p class="description">
 				<?php
 				printf(
-					/* translators: %s: points awarded per successful referral */
-					esc_html__( 'Share your link — once someone you refer places their first paid order, you earn %s points.', 'yeffoprint-core' ),
-					'<strong>' . esc_html( number_format_i18n( $points ) ) . '</strong>'
+					/* translators: 1: percent off, 2: store credit amount */
+					esc_html__( 'Share your link or QR code. Friends get %1$s off their first order, and you get %2$s store credit for each one once their order ships.', 'yeffoprint-core' ),
+					'<strong>' . esc_html( $pct . '%' ) . '</strong>',
+					'<strong>' . esc_html( $credit ) . '</strong>'
 				);
 				?>
 			</p>
-			<div class="yp-referrals__link-row">
-				<input type="text" readonly class="yp-referrals__link" value="<?php echo esc_url( $link ); ?>" onclick="this.select();" />
-				<button type="button" class="button" data-yp-copy-referral-link><?php esc_html_e( 'Copy Link', 'yeffoprint-core' ); ?></button>
-			</div>
-			<?php if ( $joined > 0 ) : ?>
-				<p class="yp-referrals__stats">
-					<?php
-					printf(
-						/* translators: %s: number of people who signed up using this link */
-						esc_html( _n( '%s person has joined using your link.', '%s people have joined using your link.', $joined, 'yeffoprint-core' ) ),
-						esc_html( number_format_i18n( $joined ) )
-					);
-					?>
-					<?php if ( $rewarded > 0 ) : ?>
+			<div class="yp-referrals__share">
+				<?php if ( '' !== $svg ) : ?>
+					<div class="yp-referrals__qr" aria-hidden="true"><?php echo $svg; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- SVG built by our own QR renderer from our own URL. ?></div>
+				<?php endif; ?>
+				<div class="yp-referrals__share-text">
+					<p class="yp-referrals__code">
 						<?php
 						printf(
-							/* translators: %s: how many of those referrals have gone on to place a paid order */
-							esc_html( _n( '%s has placed an order so far.', '%s have placed an order so far.', $rewarded, 'yeffoprint-core' ) ),
-							esc_html( number_format_i18n( $rewarded ) )
+							/* translators: %s: referral code */
+							esc_html__( 'Your code: %s', 'yeffoprint-core' ),
+							'<strong>' . esc_html( $code ) . '</strong>'
 						);
 						?>
+					</p>
+					<div class="yp-referrals__link-row">
+						<input type="text" readonly class="yp-referrals__link" aria-label="<?php esc_attr_e( 'Your referral link', 'yeffoprint-core' ); ?>" value="<?php echo esc_url( $link ); ?>" onclick="this.select();" />
+						<button type="button" class="button" data-yp-copy-referral-link><?php esc_html_e( 'Copy link', 'yeffoprint-core' ); ?></button>
+					</div>
+					<?php if ( '' !== $svg ) : ?>
+						<a class="yp-referrals__save" href="<?php echo esc_attr( 'data:image/svg+xml;base64,' . base64_encode( $svg ) ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- data URL for the QR download. ?>" download="<?php echo esc_attr( 'yeffodesign-referral-' . strtolower( $code ) . '.svg' ); ?>"><?php esc_html_e( 'Save QR code', 'yeffoprint-core' ); ?></a>
 					<?php endif; ?>
+					<p class="yp-referrals__hint"><?php esc_html_e( 'Friends can also type your code in the coupon box at checkout.', 'yeffoprint-core' ); ?></p>
+				</div>
+			</div>
+			<?php if ( $stats['credited'] > 0 || $stats['waiting'] > 0 ) : ?>
+				<p class="yp-referrals__stats">
+					<?php
+					if ( $stats['credited'] > 0 ) {
+						printf(
+							/* translators: 1: number of friends, 2: dollars earned */
+							esc_html( _n( '%1$s friend ordered, %2$s earned.', '%1$s friends ordered, %2$s earned.', $stats['credited'], 'yeffoprint-core' ) ),
+							esc_html( number_format_i18n( $stats['credited'] ) ),
+							esc_html( $earned )
+						);
+						echo ' ';
+					}
+					if ( $stats['waiting'] > 0 ) {
+						printf(
+							/* translators: %s: number of orders */
+							esc_html( _n( '%s more on the way: your credit lands when it ships.', '%s more on the way: your credit lands when they ship.', $stats['waiting'], 'yeffoprint-core' ) ),
+							esc_html( number_format_i18n( $stats['waiting'] ) )
+						);
+					}
+					?>
 				</p>
 			<?php endif; ?>
 		</div>
