@@ -2283,16 +2283,17 @@
 		viewEl.innerHTML =
 			'<div class="ypn-op__grid">' +
 				'<div class="ypn-op__main">' +
+					'<section class="ypn-card ypn-script-card" data-ypn-script><h3 class="ypn-card__title">Windows print station</h3><p class="yp-field__hint">Loading&hellip;</p></section>' +
 					'<section class="ypn-card ypn-station-card">' +
-						'<h3 class="ypn-card__title">Print station <span data-ypn-station-state>Off</span></h3>' +
-						'<p>Use this on the computer your label printer is plugged into. While it’s on, labels you send from your phone print here automatically.</p>' +
+						'<h3 class="ypn-card__title">Print from this browser <span data-ypn-station-state>Off</span></h3>' +
+						'<p>The old way: keep this page open in Chrome on the computer your label printer is plugged into. Not needed once the Windows print station prints labels.</p>' +
 						'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-station-toggle>Start printing here</button>' +
 						'<button type="button" class="ypn-btn" data-ypn-station-test hidden>Print the last label again</button>' +
 					'</section>' +
 					'<section class="ypn-card"><h3 class="ypn-card__title">Recent print jobs</h3><div data-ypn-jobs><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
 				'</div>' +
 				'<aside class="ypn-op__side">' +
-					'<section class="ypn-card"><h3 class="ypn-card__title">One-time setup</h3>' +
+					'<section class="ypn-card"><h3 class="ypn-card__title">Browser setup (old way)</h3>' +
 						'<ol class="ypn-steps">' +
 							'<li>Make your label printer the <b>default printer</b> on this computer, with 4×6 paper.</li>' +
 							'<li>Make a Chrome shortcut that starts with <b>--kiosk-printing</b> so labels print without a dialog (details below).</li>' +
@@ -2380,26 +2381,36 @@
 			if ( ! jobs.length ) {
 				return '<div class="ypn-empty"><span>Nothing sent yet. Tap “Send to label printer” on an order’s shipping label screen.</span></div>';
 			}
-			var LABELS = { pending: [ 'Waiting', 'yel' ], printed: [ 'Printed', 'grn' ], failed: [ 'Didn’t print', 'mag' ], cancelled: [ 'Cancelled', '' ] };
-			return jobs.slice( 0, 12 ).map( function ( job ) {
+			var LABELS = { pending: [ 'Waiting', 'yel' ], uploading: [ 'Uploading', 'yel' ], printed: [ 'Printed', 'grn' ], failed: [ 'Didn’t print', 'mag' ], cancelled: [ 'Cancelled', '' ] };
+			return jobs.slice( 0, 15 ).map( function ( job ) {
 				var s = LABELS[ job.status ] || [ job.status, '' ];
+				var sheet = 'sheet' === job.kind;
+				if ( sheet && 'printed' === job.status ) {
+					s = [ 'In VersaWorks', 'grn' ];
+				}
+				var what = sheet ? 'VersaWorks sheet' + ( job.material ? ' · ' + job.material : '' ) : ( 'invoice' === job.kind ? 'Customs invoice' : 'Label' );
+				var href = sheet ? '#/design-sheet/' + job.order_id : '#/ship/' + job.order_id;
+				var again = 'pending' !== job.status && 'uploading' !== job.status && ( ! sheet || job.has_file );
 				return (
 					'<div class="ypn-q">' +
-						'<a class="ypn-q__text" href="#/ship/' + job.order_id + '"><b>' + ( 'invoice' === job.kind ? 'Customs invoice' : 'Label' ) + ' for ' + esc( ( /^\d+$/.test( job.number ) ? '#' : '' ) + job.number ) + '</b><span>' + esc( ( job.customer || '' ) + ' · ' + ago( job.created ) + ' ago' ) + '</span></a>' +
+						'<a class="ypn-q__text" href="' + href + '"><b>' + esc( what ) + ' for ' + esc( ( /^\d+$/.test( job.number ) ? '#' : '' ) + job.number ) + '</b><span>' + esc( [ job.customer, sheet && job.length_in ? job.length_in + '" of media' : '', ago( job.created ) + ' ago' ].filter( Boolean ).join( ' · ' ) ) + '</span>' +
+							( 'failed' === job.status && job.note ? '<span class="ypn-q__note">' + esc( job.note ) + '</span>' : '' ) + '</a>' +
 						'<span class="ypn-pill ypn-pill--' + s[ 1 ] + '">' + esc( s[ 0 ] ) + '</span>' +
-						( 'pending' !== job.status ? '<button type="button" class="ypn-btn" data-ypn-reprint="' + escAttr( job.id ) + '">Again</button>' : '' ) +
+						( again ? '<button type="button" class="ypn-btn" data-ypn-reprint="' + escAttr( job.id ) + '">Again</button>' : '' ) +
 					'</div>'
 				);
 			} ).join( '' );
 		}
 
 		var lastJobs = [];
+		var scriptLabels = false;
 
 		function refreshList() {
 			return YP.request( api( 'admin/next/print-queue' ) ).then( function ( data ) {
 				lastJobs = data.jobs;
 				jobsEl.innerHTML = jobsHtml( data.jobs );
 				testBtn.hidden = ! running || ! data.jobs.some( function ( j ) { return 'label' === j.kind; } );
+				scriptLabels = !! data.script_labels;
 			} ).catch( function ( error ) {
 				jobsEl.innerHTML = '<p class="yp-form__error">' + esc( error.message ) + '</p>';
 			} );
@@ -2411,6 +2422,7 @@
 				return;
 			}
 			YP.request( api( 'admin/next/print-queue?station=1' ) ).then( function ( data ) {
+				scriptLabels = !! data.script_labels;
 				var queue = data.jobs.filter( function ( j ) { return ! printed[ j.id ]; } ).reverse();
 				var chain = Promise.resolve();
 				queue.forEach( function ( job ) {
@@ -2422,7 +2434,7 @@
 				stateEl.textContent = 'Can’t reach the site, retrying';
 			} ).then( function () {
 				if ( running ) {
-					stateEl.textContent = 'On, waiting for labels';
+					stateEl.textContent = scriptLabels ? 'Standing by: the Windows print station is printing labels' : 'On, waiting for labels';
 					stationTimer = window.setTimeout( tick, 4000 );
 				}
 			} );
@@ -2474,13 +2486,165 @@
 			if ( event.target.closest( '[data-ypn-station-test]' ) ) {
 				job = lastJobs.filter( function ( j ) { return 'label' === j.kind; } )[ 0 ];
 			}
+			if ( job && ( 'sheet' === job.kind || scriptLabels ) ) {
+				// The Windows station does it: put the job back in the queue.
+				setJob( job, 'pending' ).then( refreshList );
+				return;
+			}
 			if ( job ) {
 				printJob( job ).then( refreshList );
 			}
 		} );
 
 		refreshList();
+		scriptCard( viewEl.querySelector( '[data-ypn-script]' ), refreshList );
 	};
+
+	/* Windows print station (station/YeffoPrint-Station.ps1): key + install
+	   line, label printer, VersaWorks hot folder per material, packing slips.
+	   Everything is set here; the script reads it on every check. */
+	function scriptCard( card, onSaved ) {
+		var data = null;
+		var newKey = '';
+
+		function ago2( iso ) {
+			return iso ? ago( iso ) + ' ago' : 'never';
+		}
+
+		function draw() {
+			var st = data.setup;
+			var info = data.script || {};
+			var printers = info.printers || [];
+			var folders = info.folders || {};
+			var materials = data.materials.slice();
+			Object.keys( st.hot_folders || {} ).forEach( function ( m ) {
+				if ( materials.indexOf( m ) < 0 ) {
+					materials.push( m );
+				}
+			} );
+			var found = function ( path ) {
+				if ( ! path ) {
+					return '';
+				}
+				if ( ! ( path in folders ) ) {
+					return '<em class="ypn-hf__state">not checked yet</em>';
+				}
+				return folders[ path ] ? '<em class="ypn-hf__state is-ok">✓ found</em>' : '<em class="ypn-hf__state is-bad">not on that computer</em>';
+			};
+			var folderRow = function ( name, key, path ) {
+				return '<label class="ypn-hf"><span>' + esc( name ) + '</span><input type="text" placeholder="C:\\VersaWorks\\Hot Folders\\…" value="' + escAttr( path || '' ) + '" ' + key + '>' + found( path ) + '</label>';
+			};
+			var status = data.script_online
+				? '<p class="ypn-station is-on"><i></i>On' + ( info.computer ? ' on <b>' + esc( info.computer ) + '</b>' : '' ) + ( info.version ? ' · v' + esc( info.version ) : '' ) + '. Checked in ' + ago2( data.script_seen ) + '.</p>'
+				: '<p class="ypn-station"><i></i>' + ( data.script_seen ? 'Not running. Last seen ' + ago2( data.script_seen ) + ( info.computer ? ' on ' + esc( info.computer ) : '' ) + '.' : 'Not set up yet.' ) + '</p>';
+			var cmd = newKey ? '$env:YP_STATION_KEY=\'' + newKey + '\'; irm \'' + data.install + '\' | iex' : '';
+
+			card.innerHTML =
+				'<h3 class="ypn-card__title">Windows print station</h3>' +
+				'<p>A small program in the Windows tray on your print computer. It starts with Windows, prints shipping labels without Chrome, and drops <b>Send to VersaWorks</b> sheets into the right hot folder.</p>' +
+				status +
+				( cmd
+					? '<div class="ypn-install"><p><b>On the print computer</b>, open PowerShell (Start › type <i>PowerShell</i>), paste this line and press Enter. The key is shown only once.</p>' +
+						'<code data-ypn-install>' + esc( cmd ) + '</code>' +
+						'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-copyinstall>Copy</button></div>'
+					: '<p><button type="button" class="ypn-btn' + ( data.key_set ? '' : ' ypn-btn--primary' ) + '" data-ypn-newkey>' + ( data.key_set ? 'Install on another computer (new key)' : 'Set up the print computer' ) + '</button>' +
+						( data.key_set ? ' <span class="yp-field__hint">A new key signs out the current one.</span>' : '' ) + '</p>' ) +
+				'<div class="ypn-script-sets">' +
+					'<h4>Shipping labels</h4>' +
+					'<label class="ypn-check"><input type="checkbox" data-ypn-set-labels' + ( st.print_labels ? ' checked' : '' ) + '> Print shipping labels and customs invoices here</label>' +
+					'<label class="ypn-hf"><span>Label printer</span><select data-ypn-set-printer>' +
+						'<option value="">' + ( printers.length ? 'Pick the label printer' : 'Start the station to list its printers' ) + '</option>' +
+						printers.concat( st.label_printer && printers.indexOf( st.label_printer ) < 0 ? [ st.label_printer ] : [] ).map( function ( p ) {
+							return '<option' + ( p === st.label_printer ? ' selected' : '' ) + '>' + esc( p ) + '</option>';
+						} ).join( '' ) +
+					'</select>' + ( info.reported && ! info.pdf_printer ? '<em class="ypn-hf__state is-bad">SumatraPDF missing, run the install line again</em>' : '' ) + '</label>' +
+					'<h4>VersaWorks hot folders</h4>' +
+					'<p class="yp-field__hint">The folder each material’s sheet goes in, as it shows in File Explorer on the print computer. Tip: in File Explorer, click the folder, then Copy path.</p>' +
+					materials.map( function ( m ) { return folderRow( m, 'data-ypn-hf="' + escAttr( m ) + '"', ( st.hot_folders || {} )[ m ] ); } ).join( '' ) +
+					folderRow( 'Anything else', 'data-ypn-hf-default', st.default_hot_folder ) +
+					'<h4>Packing slips</h4>' +
+					'<label class="ypn-check"><input type="checkbox" data-ypn-set-slips' + ( st.packing_slips ? ' checked' : '' ) + '> Keep the packing slip script running</label>' +
+					'<label class="ypn-hf"><span>Script folder</span><input type="text" placeholder="Blank: look on the Desktop, in Documents and C:\\YeffoPrint" value="' + escAttr( st.packing_slips_path || '' ) + '" data-ypn-set-slippath>' +
+						( st.packing_slips && info.packing_slips ? '<em class="ypn-hf__state' + ( /^running/.test( info.packing_slips ) ? ' is-ok">✓ ' : ' is-bad">' ) + esc( info.packing_slips ) + '</em>' : '' ) + '</label>' +
+					'<p class="yp-field__hint">If you start the packing slip script another way now (a window or Task Scheduler), turn that off so slips don’t print twice.</p>' +
+					'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-savescript>Save</button> <span class="yp-field__hint" data-ypn-scriptmsg></span>' +
+				'</div>';
+		}
+
+		function load() {
+			return YP.request( api( 'admin/next/print-queue/setup' ) ).then( function ( res ) {
+				data = res;
+				draw();
+			} ).catch( function ( error ) {
+				card.innerHTML = '<h3 class="ypn-card__title">Windows print station</h3><p class="yp-form__error">' + esc( error.message ) + '</p>';
+			} );
+		}
+
+		function save( body ) {
+			return YP.request( api( 'admin/next/print-queue/setup' ), {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify( body )
+			} ).then( function ( res ) {
+				data = res;
+				if ( res.key ) {
+					newKey = res.key;
+				}
+				draw();
+				return res;
+			} );
+		}
+
+		card.addEventListener( 'click', function ( event ) {
+			var t = event.target;
+			if ( t.closest( '[data-ypn-newkey]' ) ) {
+				save( { new_key: true } ).catch( function ( error ) { window.alert( error.message ); } );
+				return;
+			}
+			if ( t.closest( '[data-ypn-copyinstall]' ) ) {
+				var text = card.querySelector( '[data-ypn-install]' ).textContent;
+				( navigator.clipboard ? navigator.clipboard.writeText( text ) : Promise.reject() ).then( function () {
+					t.textContent = 'Copied ✓';
+				}, function () {
+					var range = document.createRange();
+					range.selectNodeContents( card.querySelector( '[data-ypn-install]' ) );
+					window.getSelection().removeAllRanges();
+					window.getSelection().addRange( range );
+				} );
+				return;
+			}
+			if ( t.closest( '[data-ypn-savescript]' ) ) {
+				var hot = {};
+				Array.prototype.forEach.call( card.querySelectorAll( '[data-ypn-hf]' ), function ( input ) {
+					if ( input.value.trim() ) {
+						hot[ input.getAttribute( 'data-ypn-hf' ) ] = input.value.trim();
+					}
+				} );
+				var msg = card.querySelector( '[data-ypn-scriptmsg]' );
+				msg.textContent = 'Saving…';
+				save( { setup: {
+					print_labels: card.querySelector( '[data-ypn-set-labels]' ).checked,
+					label_printer: card.querySelector( '[data-ypn-set-printer]' ).value,
+					hot_folders: hot,
+					default_hot_folder: card.querySelector( '[data-ypn-hf-default]' ).value.trim(),
+					packing_slips: card.querySelector( '[data-ypn-set-slips]' ).checked,
+					packing_slips_path: card.querySelector( '[data-ypn-set-slippath]' ).value.trim()
+				} } ).then( function () {
+					var m = card.querySelector( '[data-ypn-scriptmsg]' );
+					if ( m ) {
+						m.textContent = 'Saved. The station picks it up within a few seconds; folder checks update within 5 minutes.';
+					}
+					if ( onSaved ) {
+						onSaved();
+					}
+				} ).catch( function ( error ) {
+					msg.textContent = error.message;
+				} );
+			}
+		} );
+
+		load();
+	}
 
 	/* ---------- Hubs ---------- */
 

@@ -555,7 +555,8 @@
 						? '<button type="button" class="ypn-btn" data-ypn-ds-open>All designed ✓ · Show</button>'
 						: '<button type="button" class="ypn-btn" data-ypn-ds-copylist>Copy list</button>' +
 							'<button type="button" class="ypn-btn ypn-ds__wide" data-ypn-ds-csv>CSV</button>' +
-							( firstPrintable ? '<button type="button" class="ypn-btn" data-ypn-ds-sheet title="Every label in this batch × its quantity, with cut lines">Print sheet</button>' : '' ) +
+							( firstPrintable ? '<button type="button" class="ypn-btn" data-ypn-ds-sheet title="Every label in this batch × its quantity, with cut lines">Print sheet</button>' +
+								'<button type="button" class="ypn-btn ypn-ds__wide" data-ypn-ds-send title="This batch’s sheet, straight to its VersaWorks hot folder">Send to VersaWorks</button>' : '' ) +
 							( all ? '' : '<button type="button" class="ypn-btn ypn-ds__wide" data-ypn-ds-all>Check all</button>' ) ) +
 				'</div>' +
 			'</header>' +
@@ -706,6 +707,7 @@
 						( labels.some( state.printable )
 							? '<div class="ypn-ds__print">' +
 								'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-ds-sheetall title="Every label × its quantity, with cut lines, one file per material">Print sheet · all labels</button>' +
+								'<button type="button" class="ypn-btn" data-ypn-ds-sendall title="Same sheets, sent straight to each material’s VersaWorks hot folder by the print station">Send to VersaWorks</button>' +
 								setupHtml() +
 							'</div>'
 							: '' ) +
@@ -964,13 +966,56 @@
 
 		var pendingSheet = null;
 
-		/** Sheet PDFs for every label: one file per material, never mixed. */
-		function sheets( labels, nameExtra, notesChecked ) {
+		/**
+		 * Uploads one sheet PDF as a print job, in small pieces (any PHP or
+		 * web server upload limit), for the Windows station script to drop
+		 * into that material's VersaWorks hot folder (class-admin-print-queue-controller.php).
+		 */
+		function uploadSheet( blob, material, filename, result, onProgress ) {
+			return YP.request( api( 'admin/next/print-queue/sheet' ), {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify( {
+					order_id: state.order.id,
+					material: material,
+					filename: filename,
+					size: blob.size,
+					pages: result.pages,
+					length_in: result.length
+				} )
+			} ).then( function ( started ) {
+				var step = started.chunk || 900 * 1024;
+				var offset = 0;
+				var last = null;
+				function next() {
+					if ( offset >= blob.size ) {
+						return last;
+					}
+					var piece = blob.slice( offset, offset + step );
+					return YP.request( api( 'admin/next/print-queue/sheet/' + started.job.id + '/chunk?offset=' + offset ), {
+						method: 'POST',
+						headers: { 'Content-Type': 'application/octet-stream' },
+						body: piece
+					} ).then( function ( res ) {
+						offset += piece.size;
+						last = res;
+						if ( onProgress ) {
+							onProgress( offset, blob.size );
+						}
+						return next();
+					} );
+				}
+				return next();
+			} );
+		}
+
+		/** Sheet PDFs for every label: one file per material, never mixed. send: queue them for VersaWorks instead of downloading. */
+		function sheets( labels, nameExtra, notesChecked, send ) {
 			var printable = labels.filter( state.printable );
 			var noted = printable.filter( function ( l ) { return notesOf( l ).length; } );
 			if ( noted.length && ! notesChecked ) {
 				// Direct request: flag special design notes before printing the whole sheet.
-				pendingSheet = function () { sheets( labels, nameExtra, true ); };
+				pendingSheet = function () { sheets( labels, nameExtra, true, send ); };
 				toast( '<b>⚠ ' + noted.length + ( 1 === noted.length ? ' label on this sheet has' : ' labels on this sheet have' ) + ' design notes:</b><ul class="ypn-ds__toastnotes">' +
 					noted.map( function ( l ) {
 						return '<li>#' + l.n + ' ' + esc( shortName( l ) ) + ': ' + notesOf( l ).map( function ( f ) { return esc( f.display ); } ).join( ' · ' ) + '</li>';
@@ -998,6 +1043,7 @@
 			} );
 			var s = printSettings();
 			var pieces = sized.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
+			var stationUp = false;
 			runPrint( function () {
 				var made = [];
 				var chain = Promise.resolve();
@@ -1015,19 +1061,35 @@
 								toast( 'Drawing ' + esc( m ) + ( order.length > 1 ? ' (file ' + ( i + 1 ) + ' of ' + order.length + ')' : '' ) + '… ' + done + ' of ' + total, 600000 );
 							}
 						} ).then( function ( result ) {
-							saveBlob( result.blob, fileBase() + materialPart( group ) + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + '-sheet.pdf' );
-							made.push( esc( m ) + ' ' + result.length.toFixed( 1 ) + '"' + ( result.pages > 1 ? ' on ' + result.pages + ' pages' : '' ) );
+							var filename = fileBase() + materialPart( group ) + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + '-sheet.pdf';
+							var line = esc( m ) + ' ' + result.length.toFixed( 1 ) + '"' + ( result.pages > 1 ? ' on ' + result.pages + ' pages' : '' );
+							if ( send ) {
+								return uploadSheet( result.blob, 'labels' === m ? '' : m, filename, result, function ( sent, size ) {
+									toast( 'Sending ' + esc( m ) + ' to the print station… ' + Math.round( sent / size * 100 ) + '%', 600000 );
+								} ).then( function ( res ) {
+									made.push( line );
+									stationUp = !! ( res && res.script_online );
+								} );
+							}
+							saveBlob( result.blob, filename );
+							made.push( line );
 							// A moment between downloads so the browser keeps them all.
 							return new Promise( function ( r ) { setTimeout( r, 400 ); } );
 						} );
 					} );
 				} );
 				return chain.then( function () {
+					if ( send ) {
+						return pieces.toLocaleString() + ' labels sent to VersaWorks' +
+							( order.length > 1 ? ', one file per material: ' : ': ' ) + made.join( ', ' ) + '.' +
+							( stationUp ? ' The print station is dropping them in the hot folders now.' : ' <b>The print station on the print computer isn’t on</b>, so they’ll go in when it starts.' ) +
+							( skipped ? ' ' + skipped + ( 1 === skipped ? ' label was' : ' labels were' ) + ' left off (no SVG file or no size).' : '' );
+					}
 					return pieces.toLocaleString() + ' labels laid out' +
 						( order.length > 1 ? ' in ' + order.length + ' files, one per material: ' : ': ' ) + made.join( ', ' ) + '.' +
 						( skipped ? ' ' + skipped + ( 1 === skipped ? ' label was' : ' labels were' ) + ' left off (no SVG file or no size).' : '' );
 				} );
-			}, 'Making the print sheet' );
+			}, send ? 'Making the sheet for VersaWorks' : 'Making the print sheet' );
 		}
 
 		function setupHtml() {
@@ -1285,6 +1347,10 @@
 				sheets( allLabels(), '' );
 				return;
 			}
+			if ( t.closest( '[data-ypn-ds-sendall]' ) ) {
+				sheets( allLabels(), '', false, true );
+				return;
+			}
 			var ck = t.closest( '[data-ypn-ds-check]' );
 			if ( ck ) {
 				var key = ck.getAttribute( 'data-ypn-ds-check' );
@@ -1319,6 +1385,10 @@
 			}
 			if ( t.closest( '[data-ypn-ds-sheet]' ) && ( group = groupOf( t ) ) ) {
 				sheets( group.labels, group.name );
+				return;
+			}
+			if ( t.closest( '[data-ypn-ds-send]' ) && ( group = groupOf( t ) ) ) {
+				sheets( group.labels, group.name, false, true );
 				return;
 			}
 			if ( t.closest( '[data-ypn-ds-csv]' ) && ( group = groupOf( t ) ) ) {
