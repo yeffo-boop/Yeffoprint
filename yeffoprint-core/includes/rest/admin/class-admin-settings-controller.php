@@ -84,6 +84,9 @@ class YeffoPrint_Admin_Settings_Controller {
 		if ( is_array( $params['auto_insure'] ?? null ) ) {
 			YeffoPrint_Shipping_Insurance::save( $params['auto_insure'] );
 		}
+		if ( is_array( $params['meta_feed'] ?? null ) ) {
+			YeffoPrint_Meta_Catalog_Feed::save( $params['meta_feed'] );
+		}
 		if ( is_array( $params['production_time'] ?? null ) ) {
 			YeffoPrint_Production_Time::save( $params['production_time'] );
 		}
@@ -189,6 +192,7 @@ class YeffoPrint_Admin_Settings_Controller {
 			'usda_api_key'               => (string) get_option( YeffoPrint_Tracker_Food::KEY_OPTION, '' ),
 			'usda_api_key_in_config'     => defined( 'YEFFOPRINT_USDA_API_KEY' ) && YEFFOPRINT_USDA_API_KEY,
 			'spam'                       => YeffoPrint_Spam_Guard::settings(),
+			'meta_feed'                  => YeffoPrint_Meta_Catalog_Feed::admin_payload(),
 			'art_enhance'                => YeffoPrint_Art_Enhancer::settings(),
 			'shippo_ship_from_phone'     => (string) get_option( YeffoPrint_Shippo_Settings::SHIP_FROM_PHONE_OPTION, '' ),
 			'shippo_default_package'     => YeffoPrint_Shippo_Settings::get_default_package(),

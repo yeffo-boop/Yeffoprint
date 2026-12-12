@@ -404,6 +404,30 @@
 					'</div>';
 				} )( settings.art_enhance || {} ) +
 
+				// Direct request: fill the Meta catalog for shopping / retargeting ads (YeffoPrint_Meta_Catalog_Feed).
+				( function ( mf ) {
+					var counts = mf.counts || {};
+					function box( key, label ) {
+						var n = counts[ key ] || 0;
+						return '<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-set-mf-' + key + '"' + ( mf[ key ] ? ' checked' : '' ) + ' /><label for="yp-set-mf-' + key + '">' + label + ' (' + n + ')</label></div>';
+					}
+					return '<div class="yp-panel" id="meta-catalog-feed">' +
+						'<div class="yp-panel__head"><h2>Meta catalog feed</h2></div>' +
+						'<p class="yp-panel__hint">Fills your Facebook / Instagram catalog for shopping and retargeting ads. In <a href="https://business.facebook.com/commerce" target="_blank" rel="noopener">Commerce Manager</a>, open the catalog your pixel is connected to, then Catalog › Data sources › Add items › Data feed › Scheduled feed, paste this link and set it to update every hour:</p>' +
+						'<p class="yp-panel__hint"><code>' + YP.escapeHtml( mf.url || '' ) + '</code> <a href="' + YP.escapeAttr( mf.url || '' ) + '" target="_blank" rel="noopener">Open</a></p>' +
+						'<p class="yp-panel__hint">Customer designs, YeffoWraps (until you open them) and car decals are never in it. Labels and stickers show out of stock while Pause all sales is on.</p>' +
+						box( 'labels', 'Label templates: cosmetics, skincare, supplements, pens' ) +
+						box( 'peptide', 'Peptide &amp; vial label templates' ) +
+						box( 'prints', '3D prints' ) +
+						box( 'stickers', 'Custom stickers' ) +
+						'<div class="yp-field"><label for="yp-set-mf-peptide-image">Picture for peptide templates</label><select id="yp-set-mf-peptide-image">' +
+							'<option value="label"' + ( 'photo' !== mf.peptide_image ? ' selected' : '' ) + '>Flat label art, no compound name (safer with Meta ad rules)</option>' +
+							'<option value="photo"' + ( 'photo' === mf.peptide_image ? ' selected' : '' ) + '>Vial photo (shows names like NAD+ 500mg)</option>' +
+						'</select></div>' +
+						'<p class="yp-panel__hint">Meta doesn\'t allow ads that look like they sell peptides or other unapproved drugs, and a rejected ad can get the ad account restricted. Start with the non-peptide groups, and untick peptide templates if Meta rejects them.</p>' +
+					'</div>';
+				} )( settings.meta_feed || {} ) +
+
 				// Direct request: anti-spam on sign-up and the public forms (YeffoPrint_Spam_Guard).
 				spamPanelHtml( settings.spam || {} ) +
 
@@ -627,6 +651,13 @@
 				replicate_token: viewEl.querySelector( '#yp-set-replicate-token' ).value.trim(),
 				replicate_token_clear: !! ( viewEl.querySelector( '#yp-set-replicate-clear' ) && viewEl.querySelector( '#yp-set-replicate-clear' ).checked ),
 				art_enhance_daily_cap: parseInt( viewEl.querySelector( '#yp-set-enhance-cap' ).value, 10 ) || 0,
+				meta_feed: {
+					labels: viewEl.querySelector( '#yp-set-mf-labels' ).checked,
+					peptide: viewEl.querySelector( '#yp-set-mf-peptide' ).checked,
+					prints: viewEl.querySelector( '#yp-set-mf-prints' ).checked,
+					stickers: viewEl.querySelector( '#yp-set-mf-stickers' ).checked,
+					peptide_image: viewEl.querySelector( '#yp-set-mf-peptide-image' ).value
+				},
 				turnstile_site_key: viewEl.querySelector( '#yp-set-turnstile-site' ).value.trim(),
 				turnstile_secret_key: viewEl.querySelector( '#yp-set-turnstile-secret' ).value.trim(),
 				email_orders_enabled: viewEl.querySelector( '#yp-set-eo-enabled' ).checked,
