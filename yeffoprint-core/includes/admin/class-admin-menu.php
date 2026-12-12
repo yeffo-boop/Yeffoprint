@@ -62,14 +62,12 @@ class YeffoPrint_Admin_Menu {
 
 	/**
 	 * Also read by YeffoPrint_Referrals (includes/rewards/class-
-	 * referrals.php) — same reasoning as the options above. Flat points
-	 * per successful referral (a referred customer's first paid order),
-	 * not a percentage of that order — simpler to advertise ("refer a
-	 * friend, earn 500 points") than a cut of a purchase size the
-	 * referrer has no control over.
+	 * referrals.php). Flat store credit, in points, per referred friend
+	 * whose first order ships. 1,000 points = $10 at the default rate
+	 * (Jeff's option A, 2026-12-12: "Give 10%, get $10").
 	 */
 	const REFERRAL_POINTS_OPTION  = 'yeffoprint_referral_points';
-	const REFERRAL_POINTS_DEFAULT = 500;
+	const REFERRAL_POINTS_DEFAULT = 1000;
 
 	/**
 	 * Also read by the tracking-providers/ classes — same reasoning as

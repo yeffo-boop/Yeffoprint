@@ -996,6 +996,50 @@
 	color: var(--wp--preset--color--near-black);
 }
 
+.yp-referrals__share {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 1rem;
+	align-items: center;
+	margin-top: 0.75rem;
+}
+
+.yp-referrals__qr {
+	flex: none;
+	width: 132px;
+	padding: 6px;
+	background: #fff;
+	border: 1.5px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--input);
+}
+
+.yp-referrals__qr svg {
+	display: block;
+	width: 100%;
+	height: auto;
+}
+
+.yp-referrals__share-text {
+	flex: 1 1 260px;
+	min-width: 0;
+}
+
+.yp-referrals__code {
+	margin: 0;
+}
+
+.yp-referrals__save {
+	display: inline-block;
+	margin-top: 0.6rem;
+	font-weight: 600;
+}
+
+.yp-referrals__hint {
+	margin: 0.5rem 0 0;
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+}
+
 .yp-referrals__stats {
 	margin-top: 0.75rem;
 	font-size: var(--wp--preset--font-size--small);

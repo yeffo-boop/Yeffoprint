@@ -34,6 +34,12 @@ class YeffoPrint_Admin_Rewards_Controller {
 			],
 		] );
 
+		register_rest_route( self::NAMESPACE, '/admin/referrals', [
+			'methods'             => \WP_REST_Server::READABLE,
+			'callback'            => [ $this, 'get_referrals' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+
 		register_rest_route( self::NAMESPACE, '/admin/rewards-history', [
 			'methods'             => \WP_REST_Server::READABLE,
 			'callback'            => [ $this, 'get_history' ],
@@ -63,7 +69,20 @@ class YeffoPrint_Admin_Rewards_Controller {
 
 		update_option( $M::REWARDS_POINTS_PER_DOLLAR_OPTION, max( 0, (float) ( $params['points_per_dollar'] ?? $M::REWARDS_POINTS_PER_DOLLAR_DEFAULT ) ) );
 		update_option( $M::REWARDS_DOLLARS_PER_POINT_OPTION, max( 0, (float) ( $params['dollars_per_point'] ?? $M::REWARDS_DOLLARS_PER_POINT_DEFAULT ) ) );
-		update_option( $M::REFERRAL_POINTS_OPTION, max( 0, (float) ( $params['referral_points'] ?? $M::REFERRAL_POINTS_DEFAULT ) ) );
+		// Referrer credit is entered in dollars on the screen and stored as points.
+		if ( isset( $params['referral_credit'] ) ) {
+			$dpp    = (float) get_option( $M::REWARDS_DOLLARS_PER_POINT_OPTION, $M::REWARDS_DOLLARS_PER_POINT_DEFAULT );
+			$points = $dpp > 0 ? (int) round( max( 0, (float) $params['referral_credit'] ) / $dpp ) : 0;
+			update_option( $M::REFERRAL_POINTS_OPTION, $points );
+		} elseif ( isset( $params['referral_points'] ) ) {
+			update_option( $M::REFERRAL_POINTS_OPTION, max( 0, (int) $params['referral_points'] ) );
+		}
+		if ( isset( $params['referral_percent'] ) ) {
+			update_option( YeffoPrint_Referrals::PERCENT_OPTION, max( 0, min( 100, (float) $params['referral_percent'] ) ) );
+		}
+		if ( isset( $params['referral_cap'] ) ) {
+			update_option( YeffoPrint_Referrals::CAP_OPTION, max( 0, (float) $params['referral_cap'] ) );
+		}
 
 		return rest_ensure_response( $this->settings_payload() );
 	}
@@ -75,7 +94,29 @@ class YeffoPrint_Admin_Rewards_Controller {
 			'points_per_dollar' => (float) get_option( $M::REWARDS_POINTS_PER_DOLLAR_OPTION, $M::REWARDS_POINTS_PER_DOLLAR_DEFAULT ),
 			'dollars_per_point' => (float) get_option( $M::REWARDS_DOLLARS_PER_POINT_OPTION, $M::REWARDS_DOLLARS_PER_POINT_DEFAULT ),
 			'referral_points'   => (float) get_option( $M::REFERRAL_POINTS_OPTION, $M::REFERRAL_POINTS_DEFAULT ),
+			'referral_credit'   => YeffoPrint_Referrals::credit_dollars(),
+			'referral_percent'  => YeffoPrint_Referrals::friend_percent(),
+			'referral_cap'      => YeffoPrint_Referrals::friend_cap(),
 		];
+	}
+
+	public function get_referrals(): \WP_REST_Response {
+		$rows   = YeffoPrint_Referrals::recent( 100 );
+		$totals = [ 'count' => 0, 'credited' => 0, 'credit' => 0.0, 'sales' => 0.0, 'discount' => 0.0 ];
+		foreach ( $rows as $row ) {
+			if ( 'unpaid' === $row['state'] ) {
+				continue;
+			}
+			$totals['count']++;
+			$totals['sales']    += $row['total'];
+			$totals['discount'] += $row['discount'];
+			if ( 'credited' === $row['state'] ) {
+				$totals['credited']++;
+				$totals['credit'] += $row['credit'];
+			}
+		}
+
+		return rest_ensure_response( [ 'rows' => $rows, 'totals' => $totals ] );
 	}
 
 	public function get_history(): \WP_REST_Response {

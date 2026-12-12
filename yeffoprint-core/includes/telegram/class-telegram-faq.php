@@ -140,6 +140,16 @@ class YeffoPrint_Telegram_Faq {
 				),
 			],
 			[
+				'keywords' => [ 'refer', 'referral', 'referrals', 'invite a friend', 'friend code' ],
+				'answer'   => sprintf(
+					/* translators: 1: friend percent off, 2: referrer credit, 3: rewards URL */
+					__( "Share your own link or QR code from My Account › Rewards. Friends get %1\$s off their first order, and you get %2\$s store credit for each one once their order ships: %3\$s", 'yeffoprint-core' ),
+					class_exists( 'YeffoPrint_Referrals' ) ? rtrim( rtrim( number_format( YeffoPrint_Referrals::friend_percent(), 2 ), '0' ), '.' ) . '%' : '10%',
+					class_exists( 'YeffoPrint_Referrals' ) ? YeffoPrint_Referrals::money( YeffoPrint_Referrals::credit_dollars() ) : '$10',
+					home_url( '/my-account/rewards/' )
+				),
+			],
+			[
 				'keywords' => [ 'reward', 'points', 'loyalty' ],
 				'answer'   => sprintf(
 					/* translators: %s: rewards URL */

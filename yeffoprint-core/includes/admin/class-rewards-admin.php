@@ -140,7 +140,7 @@ class YeffoPrint_Rewards_Admin {
 			name="<?php echo esc_attr( YeffoPrint_Admin_Menu::REFERRAL_POINTS_OPTION ); ?>"
 			value="<?php echo esc_attr( $value ); ?>"
 		/>
-		<p class="description"><?php esc_html_e( 'Awarded to the referring customer once the person they referred places their first paid order. 0 turns referral rewards off entirely.', 'yeffoprint-core' ); ?></p>
+		<p class="description"><?php esc_html_e( 'Store credit for the referring customer once their friend’s first order ships (1,000 = $10 at the default rate). 0 turns referrals off. The friend’s discount is set in the admin app › Rewards.', 'yeffoprint-core' ); ?></p>
 		<?php
 	}
 
