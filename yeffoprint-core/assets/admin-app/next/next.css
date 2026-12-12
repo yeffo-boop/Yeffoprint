@@ -2527,6 +2527,95 @@ body.yp-next .ypn-dims input {
 	margin-left: 8px;
 }
 
+/* Windows print station card (next.js scriptCard). */
+.ypn-script-card > p {
+	margin: 0 0 10px;
+}
+
+.ypn-script-sets h4 {
+	margin: 16px 0 6px;
+	font-size: 13px;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--ypn-mute);
+}
+
+.ypn-hf {
+	display: grid;
+	grid-template-columns: 150px minmax(0, 1fr);
+	gap: 4px 10px;
+	align-items: center;
+	margin-bottom: 6px;
+	font-size: 13px;
+}
+
+.ypn-hf span {
+	font-weight: 700;
+}
+
+.ypn-hf input,
+.ypn-hf select {
+	box-sizing: border-box;
+	width: 100%;
+	padding: 6px 8px;
+	border: 1px solid var(--ypn-line);
+	border-radius: 7px;
+	font: inherit;
+	font-size: 13px;
+}
+
+.ypn-hf__state {
+	grid-column: 2;
+	font-style: normal;
+	font-size: 12px;
+	color: var(--ypn-mute);
+	overflow-wrap: anywhere;
+}
+
+.ypn-hf__state.is-ok {
+	color: var(--ypn-grn);
+}
+
+.ypn-hf__state.is-bad {
+	color: var(--ypn-mag, #EC008C);
+}
+
+.ypn-install {
+	margin: 10px 0;
+	padding: 10px 12px;
+	border-radius: 10px;
+	background: var(--ypn-soft);
+	font-size: 13px;
+}
+
+.ypn-install code {
+	display: block;
+	margin: 6px 0 8px;
+	padding: 8px 10px;
+	border-radius: 7px;
+	background: #1c1c1e;
+	color: #e5e5ea;
+	font-size: 12px;
+	word-break: break-all;
+	user-select: all;
+}
+
+.ypn-q__note {
+	display: block;
+	color: var(--ypn-mag, #EC008C);
+	font-size: 12px;
+}
+
+@media (max-width: 640px) {
+	.ypn-hf {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.ypn-hf__state {
+		grid-column: 1;
+	}
+}
+
 .ypn-howto {
 	margin: 10px 0;
 	padding: 10px 12px;

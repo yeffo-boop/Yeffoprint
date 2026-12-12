@@ -28,6 +28,26 @@
  *
  * Jobs live in one small option (the last MAX_JOBS); there is one shop
  * and one printer, so nothing heavier is needed.
+ *
+ * Windows station script (direct request: "Is there a powershell script
+ * or a small windows app that can run all the time rather than relying
+ * on chrome kiosk mode? Can it help with versaworks hot printing?"; Jeff
+ * picked one PowerShell station script). station/YeffoPrint-Station.ps1
+ * runs in the tray on the print PC and signs in with a station key
+ * (X-YP-Station-Key, made on the Print station page, stored hashed),
+ * not a browser session:
+ * - it prints shipping labels to the label printer picked on the page
+ *   (the browser station then stands down so nothing prints twice);
+ * - "Send to printer" in the Production view uploads each material's
+ *   sheet PDF here as a 'sheet' job (in chunks, so PHP's upload limit
+ *   never matters) and the script drops it into that material's
+ *   VersaWorks hot folder, set on the page.
+ * - `GET/POST /admin/next/print-queue/setup` — key, printer, hot folders.
+ * - `POST /admin/next/print-queue/station` — the script reports its
+ *   computer name, printers and version.
+ * - `POST /admin/next/print-queue/sheet`, `/sheet/{id}/chunk` — upload.
+ * - `GET /station/script|install` — the script itself (no secrets in it),
+ *   for the one-line install and its own hourly self-update.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -45,6 +65,23 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	/** A station that checked in within this many seconds counts as online. */
 	private const ONLINE_SECONDS = 45;
 
+	/** Script station: hashed key, last check-in, what it reported, its settings. */
+	public const STATION_KEY_OPTION = 'yeffoprint_print_station_key';
+
+	public const SCRIPT_SEEN_OPTION = 'yeffoprint_print_station_script_seen';
+
+	public const SCRIPT_INFO_OPTION = 'yeffoprint_print_station_script_info';
+
+	public const SETUP_OPTION = 'yeffoprint_print_station_setup';
+
+	/** Sheet PDFs are kept this long (for "Again"), then deleted. */
+	private const SHEET_KEEP_SECONDS = 3 * DAY_IN_SECONDS;
+
+	private const SHEET_MAX_BYTES = 300 * MB_IN_BYTES;
+
+	// Small enough for nginx's default 1 MB body limit and PHP's post_max_size.
+	private const CHUNK_MAX_BYTES = 900 * KB_IN_BYTES;
+
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
 	}
@@ -54,7 +91,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			[
 				'methods'             => \WP_REST_Server::READABLE,
 				'callback'            => [ $this, 'list_jobs' ],
-				'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+				'permission_callback' => [ $this, 'station_or_admin' ],
 			],
 			[
 				'methods'             => \WP_REST_Server::CREATABLE,
@@ -63,18 +100,80 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			],
 		] );
 
+		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/setup', [
+			[
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => [ $this, 'get_setup' ],
+				'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+			],
+			[
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => [ $this, 'save_setup' ],
+				'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+			],
+		] );
+
+		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/station', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'station_report' ],
+			'permission_callback' => [ $this, 'station_only' ],
+		] );
+
+		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/sheet', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'add_sheet' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+
+		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/sheet/(?P<id>[a-z0-9]+)/chunk', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'sheet_chunk' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+
 		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/(?P<id>[a-z0-9]+)', [
 			'methods'             => \WP_REST_Server::CREATABLE,
 			'callback'            => [ $this, 'update_job' ],
-			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+			'permission_callback' => [ $this, 'station_or_admin' ],
 		] );
 
 		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/(?P<id>[a-z0-9]+)/file', [
 			'methods'             => \WP_REST_Server::READABLE,
 			'callback'            => [ $this, 'job_file' ],
-			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+			'permission_callback' => [ $this, 'station_or_admin' ],
+		] );
+
+		// The script itself: public, it holds no key or setting.
+		register_rest_route( self::NAMESPACE, '/station/(?P<file>script|install)', [
+			'methods'             => \WP_REST_Server::READABLE,
+			'callback'            => [ $this, 'station_file' ],
+			'permission_callback' => '__return_true',
 		] );
 	}
+
+	/* ---------- Who is asking ---------- */
+
+	/** True when the request carries this shop's station key. */
+	private function is_station( \WP_REST_Request $request ): bool {
+		$key  = (string) $request->get_header( 'X-YP-Station-Key' );
+		$hash = (string) get_option( self::STATION_KEY_OPTION, '' );
+		return '' !== $key && '' !== $hash && hash_equals( $hash, hash( 'sha256', $key ) );
+	}
+
+	/** @return true|\WP_Error */
+	public function station_or_admin( \WP_REST_Request $request ) {
+		return $this->is_station( $request ) ? true : YeffoPrint_Rest_Security::admin_write( $request );
+	}
+
+	/** @return true|\WP_Error */
+	public function station_only( \WP_REST_Request $request ) {
+		if ( $this->is_station( $request ) ) {
+			return true;
+		}
+		return new \WP_Error( 'yeffoprint_station_key', __( 'This station key isn’t valid anymore. Make a new one on the Print station page.', 'yeffoprint-core' ), [ 'status' => 401 ] );
+	}
+
+	/* ---------- Jobs ---------- */
 
 	private function jobs(): array {
 		$jobs = get_option( self::QUEUE_OPTION, [] );
@@ -82,28 +181,333 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	}
 
 	private function save_jobs( array $jobs ): void {
-		update_option( self::QUEUE_OPTION, array_slice( array_values( $jobs ), -self::MAX_JOBS ), false );
+		$jobs = array_values( $jobs );
+		$keep = array_slice( $jobs, -self::MAX_JOBS );
+		$now  = time();
+		// Sheet PDFs leave the disk with their job, or after a few days.
+		foreach ( $jobs as $job ) {
+			if ( 'sheet' !== ( $job['kind'] ?? '' ) || empty( $job['file'] ) ) {
+				continue;
+			}
+			$old      = $now - (int) strtotime( (string) $job['created'] ) > self::SHEET_KEEP_SECONDS;
+			$stale    = 'uploading' === $job['status'] && $now - (int) strtotime( (string) $job['updated'] ) > HOUR_IN_SECONDS;
+			$dropped  = ! in_array( $job, $keep, true );
+			if ( $old || $stale || $dropped ) {
+				$this->delete_sheet_file( $job );
+			}
+		}
+		$keep = array_values( array_filter( $keep, static function ( array $job ) use ( $now ): bool {
+			return ! ( 'uploading' === $job['status'] && $now - (int) strtotime( (string) $job['updated'] ) > HOUR_IN_SECONDS );
+		} ) );
+		foreach ( $keep as &$job ) {
+			// A sent sheet whose file was cleared can't be sent "Again".
+			if ( 'sheet' === ( $job['kind'] ?? '' ) && 'uploading' !== $job['status'] && ! empty( $job['file'] ) && ! is_file( $this->sheet_path( $job ) ) ) {
+				$job['file'] = '';
+			}
+		}
+		unset( $job );
+		update_option( self::QUEUE_OPTION, $keep, false );
 	}
 
 	private function station_payload(): array {
-		$seen = (int) get_option( self::STATION_SEEN_OPTION, 0 );
+		$seen        = (int) get_option( self::STATION_SEEN_OPTION, 0 );
+		$script_seen = (int) get_option( self::SCRIPT_SEEN_OPTION, 0 );
+		$setup       = $this->setup();
+		$browser_on  = $seen && ( time() - $seen ) <= self::ONLINE_SECONDS;
+		$script_on   = $script_seen && ( time() - $script_seen ) <= self::ONLINE_SECONDS;
+		$script_labels = $script_on && $setup['print_labels'] && '' !== $setup['label_printer'];
 		return [
-			'station_online' => $seen && ( time() - $seen ) <= self::ONLINE_SECONDS,
+			'station_online' => $browser_on || $script_labels,
 			'station_seen'   => $seen ? gmdate( 'c', $seen ) : null,
+			'script_online'  => $script_on,
+			'script_labels'  => $script_labels,
+			'script_seen'    => $script_seen ? gmdate( 'c', $script_seen ) : null,
 		];
 	}
 
 	public function list_jobs( \WP_REST_Request $request ): \WP_REST_Response {
-		$jobs = $this->jobs();
+		$jobs    = $this->jobs();
+		$station = $this->is_station( $request );
 
-		if ( $request->get_param( 'station' ) ) {
-			update_option( self::STATION_SEEN_OPTION, time(), false );
-			$jobs = array_values( array_filter( $jobs, static function ( array $job ): bool {
-				return 'pending' === $job['status'];
+		if ( $station ) {
+			// The Windows script: every waiting job it is set up for, and its settings.
+			update_option( self::SCRIPT_SEEN_OPTION, time(), false );
+			$setup = $this->setup();
+			$jobs  = array_values( array_filter( $jobs, static function ( array $job ) use ( $setup ): bool {
+				if ( 'pending' !== $job['status'] ) {
+					return false;
+				}
+				if ( 'sheet' === ( $job['kind'] ?? '' ) ) {
+					return true;
+				}
+				return $setup['print_labels'] && '' !== $setup['label_printer'];
 			} ) );
+			return rest_ensure_response( array_merge( [
+				'jobs'  => array_map( [ $this, 'public_job' ], $jobs ),
+				'setup' => $setup,
+			], $this->station_payload() ) );
 		}
 
-		return rest_ensure_response( array_merge( [ 'jobs' => array_reverse( $jobs ) ], $this->station_payload() ) );
+		if ( $request->get_param( 'station' ) ) {
+			// The Chrome station page. Never sheets (it would print them
+			// on the label printer), and nothing while the script prints labels.
+			update_option( self::STATION_SEEN_OPTION, time(), false );
+			$payload = $this->station_payload();
+			$jobs    = $payload['script_labels'] ? [] : array_values( array_filter( $jobs, static function ( array $job ): bool {
+				return 'pending' === $job['status'] && 'sheet' !== ( $job['kind'] ?? '' );
+			} ) );
+			return rest_ensure_response( array_merge( [ 'jobs' => array_map( [ $this, 'public_job' ], array_reverse( $jobs ) ) ], $payload ) );
+		}
+
+		return rest_ensure_response( array_merge( [ 'jobs' => array_map( [ $this, 'public_job' ], array_reverse( $jobs ) ) ], $this->station_payload() ) );
+	}
+
+	/** A job as sent out: never the file name on disk. */
+	public function public_job( array $job ): array {
+		if ( 'sheet' === ( $job['kind'] ?? '' ) ) {
+			$job['has_file'] = ! empty( $job['file'] );
+			unset( $job['file'] );
+		}
+		return $job;
+	}
+
+	/* ---------- Station setup (Print station page) ---------- */
+
+	private function setup(): array {
+		$saved = get_option( self::SETUP_OPTION, [] );
+		$saved = is_array( $saved ) ? $saved : [];
+		$folders = [];
+		foreach ( (array) ( $saved['hot_folders'] ?? [] ) as $material => $path ) {
+			$material = sanitize_text_field( (string) $material );
+			$path     = $this->clean_path( (string) $path );
+			if ( '' !== $material && '' !== $path ) {
+				$folders[ $material ] = $path;
+			}
+		}
+		return [
+			'print_labels'       => ! isset( $saved['print_labels'] ) || ! empty( $saved['print_labels'] ),
+			'label_printer'      => sanitize_text_field( (string) ( $saved['label_printer'] ?? '' ) ),
+			'hot_folders'        => (object) $folders,
+			'default_hot_folder' => $this->clean_path( (string) ( $saved['default_hot_folder'] ?? '' ) ),
+			'packing_slips'      => ! empty( $saved['packing_slips'] ),
+			'packing_slips_path' => $this->clean_path( (string) ( $saved['packing_slips_path'] ?? '' ) ),
+		];
+	}
+
+	/** A Windows folder path as typed: trimmed, no quotes, no control characters. */
+	private function clean_path( string $path ): string {
+		$path = trim( preg_replace( '/[\x00-\x1f"<>|*?]/', '', $path ) );
+		return substr( $path, 0, 260 );
+	}
+
+	/** Materials the shop sells, for the hot folder table. */
+	private function materials(): array {
+		$names = get_posts( [
+			'post_type'      => 'yp_material',
+			'post_status'    => 'publish',
+			'posts_per_page' => 100,
+			'orderby'        => 'title',
+			'order'          => 'ASC',
+			'fields'         => 'ids',
+		] );
+		$out = [];
+		foreach ( $names as $id ) {
+			$title = trim( wp_strip_all_tags( get_the_title( $id ) ) );
+			if ( '' !== $title && ! in_array( $title, $out, true ) ) {
+				$out[] = $title;
+			}
+		}
+		return $out;
+	}
+
+	private function setup_payload(): array {
+		$info = get_option( self::SCRIPT_INFO_OPTION, [] );
+		return array_merge( [
+			'setup'     => $this->setup(),
+			'materials' => $this->materials(),
+			'key_set'   => '' !== (string) get_option( self::STATION_KEY_OPTION, '' ),
+			'script'    => is_array( $info ) ? $info : [],
+			'install'   => rest_url( self::NAMESPACE . '/station/install' ),
+		], $this->station_payload() );
+	}
+
+	public function get_setup(): \WP_REST_Response {
+		return rest_ensure_response( $this->setup_payload() );
+	}
+
+	/** `{ setup }` saves settings; `{ new_key: true }` makes a new station key (shown once). */
+	public function save_setup( \WP_REST_Request $request ): \WP_REST_Response {
+		$params = $request->get_json_params() ?: [];
+		$key    = '';
+		if ( ! empty( $params['new_key'] ) ) {
+			$key = 'yps_' . wp_generate_password( 40, false, false );
+			update_option( self::STATION_KEY_OPTION, hash( 'sha256', $key ), false );
+		}
+		if ( isset( $params['setup'] ) && is_array( $params['setup'] ) ) {
+			$in      = $params['setup'];
+			$current = $this->setup();
+			$merged  = [
+				'print_labels'       => array_key_exists( 'print_labels', $in ) ? ! empty( $in['print_labels'] ) : $current['print_labels'],
+				'label_printer'      => array_key_exists( 'label_printer', $in ) ? (string) $in['label_printer'] : $current['label_printer'],
+				'hot_folders'        => array_key_exists( 'hot_folders', $in ) ? (array) $in['hot_folders'] : (array) $current['hot_folders'],
+				'default_hot_folder' => array_key_exists( 'default_hot_folder', $in ) ? (string) $in['default_hot_folder'] : $current['default_hot_folder'],
+				'packing_slips'      => array_key_exists( 'packing_slips', $in ) ? ! empty( $in['packing_slips'] ) : $current['packing_slips'],
+				'packing_slips_path' => array_key_exists( 'packing_slips_path', $in ) ? (string) $in['packing_slips_path'] : $current['packing_slips_path'],
+			];
+			update_option( self::SETUP_OPTION, $merged, false );
+		}
+		return rest_ensure_response( array_merge( $this->setup_payload(), $key ? [ 'key' => $key ] : [] ) );
+	}
+
+	/** The script says hello: computer name, printers, version, packing slips. */
+	public function station_report( \WP_REST_Request $request ): \WP_REST_Response {
+		$params = $request->get_json_params() ?: [];
+		$text   = static function ( $v, int $max = 120 ): string {
+			return substr( sanitize_text_field( (string) $v ), 0, $max );
+		};
+		$printers = array_slice( array_values( array_filter( array_map( $text, (array) ( $params['printers'] ?? [] ) ) ) ), 0, 40 );
+		$folders  = [];
+		foreach ( array_slice( (array) ( $params['folders'] ?? [] ), 0, 60, true ) as $path => $ok ) {
+			$folders[ $this->clean_path( (string) $path ) ] = (bool) $ok;
+		}
+		update_option( self::SCRIPT_INFO_OPTION, [
+			'computer'       => $text( $params['computer'] ?? '' ),
+			'version'        => $text( $params['version'] ?? '', 40 ),
+			'printers'       => $printers,
+			'default'        => $text( $params['default_printer'] ?? '' ),
+			'pdf_printer'    => ! empty( $params['pdf_printer'] ),
+			'folders'        => (object) $folders,
+			'packing_slips'  => $text( $params['packing_slips'] ?? '', 200 ),
+			'reported'       => gmdate( 'c' ),
+		], false );
+		update_option( self::SCRIPT_SEEN_OPTION, time(), false );
+		return rest_ensure_response( [ 'ok' => true, 'setup' => $this->setup() ] );
+	}
+
+	/** Serves station/YeffoPrint-Station.ps1 or the installer, as plain text. */
+	public function station_file( \WP_REST_Request $request ) {
+		$name = 'install' === $request['file'] ? 'Install-YeffoPrintStation.ps1' : 'YeffoPrint-Station.ps1';
+		$path = YEFFOPRINT_CORE_PATH . 'station/' . $name;
+		if ( ! is_readable( $path ) ) {
+			return new \WP_Error( 'yeffoprint_station_missing', 'Not found.', [ 'status' => 404 ] );
+		}
+		nocache_headers();
+		header( 'Content-Type: text/plain; charset=utf-8' );
+		header( 'Content-Disposition: inline; filename="' . $name . '"' );
+		$text = (string) file_get_contents( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		echo str_replace( '__YP_SITE__', esc_url_raw( untrailingslashit( home_url() ) ), $text ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text script.
+		exit;
+	}
+
+	/* ---------- Sheet PDFs (Production view "Send to printer") ---------- */
+
+	private function sheet_dir(): string {
+		$uploads = wp_upload_dir( null, false );
+		$dir     = trailingslashit( $uploads['basedir'] ) . 'yeffoprint-print-jobs';
+		if ( ! is_dir( $dir ) ) {
+			wp_mkdir_p( $dir );
+			// Served only through job_file(); the names are random too.
+			file_put_contents( $dir . '/.htaccess', "Require all denied\nDeny from all\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			file_put_contents( $dir . '/index.php', "<?php // Silence.\n" ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		}
+		return $dir;
+	}
+
+	private function sheet_path( array $job ): string {
+		$file = preg_replace( '/[^a-z0-9]/', '', (string) ( $job['file'] ?? '' ) );
+		return '' === $file ? '' : $this->sheet_dir() . '/' . $file . '.pdf';
+	}
+
+	private function delete_sheet_file( array $job ): void {
+		$path = $this->sheet_path( $job );
+		if ( '' !== $path && is_file( $path ) ) {
+			wp_delete_file( $path );
+		}
+	}
+
+	/** `{ order_id, material, filename, size, pages, length_in }` starts an upload; returns the job. */
+	public function add_sheet( \WP_REST_Request $request ) {
+		$params = $request->get_json_params() ?: [];
+		$order  = function_exists( 'wc_get_order' ) ? wc_get_order( absint( $params['order_id'] ?? 0 ) ) : null;
+		$size   = absint( $params['size'] ?? 0 );
+		if ( ! $order instanceof \WC_Order ) {
+			return new \WP_Error( 'yeffoprint_order_not_found', __( 'That order could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+		if ( $size < 8 || $size > self::SHEET_MAX_BYTES ) {
+			return new \WP_Error( 'yeffoprint_sheet_size', __( 'That print file is too big to send.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		$filename = sanitize_file_name( (string) ( $params['filename'] ?? '' ) );
+		if ( '' === $filename || ! preg_match( '/\.pdf$/i', $filename ) ) {
+			$filename = 'order-' . sanitize_file_name( (string) $order->get_order_number() ) . '-sheet.pdf';
+		}
+		$jobs   = $this->jobs();
+		$job    = [
+			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
+			'order_id'        => $order->get_id(),
+			'number'          => (string) $order->get_order_number(),
+			'customer'        => trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ),
+			'tracking_number' => '',
+			'kind'            => 'sheet',
+			'material'        => substr( sanitize_text_field( (string) ( $params['material'] ?? '' ) ), 0, 80 ),
+			'filename'        => $filename,
+			'size'            => $size,
+			'received'        => 0,
+			'pages'           => absint( $params['pages'] ?? 0 ),
+			'length_in'       => round( (float) ( $params['length_in'] ?? 0 ), 1 ),
+			'file'            => strtolower( wp_generate_password( 24, false, false ) ),
+			'status'          => 'uploading',
+			'note'            => '',
+			'created'         => gmdate( 'c' ),
+			'updated'         => gmdate( 'c' ),
+		];
+		$jobs[] = $job;
+		$this->save_jobs( $jobs );
+		return rest_ensure_response( [ 'job' => $this->public_job( $job ), 'chunk' => self::CHUNK_MAX_BYTES ] );
+	}
+
+	/** Raw PDF bytes at `?offset=`; the last chunk queues the job for the station. */
+	public function sheet_chunk( \WP_REST_Request $request ) {
+		$jobs  = $this->jobs();
+		$index = null;
+		foreach ( $jobs as $i => $candidate ) {
+			if ( $candidate['id'] === $request['id'] && 'sheet' === ( $candidate['kind'] ?? '' ) ) {
+				$index = $i;
+			}
+		}
+		if ( null === $index || 'uploading' !== $jobs[ $index ]['status'] ) {
+			return new \WP_Error( 'yeffoprint_job_not_found', __( 'That print job could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+		$job    = $jobs[ $index ];
+		$body   = (string) $request->get_body();
+		$offset = absint( $request->get_param( 'offset' ) );
+		$path   = $this->sheet_path( $job );
+		if ( '' === $path ) {
+			return new \WP_Error( 'yeffoprint_job_not_found', __( 'That print job could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+		$have   = is_file( $path ) ? (int) filesize( $path ) : 0;
+		if ( '' === $body || strlen( $body ) > self::CHUNK_MAX_BYTES || $offset !== $have || $have + strlen( $body ) > (int) $job['size'] ) {
+			return new \WP_Error( 'yeffoprint_sheet_chunk', __( 'Part of the print file went missing. Try Send to printer again.', 'yeffoprint-core' ), [ 'status' => 400, 'received' => $have ] );
+		}
+		if ( 0 === $offset && 0 !== strncmp( $body, '%PDF', 4 ) ) {
+			return new \WP_Error( 'yeffoprint_sheet_pdf', __( 'That isn’t a PDF.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		file_put_contents( $path, $body, FILE_APPEND | LOCK_EX ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+		clearstatcache( true, $path );
+		$job['received'] = (int) filesize( $path );
+		$job['updated']  = gmdate( 'c' );
+		if ( $job['received'] >= (int) $job['size'] ) {
+			$job['status'] = 'pending';
+		}
+		// Re-read: other jobs may have changed while this chunk arrived.
+		$jobs = $this->jobs();
+		foreach ( $jobs as &$row ) {
+			if ( $row['id'] === $job['id'] ) {
+				$row = $job;
+			}
+		}
+		unset( $row );
+		$this->save_jobs( $jobs );
+		return rest_ensure_response( array_merge( [ 'job' => $this->public_job( $job ) ], $this->station_payload() ) );
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */
@@ -149,10 +553,18 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		$jobs = $this->jobs();
 		foreach ( $jobs as &$job ) {
 			if ( $job['id'] === $request['id'] ) {
+				if ( 'uploading' === $job['status'] && 'cancelled' !== $status ) {
+					return new \WP_Error( 'yeffoprint_job_uploading', __( 'That print file is still uploading.', 'yeffoprint-core' ), [ 'status' => 409 ] );
+				}
+				if ( 'pending' === $status && 'sheet' === ( $job['kind'] ?? '' ) && empty( $job['file'] ) ) {
+					return new \WP_Error( 'yeffoprint_sheet_gone', __( 'That sheet file was cleared after 3 days. Send it from the Production view again.', 'yeffoprint-core' ), [ 'status' => 410 ] );
+				}
 				$job['status']  = $status;
+				// Why a station couldn't print it (e.g. "No hot folder for Clear Gloss").
+				$job['note']    = 'failed' === $status ? substr( sanitize_text_field( (string) ( $params['note'] ?? '' ) ), 0, 200 ) : '';
 				$job['updated'] = gmdate( 'c' );
 				$this->save_jobs( $jobs );
-				return rest_ensure_response( [ 'job' => $job ] );
+				return rest_ensure_response( [ 'job' => $this->public_job( $job ) ] );
 			}
 		}
 		unset( $job );
@@ -167,6 +579,19 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			if ( $candidate['id'] === $request['id'] ) {
 				$job = $candidate;
 			}
+		}
+
+		if ( $job && 'sheet' === ( $job['kind'] ?? '' ) ) {
+			$path = 'uploading' === $job['status'] ? '' : $this->sheet_path( $job );
+			if ( '' === $path || ! is_file( $path ) ) {
+				return new \WP_Error( 'yeffoprint_sheet_gone', __( 'That sheet file isn’t here anymore.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+			}
+			nocache_headers();
+			header( 'Content-Type: application/pdf' );
+			header( 'Content-Length: ' . filesize( $path ) );
+			header( 'Content-Disposition: attachment; filename="' . sanitize_file_name( $job['filename'] ) . '"' );
+			readfile( $path ); // phpcs:ignore WordPress.WP.AlternativeFunctions
+			exit;
 		}
 
 		$order = $job && function_exists( 'wc_get_order' ) ? wc_get_order( (int) $job['order_id'] ) : null;
