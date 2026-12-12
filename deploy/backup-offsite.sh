@@ -69,7 +69,7 @@ mycnf="$WORK/my.cnf"
 } > "$mycnf"
 
 dumper="$(command -v mariadb-dump || command -v mysqldump)" || fail "mysqldump not installed"
-"$dumper" --defaults-extra-file="$mycnf" --single-transaction --quick --routines --triggers \
+"$dumper" --defaults-extra-file="$mycnf" --single-transaction --quick --routines --triggers --no-tablespaces \
 	--default-character-set=utf8mb4 "$DB_NAME" | gzip -6 > "$dump"
 rm -f "$mycnf"
 gzip -t "$dump"
