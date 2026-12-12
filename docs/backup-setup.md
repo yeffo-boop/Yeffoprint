@@ -39,9 +39,13 @@ Tomorrow, check **Snapshots** shows one.
 ### 2b. On the VM (SSH in from the Google console)
 
 ```bash
-# rclone (the uploader) and the MySQL dump tool
-sudo apt-get update && sudo apt-get install -y rclone mariadb-client
-#   (if the server runs MySQL rather than MariaDB: mysql-client)
+# rclone (the uploader). Install ONLY rclone: the dump tool (mysqldump)
+# already comes with the database server.
+# WARNING: never install mariadb-client on a MySQL server (or
+# mysql-client on a MariaDB one). They conflict and apt REMOVES the
+# database server to make room (this took the site down 2026-12-11).
+sudo apt-get update && sudo apt-get install -y rclone
+command -v mysqldump || command -v mariadb-dump   # should print a path
 
 # Connect rclone to B2. Name the remote "b2" and paste the keyID /
 # applicationKey when asked; accept the defaults for everything else.
