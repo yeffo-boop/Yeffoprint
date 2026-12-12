@@ -1209,9 +1209,10 @@
 				resultsEl.innerHTML = results.map( function ( post ) {
 					// A private customer design: say whose it is, and flag it when it isn't this customer's.
 					var owner = post.yp_customer;
+					var theirs = owner && forId && ( owner.id === forId || ( owner.shared_ids || [] ).indexOf( forId ) !== -1 );
 					var tag = owner
-						? ' <span class="yp-field__hint">· ' + ( forId && owner.id === forId ? 'their design' : 'For ' + YP.escapeHtml( owner.name ) ) + '</span>' +
-							( forId && owner.id !== forId ? ' <span class="yp-pill yp-pill--warn">Another customer’s design</span>' : '' )
+						? ' <span class="yp-field__hint">· ' + ( theirs ? 'their design' : 'For ' + YP.escapeHtml( owner.name ) ) + '</span>' +
+							( forId && ! theirs ? ' <span class="yp-pill yp-pill--warn">Another customer’s design</span>' : '' )
 						: '';
 					return '<li><button type="button" class="yp-row-action" data-yp-pick-template="' + post.id + '">' + YP.escapeHtml( post.title.raw || post.title.rendered ) + '</button>' + tag + '</li>';
 				} ).join( '' );

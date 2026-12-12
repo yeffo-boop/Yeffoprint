@@ -212,6 +212,10 @@ class YeffoPrint_Admin_Template_Controller {
 		if ( array_key_exists( 'customer_id', $params ) ) {
 			YeffoPrint_Customer_Template::set_owner( $post_id, $customer_id );
 		}
+		// Other accounts that see and order it too (owner excluded). Only when sent.
+		if ( array_key_exists( 'shared_with', $params ) ) {
+			YeffoPrint_Customer_Template::set_shared_with( $post_id, is_array( $params['shared_with'] ) && YeffoPrint_Customer_Template::owner( $post_id ) ? $params['shared_with'] : [] );
+		}
 		// The name the customer orders it by ("the Peptydes label"), for the
 		// Telegram / email order reader.
 		if ( array_key_exists( 'design_name', $params ) ) {
@@ -274,6 +278,7 @@ class YeffoPrint_Admin_Template_Controller {
 			'svg_colorways'        => YeffoPrint_Label_Svg::get_colorways( $post_id ),
 			// Customer design: who it belongs to ({id,name,email}) or null.
 			'customer'             => YeffoPrint_Customer_Template::owner_summary( $post_id ),
+			'shared_with'          => YeffoPrint_Customer_Template::shared_summaries( $post_id ),
 			'short_url'            => YeffoPrint_Customer_Template::short_url( $post_id ),
 			'design_name'          => YeffoPrint_Customer_Template::order_name( $post_id ),
 			'has_design_picture'   => '' !== YeffoPrint_Customer_Template::picture_path( $post_id ),

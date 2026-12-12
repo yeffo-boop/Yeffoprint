@@ -140,8 +140,29 @@
 			return { el: el, template: el.getAttribute( 'data-yp-slot' ), baseSize: parseFloat( window.getComputedStyle( el ).fontSize ) || 0, box: null };
 		} );
 
-		// A fit box belongs to the slot whose template uses that {name}.
+		// A fit box placed right before a slot's own text belongs to that
+		// text (2026-12-11: one label can show the name twice, big in a
+		// panel and small in a side column, each with its own box).
+		var ownedBoxes = [];
+		slotEls.forEach( function ( slot ) {
+			var prev = slot.el.previousElementSibling;
+			if ( ! prev || ! prev.hasAttribute( 'data-yp-box' ) ) {
+				return;
+			}
+			var name = prev.getAttribute( 'data-yp-box' );
+			var wrap = /-wrap$/.test( name );
+			if ( slot.template.indexOf( '{' + name.replace( /-wrap$/, '' ) + '}' ) !== -1 ) {
+				slot.box = prev;
+				slot.wrap = wrap;
+				ownedBoxes.push( prev );
+			}
+		} );
+
+		// Otherwise a fit box belongs to the slot whose template uses that {name}.
 		Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-box]' ), function ( box ) {
+			if ( ownedBoxes.indexOf( box ) !== -1 ) {
+				return;
+			}
 			var name = box.getAttribute( 'data-yp-box' );
 			// `box-compound-wrap`: the same fit box, but a long value may
 			// break onto a second line instead of shrinking all the way.

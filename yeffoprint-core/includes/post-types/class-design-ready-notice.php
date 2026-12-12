@@ -40,7 +40,7 @@ class YeffoPrint_Design_Ready_Notice {
 
 	public function on_meta( $meta_id, $post_id, $key ): void {
 		// Owner set, or the SVG saved after the owner (either order works).
-		if ( YeffoPrint_Customer_Template::META === $key || 0 === strpos( (string) $key, '_yp_label_svg' ) ) {
+		if ( YeffoPrint_Customer_Template::META === $key || YeffoPrint_Customer_Template::META_SHARED === $key || 0 === strpos( (string) $key, '_yp_label_svg' ) ) {
 			self::queue( (int) $post_id );
 		}
 	}
@@ -48,20 +48,44 @@ class YeffoPrint_Design_Ready_Notice {
 	/** Schedules the owner's email if this design is ready and not announced yet. */
 	public static function queue( int $template_id ): void {
 		self::seed();
-		if ( ! self::is_ready( $template_id ) || get_post_meta( $template_id, self::META_SENT, true ) ) {
+		if ( ! self::is_ready( $template_id ) ) {
 			return;
 		}
 		// Jeff 2026-12-10: send right when the design is saved, not 10
 		// minutes later (WP-cron only runs on site visits, so the wait could
 		// run long). Sent once at the end of the request, so the several
 		// hooks one save fires (owner, SVG, size files, publish) are one email.
-		$owner = YeffoPrint_Customer_Template::owner( $template_id );
-		if ( ! isset( self::$pending[ $owner ] ) ) {
-			self::$pending[ $owner ] = true;
+		// The owner and everyone it's shared with each get their email.
+		foreach ( YeffoPrint_Customer_Template::people( $template_id ) as $person ) {
+			if ( self::was_sent( $template_id, $person ) || isset( self::$pending[ $person ] ) ) {
+				continue;
+			}
+			self::$pending[ $person ] = true;
 			if ( 1 === count( self::$pending ) ) {
 				add_action( 'shutdown', [ __CLASS__, 'flush' ] );
 			}
 		}
+	}
+
+	/**
+	 * True once this person has been told about the design. The owner's
+	 * is META_SENT (as before); each shared account has its own key.
+	 * Designs from before this shipped ('existing') count as told for all.
+	 */
+	public static function was_sent( int $template_id, int $user_id ): bool {
+		$legacy = get_post_meta( $template_id, self::META_SENT, true );
+		if ( 'existing' === $legacy ) {
+			return true;
+		}
+		if ( $user_id === YeffoPrint_Customer_Template::owner( $template_id ) ) {
+			return (bool) $legacy;
+		}
+		return (bool) get_post_meta( $template_id, self::META_SENT . '_' . $user_id, true );
+	}
+
+	private static function mark_sent( int $template_id, int $user_id ): void {
+		$key = $user_id === YeffoPrint_Customer_Template::owner( $template_id ) ? self::META_SENT : self::META_SENT . '_' . $user_id;
+		update_post_meta( $template_id, $key, time() );
 	}
 
 	/** @var array<int, true> Owners to email at the end of this request. */
@@ -91,7 +115,7 @@ class YeffoPrint_Design_Ready_Notice {
 	/** True while one of the owner's unannounced designs has no picture yet. */
 	private static function waiting_for_picture( int $owner ): bool {
 		foreach ( YeffoPrint_Customer_Template::get_for_customer( $owner ) as $id ) {
-			if ( self::is_ready( $id ) && ! get_post_meta( $id, self::META_SENT, true ) && '' === YeffoPrint_Customer_Template::picture_path( $id ) ) {
+			if ( self::is_ready( $id ) && ! self::was_sent( $id, $owner ) && '' === YeffoPrint_Customer_Template::picture_path( $id ) ) {
 				return true;
 			}
 		}
@@ -144,8 +168,8 @@ class YeffoPrint_Design_Ready_Notice {
 			return new \WP_Error( 'yeffoprint_design_email', __( 'That customer has no email address.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 		$ready = array_values( array_filter( YeffoPrint_Customer_Template::get_for_customer( $user_id ), [ __CLASS__, 'is_ready' ] ) );
-		$new   = array_values( array_filter( $ready, static function ( int $id ): bool {
-			return ! get_post_meta( $id, self::META_SENT, true );
+		$new   = array_values( array_filter( $ready, static function ( int $id ) use ( $user_id ): bool {
+			return ! self::was_sent( $id, $user_id );
 		} ) );
 		$ids = $new ? $new : ( $resend_all ? $ready : [] );
 		if ( ! $ids ) {
@@ -175,7 +199,7 @@ class YeffoPrint_Design_Ready_Notice {
 			return new \WP_Error( 'yeffoprint_design_email', __( 'The email could not be sent.', 'yeffoprint-core' ), [ 'status' => 500 ] );
 		}
 		foreach ( $ids as $id ) {
-			update_post_meta( $id, self::META_SENT, time() );
+			self::mark_sent( $id, $user_id );
 		}
 		return count( $ids );
 	}

@@ -73,6 +73,43 @@ class YeffoPrint_Customer_Template {
 		return (int) get_post_meta( $template_id, self::META, true );
 	}
 
+	/**
+	 * Other accounts a design is shared with (Jeff 2026-12-11: one
+	 * business, two people with their own accounts). They see it in My
+	 * Designs and order it like the owner. One meta row per user ID.
+	 */
+	public const META_SHARED = '_yp_shared_with';
+
+	/** @return int[] User IDs the design is shared with (not the owner). */
+	public static function shared_with( int $template_id ): array {
+		$owner = self::owner( $template_id );
+		return array_values( array_unique( array_filter( array_map( 'intval', (array) get_post_meta( $template_id, self::META_SHARED ) ), static function ( $id ) use ( $owner ) {
+			return $id > 0 && $id !== $owner;
+		} ) ) );
+	}
+
+	/** @param int[] $user_ids Replaces the list; unknown accounts and the owner are left out. */
+	public static function set_shared_with( int $template_id, array $user_ids ): void {
+		$owner = self::owner( $template_id );
+		delete_post_meta( $template_id, self::META_SHARED );
+		foreach ( array_unique( array_map( 'absint', $user_ids ) ) as $user_id ) {
+			if ( $user_id && $user_id !== $owner && get_userdata( $user_id ) ) {
+				add_post_meta( $template_id, self::META_SHARED, $user_id );
+			}
+		}
+	}
+
+	/** @return int[] Owner first, then everyone it's shared with. */
+	public static function people( int $template_id ): array {
+		$owner = self::owner( $template_id );
+		return $owner ? array_merge( [ $owner ], self::shared_with( $template_id ) ) : [];
+	}
+
+	/** @return array[] { id, name, email } for each account it's shared with. */
+	public static function shared_summaries( int $template_id ): array {
+		return array_values( array_filter( array_map( [ __CLASS__, 'user_summary' ], self::shared_with( $template_id ) ) ) );
+	}
+
 	public static function is_customer_design( int $template_id ): bool {
 		return self::owner( $template_id ) > 0;
 	}
@@ -84,6 +121,7 @@ class YeffoPrint_Customer_Template {
 			self::short_code( $template_id ); // make sure it has one.
 		} else {
 			delete_post_meta( $template_id, self::META );
+			delete_post_meta( $template_id, self::META_SHARED ); // a shop template is shared with no one.
 		}
 	}
 
@@ -261,14 +299,14 @@ class YeffoPrint_Customer_Template {
 		exit;
 	}
 
-	/** Shop templates: everyone. Customer designs: the owner and staff. */
+	/** Shop templates: everyone. Customer designs: the owner, the accounts it's shared with, and staff. */
 	public static function can_access( int $template_id, ?int $user_id = null ): bool {
 		$owner = self::owner( $template_id );
 		if ( ! $owner ) {
 			return true;
 		}
 		$user_id = null === $user_id ? get_current_user_id() : $user_id;
-		if ( $user_id && $user_id === $owner ) {
+		if ( $user_id && ( $user_id === $owner || in_array( $user_id, self::shared_with( $template_id ), true ) ) ) {
 			return true;
 		}
 		return $user_id ? user_can( $user_id, 'edit_posts' ) : false;
@@ -291,8 +329,12 @@ class YeffoPrint_Customer_Template {
 			'orderby'          => 'date',
 			'order'            => 'DESC',
 			'fields'           => 'ids',
-			'meta_key'         => self::META, // phpcs:ignore WordPress.DB.SlowDBQuery
-			'meta_value'       => (string) $user_id, // phpcs:ignore WordPress.DB.SlowDBQuery
+			// Their own designs and the ones shared with them.
+			'meta_query'       => [ // phpcs:ignore WordPress.DB.SlowDBQuery
+				'relation' => 'OR',
+				[ 'key' => self::META, 'value' => (string) $user_id ],
+				[ 'key' => self::META_SHARED, 'value' => (string) $user_id ],
+			],
 			self::QUERY_VAR    => true,
 			'suppress_filters' => false,
 		] ) );
@@ -300,7 +342,11 @@ class YeffoPrint_Customer_Template {
 
 	/** { id, name, email } for the admin app, or null. */
 	public static function owner_summary( int $template_id ): ?array {
-		$owner = self::owner( $template_id );
+		return self::user_summary( self::owner( $template_id ) );
+	}
+
+	/** { id, name, email } of one account, or null. */
+	public static function user_summary( int $owner ): ?array {
 		$user  = $owner ? get_userdata( $owner ) : false;
 		if ( ! $user ) {
 			return $owner ? [ 'id' => $owner, 'name' => __( '(deleted account)', 'yeffoprint-core' ), 'email' => '' ] : null;
@@ -708,7 +754,7 @@ class YeffoPrint_Customer_Template {
 					return null;
 				}
 				$owner = self::owner_summary( (int) $post['id'] );
-				return $owner ? array_merge( $owner, [ 'short_url' => self::short_url( (int) $post['id'] ) ] ) : null;
+				return $owner ? array_merge( $owner, [ 'short_url' => self::short_url( (int) $post['id'] ), 'shared_ids' => self::shared_with( (int) $post['id'] ) ] ) : null;
 			},
 			'schema'       => [ 'type' => [ 'object', 'null' ], 'context' => [ 'view', 'edit' ] ],
 		] );

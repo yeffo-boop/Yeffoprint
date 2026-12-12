@@ -1030,7 +1030,8 @@
 					compatible_materials: Array.prototype.map.call( drawer.querySelectorAll( '[data-compat-material]:checked' ), function ( el ) { return parseInt( el.getAttribute( 'data-compat-material' ), 10 ); } ),
 					field_schema: getFields(),
 					customer_id: customerPicker.get() ? customerPicker.get().id : 0,
-					design_name: customerPicker.get() ? customerPicker.getName() : ''
+					design_name: customerPicker.get() ? customerPicker.getName() : '',
+					shared_with: customerPicker.getShared()
 				};
 				var colorChoices = getColorChoices();
 				if ( colorChoices ) {
@@ -1094,6 +1095,15 @@
 				'<input type="text" id="yp-tpl-design-name" data-yp-design-name maxlength="40" placeholder="e.g. Peptydes" />' +
 				'<p class="yp-field__hint">When this customer asks for “the Peptydes label” on Telegram or by email, the order reader picks this design. Give their 3mL and 10mL versions the same name; the size picks which one. Separate other names they use with commas.</p>' +
 			'</div>' +
+			'<div class="yp-field" data-yp-share-wrap hidden>' +
+				'<label>Also shared with</label>' +
+				'<div data-yp-share-picked></div>' +
+				'<div class="yp-customer-design__search">' +
+					'<input type="text" class="yp-list-toolbar__search" data-yp-share-search placeholder="Add another customer&hellip;" aria-label="Share with another customer" autocomplete="off" />' +
+					'<div class="yp-customer-design__results" data-yp-share-results></div>' +
+				'</div>' +
+				'<p class="yp-field__hint">For a brand run by more than one person. Everyone here sees this design in My Designs, can order it, and gets the design-ready email.</p>' +
+			'</div>' +
 			'<div data-yp-customer-links></div>' +
 		'</div>';
 	}
@@ -1107,6 +1117,11 @@
 		var resultsEl = panel.querySelector( '[data-yp-customer-results]' );
 		var timer = null;
 		var token = 0;
+		var shared = [];
+		var shareSearchEl = panel.querySelector( '[data-yp-share-search]' );
+		var shareResultsEl = panel.querySelector( '[data-yp-share-results]' );
+		var shareTimer = null;
+		var shareToken = 0;
 
 		function copyButton( text ) {
 			return '<button type="button" class="yp-row-action" data-yp-copy="' + YP.escapeAttr( text ) + '">Copy</button>';
@@ -1115,7 +1130,7 @@
 		function render() {
 			var name = current ? ( current.name || current.email ) : '';
 			panel.querySelector( '[data-yp-customer-hint]' ).textContent = current
-				? 'Private design: hidden from the shop, search and Google. Only ' + name + ' sees it, in My Account › My Designs, and only they can order it.'
+				? 'Private design: hidden from the shop, search and Google. Only ' + name + ( shared.length ? ' and the people it is shared with below see it' : ' sees it' ) + ', in My Account › My Designs, and only they can order it.'
 				: 'Leave empty for a normal shop template. Pick a customer to make this their private design that only they can see and reorder.';
 			panel.querySelector( '[data-yp-customer-picked]' ).innerHTML = current
 				? '<span class="yp-customer-design__chip"><strong>' + YP.escapeHtml( name ) + '</strong>' +
@@ -1124,6 +1139,23 @@
 				: '';
 			panel.querySelector( '[data-yp-customer-search-wrap]' ).hidden = !! current;
 			panel.querySelector( '[data-yp-design-name-wrap]' ).hidden = ! current;
+			panel.querySelector( '[data-yp-share-wrap]' ).hidden = ! current;
+			if ( current ) {
+				shared = shared.filter( function ( p ) { return p.id !== current.id; } );
+			}
+			panel.querySelector( '[data-yp-share-picked]' ).innerHTML = shared.map( function ( p ) {
+				var label = p.name || p.email;
+				return '<span class="yp-customer-design__chip"><strong>' + YP.escapeHtml( label ) + '</strong>' +
+					( p.email && p.email !== label ? ' <span>' + YP.escapeHtml( p.email ) + '</span>' : '' ) +
+					' <button type="button" class="yp-icon-button" data-yp-share-remove="' + p.id + '" aria-label="Stop sharing with ' + YP.escapeAttr( label ) + '">&times;</button></span>';
+			} ).join( ' ' );
+			panel.querySelectorAll( '[data-yp-share-remove]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					var id = parseInt( button.getAttribute( 'data-yp-share-remove' ), 10 );
+					shared = shared.filter( function ( p ) { return p.id !== id; } );
+					render();
+				} );
+			} );
 			panel.querySelector( '[data-yp-customer-links]' ).innerHTML = current
 				? '<div class="yp-customer-design__links">' +
 					( shortUrl ? '<div class="is-main"><span class="k">Short link to send them</span><code>' + YP.escapeHtml( shortUrl.replace( /^https?:\/\/(www\.)?/, '' ) ) + '</code>' + copyButton( shortUrl ) + '</div>' : '<p class="yp-field__hint">A short link to send them (yeffodesign.com/d/…) shows here after you save.</p>' ) +
@@ -1152,6 +1184,44 @@
 						window.prompt( 'Copy this link:', text );
 					} );
 				} );
+			} );
+		}
+
+		function searchShare() {
+			var term = shareSearchEl.value.trim();
+			var mine = ++shareToken;
+			if ( term.length < 2 ) {
+				shareResultsEl.innerHTML = '';
+				return;
+			}
+			shareResultsEl.innerHTML = '<p class="yp-field__hint">Searching&hellip;</p>';
+			YP.request( yeffoprintAdminApp.restUrl + 'admin/customers?per_page=8&search=' + encodeURIComponent( term ) ).then( function ( data ) {
+				if ( mine !== shareToken ) {
+					return;
+				}
+				var customers = ( ( data && data.customers ) || [] ).filter( function ( c ) {
+					return ( ! current || c.id !== current.id ) && ! shared.some( function ( p ) { return p.id === c.id; } );
+				} );
+				shareResultsEl.innerHTML = customers.length
+					? customers.map( function ( c ) {
+						return '<button type="button" class="yp-customer-design__result" data-yp-share-pick="' + c.id + '"><strong>' + YP.escapeHtml( c.name || c.email ) + '</strong> <span>' + YP.escapeHtml( c.email ) + ' &middot; ' + c.order_count + ' orders</span></button>';
+					} ).join( '' )
+					: '<p class="yp-field__hint">No other customer accounts match. They need an account on the site first.</p>';
+				shareResultsEl.querySelectorAll( '[data-yp-share-pick]' ).forEach( function ( button ) {
+					button.addEventListener( 'click', function () {
+						var id = parseInt( button.getAttribute( 'data-yp-share-pick' ), 10 );
+						customers.forEach( function ( c ) {
+							if ( c.id === id ) {
+								shared.push( { id: c.id, name: c.name, email: c.email } );
+							}
+						} );
+						shareSearchEl.value = '';
+						shareResultsEl.innerHTML = '';
+						render();
+					} );
+				} );
+			} ).catch( function ( error ) {
+				shareResultsEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
 			} );
 		}
 
@@ -1200,6 +1270,15 @@
 				event.preventDefault();
 			}
 		} );
+		shareSearchEl.addEventListener( 'input', function () {
+			window.clearTimeout( shareTimer );
+			shareTimer = window.setTimeout( searchShare, 250 );
+		} );
+		shareSearchEl.addEventListener( 'keydown', function ( event ) {
+			if ( 'Enter' === event.key ) {
+				event.preventDefault();
+			}
+		} );
 
 		render();
 
@@ -1207,7 +1286,9 @@
 			get: function () { return current; },
 			set: function ( customer ) { current = customer && customer.id ? customer : null; render(); },
 			getName: function () { return panel.querySelector( '[data-yp-design-name]' ).value.trim(); },
+			getShared: function () { return current ? shared.map( function ( p ) { return p.id; } ) : []; },
 			setLinks: function ( gap ) {
+				shared = ( gap.shared_with || [] ).map( function ( p ) { return { id: p.id, name: p.name, email: p.email }; } );
 				panel.querySelector( '[data-yp-design-name]' ).value = gap.design_name || '';
 				myDesignsUrl = gap.my_designs_url || myDesignsUrl;
 				shortUrl = gap.short_url || '';
