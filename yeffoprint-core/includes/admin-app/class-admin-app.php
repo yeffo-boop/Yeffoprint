@@ -324,7 +324,8 @@ class YeffoPrint_Admin_App {
 			wp_enqueue_script(
 				'yeffoprint-admin-app-next',
 				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/next.js',
-				[ 'yeffoprint-admin-app' ],
+				// logo-upload.js: the customer logo box in Edit labels.
+				[ 'yeffoprint-admin-app', 'yeffoprint-logo-upload' ],
 				yeffoprint_core_asset_version( 'assets/admin-app/next/next.js' ),
 				[ 'strategy' => 'defer' ]
 			);

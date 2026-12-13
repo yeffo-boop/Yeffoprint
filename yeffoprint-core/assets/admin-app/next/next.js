@@ -375,6 +375,7 @@
 	YP.next.linkedOrdersHtml = linkedOrdersHtml;
 	// The production view edits one label's fields with the same boxes (design-sheet.js).
 	YP.next.labelFieldHtml = function ( itemId, index, field ) { return labelFieldHtml( itemId, index, field ); };
+	YP.next.mountLogoBoxes = function ( form, lines ) { mountLogoBoxes( form, lines ); };
 
 	/** Today's Ready to ship row: the other orders going in the box, red while one still needs printing. */
 	function todayLinkedHtml( o ) {
@@ -1136,11 +1137,63 @@
 		'</section>';
 	}
 
+	/**
+	 * "Your logo" boxes in Edit labels: upload, move, resize or take
+	 * off the customer's logo. A batch carries one logo for all its
+	 * labels (like the template page), so a change on one label is
+	 * copied to the line's other labels.
+	 */
+	function mountLogoBoxes( form, lines ) {
+		var boxes = {};
+		lines.forEach( function ( line ) {
+			line.labels.forEach( function ( label ) {
+				label.fields.forEach( function ( field ) {
+					if ( 'logo' !== field.type ) {
+						return;
+					}
+					var host = form.querySelector( '[data-ypn-logo-host="' + ( line.item_id + '|' + label.index ) + '"]' );
+					if ( ! host ) {
+						return;
+					}
+					var input = host.querySelector( '[data-ypn-lf]' );
+					var spots = ( field.spots || [] ).filter( function ( s ) { return s.key; } );
+					if ( ! spots.length ) {
+						host.querySelector( '[data-ypn-logo-box]' ).innerHTML = '<p class="ypn-muted">This template has no logo spot.</p>';
+						return;
+					}
+					var box = window.YPLogoUpload.panel( host.querySelector( '[data-ypn-logo-box]' ), {
+						restUrl: yeffoprintAdminApp.restUrl,
+						nonce: yeffoprintAdminApp.nonce,
+						loggedIn: false, // the upload belongs to the customer's order, not to your account
+						spots: spots,
+						value: String( field.value || '' ),
+						onChange: function ( value ) {
+							input.value = value;
+							( boxes[ line.item_id ] || [] ).forEach( function ( other ) {
+								if ( other.input !== input && other.input.value !== value ) {
+									other.input.value = value;
+									other.box.setValue( value );
+								}
+							} );
+						}
+					} );
+					( boxes[ line.item_id ] = boxes[ line.item_id ] || [] ).push( { input: input, box: box } );
+				} );
+			} );
+		} );
+	}
+
 	function labelFieldHtml( itemId, index, field ) {
 		var key = escAttr( itemId + '|' + index + '|' + field.id );
 		var value = String( field.value || '' );
 		var max = field.max_chars ? ' maxlength="' + field.max_chars + '"' : '';
 		var control;
+		if ( 'logo' === field.type && window.YPLogoUpload ) {
+			// Upload box (logo-upload.js) drawn by mountLogoBoxes(); the hidden input carries CODE|spot|size|color.
+			return '<div class="yp-field ypn-lfe__logo" data-ypn-logo-host="' + escAttr( itemId + '|' + index ) + '">' +
+				'<input type="hidden" data-ypn-lf="' + key + '" value="' + escAttr( value ) + '">' +
+				'<div data-ypn-logo-box></div></div>';
+		}
 		if ( field.options && field.options.length ) {
 			var found = false;
 			control = '<select data-ypn-lf="' + key + '">' + ( field.required ? '' : '<option value="">—</option>' ) +
@@ -1754,6 +1807,7 @@
 					? 'Saved as an order note. The customer isn’t emailed. Saving prices every label line at the bulk tier the whole order reaches (hand-set prices stay), and the pay link charges the new total. Size and material go through Add items.'
 					: 'Saved as an order note. The customer isn’t emailed. The order is paid, so quantity, size and material changes go through Add items or a new order.' ) + '</p>';
 
+			mountLogoBoxes( form, order.label_lines );
 			form.querySelector( '[data-ypn-labels-cancel]' ).addEventListener( 'click', load );
 			form.querySelector( '[data-ypn-labels-save]' ).addEventListener( 'click', function ( event ) {
 				var button = event.currentTarget;
