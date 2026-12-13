@@ -18,6 +18,10 @@ $contact = home_url( '/contact/' );
 
 /** One form control for a label field. */
 $control = static function ( string $name, array $field ): string {
+	// A logo is uploaded on the template page; here it can only move or come off, so none yet means no box.
+	if ( 'logo' === $field['type'] && ! $field['options'] ) {
+		return '';
+	}
 	$id    = 'f-' . md5( $name );
 	$value = (string) $field['value'];
 	$max   = $field['max_chars'] > 0 ? ' maxlength="' . (int) $field['max_chars'] . '"' : '';

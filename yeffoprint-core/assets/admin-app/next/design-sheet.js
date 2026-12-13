@@ -1286,6 +1286,9 @@
 				var found = ! wasHere && editLineOf( labelByKey( editBtn.getAttribute( 'data-ypn-ds-edit' ) ) || {}, state );
 				if ( found && editRow ) {
 					editRow.insertAdjacentHTML( 'afterend', editFormHtml( found ) );
+					if ( YP.next.mountLogoBoxes && editRow.nextElementSibling ) {
+						YP.next.mountLogoBoxes( editRow.nextElementSibling, [ { item_id: found.line.item_id, labels: [ found.label ] } ] );
+					}
 					var first = editRow.nextElementSibling && editRow.nextElementSibling.querySelector( 'input, textarea, select' );
 					if ( first ) {
 						first.focus();

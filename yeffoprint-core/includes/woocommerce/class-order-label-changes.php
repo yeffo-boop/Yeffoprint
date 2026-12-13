@@ -158,11 +158,64 @@ class YeffoPrint_Order_Label_Changes {
 		];
 	}
 
-	/** A Template batch's frozen field_schema, or [] for any other line. */
+	/**
+	 * A Template batch's frozen field_schema, or [] for any other line.
+	 *
+	 * Plus the template's "Your logo" field when the frozen copy has
+	 * none but the template's label file has logo spots now (Jeff,
+	 * 2026-12-13: "I can't add a logo on the order screen after hitting
+	 * edit labels"). Logo spots are being added to templates a few at a
+	 * time, so most orders were placed before their template had one.
+	 */
 	private static function template_schema( \WC_Order_Item_Product $item ): array {
 		$snapshot = json_decode( (string) $item->get_meta( '_yp_template_snapshot' ), true );
-		$schema   = is_array( $snapshot['field_schema'] ?? null ) ? $snapshot['field_schema'] : [];
-		return $schema && self::variants( $item ) ? array_values( $schema ) : [];
+		$schema   = is_array( $snapshot['field_schema'] ?? null ) ? array_values( $snapshot['field_schema'] ) : [];
+		if ( ! $schema || ! self::variants( $item ) ) {
+			return [];
+		}
+		if ( ! in_array( 'logo', array_column( $schema, 'type' ), true ) ) {
+			$logo = self::live_logo_field( (int) ( $snapshot['id'] ?? 0 ) );
+			if ( $logo ) {
+				$schema[] = $logo;
+			}
+		}
+		return $schema;
+	}
+
+	/** The template's `logo` field as it is today (class-label-svg.php), or null when its label file has no logo spot. */
+	private static function live_logo_field( int $template_id ): ?array {
+		if ( ! $template_id || ! class_exists( 'YeffoPrint_Label_Svg' ) ) {
+			return null;
+		}
+		foreach ( YeffoPrint_Label_Svg::virtual_fields( $template_id ) as $field ) {
+			if ( 'logo' === ( $field['type'] ?? '' ) ) {
+				return $field;
+			}
+		}
+		return null;
+	}
+
+	/**
+	 * Copies a logo field added by template_schema() into the line's
+	 * frozen snapshot once a logo is saved on it, so the order page,
+	 * emails and print files that read the snapshot see it too.
+	 */
+	private static function freeze_logo_field( \WC_Order_Item_Product $item, array $schema ): void {
+		$snapshot = json_decode( (string) $item->get_meta( '_yp_template_snapshot' ), true );
+		if ( ! is_array( $snapshot ) || ! is_array( $snapshot['field_schema'] ?? null ) ) {
+			return;
+		}
+		if ( in_array( 'logo', array_column( $snapshot['field_schema'], 'type' ), true ) ) {
+			return;
+		}
+		foreach ( $schema as $field ) {
+			if ( 'logo' === ( $field['type'] ?? '' ) ) {
+				$snapshot['field_schema']   = array_values( $snapshot['field_schema'] );
+				$snapshot['field_schema'][] = $field;
+				$item->update_meta_data( '_yp_template_snapshot', wp_json_encode( $snapshot ) );
+				return;
+			}
+		}
 	}
 
 	private static function variants( \WC_Order_Item_Product $item ): array {
@@ -338,6 +391,10 @@ class YeffoPrint_Order_Label_Changes {
 			'max_chars' => (int) ( $field['max_chars'] ?? 0 ),
 			'options'   => $options,
 			'any_color' => ! empty( $field['any_color'] ),
+			// Logo: the template's spots, for the admin app's upload box (logo-upload.js).
+			'spots'     => 'logo' === $type ? array_values( array_map( static function ( $spot ) {
+				return [ 'key' => (string) ( $spot['key'] ?? '' ), 'label' => (string) ( $spot['label'] ?? '' ) ];
+			}, (array) ( $field['options'] ?? [] ) ) ) : [],
 		];
 	}
 
@@ -452,6 +509,13 @@ class YeffoPrint_Order_Label_Changes {
 					}
 				}
 				$item->update_meta_data( '_yp_variants', wp_json_encode( $variants ) );
+				$has_logo = false;
+				foreach ( $variants as $variant ) {
+					$has_logo = $has_logo || '' !== (string) ( $variant['values']['logo'] ?? '' );
+				}
+				if ( $has_logo ) {
+					self::freeze_logo_field( $item, $schema );
+				}
 				YeffoPrint_Order_Item_Meta::rewrite_variant_rows( $item, $variants, $schema );
 			} elseif ( self::custom_edit_fields( $item ) ) {
 				self::apply_custom_row_fields( $item, (array) ( $labels[0] ?? [] ) );
