@@ -476,6 +476,15 @@ class YeffoPrint_Order_Item_Meta {
 		}
 		$is_lettering = 'lettering' === ( $decal['kind'] ?? '' );
 
+		// Phone skin: phone, coverage, design, text.
+		$skin = (array) ( $values[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ?? [] );
+		if ( $skin && class_exists( 'YeffoPrint_Phone_Skins' ) ) {
+			$item->add_meta_data( YeffoPrint_Phone_Skins::ITEM_META, wp_json_encode( $skin ), true );
+			foreach ( YeffoPrint_Phone_Skins::display_rows( $skin ) as $row ) {
+				$item->add_meta_data( $row['key'], $row['value'], true );
+			}
+		}
+
 		// Thank-you / packaging sticker pack: its own readable rows (design, pack, text, QR link).
 		if ( $pack ) {
 			$item->add_meta_data( YeffoPrint_Sticker_Packs::ITEM_META, wp_json_encode( $pack ), true );
@@ -484,8 +493,8 @@ class YeffoPrint_Order_Item_Meta {
 			}
 		}
 
-		// Lettering is cut from solid vinyl: no die-cut type or shape to show.
-		if ( ! $is_lettering ) {
+		// Lettering is cut from solid vinyl, and skins are cut to the phone: no die-cut type or shape to show.
+		if ( ! $is_lettering && ! $skin ) {
 			$item->add_meta_data( __( 'Type', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::TYPES[ $sticker_type ] ?? '—', true );
 			$item->add_meta_data( __( 'Shape', 'yeffoprint-core' ), YeffoPrint_Sticker_Pricing::SHAPES[ $shape ] ?? '—', true );
 		}
@@ -503,7 +512,7 @@ class YeffoPrint_Order_Item_Meta {
 		$design = (array) ( $values[ YeffoPrint_Cart_Item_Keys::STICKER_DESIGN ] ?? [] );
 		if ( $design ) {
 			$item->add_meta_data( YeffoPrint_Sticker_Design::ITEM_META, wp_json_encode( $design ), true );
-			foreach ( $is_lettering ? [] : YeffoPrint_Sticker_Design::display_rows( $design, $shape, $material_id ) as $row ) {
+			foreach ( $is_lettering || $skin ? [] : YeffoPrint_Sticker_Design::display_rows( $design, $shape, $material_id ) as $row ) {
 				$item->add_meta_data( $row['key'], $row['value'], true );
 			}
 			if ( ! empty( $design['preview_id'] ) ) {

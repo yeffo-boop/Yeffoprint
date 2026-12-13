@@ -137,6 +137,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-sticker-packs.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-food-labels.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-car-decals.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-phone-skins.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-pen-wraps.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-short-links.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-coa-links.php';
@@ -361,6 +362,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Sticker_Packs();
 		new YeffoPrint_Food_Labels();
 		new YeffoPrint_Car_Decals();
+		new YeffoPrint_Phone_Skins();
 		new YeffoPrint_Pen_Wraps();
 		new YeffoPrint_Short_Links();
 		new YeffoPrint_Coa_Links();

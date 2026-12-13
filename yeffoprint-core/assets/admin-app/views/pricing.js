@@ -150,6 +150,7 @@
 				foodPanelHtml( schema.food_labels ) +
 				decalPanelHtml( schema.car_decals ) +
 				wrapPanelHtml( schema.pen_wraps ) +
+				skinPanelHtml( schema.phone_skins ) +
 
 				'<button type="button" class="wp-block-button__link is-style-accent" data-yp-save>Save Pricing</button>';
 
@@ -168,6 +169,15 @@
 				viewEl.querySelector( '[data-yp-add-wrap-tier]' ).addEventListener( 'click', function () {
 					wrapTierBody.insertAdjacentHTML( 'beforeend', wrapTierRowHtml( null ) );
 					wireRemoveButtons( wrapTierBody );
+				} );
+			}
+
+			var skinTierBody = viewEl.querySelector( '[data-yp-skin-tiers]' );
+			if ( skinTierBody ) {
+				wireRemoveButtons( skinTierBody );
+				viewEl.querySelector( '[data-yp-add-skin-tier]' ).addEventListener( 'click', function () {
+					skinTierBody.insertAdjacentHTML( 'beforeend', skinTierRowHtml( null ) );
+					wireRemoveButtons( skinTierBody );
 				} );
 			}
 
@@ -337,6 +347,67 @@
 			'</div>';
 		}
 
+		// Phone skins (/phone-skins/): open switch, price per skin by coverage,
+		// "$X off each with N+ skins" tiers, which phones shoppers see (class-phone-skins.php).
+		function skinTierRowHtml( t ) {
+			return '<tr data-yp-skin-tier>' +
+				'<td><input type="number" min="2" step="1" aria-label="Min. skins" data-yp-skin-th value="' + YP.escapeAttr( t ? t.threshold : '' ) + '" /></td>' +
+				'<td><input type="number" min="0" step="0.01" aria-label="Dollars off each" data-yp-skin-val value="' + YP.escapeAttr( t ? t.value : '' ) + '" /></td>' +
+				'<td class="yp-stack-remove yp-stack-half"><button type="button" class="yp-row-action" data-yp-remove-row aria-label="Remove tier">&times;</button></td>' +
+			'</tr>';
+		}
+
+		function skinPanelHtml( k ) {
+			if ( ! k ) {
+				return '';
+			}
+			var money = function ( v ) { var r = Math.round( v * 100 ) / 100; return '$' + ( r % 1 ? r.toFixed( 2 ) : r ); };
+			var example = function ( n ) {
+				var off = 0;
+				( k.tiers || [] ).forEach( function ( t ) { if ( n >= t.threshold ) { off = t.value; } } );
+				return n + ' for ' + money( Math.max( 0, k.price_full - off ) * n );
+			};
+			var page = k.page_url
+				? '<a href="' + YP.escapeAttr( k.page_url ) + '" target="_blank" rel="noopener">Open the Phone Skins page</a>'
+				: 'The Phone Skins page hasn’t been created yet.';
+			var models = Object.keys( k.all_models || {} ).map( function ( key ) {
+				var on = ( k.models || [] ).indexOf( key ) !== -1;
+				return '<label class="yp-field--checkbox yp-field"><input type="checkbox" data-yp-skin-model value="' + YP.escapeAttr( key ) + '"' + ( on ? ' checked' : '' ) + ' /> ' + YP.escapeHtml( k.all_models[ key ] ) + '</label>';
+			} ).join( '' );
+			return '<div class="yp-panel">' +
+				'<div class="yp-panel__head"><h2>Phone Skins</h2></div>' +
+				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-skin-open"' + ( k.enabled ? ' checked' : '' ) + ' /><label for="yp-skin-open">Phone skins open for orders</label></div>' +
+				'<p class="yp-panel__hint">While closed, only you see the designer; shoppers get “Coming soon”. ' + page + '. ' + ( k.materials || 0 ) + ' skin finish' + ( 1 === k.materials ? '' : 'es' ) + ' (Catalog › Materials, Used for “Phone skins”; Prism’s extra is its price adjustment).</p>' +
+				'<div class="yp-form__row">' +
+					'<div class="yp-field"><label for="yp-skin-full">Back + camera, 1 skin ($)</label><input type="number" step="0.01" min="0" id="yp-skin-full" value="' + YP.escapeAttr( k.price_full ) + '" /></div>' +
+					'<div class="yp-field"><label for="yp-skin-back">Back only, 1 skin ($)</label><input type="number" step="0.01" min="0" id="yp-skin-back" value="' + YP.escapeAttr( k.price_back ) + '" /></div>' +
+				'</div>' +
+				'<h3 class="yp-panel__sub">Multi-skin deals</h3>' +
+				'<table class="yp-tier-table yp-stack-rows"><thead><tr><th>Skins in cart (at least)</th><th>$ off each skin</th><th></th></tr></thead>' +
+					'<tbody data-yp-skin-tiers>' + ( k.tiers || [] ).map( skinTierRowHtml ).join( '' ) + '</tbody></table>' +
+				'<button type="button" class="wp-block-button__link is-style-outline" data-yp-add-skin-tier>+ Add tier</button>' +
+				'<p class="yp-panel__hint">Now (back + camera): ' + [ 1, 2, 3, 5 ].map( example ).join( ' · ' ) + '. All skins in the cart count together; they never count toward sticker or label tiers.</p>' +
+				'<h3 class="yp-panel__sub">Phones shoppers can pick</h3>' + models +
+				'<p class="yp-panel__hint">You always see every phone so you can test-cut new ones first.</p>' +
+			'</div>';
+		}
+
+		function readSkins() {
+			var open = viewEl.querySelector( '#yp-skin-open' );
+			if ( ! open ) {
+				return null;
+			}
+			return {
+				enabled: open.checked,
+				price_full: parseFloat( viewEl.querySelector( '#yp-skin-full' ).value ) || 0,
+				price_back: parseFloat( viewEl.querySelector( '#yp-skin-back' ).value ) || 0,
+				tiers: Array.prototype.map.call( viewEl.querySelectorAll( '[data-yp-skin-tier]' ), function ( row ) {
+					return { threshold: parseInt( row.querySelector( '[data-yp-skin-th]' ).value, 10 ) || 0, type: 'fixed', value: parseFloat( row.querySelector( '[data-yp-skin-val]' ).value ) || 0 };
+				} ),
+				models: Array.prototype.filter.call( viewEl.querySelectorAll( '[data-yp-skin-model]' ), function ( c ) { return c.checked; } ).map( function ( c ) { return c.value; } )
+			};
+		}
+
 		function readWraps() {
 			var open = viewEl.querySelector( '#yp-wrap-open' );
 			if ( ! open ) {
@@ -411,6 +482,10 @@
 			var decals = readDecals();
 			if ( decals ) {
 				body.car_decals = decals;
+			}
+			var skins = readSkins();
+			if ( skins ) {
+				body.phone_skins = skins;
 			}
 			var wraps = readWraps();
 			if ( wraps ) {

@@ -84,6 +84,15 @@ switch ( $yp_page ) {
 		] );
 		break;
 
+	case 'phone-skins':
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'Phone skins', 'yeffoprint' ),
+			'h1'   => __( 'Your phone,', 'yeffoprint' ),
+			'em'   => __( 'your design.', 'yeffoprint' ),
+			'lede' => __( 'Upload a photo or pick a pattern, add your name, and see it on your phone. Printed, laminated vinyl skins cut to fit, starting with iPhone.', 'yeffoprint' ),
+		] );
+		break;
+
 	case 'yeffowraps':
 		$strip = array_merge( $strip, [
 			'eb'   => __( 'YeffoWraps', 'yeffoprint' ),

@@ -100,6 +100,14 @@ class YeffoPrint_Pages_Setup_Command {
 			'car-decals.html'
 		);
 
+		// Phone skins (class-phone-skins.php); Coming soon until opened.
+		$this->create_page(
+			'phone-skins',
+			__( 'Phone Skins', 'yeffoprint-core' ),
+			'',
+			'phone-skins.html'
+		);
+
 		// YeffoWraps pen wraps (class-pen-wraps.php); Coming soon until opened.
 		$this->create_page(
 			'yeffowraps',
