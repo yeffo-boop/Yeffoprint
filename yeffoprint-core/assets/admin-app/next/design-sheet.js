@@ -914,6 +914,13 @@
 			};
 		}
 
+		/** "Order #1234 · Jane Smith · Holographic": printed along the top of every sheet so orders don't get mixed up. */
+		function jobName( material ) {
+			var o = state.order;
+			var who = o.customer_name || o.customer_email || 'Guest';
+			return 'Order ' + ( /^\d+$/.test( String( o.number ) ) ? '#' : '' ) + o.number + ' · ' + who + ( material ? ' · ' + material : '' );
+		}
+
 		function fileBase() {
 			return 'order-' + slug( state.order.number );
 		}
@@ -1057,6 +1064,7 @@
 							maxLengthIn: s.length,
 							cornerIn: cornerIn( s ),
 							qrSvgs: state.svgs,
+							jobName: jobName( 'labels' === m ? '' : m ),
 							onProgress: function ( done, total ) {
 								toast( 'Drawing ' + esc( m ) + ( order.length > 1 ? ' (file ' + ( i + 1 ) + ' of ' + order.length + ')' : '' ) + '… ' + done + ' of ' + total, 600000 );
 							}
