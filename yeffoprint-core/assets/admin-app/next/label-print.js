@@ -36,6 +36,9 @@
 	var BLEED_IN = 0.0625;
 	var CORNER_IN = 2 / 25.4; // Jeff's usual 2mm rounded corner.
 	var STROKE_PT = 0.25;
+	// Job name line on sheets: text size and the strip it sits in (inches).
+	var JOB_PT = 7;
+	var JOB_STRIP_IN = 0.25;
 	var PPI = 600;
 
 	/* ---------- Fonts (an SVG drawn as an image can't load them itself) ---------- */
@@ -518,7 +521,29 @@
 	}
 
 	/**
-	 * pages: [ { w, h (inches), trim: [x,y,w,h] | null, draws: [ { img, x, y, w, h, clip: [x,y,w,h] } ], cuts: [ path… ] } ]
+	 * A PDF string for the built-in Helvetica (WinAnsi): Latin letters with
+	 * accents keep them, anything else becomes "?".
+	 */
+	function pdfText( str ) {
+		var out = '';
+		String( str ).replace( /[\u2018\u2019]/g, "'" ).replace( /[\u201C\u201D]/g, '"' ).replace( /[\u2013\u2014]/g, '-' ).split( '' ).forEach( function ( ch ) {
+			var c = ch.charCodeAt( 0 );
+			if ( 0x28 === c || 0x29 === c || 0x5C === c ) {
+				out += '\\' + ch;
+			} else if ( c >= 0x20 && c < 0x7F ) {
+				out += ch;
+			} else if ( c >= 0xA0 && c <= 0xFF ) {
+				out += '\\' + c.toString( 8 );
+			} else {
+				out += '?';
+			}
+		} );
+		return '(' + out + ')';
+	}
+
+	/**
+	 * pages: [ { w, h (inches), trim: [x,y,w,h] | null, draws: [ { img, x, y, w, h, clip: [x,y,w,h] } ], cuts: [ path… ],
+	 *            texts: [ { x, y (baseline, inches), size (pt), text } ] (optional; printed black, never cut) } ]
 	 * images: [ { data: Uint8Array (JPEG), w, h } ]
 	 */
 	function pdf( pages, images ) {
@@ -533,19 +558,20 @@
 		}
 
 		// Object numbers: 1 catalog, 2 pages, 3 color space, 4 ext gstate,
-		// then images, then a page + contents pair per page.
-		var imgBase = 5;
+		// 5 font, then images, then a page + contents pair per page.
+		var imgBase = 6;
 		var pageBase = imgBase + images.length;
 		var total = pageBase + pages.length * 2;
 		var objects = [];
 
 		var xobjects = images.map( function ( img, i ) { return '/Im' + i + ' ' + ( imgBase + i ) + ' 0 R'; } ).join( ' ' );
-		var resources = '<< /XObject << ' + xobjects + ' >> /ColorSpace << /CS0 3 0 R >> /ExtGState << /GS0 4 0 R >> >>';
+		var resources = '<< /XObject << ' + xobjects + ' >> /ColorSpace << /CS0 3 0 R >> /ExtGState << /GS0 4 0 R >> /Font << /F1 5 0 R >> >>';
 
 		objects[ 1 ] = '<< /Type /Catalog /Pages 2 0 R >>';
 		objects[ 2 ] = '<< /Type /Pages /Kids [' + pages.map( function ( p, i ) { return ( pageBase + i * 2 ) + ' 0 R'; } ).join( ' ' ) + '] /Count ' + pages.length + ' >>';
 		objects[ 3 ] = '[/Separation /CutContour /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>]';
 		objects[ 4 ] = '<< /Type /ExtGState /OP true /op true /OPM 1 >>';
+		objects[ 5 ] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
 		images.forEach( function ( img, i ) {
 			objects[ imgBase + i ] = [ '<< /Type /XObject /Subtype /Image /Width ' + img.w + ' /Height ' + img.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + img.data.length + ' >>\nstream\n', img.data, '\nendstream' ];
 		} );
@@ -561,6 +587,9 @@
 					content += X( d.clip[ 0 ] ) + ' ' + Y( d.clip[ 1 ] + d.clip[ 3 ] ) + ' ' + num( d.clip[ 2 ] * 72 ) + ' ' + num( d.clip[ 3 ] * 72 ) + ' re W n ';
 				}
 				content += num( d.w * 72 ) + ' 0 0 ' + num( d.h * 72 ) + ' ' + X( d.x ) + ' ' + Y( d.y + d.h ) + ' cm /Im' + d.img + ' Do Q\n';
+			} );
+			( page.texts || [] ).forEach( function ( t ) {
+				content += 'q 0 0 0 1 k BT /F1 ' + num( t.size ) + ' Tf ' + X( t.x ) + ' ' + Y( t.y ) + ' Td ' + pdfText( t.text ) + ' Tj ET Q\n';
 			} );
 			var cut = '';
 			page.cuts.forEach( function ( path ) {
@@ -628,7 +657,11 @@
 	/**
 	 * Every label repeated its quantity, in ONE PDF.
 	 * opts: { sheetWidthIn, marginIn, gapIn, maxLengthIn (0 = one long page), cornerIn,
-	 *         qrSvgs, onProgress(done, total) }
+	 *         qrSvgs, onProgress(done, total), jobName }
+	 * opts.jobName: printed small along the top of every page (with the
+	 * section and page number), above the labels and outside every cut line,
+	 * so sheets from different orders don't get mixed up (direct request,
+	 * 2026-12-13).
 	 * items[].copies: optional list of value sets, one per printed copy
 	 * (a batch number counting up on every printed label).
 	 * items[].section: labels with different sections (materials) never
@@ -648,6 +681,10 @@
 		var maxLen = opts.maxLengthIn > 0 ? Math.min( 200, opts.maxLengthIn ) : 200;
 		var b = BLEED_IN;
 		var usable = W - 2 * margin;
+		var jobName = String( opts.jobName || '' ).replace( /\s+/g, ' ' ).trim();
+		// Room for the job line: 7pt text, then clear space before the first
+		// row's bleed, so the cutter never comes near it.
+		var strip = jobName ? JOB_STRIP_IN : 0;
 
 		var tooWide = items.filter( function ( it ) { return it.width_in > usable + 1e-6; } );
 		if ( tooWide.length ) {
@@ -695,15 +732,15 @@
 			var x = 0, y = 0, rowH = 0, bottom = 0;
 			function closePage() {
 				if ( page ) {
-					page.h = page.draws.length ? bottom + margin : 2 * margin;
+					page.h = page.draws.length ? bottom + margin : 2 * margin + strip;
 				}
 			}
 			function newPage() {
 				closePage();
-				page = { w: W, h: 0, trim: null, draws: [], cuts: [] };
+				page = { w: W, h: 0, trim: null, draws: [], cuts: [], texts: [] };
 				pages.push( page );
 				x = margin;
-				y = margin;
+				y = margin + strip;
 				rowH = 0;
 				bottom = 0;
 			}
@@ -746,6 +783,16 @@
 					len += pages[ k ].h;
 				}
 				sections.push( { name: name, first: first, last: last, length: len } );
+				if ( jobName ) {
+					var maxChars = Math.max( 10, Math.floor( usable / ( JOB_PT / 72 * 0.56 ) ) );
+					for ( var pg = first; pg <= last; pg++ ) {
+						var line = jobName + ( name ? ' · ' + name : '' ) + ( last > first ? ' · page ' + ( pg - first + 1 ) + ' of ' + ( last - first + 1 ) : '' );
+						if ( line.length > maxChars ) {
+							line = line.slice( 0, maxChars - 3 ) + '...';
+						}
+						pages[ pg - 1 ].texts.push( { x: margin, y: margin + 0.1, size: JOB_PT, text: line } );
+					}
+				}
 			} );
 			var total = sections.reduce( function ( a, s ) { return a + s.length; }, 0 );
 			return { blob: pdf( pages, images ), pages: pages.length, length: total, sections: sections };
