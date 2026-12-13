@@ -1,0 +1,182 @@
+{
+ "iphone-duo": {
+  "name": "iPhone Duo",
+  "source": "Apple Accessory Design Guidelines dimensional drawing iphone-duo.pdf (2025-09-09 rev), sheet 1 back view + Detail D. Back view: hinge on the RIGHT, camera top-left.",
+  "notes": "Dimensioned: body 84.10 x 117.80 (folded), lenses (15.25,15.25) and (32.98,15.25) ring dia ~18.4, flash dia 3.75 at (49.58,19.70), rear mic slot 3.32x1.50 at (49.58,10.95), plateau flat top x 4.94-60.56 y 4.70-25.80 (pill), plateau base reaches x 69.37 y 34.62 (= flat top grown 8.82). Measured: flat back starts 2.7 in from left/top/bottom, 4.3 in from hinge side; non-hinge corners R ~17.8, hinge corners nearly square.",
+  "body": {
+   "w": 84.1,
+   "h": 117.8,
+   "corner_r": 17.8
+  },
+  "pieces": {
+   "back": {
+    "label": "Back",
+    "rect": [
+     2.9,
+     2.9,
+     79.2,
+     114.9
+    ],
+    "r": [
+     15.0,
+     2.0,
+     2.0,
+     15.0
+    ],
+    "holes": [],
+    "exclude": [
+     {
+      "stadium": [
+       4.94,
+       4.7,
+       60.56,
+       25.8
+      ],
+      "grow": 9.42
+     }
+    ]
+   },
+   "camera": {
+    "label": "Camera",
+    "stadium": [
+     5.29,
+     5.05,
+     60.21,
+     25.45
+    ],
+    "holes": [
+     {
+      "c": [
+       15.25,
+       15.25
+      ],
+      "d": 18.8,
+      "what": "rear camera 1"
+     },
+     {
+      "c": [
+       32.98,
+       15.25
+      ],
+      "d": 18.8,
+      "what": "rear camera 2"
+     },
+     {
+      "c": [
+       49.58,
+       19.7
+      ],
+      "d": 4.6,
+      "what": "flash (3.75)"
+     },
+     {
+      "c": [
+       49.58,
+       10.95
+      ],
+      "w": 4.1,
+      "h": 2.3,
+      "what": "rear mic slot (3.32 x 1.50)"
+     }
+    ]
+   }
+  },
+  "art": "<path class=\"b\" d=\"M17.8 0H82.1Q84.1 0 84.1 2V115.8Q84.1 117.8 82.1 117.8H17.8A17.8 17.8 0 0 1 0 100V17.8A17.8 17.8 0 0 1 17.8 0Z\"/><clipPath id=\"ypsk-body\"><path d=\"M17.8 0H82.1Q84.1 0 84.1 2V115.8Q84.1 117.8 82.1 117.8H17.8A17.8 17.8 0 0 1 0 100V17.8A17.8 17.8 0 0 1 17.8 0Z\"/></clipPath><rect class=\"h\" x=\"79.9\" y=\"0\" width=\"4.2\" height=\"117.8\" clip-path=\"url(#ypsk-body)\"/><rect class=\"p\" x=\"-10\" y=\"-10\" width=\"89.4\" height=\"44.6\" rx=\"25\" clip-path=\"url(#ypsk-body)\"/>",
+  "top": "<g transform=\"translate(15.25 15.25)\"><circle class=\"lr\" r=\"9.2\"/><circle class=\"lg\" r=\"7.9\"/><circle class=\"lc\" r=\"3.2\"/></g><g transform=\"translate(32.98 15.25)\"><circle class=\"lr\" r=\"9.2\"/><circle class=\"lg\" r=\"7.9\"/><circle class=\"lc\" r=\"3.2\"/></g><circle class=\"f\" cx=\"49.58\" cy=\"19.7\" r=\"1.9\"/><rect class=\"m\" x=\"47.92\" y=\"10.2\" width=\"3.32\" height=\"1.5\" rx=\".75\"/>"
+ },
+ "iphone-17-pro": {
+  "name": "iPhone 17 Pro",
+  "source": "Apple Accessory Design Guidelines dimensional drawing iphone-17-pro.pdf (2025-09-09 rev), sheet 1. Values marked est were measured off the drawing, not dimensioned.",
+  "body": {
+   "w": 71.85,
+   "h": 150.01,
+   "corner_r": 13.0
+  },
+  "pieces": {
+   "back": {
+    "label": "Back",
+    "rect": [
+     2.9,
+     48.4,
+     68.95,
+     147.1
+    ],
+    "r": [
+     3.0,
+     3.0,
+     10.2,
+     10.2
+    ],
+    "holes": []
+   },
+   "camera": {
+    "label": "Camera bar",
+    "rect": [
+     5.25,
+     5.25,
+     66.6,
+     42.55
+    ],
+    "r": [
+     9.25,
+     9.25,
+     9.25,
+     9.25
+    ],
+    "holes": [
+     {
+      "c": [
+       14.37,
+       14.37
+      ],
+      "d": 18.8,
+      "what": "rear camera 1"
+     },
+     {
+      "c": [
+       14.37,
+       33.61
+      ],
+      "d": 18.8,
+      "what": "rear camera 2"
+     },
+     {
+      "c": [
+       32.36,
+       23.99
+      ],
+      "d": 18.8,
+      "what": "rear camera 3"
+     },
+     {
+      "c": [
+       58.03,
+       13.82
+      ],
+      "d": 7.6,
+      "what": "flash (6.80)"
+     },
+     {
+      "c": [
+       58.03,
+       23.99
+      ],
+      "d": 1.8,
+      "what": "rear mic (1.05)"
+     },
+     {
+      "c": [
+       58.03,
+       34.16
+      ],
+      "d": 7.5,
+      "what": "rear sensor (6.65)"
+     }
+    ]
+   }
+  },
+  "notes": "Measured off the drawing (not dimensioned): camera plateau flat top x 4.9-66.8, y 4.9-42.9, corner R ~9.6; plateau base y 47.84; glass window y 48.7-145.9, inset 3.9, corner R ~9; body corner R ~13. Camera/flash/sensor/mic centers are Apple's dimensions.",
+  "art": "<rect class=\"b\" x=\"0\" y=\"0\" width=\"71.85\" height=\"150.01\" rx=\"13\"/><rect class=\"p\" x=\"0.7\" y=\"0.7\" width=\"70.45\" height=\"47.14\" rx=\"12\"/>",
+  "top": "<g transform=\"translate(14.37 14.37)\"><circle class=\"lr\" r=\"9.18\"/><circle class=\"lg\" r=\"7.9\"/><circle class=\"lc\" r=\"3.2\"/></g><g transform=\"translate(14.37 33.61)\"><circle class=\"lr\" r=\"9.18\"/><circle class=\"lg\" r=\"7.9\"/><circle class=\"lc\" r=\"3.2\"/></g><g transform=\"translate(32.36 23.99)\"><circle class=\"lr\" r=\"9.18\"/><circle class=\"lg\" r=\"7.9\"/><circle class=\"lc\" r=\"3.2\"/></g><circle class=\"f\" cx=\"58.03\" cy=\"13.82\" r=\"3.4\"/><circle class=\"s\" cx=\"58.03\" cy=\"34.16\" r=\"3.33\"/><circle class=\"m\" cx=\"58.03\" cy=\"23.99\" r=\".52\"/>"
+ }
+}

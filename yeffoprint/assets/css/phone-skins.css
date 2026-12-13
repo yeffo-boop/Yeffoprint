@@ -1,0 +1,91 @@
+/*
+ * Phone Skins (/phone-skins/): designer on a drawing of the phone
+ * (phone-skins.js), and the Coming soon card shown to shoppers while
+ * skins are closed (body.yp-skins-soon, class-phone-skins.php).
+ */
+
+.yp-skins { padding: 28px 0 56px; }
+
+/* Coming soon */
+.yp-skins__soon { display: none; }
+.yp-skins-soon .yp-skins__app { display: none !important; }
+.yp-skins-soon .yp-skins__soon { display: block; max-width: 720px; margin: 8px 0 0; padding: 32px; background: #fff; border: 1px solid #E7E5E1; border-radius: 18px; }
+.yp-skins__soon-tag { display: inline-block; padding: 4px 10px; border-radius: 999px; background: #FDE7F3; color: #B0006A; font-size: 12px; font-weight: 600; letter-spacing: .04em; text-transform: uppercase; }
+.yp-skins__soon h2 { margin: 14px 0 8px; font-size: 28px; line-height: 1.2; }
+.yp-skins__soon p { margin: 0 0 14px; color: #55524C; line-height: 1.55; }
+.yp-skins__soon ul { margin: 0 0 22px; padding: 0; list-style: none; display: grid; gap: 10px; }
+.yp-skins__soon li { padding: 12px 14px; background: #F7F6F3; border-radius: 12px; color: #55524C; font-size: 14.5px; line-height: 1.5; }
+.yp-skins__soon li b { display: block; color: #141414; }
+.yp-skins__soon-cta { display: flex; flex-wrap: wrap; gap: 16px; align-items: center; margin: 0; }
+.yp-skins__soon-btn { display: inline-block; padding: 12px 20px; border-radius: 12px; background: var(--wp--preset--color--cyan, #00AEEF); color: #fff !important; text-decoration: none; font-weight: 600; }
+
+/* Layout */
+.yp-skins__layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 28px; align-items: start; }
+.yp-skins__layout[hidden] { display: none; }
+.yp-skins__stage-wrap { position: sticky; top: 90px; background: #fff; border: 1px solid #E7E5E1; border-radius: 18px; padding: 16px; }
+.yp-skins__bar { display: flex; gap: 6px; justify-content: center; margin-bottom: 10px; }
+.yp-skins__stage { height: 600px; display: flex; align-items: center; justify-content: center; perspective: 1400px; background: radial-gradient(ellipse at 50% 40%, #FAFAF8, #E9E7E2); border-radius: 12px; overflow: hidden; touch-action: none; }
+.yp-skins__phone { height: 88%; max-width: 92%; transition: transform .6s ease; filter: drop-shadow(0 24px 30px rgba(0, 0, 0, .25)); cursor: grab; }
+.yp-skins__phone:active { cursor: grabbing; }
+.yp-skins__stage.is-tilt .yp-skins__phone { transform: rotateY(-24deg) rotateX(10deg) rotateZ(-4deg); }
+.yp-skins__hint { margin: 10px 0 0; text-align: center; font-size: 13px; color: #76726B; }
+
+/* Phone drawing parts (classes in phone-skin-models.json) */
+.yp-skins__phone .b { fill: url(#ypsk-alu); stroke: #9A9790; stroke-width: .35; }
+.yp-skins__phone .h { fill: url(#ypsk-hinge); }
+.yp-skins__phone .p { fill: #CFCCC6; stroke: #A9A6A0; stroke-width: .25; }
+.yp-skins__phone .lr { fill: #2A2D33; }
+.yp-skins__phone .lg { fill: url(#ypsk-glass); }
+.yp-skins__phone .lc { fill: #0A0C12; stroke: #2C3550; stroke-width: .5; }
+.yp-skins__phone .f { fill: #F3EFE2; stroke: #8D8F95; stroke-width: .3; }
+.yp-skins__phone .s { fill: #191B22; }
+.yp-skins__phone .m { fill: #333; }
+.yp-skins__phone .edge { fill: none; stroke: #000; stroke-opacity: .18; stroke-width: .18; }
+
+/* Steps */
+.yp-skins__steps { background: #fff; border: 1px solid #E7E5E1; border-radius: 18px; padding: 20px; }
+.yp-skins__step { padding-bottom: 18px; margin-bottom: 18px; border-bottom: 1px solid #EFEDE8; display: grid; gap: 10px; }
+.yp-skins__h { display: flex; align-items: center; gap: 10px; font-family: var(--wp--preset--font-family--heading, 'Geist', sans-serif); font-weight: 700; font-size: 16px; }
+.yp-skins__n { display: inline-grid; place-items: center; width: 24px; height: 24px; border-radius: 50%; background: #141414; color: #fff; font-size: 13px; }
+.yp-skins__opt { font-weight: 400; color: #76726B; font-size: 13px; }
+.yp-skins select, .yp-skins input[type="text"], .yp-skins input[type="number"] { width: 100%; border: 1.5px solid #DDD9D2; border-radius: 10px; padding: 10px 12px; font: inherit; font-size: 16px; background: #fff; }
+.yp-skins__seg { display: flex; flex-wrap: wrap; gap: 6px; }
+.yp-skins__seg button, .yp-skins__bar button { min-height: 40px; border: 1.5px solid #DDD9D2; background: #fff; border-radius: 999px; padding: 6px 14px; cursor: pointer; font: inherit; font-size: 14px; color: #141414; }
+.yp-skins__seg button[aria-pressed="true"], .yp-skins__bar button[aria-pressed="true"] { background: #141414; border-color: #141414; color: #fff; }
+.yp-skins__seg button:disabled { opacity: .45; cursor: not-allowed; }
+.yp-skins button:focus-visible, .yp-skins input:focus-visible, .yp-skins select:focus-visible, .yp-skins__drop:focus-within { outline: 2px solid var(--wp--preset--color--cyan, #00AEEF); outline-offset: 2px; }
+.yp-skins__drop { display: grid; gap: 2px; border: 2px dashed #C9C5BE; border-radius: 12px; padding: 14px; text-align: center; cursor: pointer; color: #76726B; font-size: 13px; }
+.yp-skins__drop b { color: #141414; font-size: 15px; }
+.yp-skins__drop:hover { border-color: var(--wp--preset--color--cyan, #00AEEF); }
+.yp-skins__range { display: flex; align-items: center; gap: 10px; }
+.yp-skins__range label { width: 60px; font-size: 13px; color: #76726B; }
+.yp-skins__range input { flex: 1; }
+.yp-skins__textopts { display: grid; gap: 8px; }
+.yp-skins__pats { display: grid; grid-template-columns: repeat(6, 1fr); gap: 6px; }
+.yp-skins__pats button { aspect-ratio: 1; border-radius: 10px; border: 2px solid #E7E5E1; cursor: pointer; padding: 0; overflow: hidden; }
+.yp-skins__pats button svg { width: 100%; height: 100%; display: block; }
+.yp-skins__pats button[aria-pressed="true"] { border-color: #141414; box-shadow: 0 0 0 2px #fff inset; }
+.yp-skins__warn { margin: 0; padding: 8px 12px; border-radius: 10px; background: #FFF4E5; color: #7A4300; font-size: 13px; }
+.yp-skins__warn[hidden] { display: none; }
+.yp-skins__gate { margin: 0 0 14px; padding: 10px 14px; border-radius: 12px; background: #FFF4E5; color: #7A4300; font-size: 14px; }
+.yp-skins__gate[hidden] { display: none; }
+
+.yp-skins__buy { display: flex; align-items: end; justify-content: space-between; gap: 16px; }
+.yp-skins__qty { width: 110px; display: grid; gap: 4px; font-size: 13px; color: #76726B; }
+.yp-skins__price { text-align: right; }
+.yp-skins__price b { display: block; font-size: 30px; line-height: 1.1; font-family: var(--wp--preset--font-family--heading, 'Geist', sans-serif); }
+.yp-skins__price span { font-size: 13px; color: #76726B; }
+.yp-skins__tiers { margin: 8px 0 12px; font-size: 13px; color: #76726B; }
+.yp-skins__check { display: flex; gap: 8px; align-items: center; font-size: 14px; margin-bottom: 12px; }
+.yp-skins__cta { width: 100%; min-height: 48px; border: 0; border-radius: 12px; background: var(--wp--preset--color--cyan, #00AEEF); color: #fff; font: inherit; font-weight: 700; font-size: 16px; cursor: pointer; }
+.yp-skins__cta:disabled { opacity: .6; cursor: progress; }
+.yp-skins__note { margin: 10px 0 0; font-size: 14px; }
+.yp-skins__note.is-error { color: #B3261E; }
+
+@media (max-width: 900px) {
+	.yp-skins__layout { grid-template-columns: minmax(0, 1fr); }
+	.yp-skins__stage-wrap { position: static; }
+	.yp-skins__stage { height: 440px; }
+}
+@media (max-width: 600px) { .yp-skins-soon .yp-skins__soon { padding: 22px; } .yp-skins__soon h2 { font-size: 23px; } }
+@media (prefers-reduced-motion: reduce) { .yp-skins__phone { transition: none; } }

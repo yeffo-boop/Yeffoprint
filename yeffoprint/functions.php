@@ -763,6 +763,36 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
+	// Phone skins (/phone-skins/): skin designer on a drawing of the phone (class-phone-skins.php).
+	if ( is_page() && in_array( get_page_template_slug(), [ 'phone-skins', 'phone-skins.html' ], true ) ) {
+		wp_enqueue_style(
+			'yeffoprint-configurator',
+			get_theme_file_uri( 'assets/css/configurator.css' ),
+			[ 'yeffoprint-global' ],
+			yeffoprint_asset_version( 'assets/css/configurator.css' )
+		);
+		wp_enqueue_style(
+			'yeffoprint-phone-skins',
+			get_theme_file_uri( 'assets/css/phone-skins.css' ),
+			[ 'yeffoprint-configurator' ],
+			yeffoprint_asset_version( 'assets/css/phone-skins.css' )
+		);
+		wp_enqueue_script(
+			'yeffoprint-phone-skins',
+			get_theme_file_uri( 'assets/js/phone-skins.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/phone-skins.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		if ( is_user_logged_in() ) {
+			nocache_headers();
+		}
+		wp_localize_script( 'yeffoprint-phone-skins', 'yeffoprintPhoneSkins', [
+			'restUrl' => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'nonce'   => wp_create_nonce( 'wp_rest' ),
+		] );
+	}
+
 	// Sticker packs (/sticker-packs/): thank-you, vial-top QR, candle & jar.
 	if ( is_page() && in_array( get_page_template_slug(), [ 'sticker-packs', 'sticker-packs.html' ], true ) ) {
 		wp_enqueue_style(
