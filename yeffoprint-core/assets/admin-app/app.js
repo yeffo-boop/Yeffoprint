@@ -1139,18 +1139,30 @@
 		return 'Arrives ' + eta.toLocaleDateString( undefined, { weekday: 'short', month: 'short', day: 'numeric' } );
 	}
 
+	// Shipped Packages has one row per tracking number; count the orders behind them.
+	function shippedOrderCount( packages ) {
+		var ids = {};
+		packages.forEach( function ( pkg ) { ids[ pkg.id ] = true; } );
+		return Object.keys( ids ).length;
+	}
+
 	function renderDashboardSummary( summary, el ) {
 		var dueDateDays = summary.due_date_days;
 
-		var shippedBody = summary.shipped_packages.length
-			? '<div class="yp-list-rows">' + summary.shipped_packages.map( function ( pkg ) {
+		// Newest first. Show the first few and put the rest behind a
+		// "Show all" button (Jeff, 2026-12-14: a long list was cut off with
+		// no way to see the rest).
+		var SHIPPED_SHOWN = 10;
+		var shippedCount = summary.shipped_packages.length;
+		var shippedBody = shippedCount
+			? '<div class="yp-list-rows">' + summary.shipped_packages.map( function ( pkg, index ) {
 					var tracking = pkg.tracking_url
 						? '<a href="' + YP.escapeAttr( pkg.tracking_url ) + '" target="_blank" rel="noopener noreferrer" class="mono">' + YP.escapeHtml( pkg.tracking_number ) + '</a>'
 						: '<span class="mono">' + YP.escapeHtml( pkg.tracking_number ) + '</span>';
 					var checkedAgo = timeAgoLabel( pkg.tracking_checked_at );
 					var eta = estimatedDeliveryLabel( pkg );
 					return (
-						'<div class="yp-list-row">' +
+						'<div class="yp-list-row"' + ( index >= SHIPPED_SHOWN ? ' data-yp-shipped-more hidden' : '' ) + '>' +
 							'<div class="yp-list-row__text">' +
 								// Direct report: clicking an order here used to link straight to the
 								// classic WooCommerce edit screen instead of this dashboard's own
@@ -1168,7 +1180,13 @@
 							'</div>' +
 						'</div>'
 					);
-				} ).join( '' ) + '</div>'
+				} ).join( '' ) + '</div>' +
+				( shippedCount > SHIPPED_SHOWN
+					? '<button type="button" class="yp-row-action" style="margin-top:10px;" data-yp-shipped-toggle>Show all ' + shippedCount + ' packages</button>'
+					: '' ) +
+				( summary.shipped_orders_total > shippedOrderCount( summary.shipped_packages )
+					? '<p class="yp-field__hint">Showing the newest ' + shippedOrderCount( summary.shipped_packages ) + ' of ' + summary.shipped_orders_total + ' shipped orders.</p>'
+					: '' )
 			: '<p class="yp-field__hint">Nothing here right now.</p>';
 
 		var maintenanceBody = summary.maintenance_subscribers.length
@@ -1317,6 +1335,16 @@
 		// The new app's Today screen builds its queue from this summary too (next/next.js).
 		if ( NEXT && YP.next && YP.next.onDashboard ) {
 			YP.next.onDashboard( summary, el );
+		}
+
+		var shippedToggle = el.querySelector( '[data-yp-shipped-toggle]' );
+		if ( shippedToggle ) {
+			shippedToggle.addEventListener( 'click', function () {
+				var rows = el.querySelectorAll( '[data-yp-shipped-more]' );
+				var opening = rows.length && rows[ 0 ].hidden;
+				Array.prototype.forEach.call( rows, function ( row ) { row.hidden = ! opening; } );
+				shippedToggle.textContent = opening ? 'Show fewer' : 'Show all ' + summary.shipped_packages.length + ' packages';
+			} );
 		}
 
 		var refreshTrackingButton = el.querySelector( '[data-yp-refresh-tracking]' );

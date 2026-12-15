@@ -25,6 +25,15 @@ class YeffoPrint_Admin_Dashboard_Controller {
 	/** Same cap as YeffoPrint_Dashboard_Widgets::ROW_LIMIT — this is a glanceable summary, not a full list (each section's "View all" link goes to the full screen). */
 	private const ROW_LIMIT = 25;
 
+	/**
+	 * Shipped Packages is the only list on the Today screen with no full
+	 * screen behind it, so it isn't held to ROW_LIMIT: Jeff reported
+	 * (2026-12-14) that busy weeks cut it off with no way to see the rest.
+	 * The app shows the newest few and a "Show all" button; this cap only
+	 * guards against a runaway list if delivery checks stop working.
+	 */
+	private const SHIPPED_LIMIT = 300;
+
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
 	}
@@ -56,11 +65,14 @@ class YeffoPrint_Admin_Dashboard_Controller {
 	}
 
 	public function get_summary(): \WP_REST_Response {
+		$shipped = $this->shipped_packages();
+
 		return rest_ensure_response( [
 			'due_date_days'             => YeffoPrint_Dashboard_Widgets::due_date_days(),
 			'pending_orders'            => $this->pending_wc_orders(),
 			'pending_orders_url'        => $this->orders_list_url(),
-			'shipped_packages'          => $this->shipped_packages(),
+			'shipped_packages'          => $shipped['rows'],
+			'shipped_orders_total'      => $shipped['total'],
 			'pending_proofs'            => $this->custom_orders_by_status( 'design_in_progress' ),
 			'awaiting_approval'         => $this->custom_orders_by_status( 'awaiting_approval' ),
 			'maintenance_subscribers'   => $this->maintenance_subscribers(),
@@ -214,16 +226,20 @@ class YeffoPrint_Admin_Dashboard_Controller {
 	 */
 	private function shipped_packages(): array {
 		if ( ! function_exists( 'wc_get_orders' ) ) {
-			return [];
+			return [ 'rows' => [], 'total' => 0 ];
 		}
 
-		$orders = wc_get_orders( [
-			'type' => 'shop_order',
-			'status'  => YeffoPrint_Order_Shipment_Status::STATUS,
-			'limit'   => self::ROW_LIMIT,
-			'orderby' => 'date',
-			'order'   => 'ASC',
+		// Newest first: the old oldest-first order plus the 25-row cap hid
+		// the packages that had just gone out.
+		$result = wc_get_orders( [
+			'type'     => 'shop_order',
+			'status'   => YeffoPrint_Order_Shipment_Status::STATUS,
+			'limit'    => self::SHIPPED_LIMIT,
+			'orderby'  => 'date',
+			'order'    => 'DESC',
+			'paginate' => true,
 		] );
+		$orders = $result->orders;
 
 		$rows = [];
 		foreach ( $orders as $order ) {
@@ -253,7 +269,7 @@ class YeffoPrint_Admin_Dashboard_Controller {
 			}
 		}
 
-		return $rows;
+		return [ 'rows' => $rows, 'total' => (int) $result->total ];
 	}
 
 	private function custom_orders_by_status( string $status ): array {
