@@ -23,9 +23,9 @@ Reviewed against Prod e35b573 on December 14, 2026. Paths below start in yeffopr
 
 ### Two review findings
 
-**Mixed carts.** ARCHITECTURE.md describes independent pools. Current combined_label_quantity() sums TOTAL_QTY except wraps and the excluded edit key. A fixture with 60 template labels, 30 custom labels and 20 die-cut stickers produces a label tier quantity of 110 and a sticker tier quantity of 20. The same direction is explicit in custom-orders/class-manual-order-creator.php (group_label_quantity and add_groups) and assets/admin-app/views/manual-order.js in the plugin. The test records existing behavior. Confirm the intended rule before changing pricing. If changed, update previews, staff additions to unpaid orders, cart totals, checkout snapshots, tests and documentation together.
+**Mixed carts.** Owner confirmed independent discounts on December 14, 2026. Template batches and Custom Design labels combine for the label tier. Stickers qualify separately. With 50 of each, neither reaches a 100-unit tier. Check cart, staff previews, new manual orders, additions to unpaid orders and repricing after quantity changes together. Preserve previously paid orders.
 
-**Failed edits.** In rest/class-cart-controller.php, add() removes the target before calling add_to_cart(). The false return path reports an error without an explicit restore. This is a code-review risk. On staging, reject the replacement through a test WooCommerce validation filter, reload the session and check that the original batch survives without duplicate add-ons. No production reproduction attempted.
+**Failed edits.** In rest/class-cart-controller.php, add() removes the old line before WooCommerce checks stock and pricing. A failed replacement restores the original cart key and data and recalculates totals. A stale or mismatched template key returns 409. On staging, add two identical batches, edit one to contain two variants, pause demo sales and retry an edit. Verify both lines and every field survive the rejection after a reload. Resume demo sales and verify the retry replaces only the intended batch.
 
 ## Checkout, proofs and customer edits
 
@@ -54,4 +54,4 @@ Run `node tools/site-check.cjs --require-php` from the root with Node 20+ and PH
 
 For storefront changes, use a staging WordPress and WooCommerce installation with matching plugins, settings and PHP, synthetic accounts, isolated uploads and disabled external side effects. At mobile and desktop widths compare guest and signed-in flows. Add two identical batches, edit one across a tier boundary, refresh, check drawer and checkout totals, then inspect a test order, email preview and production output. Include an older order missing any new fields.
 
-After an authorized release, compare the public /wp-json/yeffoprint-core/v1/version commit with the first seven characters of the merged Prod SHA. Verify the changed page separately in a fresh session. A matching SHA alone does not confirm cached assets, database settings or scheduled jobs. The plugin header and runtime constant differ at this baseline (0.9.22 and 0.9.25).
+After an authorized release, compare the public /wp-json/yeffoprint-core/v1/version commit with the first seven characters of the merged Prod SHA. Verify the changed page separately in a fresh session. A matching SHA alone does not confirm cached assets, database settings or scheduled jobs. From 0.9.26 onward the runtime version reads the Version header in yeffoprint-core/yeffoprint-core.php. Update only that header for a release.

@@ -151,6 +151,11 @@ class YeffoPrint_Cart_Pricing {
 				continue; // The item currently being edited — its own (possibly stale) quantity would double-count against the new one a caller is about to preview.
 			}
 
+			// Stickers also carry TOTAL_QTY but have their own discount tiers.
+			if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_TYPE ] ) ) {
+				continue;
+			}
+
 			// Pen wraps have their own tiers and never push labels into a bigger one.
 			if ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_item( $cart_item ) ) {
 				continue;

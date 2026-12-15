@@ -680,7 +680,7 @@ class YeffoPrint_Order_Label_Changes {
 	/**
 	 * Every label line on the order (Template batches and Custom Labels
 	 * rows) priced at one pooled bulk tier — the same pool a cart and
-	 * Create Order use: labels plus stickers count toward it, but sticker
+	 * Create Order use: only labels count toward it. Sticker
 	 * lines keep their own sticker pricing. $changed maps item id → its
 	 * quantity before this edit.
 	 *
@@ -694,10 +694,10 @@ class YeffoPrint_Order_Label_Changes {
 			if ( ! $item instanceof \WC_Order_Item_Product || '' === (string) $item->get_meta( '_yp_batch_quantity' ) ) {
 				continue;
 			}
-			$tier += (int) $item->get_meta( '_yp_batch_quantity' );
 			if ( '' !== (string) $item->get_meta( '_yp_sticker_type' ) ) {
 				continue;
 			}
+			$tier += (int) $item->get_meta( '_yp_batch_quantity' );
 			$snapshot = json_decode( (string) $item->get_meta( '_yp_pricing_snapshot' ), true );
 			if ( ! is_array( $snapshot ) || ! isset( $snapshot['total'] ) ) {
 				continue;

@@ -1,8 +1,7 @@
 # Current handoff
 
-**Closed · 2026-12-14 · Integration review**
+**Release 0.9.26 · codex/independent-discounts from 45cc8d87**
 
-- Branch codex/integration-guide based on e35b573. No runtime changes. Read docs/INTEGRATION.md for cross-feature checks.
-- Local PHP 8.3.37 and Node passed tools/site-check.cjs --require-php including cart and tracker tests. Public version matched the baseline. No authenticated WordPress, staging checkout or real print test.
-- Before changing discounts, confirm whether stickers should continue to count toward label discounts. Current storefront and manual orders include them. Older documentation disagrees.
-- Suggested next staging test is a rejected replacement of an edited cart line. Confirm whether the original survives a reload. No fix in progress.
+- Owner approved deployment of independent label/sticker discounts, failed cart edit recovery and synchronized plugin version. No historical order migration.
+- Offline PHP/JS/JSON, pricing and tracker checks passed. Local WooCommerce verified independent quantities, staff preview, unpaid repricing, duplicate batches, rejected edit rollback, stale edit rejection, retry, checkout rendering and admin login. No paid transaction or print job.
+- Verify the merged Prod SHA and plugin version via the public version endpoint before diagnosing release issues. See docs/INTEGRATION.md for the staging regression scenario.
