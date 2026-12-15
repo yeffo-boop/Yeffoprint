@@ -1139,13 +1139,6 @@
 		return 'Arrives ' + eta.toLocaleDateString( undefined, { weekday: 'short', month: 'short', day: 'numeric' } );
 	}
 
-	// Shipped Packages has one row per tracking number; count the orders behind them.
-	function shippedOrderCount( packages ) {
-		var ids = {};
-		packages.forEach( function ( pkg ) { ids[ pkg.id ] = true; } );
-		return Object.keys( ids ).length;
-	}
-
 	function renderDashboardSummary( summary, el ) {
 		var dueDateDays = summary.due_date_days;
 
@@ -1184,8 +1177,8 @@
 				( shippedCount > SHIPPED_SHOWN
 					? '<button type="button" class="yp-row-action" style="margin-top:10px;" data-yp-shipped-toggle>Show all ' + shippedCount + ' packages</button>'
 					: '' ) +
-				( summary.shipped_orders_total > shippedOrderCount( summary.shipped_packages )
-					? '<p class="yp-field__hint">Showing the newest ' + shippedOrderCount( summary.shipped_packages ) + ' of ' + summary.shipped_orders_total + ' shipped orders.</p>'
+				( summary.shipped_orders_total > summary.shipped_orders_loaded
+					? '<p class="yp-field__hint">Showing the newest ' + summary.shipped_orders_loaded + ' of ' + summary.shipped_orders_total + ' shipped orders.</p>'
 					: '' )
 			: '<p class="yp-field__hint">Nothing here right now.</p>';
 

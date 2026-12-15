@@ -73,6 +73,7 @@ class YeffoPrint_Admin_Dashboard_Controller {
 			'pending_orders_url'        => $this->orders_list_url(),
 			'shipped_packages'          => $shipped['rows'],
 			'shipped_orders_total'      => $shipped['total'],
+			'shipped_orders_loaded'     => $shipped['loaded'],
 			'pending_proofs'            => $this->custom_orders_by_status( 'design_in_progress' ),
 			'awaiting_approval'         => $this->custom_orders_by_status( 'awaiting_approval' ),
 			'maintenance_subscribers'   => $this->maintenance_subscribers(),
@@ -226,7 +227,7 @@ class YeffoPrint_Admin_Dashboard_Controller {
 	 */
 	private function shipped_packages(): array {
 		if ( ! function_exists( 'wc_get_orders' ) ) {
-			return [ 'rows' => [], 'total' => 0 ];
+			return [ 'rows' => [], 'total' => 0, 'loaded' => 0 ];
 		}
 
 		// Newest first: the old oldest-first order plus the 25-row cap hid
@@ -269,7 +270,7 @@ class YeffoPrint_Admin_Dashboard_Controller {
 			}
 		}
 
-		return [ 'rows' => $rows, 'total' => (int) $result->total ];
+		return [ 'rows' => $rows, 'total' => (int) $result->total, 'loaded' => count( $orders ) ];
 	}
 
 	private function custom_orders_by_status( string $status ): array {
