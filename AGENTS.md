@@ -15,3 +15,7 @@ Keep common instructions here. The owner may switch assistants mid-task.
 - Record durable site changes in docs/SITE.md or link the relevant section of docs/ARCHITECTURE.md. Never put credentials, customer details, private conversations, order data or health records in notes. This repository is public.
 - Use one writer per checkout. Same-folder switches can see uncommitted files. For separate machines or cloud sessions, include the handoff with the work in a commit on a shared feature branch and push when authorized. Give the owner the branch and commit. A local commit alone stays local.
 - Treat Prod as live. Use a feature branch. Do not deploy, merge to Prod, or trigger real payments, customer messages or print jobs without explicit authorization.
+
+## Before changing site behavior
+
+Read the relevant section of docs/INTEGRATION.md. Trace both writers and readers, including historical orders and the staff interface. Run `node tools/site-check.cjs --require-php` and the relevant staging scenarios. State what was skipped. Never assume an installed PHP CLI includes a WordPress test site.

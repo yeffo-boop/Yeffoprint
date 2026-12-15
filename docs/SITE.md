@@ -30,3 +30,5 @@ Run git diff --check, php -l on changed PHP files and node --check on changed cl
     node tools/tracker-import-test.js
 
 These tests do not cover storefront checkout, payment, order editing or printing. The iOS workflows do not validate the store.
+
+See [Integration guide](INTEGRATION.md) for cross-feature rules, staging checks and the mixed-cart pricing discrepancy. Run `node tools/site-check.cjs --require-php` for offline validation, including the cart fixture.
