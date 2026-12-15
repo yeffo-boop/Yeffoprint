@@ -380,8 +380,9 @@ class YeffoPrint_Production_Time {
 	/**
 	 * The promise saved at checkout, for the admin app. risk is 'late' once
 	 * the ship date has passed without the order shipping, 'at_risk' when
-	 * it ships today or next business day but hasn't been printed yet (or
-	 * is due today and still curing or printing), '' otherwise.
+	 * it's due today, or due next business day and still not started after
+	 * sitting since an earlier day, '' otherwise. A just-paid order is never
+	 * at risk until its ship date, even with a next-day promise.
 	 *
 	 * A custom label order still waiting on its proof has no ship date yet,
 	 * only after_proof_days.
@@ -409,7 +410,10 @@ class YeffoPrint_Production_Time {
 				$days_late = (int) $today->diff( $ship )->days;
 			} elseif ( $today == $ship ) { // phpcs:ignore Universal.Operators.StrictComparisons -- DateTime values.
 				$risk = 'at_risk';
-			} elseif ( 'processing' === $order->get_status() && self::add_business_days( 1, $today ) >= $ship ) {
+			} elseif ( 'processing' === $order->get_status() && self::add_business_days( 1, $today ) >= $ship && self::paid_before( $order, $today ) ) {
+				// Due next business day and still not started. Only once it
+				// has sat a day: a new order with a next-day promise (short
+				// queue, Express) isn't at risk the moment it's paid.
 				$risk = 'at_risk';
 			}
 		}
@@ -422,6 +426,16 @@ class YeffoPrint_Production_Time {
 			'days_late'  => $days_late,
 			'after_proof_days' => $after_days,
 		];
+	}
+
+	/** Whether the order was paid (or, unpaid, placed) before $today, per YeffoPrint_Order_Queue_Date. */
+	private static function paid_before( \WC_Order $order, \DateTimeImmutable $today ): bool {
+		$since = YeffoPrint_Order_Queue_Date::get( $order );
+		if ( ! $since ) {
+			return false;
+		}
+		$day = ( new \DateTimeImmutable( '@' . $since->getTimestamp() ) )->setTimezone( wp_timezone() )->setTime( 0, 0 );
+		return $day < $today;
 	}
 
 	public static function ensure_scheduled(): void {
