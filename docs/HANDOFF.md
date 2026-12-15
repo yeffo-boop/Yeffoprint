@@ -1,8 +1,8 @@
 # Current handoff
 
-**Closed · 2026-12-14 · Shared assistant setup**
+**Closed · 2026-12-14 · Integration review**
 
-- Branch `codex/shared-handoff` started at `7f8e1427` (#527). No unfinished storefront edits at setup.
-- AGENTS.md holds the common workflow. CLAUDE.md imports it and both shared notes. Use docs/SITE.md for code paths and deployment context.
-- Tracker barcode, cycle and import JavaScript checks passed. PHP unavailable, so the cycle suite skipped its PHP check. No live site or deployment test.
-- Next action when starting a new task is to replace this entry with the goal, constraints, branch and base, progress and paths, decisions, checks, blockers and next action. Check Git first for interrupted work.
+- Branch codex/integration-guide based on e35b573. No runtime changes. Read docs/INTEGRATION.md for cross-feature checks.
+- Local PHP 8.3.37 and Node passed tools/site-check.cjs --require-php including cart and tracker tests. Public version matched the baseline. No authenticated WordPress, staging checkout or real print test.
+- Before changing discounts, confirm whether stickers should continue to count toward label discounts. Current storefront and manual orders include them. Older documentation disagrees.
+- Suggested next staging test is a rejected replacement of an edited cart line. Confirm whether the original survives a reload. No fix in progress.
