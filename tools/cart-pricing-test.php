@@ -57,5 +57,14 @@ $errors += check_value( 'exclude edited line', 30, YeffoPrint_Cart_Pricing::comb
 $lines['sticker'] = [ 'yp_sticker_type' => 'die_cut', 'yp_total_quantity' => 20, 'yp_custom_order_id' => 3 ];
 $mixed = new WC_Cart( $lines );
 $errors += check_value( 'sticker tier excludes labels', 20, YeffoPrint_Cart_Pricing::combined_sticker_quantity( $mixed ) );
-$errors += check_value( 'current label tier includes stickers (see docs/INTEGRATION.md)', 110, YeffoPrint_Cart_Pricing::combined_label_quantity( $mixed ) );
+$errors += check_value( 'label tier excludes stickers', 90, YeffoPrint_Cart_Pricing::combined_label_quantity( $mixed ) );
+$lines['template']['yp_total_quantity'] = 20;
+$lines['sticker']['yp_total_quantity'] = 50;
+$half = new WC_Cart( $lines );
+$errors += check_value( '50 labels and 50 stickers stay below 100 labels', 50, YeffoPrint_Cart_Pricing::combined_label_quantity( $half ) );
+$errors += check_value( '50 labels and 50 stickers stay below 100 stickers', 50, YeffoPrint_Cart_Pricing::combined_sticker_quantity( $half ) );
+$lines['template']['yp_total_quantity'] = 70;
+$full = new WC_Cart( $lines );
+$errors += check_value( '100 labels earn their own tier', 100, YeffoPrint_Cart_Pricing::combined_label_quantity( $full ) );
+$errors += check_value( '100 labels leave sticker tier alone', 50, YeffoPrint_Cart_Pricing::combined_sticker_quantity( $full ) );
 exit( $errors ? 1 : 0 );

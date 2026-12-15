@@ -23,7 +23,7 @@ Reviewed against Prod e35b573 on December 14, 2026. Paths below start in yeffopr
 
 ### Two review findings
 
-**Mixed carts.** ARCHITECTURE.md describes independent pools. Current combined_label_quantity() sums TOTAL_QTY except wraps and the excluded edit key. A fixture with 60 template labels, 30 custom labels and 20 die-cut stickers produces a label tier quantity of 110 and a sticker tier quantity of 20. The same direction is explicit in custom-orders/class-manual-order-creator.php (group_label_quantity and add_groups) and assets/admin-app/views/manual-order.js in the plugin. The test records existing behavior. Confirm the intended rule before changing pricing. If changed, update previews, staff additions to unpaid orders, cart totals, checkout snapshots, tests and documentation together.
+**Mixed carts.** Owner confirmed independent discounts on December 14, 2026. Template batches and Custom Design labels combine for the label tier. Stickers qualify separately. With 50 of each, neither reaches a 100-unit tier. Check cart, staff previews, new manual orders, additions to unpaid orders and repricing after quantity changes together. Preserve previously paid orders.
 
 **Failed edits.** In rest/class-cart-controller.php, add() removes the target before calling add_to_cart(). The false return path reports an error without an explicit restore. This is a code-review risk. On staging, reject the replacement through a test WooCommerce validation filter, reload the session and check that the original batch survives without duplicate add-ons. No production reproduction attempted.
 
