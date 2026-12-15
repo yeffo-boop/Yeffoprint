@@ -215,13 +215,27 @@ class YeffoPrint_Cart_Controller {
 		);
 
 		$edit_key = (string) $request->get_param( 'edit_key' );
-		if ( $edit_key && WC()->cart->get_cart_item( $edit_key ) ) {
-			WC()->cart->remove_cart_item( $edit_key );
+		$cart     = WC()->cart;
+		if ( '' !== $edit_key ) {
+			$original = $cart->get_cart_item( $edit_key );
+			if ( (int) ( $original[ YeffoPrint_Cart_Item_Keys::TEMPLATE_ID ] ?? 0 ) !== $template_id || ! $cart->remove_cart_item( $edit_key ) ) {
+				return new \WP_Error( 'yeffoprint_stale_edit', __( 'This batch has changed. Reopen your cart and select the batch to edit.', 'yeffoprint-core' ), [ 'status' => 409 ] );
+			}
 		}
 
+		// Keep the old quantity out of stock and tier checks, but roll back
+		// the complete WooCommerce line if validation rejects the replacement.
+		$cart_item_key = false;
 		YeffoPrint_Cart_Pricing::allow_next_add( true );
-		$cart_item_key = WC()->cart->add_to_cart( $product_id, $total_quantity, 0, [], $cart_item_data );
-		YeffoPrint_Cart_Pricing::allow_next_add( false );
+		try {
+			$cart_item_key = $cart->add_to_cart( $product_id, $total_quantity, 0, [], $cart_item_data );
+		} finally {
+			YeffoPrint_Cart_Pricing::allow_next_add( false );
+			if ( ! $cart_item_key && '' !== $edit_key ) {
+				$cart->restore_cart_item( $edit_key );
+				$this->recalculate();
+			}
+		}
 
 		if ( ! $cart_item_key ) {
 			$notices = wc_get_notices( 'error' );

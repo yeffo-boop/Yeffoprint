@@ -1,7 +1,7 @@
 # Current handoff
 
-**Local review · codex/independent-discounts from 45cc8d87**
+**Release 0.9.26 · codex/independent-discounts from 45cc8d87**
 
-Owner confirmed independent label and sticker tiers. Updated cart, manual previews and creation, additions to unpaid orders and label repricing. No historical order migration. Full offline checks passed. Local WordPress fixtures passed for mixed counts, manual groups, preview and unpaid repricing. No browser checkout or production deployment. Next review the branch before release.
-
-Separate staging finding on 45cc8d87: a rejected cart replacement during a sales pause removed the original 20 labels. No cart recovery fix included.
+- Owner approved deployment of independent label/sticker discounts, failed cart edit recovery and synchronized plugin version. No historical order migration.
+- Offline PHP/JS/JSON, pricing and tracker checks passed. Local WooCommerce verified independent quantities, staff preview, unpaid repricing, duplicate batches, rejected edit rollback, stale edit rejection, retry, checkout rendering and admin login. No paid transaction or print job.
+- Verify the merged Prod SHA and plugin version via the public version endpoint before diagnosing release issues. See docs/INTEGRATION.md for the staging regression scenario.
