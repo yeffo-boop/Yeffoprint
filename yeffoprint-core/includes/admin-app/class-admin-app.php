@@ -298,7 +298,7 @@ class YeffoPrint_Admin_App {
 		// 'yeffoprint-admin-app' and shares its `defer` strategy, so they
 		// always finish loading (and registering) before app.js's own
 		// DOMContentLoaded-triggered first route() call needs them.
-		foreach ( [ 'materials', 'sizes', 'sticker-sizes', 'templates', 'label-fields', 'label-colors', 'compound-list', 'filament-colors', 'prints', 'web-design-packages', 'web-design-addons', 'maintenance', 'pricing', 'orders', 'order-history', 'abandoned-carts', 'web-design-orders', 'customers', 'reviews', 'tracker-feedback', 'coupons', 'proofs', 'rewards', 'surcharge', 'settings', 'manual-order', 'email-orders', 'sales', 'messages', 'disputes', 'payments', 'shipping-zones', 'template-categories' ] as $view ) {
+		foreach ( [ 'materials', 'sizes', 'sticker-sizes', 'templates', 'label-fields', 'label-colors', 'compound-list', 'filament-colors', 'prints', 'web-design-packages', 'web-design-addons', 'pricing', 'orders', 'order-history', 'abandoned-carts', 'web-design-orders', 'customers', 'reviews', 'tracker-feedback', 'coupons', 'proofs', 'rewards', 'surcharge', 'settings', 'manual-order', 'email-orders', 'sales', 'messages', 'disputes', 'payments', 'shipping-zones', 'template-categories' ] as $view ) {
 			wp_enqueue_script(
 				'yeffoprint-admin-app-view-' . $view,
 				YEFFOPRINT_CORE_URL . 'assets/admin-app/views/' . $view . '.js',
@@ -320,6 +320,11 @@ class YeffoPrint_Admin_App {
 				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/next.css',
 				[ 'yeffoprint-admin-app-field-schema', 'yeffoprint-admin-app-order-stepper' ],
 				yeffoprint_core_asset_version( 'assets/admin-app/next/next.css' )
+			);
+			// The storefront's own serif for page titles, as on its dark pages (dark-pages.css).
+			wp_add_inline_style(
+				'yeffoprint-admin-app-next',
+				'@font-face{font-family:"Fraunces";src:url("' . esc_url_raw( get_theme_file_uri( 'assets/fonts/fraunces.woff2' ) ) . '") format("woff2");font-weight:100 900;font-style:normal;font-display:swap}'
 			);
 			wp_enqueue_script(
 				'yeffoprint-admin-app-next',

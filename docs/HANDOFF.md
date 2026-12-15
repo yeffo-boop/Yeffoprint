@@ -1,8 +1,17 @@
 # Current handoff
 
-**Release 0.9.27 · claude/project-thread-7skhgq from 915bc5d0**
+**Dark admin rebuild · claude/project-thread-7skhgq from 09a012e9 (0.9.27 live)**
 
-- Fix: Today's Shipped Packages list was capped at 25 orders, oldest first, with no way to see the rest. It now loads up to 300 orders newest first, shows 10 rows and a "Show all N packages" button, and says "Showing the newest X of Y" if the cap is ever hit. Files: includes/rest/admin/class-admin-dashboard-controller.php (shipped_orders_total added), assets/admin-app/app.js, records.css.
-- Checks: php -l, node --check, git diff --check, `node tools/site-check.cjs --require-php` passed. Skipped: no WordPress test site here, so the panel was not clicked through. Verify on the live Today screen after merge.
-- Open separately: admin redesign/material batching mockups in /mnt/project-files/mockups/production-batching/ await the owner's pick. No code for them yet.
-- Next action: after merge, check /wp-json/yeffoprint-core/v1/version shows 0.9.27 and open Today with more than 10 shipped packages.
+Goal (owner approved 2026-12-14, mockups in project files mockups/production-batching/): full dark admin app matching the dark storefront, a Print runs tab that batches several orders' labels by material into one sheet per vinyl (order header + cut line per order, Holo last), and these removals:
+1. Today: drop old dashboard panels (stat tiles, Needs attention, Pending Orders, Pending Proofs, Awaiting Approval, Maintenance). Keep queue, Ship today, KPIs, Shipped Packages, Web Design milestones, Payouts.
+2. Maintenance Subscribers screen (no records ever).
+3. Old pop-out order window: move its actions onto #/order/{id}.
+4. Chrome print station page, replaced by the Windows station script (#523).
+5. Proofs list: fold into the order page.
+6. /peptide-calculator/ page: send to the tracker Calculator tab.
+7. Duplicate wp-admin pages (Rewards, Card Surcharge, classic editors).
+8. Classic sidebar shell + old PNG live preview code.
+
+Constraints: no deploy or merge without the owner's "merge". Historical orders and print files must keep working. One PDF per material, labels never rotated, gap >= 3mm.
+Local test site: WordPress + SQLite + WooCommerce in /tmp/wp (not committed), php -S localhost:8099.
+Next step: theme pass on next.css with screenshots.

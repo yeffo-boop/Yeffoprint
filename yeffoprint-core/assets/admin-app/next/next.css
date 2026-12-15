@@ -8,18 +8,36 @@
  */
 
 body.yp-next {
-	--ypn-bg: var(--wp--preset--color--warm-white, #FAF9F6);
-	--ypn-card: #fff;
-	--ypn-soft: #F4F2EE;
-	--ypn-line: var(--wp--preset--color--light-gray, #E7E5E1);
-	--ypn-ink: var(--wp--preset--color--near-black, #141414);
-	--ypn-mute: #6b6b70;
+	/* Dark, like the storefront's full-screen homepage and title strips
+	   (yeffoprint/assets/css/dark-pages.css): ink background, navy cards,
+	   cyan buttons, magenta badges, yellow highlights. Owner pick 2026-12-14. */
+	--ypn-bg: #0b0d18;
+	--ypn-card: #12152a;
+	--ypn-soft: #181c36;
+	--ypn-line: rgba(255, 255, 255, 0.1);
+	--ypn-ink: #fff;
+	--ypn-on-ink: #0b0d18;
+	--ypn-mute: rgba(255, 255, 255, 0.66);
 	--ypn-mag: var(--wp--preset--color--magenta, #EC008C);
 	--ypn-cy: var(--wp--preset--color--cyan, #00AEEF);
-	--ypn-yel: #e0b400;
-	--ypn-grn: #16a34a;
-	--ypn-radius: 16px;
-	background: radial-gradient(1200px 420px at 85% -12%, #fde7f3 0, transparent 60%), var(--ypn-bg);
+	--ypn-yel: #ffe600;
+	--ypn-grn: #4ade80;
+	--ypn-radius: 18px;
+	--ypn-serif: "Fraunces", Georgia, "Times New Roman", serif;
+	/* The shared screens (records.css, app-shell.css) read the theme's
+	   own color tokens, so flipping them here turns those dark too. */
+	--wp--preset--color--warm-white: #0b0d18;
+	--wp--preset--color--white: #12152a;
+	--wp--preset--color--light-gray: rgba(255, 255, 255, 0.12);
+	--wp--preset--color--charcoal: rgba(255, 255, 255, 0.72);
+	--wp--preset--color--near-black: #fff;
+	--wp--preset--color--ink: #fff;
+	--wp--preset--color--cyan-deep: #5fd0ff;
+	--wp--preset--color--magenta-deep: #ff5fb6;
+	color-scheme: dark;
+	color: var(--ypn-ink);
+	background: radial-gradient(1200px 420px at 85% -12%, rgba(236, 0, 140, 0.22) 0, transparent 60%), radial-gradient(900px 360px at -5% 4%, rgba(0, 174, 239, 0.14) 0, transparent 60%), var(--ypn-bg);
+	background-attachment: fixed;
 }
 
 body.yp-next .yp-app--next {
@@ -37,7 +55,7 @@ body.yp-next .yp-app--next {
 	align-items: center;
 	gap: 22px;
 	padding: 12px 28px;
-	background: rgba(255, 255, 255, 0.9);
+	background: rgba(11, 13, 24, 0.86);
 	backdrop-filter: blur(10px);
 	-webkit-backdrop-filter: blur(10px);
 	border-bottom: 1px solid var(--ypn-line);
@@ -98,7 +116,7 @@ body.yp-next .yp-app--next {
 }
 
 .ypn-tab.is-active {
-	background: #fff;
+	background: var(--ypn-card);
 	color: var(--ypn-ink);
 	font-weight: 600;
 	box-shadow: 0 1px 2px rgba(0, 0, 0, 0.06), inset 0 0 0 1px var(--ypn-line);
@@ -116,7 +134,7 @@ body.yp-next .yp-app--next {
 	border: 1px solid var(--ypn-line) !important;
 	border-radius: 10px !important;
 	padding: 7px 12px !important;
-	background: #fff !important;
+	background: var(--ypn-card) !important;
 	font-size: 14px !important;
 	min-height: 0 !important;
 }
@@ -134,7 +152,7 @@ body.yp-next .yp-app--next {
 	justify-content: center;
 	gap: 6px;
 	border: 1px solid var(--ypn-line);
-	background: #fff;
+	background: var(--ypn-card);
 	color: var(--ypn-ink);
 	border-radius: 10px;
 	padding: 8px 14px;
@@ -147,16 +165,16 @@ body.yp-next .yp-app--next {
 .ypn-btn:hover,
 .ypn-btn:focus {
 	color: var(--ypn-ink);
-	border-color: #cfccc6;
+	border-color: rgba(255, 255, 255, 0.18);
 }
 
 .ypn-btn--primary,
 .ypn-btn--primary:hover,
 .ypn-btn--primary:focus {
-	background: var(--ypn-mag);
-	border-color: var(--ypn-mag);
-	color: #fff;
-	box-shadow: 0 6px 18px rgba(236, 0, 140, 0.22);
+	background: var(--ypn-cy);
+	border-color: var(--ypn-cy);
+	color: #04121b;
+	box-shadow: 0 6px 20px rgba(0, 174, 239, 0.28);
 }
 
 .ypn-btn[disabled] {
@@ -190,10 +208,11 @@ body.yp-next .yp-app--next {
 	content: "‹ ";
 }
 
-.ypn-title {
-	font: 700 28px/1.15 var(--wp--preset--font-family--heading, Geist, sans-serif);
+body.yp-next .ypn-title {
+	font: 600 34px/1.08 var(--ypn-serif);
 	letter-spacing: -0.015em;
-	margin: 2px 0 0;
+	color: var(--ypn-ink);
+	margin: 6px 0 0;
 }
 
 body.yp-next .yp-app__status {
@@ -219,8 +238,8 @@ body.yp-next .yp-app__status {
 	padding: 7px 13px;
 	border-radius: 99px;
 	border: 1px solid var(--ypn-line);
-	background: #fff;
-	color: #3a3a3c;
+	background: var(--ypn-card);
+	color: var(--ypn-ink);
 	font-size: 13px;
 	font-weight: 500;
 	text-decoration: none;
@@ -235,7 +254,7 @@ body.yp-next .yp-app__status {
 .ypn-subtab.is-active:hover {
 	background: var(--ypn-ink);
 	border-color: var(--ypn-ink);
-	color: #fff;
+	color: var(--ypn-on-ink);
 	font-weight: 600;
 }
 
@@ -274,32 +293,19 @@ body.yp-next .yp-panel__head .yp-row-action {
 	text-decoration: none;
 }
 
-/* Today: the new revenue tiles replace the old count tiles, and the
-   dashboard panels sit two to a row on wide screens. */
-body.yp-next [data-yp-dashboard] > .yp-stat-tiles {
-	display: none;
+/* Today: what is left of the old dashboard (Shipped Packages, web
+   design milestones, Dose Tracker), one panel per row. */
+body.yp-next [data-yp-dashboard] {
+	display: grid;
+	gap: 14px;
 }
 
-@media (min-width: 1100px) {
-	body.yp-next [data-yp-dashboard] {
-		display: grid;
-		grid-template-columns: 1fr 1fr;
-		gap: 14px;
-		align-items: start;
-	}
-
-	body.yp-next [data-yp-dashboard] > .yp-panel {
-		margin: 0;
-	}
-
-	body.yp-next [data-yp-dashboard] > .yp-attn,
-	body.yp-next [data-yp-dashboard] > .yp-panel:last-child {
-		grid-column: 1 / -1;
-	}
+body.yp-next [data-yp-dashboard] > .yp-panel {
+	margin: 0;
 }
 
 body.yp-next .yp-attn {
-	border-color: #f3dfa0;
+	border-color: rgba(255, 214, 0, 0.35);
 }
 
 body.yp-next .yp-attn__row {
@@ -317,7 +323,7 @@ body.yp-next .yp-list-row {
 
 body.yp-next .yp-settings-tabs__tab.is-active {
 	background: var(--ypn-ink);
-	color: #fff;
+	color: var(--ypn-on-ink);
 }
 
 /* ---------- Cards, KPIs, banner ---------- */
@@ -348,7 +354,7 @@ body.yp-next .yp-settings-tabs__tab.is-active {
 a.ypn-kpi:hover,
 a.ypn-kpi:focus {
 	color: var(--ypn-ink);
-	border-color: #e7b8d3;
+	border-color: rgba(236, 0, 140, 0.4);
 }
 
 .ypn-kpi__label {
@@ -372,7 +378,7 @@ a.ypn-kpi:focus {
 }
 
 .ypn-kpi__note.is-down {
-	color: #b42318;
+	color: #ff8a7a;
 }
 
 .ypn-spark {
@@ -400,7 +406,7 @@ a.ypn-kpi:focus {
 	padding: 14px 16px;
 	border-radius: var(--ypn-radius);
 	background: var(--ypn-ink);
-	color: #fff;
+	color: var(--ypn-on-ink);
 	text-decoration: none;
 }
 
@@ -432,7 +438,7 @@ a.ypn-kpi:focus {
 	flex: none;
 	background: #FFF200;
 	border-color: #FFF200;
-	color: #141414;
+	color: var(--ypn-ink);
 	font-weight: 700;
 }
 
@@ -453,13 +459,13 @@ body.yp-next .ypn-search {
 	border: 1px solid var(--ypn-line);
 	border-radius: 10px;
 	padding: 8px 12px;
-	background: #fff;
+	background: var(--ypn-card);
 }
 
 .ypn-chip {
 	border: 1px solid var(--ypn-line);
-	background: #fff;
-	color: #3a3a3c;
+	background: var(--ypn-card);
+	color: var(--ypn-ink);
 	border-radius: 99px;
 	padding: 7px 13px;
 	font: 500 13px var(--wp--preset--font-family--body, Inter, sans-serif);
@@ -470,7 +476,7 @@ body.yp-next .ypn-search {
 .ypn-chip.is-on {
 	background: var(--ypn-ink);
 	border-color: var(--ypn-ink);
-	color: #fff;
+	color: var(--ypn-on-ink);
 }
 
 .ypn-seg {
@@ -484,11 +490,11 @@ body.yp-next .ypn-search {
 .ypn-seg button {
 	flex-shrink: 0;
 	border: 1px solid var(--ypn-line);
-	background: #fff;
+	background: var(--ypn-card);
 	border-radius: 99px;
 	padding: 7px 12px;
 	font: 500 13px var(--wp--preset--font-family--body, Inter, sans-serif);
-	color: #3a3a3c;
+	color: var(--ypn-ink);
 }
 
 .ypn-seg button i {
@@ -500,7 +506,7 @@ body.yp-next .ypn-search {
 .ypn-seg button.is-on {
 	background: var(--ypn-ink);
 	border-color: var(--ypn-ink);
-	color: #fff;
+	color: var(--ypn-on-ink);
 }
 
 .ypn-seg button.is-on i {
@@ -517,7 +523,7 @@ body.yp-next .ypn-search {
 }
 
 .ypn-col {
-	background: #EFEDE8;
+	background: rgba(255, 255, 255, 0.03);
 	border: 1px solid var(--ypn-line);
 	border-radius: var(--ypn-radius);
 	padding: 10px;
@@ -552,7 +558,7 @@ body.yp-next .ypn-search {
 .ypn-col--approval .ypn-col__head i { background: var(--ypn-cy); }
 .ypn-col--ready .ypn-col__head i { background: #7c3aed; }
 .ypn-col--printing .ypn-col__head i { background: var(--ypn-mag); }
-.ypn-col--curing .ypn-col__head i { background: linear-gradient(115deg, #d3ecd9, #bfe2f2, #ddd5f6, #f3d0e6); }
+.ypn-col--curing .ypn-col__head i { background: linear-gradient(115deg, #ff9ad5, #9ee7ff, #c9ff9e, #ffe39e); }
 .ypn-col--shipped .ypn-col__head i { background: var(--ypn-grn); }
 
 .ypn-col__hint {
@@ -570,15 +576,15 @@ body.yp-next .ypn-search {
 
 .ypn-board.is-dragging .ypn-col--printing {
 	box-shadow: 0 0 0 2px var(--ypn-mag) inset;
-	background: #fdf0f7;
+	background: rgba(236, 0, 140, 0.12);
 }
 
 .ypn-col.is-over {
-	background: #fbe1ef;
+	background: rgba(236, 0, 140, 0.2);
 }
 
 .ypn-order {
-	background: #fff;
+	background: var(--ypn-card);
 	border: 1px solid var(--ypn-line);
 	border-radius: 12px;
 	padding: 11px 12px;
@@ -589,7 +595,7 @@ body.yp-next .ypn-search {
 
 .ypn-order:hover,
 .ypn-order:focus {
-	border-color: #e7b8d3;
+	border-color: rgba(236, 0, 140, 0.4);
 	outline: none;
 }
 
@@ -631,7 +637,7 @@ body.yp-next .ypn-search {
 
 .ypn-order__cure.is-done {
 	font-weight: 700;
-	color: #11702f;
+	color: #6fdc9c;
 }
 
 /* Total labels/stickers on the order (class-order-label-count.php). */
@@ -659,9 +665,9 @@ body.yp-next .ypn-search {
 .ypn-order__action {
 	margin-top: 9px;
 	width: 100%;
-	border: 1px dashed #e3b7cf;
-	background: #fdf4f9;
-	color: #b0006a;
+	border: 1px dashed rgba(236, 0, 140, 0.4);
+	background: rgba(236, 0, 140, 0.1);
+	color: #ff5fb6;
 	border-radius: 9px;
 	padding: 6px;
 	font: 600 12.5px var(--wp--preset--font-family--body, Inter, sans-serif);
@@ -669,8 +675,8 @@ body.yp-next .ypn-search {
 }
 
 .ypn-tag-holo {
-	background: linear-gradient(115deg, #efe6d2, #d3ecd9 25%, #bfe2f2 50%, #ddd5f6 75%, #f3d0e6);
-	color: #3b2a7a;
+	background: linear-gradient(115deg, var(--ypn-soft), rgba(34, 197, 94, 0.2) 25%, rgba(0, 174, 239, 0.22) 50%, rgba(139, 92, 246, 0.18) 75%, rgba(236, 0, 140, 0.22));
+	color: #b9a6ff;
 	font: 700 10px var(--wp--preset--font-family--body, Inter, sans-serif);
 	letter-spacing: 0.05em;
 	border-radius: 5px;
@@ -743,7 +749,7 @@ body.yp-next .ypn-search {
 	font-style: normal;
 	font-size: 12px;
 	font-weight: 600;
-	background: #fff;
+	background: var(--ypn-card);
 	border: 2px solid var(--ypn-line);
 }
 
@@ -789,7 +795,7 @@ body.yp-next .ypn-search {
 .ypn-tile {
 	display: flex;
 	flex-direction: column;
-	background: #fff;
+	background: var(--ypn-card);
 	border: 1px solid var(--ypn-line);
 	border-radius: var(--ypn-radius);
 	padding: 16px;
@@ -802,7 +808,7 @@ body.yp-next .ypn-search {
 .ypn-tile:hover,
 .ypn-tile:focus {
 	color: var(--ypn-ink);
-	border-color: #e7b8d3;
+	border-color: rgba(236, 0, 140, 0.4);
 	box-shadow: 0 6px 18px rgba(20, 20, 20, 0.06);
 }
 
@@ -815,7 +821,7 @@ body.yp-next .ypn-search {
 	margin-bottom: 12px;
 	font: 700 15px var(--wp--preset--font-family--heading, Geist, sans-serif);
 	color: var(--tile);
-	background: color-mix(in srgb, var(--tile) 13%, white);
+	background: color-mix(in srgb, var(--tile) 13%, var(--ypn-card));
 }
 
 .ypn-tile b {
@@ -886,7 +892,7 @@ body.yp-next .ypn-search {
 	width: 40px;
 	height: 22px;
 	border-radius: 99px;
-	background: #d6d3ce;
+	background: rgba(255, 255, 255, 0.18);
 	position: relative;
 	transition: background 150ms ease;
 	flex-shrink: 0;
@@ -900,7 +906,7 @@ body.yp-next .ypn-search {
 	width: 16px;
 	height: 16px;
 	border-radius: 50%;
-	background: #fff;
+	background: var(--ypn-card);
 	transition: left 150ms ease;
 }
 
@@ -988,7 +994,7 @@ body.yp-next .wp-block-button__link.is-style-accent:hover {
 }
 
 body.yp-next .wp-block-button__link.is-style-outline {
-	background: #fff;
+	background: var(--ypn-card);
 	color: var(--ypn-ink);
 	border: 1px solid var(--ypn-line);
 }
@@ -996,7 +1002,7 @@ body.yp-next .wp-block-button__link.is-style-outline {
 body.yp-next .wp-block-button__link.is-style-outline:hover {
 	background: var(--ypn-soft);
 	color: var(--ypn-ink);
-	border-color: #cfccc6;
+	border-color: rgba(255, 255, 255, 0.18);
 }
 
 body.yp-next .wp-block-button__link.yp-row-action,
@@ -1031,10 +1037,10 @@ body.yp-next .yp-pill {
 	padding: 3px 9px;
 }
 
-body.yp-next .yp-pill--good { background: #dcf5e4; color: #11702f; }
-body.yp-next .yp-pill--warn { background: #fdf3c4; color: #7a5b00; }
-body.yp-next .yp-pill--neutral { background: var(--ypn-soft); color: #3a3a3c; }
-body.yp-next .yp-pill--crit { background: #fde4e0; color: #b3311c; }
+body.yp-next .yp-pill--good { background: rgba(34, 197, 94, 0.15); color: #6fdc9c; }
+body.yp-next .yp-pill--warn { background: rgba(255, 214, 0, 0.14); color: #ffd84d; }
+body.yp-next .yp-pill--neutral { background: var(--ypn-soft); color: var(--ypn-ink); }
+body.yp-next .yp-pill--crit { background: rgba(239, 68, 68, 0.15); color: #ff8a7a; }
 
 body.yp-next .yp-chip {
 	font-family: var(--wp--preset--font-family--body, Inter, sans-serif);
@@ -1043,12 +1049,12 @@ body.yp-next .yp-chip {
 	border-color: transparent;
 	border-radius: 99px;
 	padding: 3px 9px;
-	color: #3a3a3c;
+	color: var(--ypn-ink);
 }
 
 /* Tables */
 body.yp-next .yp-record-card {
-	background: #fff;
+	background: var(--ypn-card);
 	padding: 4px 8px;
 	overflow-x: auto;
 }
@@ -1065,7 +1071,7 @@ body.yp-next .yp-record-table td {
 
 body.yp-next .yp-record-table tbody tr:hover td,
 body.yp-next .yp-row-clickable:hover td {
-	background: #fdfbf8;
+	background: var(--ypn-soft);
 }
 
 body.yp-next .yp-record-name {
@@ -1086,7 +1092,7 @@ body.yp-next .yp-field select,
 body.yp-next .yp-field textarea {
 	border: 1px solid var(--ypn-line);
 	border-radius: 10px;
-	background: #fff;
+	background: var(--ypn-card);
 	box-shadow: none;
 }
 
@@ -1139,7 +1145,7 @@ body.yp-next .yp-drawer__body {
 }
 
 body.yp-next .yp-drawer__body .yp-panel {
-	background: #fff;
+	background: var(--ypn-card);
 }
 
 body.yp-next .yp-icon-button {
@@ -1187,7 +1193,7 @@ body.yp-next .yp-stat-tile {
 		flex-wrap: wrap;
 		align-items: center;
 		gap: 4px 10px;
-		background: #fff;
+		background: var(--ypn-card);
 		border: 1px solid var(--ypn-line);
 		border-radius: 14px;
 		padding: 12px 14px;
@@ -1250,13 +1256,13 @@ body.yp-next .ypn-card__title {
 	font: 600 11.5px var(--wp--preset--font-family--body, Inter, sans-serif);
 	white-space: nowrap;
 	background: var(--ypn-soft);
-	color: #3a3a3c;
+	color: var(--ypn-ink);
 }
 
-.ypn-pill--mag { background: #fde7f3; color: #b0006a; }
-.ypn-pill--yel { background: #fdf3c4; color: #7a5b00; }
-.ypn-pill--grn { background: #dcf5e4; color: #11702f; }
-.ypn-pill--ink { background: var(--ypn-ink); color: #fff; }
+.ypn-pill--mag { background: rgba(236, 0, 140, 0.16); color: #ff5fb6; }
+.ypn-pill--yel { background: rgba(255, 214, 0, 0.14); color: #ffd84d; }
+.ypn-pill--grn { background: rgba(34, 197, 94, 0.15); color: #6fdc9c; }
+.ypn-pill--ink { background: var(--ypn-ink); color: var(--ypn-on-ink); }
 
 .ypn-mono {
 	font-family: var(--wp--preset--font-family--mono, "JetBrains Mono", monospace);
@@ -1267,7 +1273,7 @@ body.yp-next .ypn-card__title {
 }
 
 .ypn-good { color: var(--ypn-grn); }
-.ypn-bad { color: #b3311c; }
+.ypn-bad { color: #ff8a7a; }
 
 .ypn-link {
 	border: 0;
@@ -1316,10 +1322,10 @@ body.yp-next .ypn-card__title {
 
 /* ---------- Today: Payouts ---------- */
 
-.ypn-pill--cy { background: #e0f4fd; color: #04679a; }
-.ypn-pill--red { background: #fde4e0; color: #9f2a17; }
+.ypn-pill--cy { background: rgba(0, 174, 239, 0.15); color: #04679a; }
+.ypn-pill--red { background: rgba(239, 68, 68, 0.15); color: #ff8a7a; }
 /* Holographic border wanted: shiny like the vinyl. "No border" stays a plain pill. */
-.ypn-pill--holo { background: linear-gradient(115deg, #efe6d2, #d3ecd9 25%, #bfe2f2 50%, #ddd5f6 75%, #f3d0e6); color: #3b2a7a; }
+.ypn-pill--holo { background: linear-gradient(115deg, var(--ypn-soft), rgba(34, 197, 94, 0.2) 25%, rgba(0, 174, 239, 0.22) 50%, rgba(139, 92, 246, 0.18) 75%, rgba(236, 0, 140, 0.22)); color: #b9a6ff; }
 
 .ypn-payouts {
 	margin-bottom: 14px;
@@ -1355,8 +1361,8 @@ body.yp-next .ypn-card__title {
 }
 
 .ypn-payouts__tile.is-next {
-	background: #fff0f8;
-	box-shadow: inset 0 0 0 1px #ffc9e6;
+	background: rgba(236, 0, 140, 0.12);
+	box-shadow: inset 0 0 0 1px rgba(236, 0, 140, 0.4);
 }
 
 .ypn-payouts__label,
@@ -1483,8 +1489,8 @@ body.yp-next .ypn-payouts__h {
 }
 
 .ypn-q.is-hot {
-	border-color: #f3dfa0;
-	background: linear-gradient(90deg, #fffbea, var(--ypn-bg));
+	border-color: rgba(255, 214, 0, 0.35);
+	background: linear-gradient(90deg, rgba(255, 214, 0, 0.12), var(--ypn-bg));
 }
 
 .ypn-q > i {
@@ -1556,7 +1562,7 @@ body.yp-next [data-yp-dashboard] > .yp-attn {
 /* Web design orders: the project panel from the order window (app.js). */
 .ypn-wd > .yp-panel {
 	margin: 0;
-	background: #fff;
+	background: var(--ypn-card);
 }
 
 .ypn-wd .yp-panel--compact {
@@ -1613,7 +1619,7 @@ body.yp-next [data-yp-dashboard] > .yp-attn {
 	margin: 0 0 10px;
 	padding: 10px 12px;
 	border-radius: 10px;
-	background: #fff6e0;
+	background: rgba(255, 214, 0, 0.1);
 	white-space: pre-line;
 	font-size: 13px;
 }
@@ -1671,8 +1677,8 @@ body.yp-next [data-yp-dashboard] > .yp-attn {
 .ypn-drop.is-wanted,
 .ypn-drop:hover,
 .ypn-drop.is-over {
-	border-color: #e3b7cf;
-	background: #fdf4f9;
+	border-color: rgba(236, 0, 140, 0.4);
+	background: rgba(236, 0, 140, 0.1);
 }
 
 .ypn-drop.is-over {
@@ -1789,8 +1795,8 @@ body.yp-next [data-yp-dashboard] > .yp-attn {
 	height: 120px;
 	border: 1.5px dashed var(--ypn-mag);
 	border-radius: 6px;
-	background: #fde7f3;
-	color: #b0006a;
+	background: rgba(236, 0, 140, 0.16);
+	color: #ff5fb6;
 	font-size: 22px;
 	letter-spacing: 0.04em;
 	text-decoration: none;
@@ -1800,7 +1806,7 @@ body.yp-next [data-yp-dashboard] > .yp-attn {
 	width: 180px;
 	max-height: 120px;
 	object-fit: contain;
-	background: #f4f4f4;
+	background: var(--ypn-soft);
 	border-radius: 6px;
 }
 
@@ -1898,7 +1904,7 @@ body.yp-next .ypn-acts .ypn-card__title {
 	padding: 11px 14px;
 	border: 1px solid var(--ypn-line);
 	border-radius: 10px;
-	background: #fff;
+	background: var(--ypn-card);
 	color: var(--ypn-ink);
 	font: 600 13.5px var(--wp--preset--font-family--body, Inter, sans-serif);
 	text-align: left;
@@ -1919,7 +1925,7 @@ body.yp-next .ypn-acts .ypn-card__title {
 .ypn-act:hover,
 .ypn-act:focus {
 	color: var(--ypn-ink);
-	border-color: #cfccc6;
+	border-color: rgba(255, 255, 255, 0.18);
 }
 
 .ypn-act--primary,
@@ -2146,8 +2152,8 @@ body.yp-next .ypn-acts .ypn-card__title {
 		padding: 16px 16px calc(110px + env(safe-area-inset-bottom));
 	}
 
-	.ypn-title {
-		font-size: 24px;
+	body.yp-next .ypn-title {
+		font-size: 28px;
 	}
 
 	.ypn-pagehead .yp-app__status {
@@ -2266,7 +2272,7 @@ body.yp-next .ypn-acts .ypn-card__title {
 		justify-content: space-around;
 		align-items: center;
 		padding: 7px;
-		background: rgba(255, 255, 255, 0.95);
+		background: rgba(11, 13, 24, 0.92);
 		backdrop-filter: blur(12px);
 		-webkit-backdrop-filter: blur(12px);
 		border: 1px solid var(--ypn-line);
@@ -2404,7 +2410,7 @@ body.yp-next .ypn-acts .ypn-card__title {
 
 .ypn-station.is-on i {
 	background: var(--ypn-grn);
-	box-shadow: 0 0 0 3px #dcf5e4;
+	box-shadow: 0 0 0 3px rgba(34, 197, 94, 0.25);
 }
 
 .ypn-dims {
@@ -2479,7 +2485,7 @@ body.yp-next .ypn-dims input {
 	padding: 12px 14px;
 	border: 1px solid var(--ypn-line);
 	border-radius: 12px;
-	background: #fff;
+	background: var(--ypn-card);
 	cursor: pointer;
 }
 
@@ -2634,7 +2640,7 @@ body.yp-next .ypn-dims input {
 	margin-top: 6px;
 	padding: 8px 10px;
 	border-radius: 8px;
-	background: #fff;
+	background: var(--ypn-card);
 	font-size: 12px;
 	overflow-wrap: anywhere;
 	white-space: normal;
@@ -2787,7 +2793,7 @@ body.yp-next .ypn-note-add textarea {
 }
 
 .ypn-note.is-customer {
-	background: #e0f4fd;
+	background: rgba(0, 174, 239, 0.15);
 }
 
 .ypn-note.is-system {
@@ -2893,12 +2899,12 @@ body.yp-next .ypn-note-add textarea {
 /* ---------- Disputes ---------- */
 
 .ypn-banner--warn {
-	background: #fde4e0;
-	color: #7a1f10;
+	background: rgba(239, 68, 68, 0.15);
+	color: #ff8a7a;
 }
 
 .ypn-banner--warn span {
-	color: #7a1f10;
+	color: #ff8a7a;
 }
 
 .ypn-dispute__file > div {
@@ -2962,7 +2968,7 @@ body.yp-next .ypn-note-add textarea {
 }
 
 /* Order page: quieter destructive action, and the resend-email choices. */
-.ypn-act--quiet { color: #9f2a17; }
+.ypn-act--quiet { color: #ff8a7a; }
 .ypn-email-pick { display: grid; gap: 8px; margin: 4px 0 16px; }
 
 /* ---------- Label change requests (order page) ---------- */
@@ -3067,7 +3073,7 @@ body.yp-next .ypn-note-add textarea {
 	align-items: center;
 	gap: 8px 20px;
 	padding: 12px 20px;
-	background: #fff;
+	background: var(--ypn-card);
 	border-bottom: 1px solid var(--ypn-line);
 }
 
@@ -3114,7 +3120,7 @@ body.yp-next .ypn-note-add textarea {
 	width: 150px;
 	height: 8px;
 	border-radius: 9px;
-	background: #eeece8;
+	background: var(--ypn-soft);
 	overflow: hidden;
 }
 
@@ -3150,13 +3156,13 @@ body.yp-next .ypn-note-add textarea {
 .ypn-ds__alldone {
 	padding: 14px 18px;
 	border-radius: 14px;
-	background: #e5f6eb;
+	background: rgba(34, 197, 94, 0.15);
 	color: #11632f;
 	font-weight: 700;
 }
 
 .ypn-ds__batch {
-	background: #fff;
+	background: var(--ypn-card);
 	border: 1px solid var(--ypn-line);
 	border-radius: 18px;
 	overflow: hidden;
@@ -3222,7 +3228,7 @@ body.yp-next .ypn-note-add textarea {
 	padding: 12px;
 	margin-bottom: 12px;
 	border-radius: 12px;
-	background: repeating-conic-gradient(#f3f1ed 0 25%, #fbfaf8 0 50%) 0 0 / 14px 14px;
+	background: repeating-conic-gradient(var(--ypn-soft) 0 25%, var(--ypn-soft) 0 50%) 0 0 / 14px 14px;
 }
 
 .ypn-ds__pv img {
@@ -3294,7 +3300,7 @@ body.yp-next .ypn-note-add textarea {
 	gap: 6px 12px;
 	min-width: var(--minw, 0);
 	padding: 8px;
-	border-bottom: 1px solid #f2f0eb;
+	border-bottom: 1px solid var(--ypn-line);
 }
 
 .ypn-ds__row:last-child {
@@ -3373,7 +3379,7 @@ body.yp-next .ypn-note-add textarea {
 }
 
 .ypn-ds__row.is-next {
-	background: #fff8fc;
+	background: rgba(236, 0, 140, 0.08);
 	border-radius: 10px;
 	box-shadow: inset 3px 0 0 var(--ypn-mag);
 }
@@ -3407,7 +3413,7 @@ body.yp-next .ypn-note-add textarea {
 
 .ypn-ds__cp:hover,
 .ypn-ds__cp:focus-visible {
-	background: #e3f5fd;
+	background: rgba(0, 174, 239, 0.15);
 	outline: none;
 }
 
@@ -3440,7 +3446,7 @@ body.yp-next .ypn-note-add textarea {
 	padding: 0;
 	border: 1.5px solid #c9c6c0;
 	border-radius: 6px;
-	background: #fff;
+	background: var(--ypn-card);
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
@@ -3458,8 +3464,8 @@ body.yp-next .ypn-note-add textarea {
 	content: '';
 	width: 10px;
 	height: 5px;
-	border-left: 2px solid #fff;
-	border-bottom: 2px solid #fff;
+	border-left: 2px solid var(--ypn-card);
+	border-bottom: 2px solid var(--ypn-card);
 	transform: rotate(-45deg) translate(1px, -1px);
 }
 
@@ -3470,7 +3476,7 @@ body.yp-next .ypn-note-add textarea {
 	width: 100%;
 	padding: 9px 8px;
 	border: 0;
-	border-bottom: 1px solid #f2f0eb;
+	border-bottom: 1px solid var(--ypn-line);
 	background: none;
 	color: var(--ypn-grn);
 	font: inherit;
@@ -3484,7 +3490,7 @@ body.yp-next .ypn-note-add textarea {
 	align-items: center;
 	border-radius: 6px;
 	padding: 2px 7px;
-	background: #fde7f3;
+	background: rgba(236, 0, 140, 0.16);
 	color: #a1005f;
 	font-size: 12px;
 	font-weight: 700;
@@ -3493,8 +3499,8 @@ body.yp-next .ypn-note-add textarea {
 .ypn-ds__note {
 	border-radius: 8px;
 	padding: 5px 9px;
-	background: #fef6d8;
-	border: 1px solid #f3e3a3;
+	background: rgba(255, 214, 0, 0.12);
+	border: 1px solid rgba(255, 214, 0, 0.4);
 	color: #5c4700;
 	font-size: 12.5px;
 }
@@ -3510,7 +3516,7 @@ body.yp-next .ypn-note-add textarea {
 .ypn-ds__setup .ypn-ds__qrs {
 	margin-top: 12px;
 	padding-top: 12px;
-	border-top: 1px solid #f2f0eb;
+	border-top: 1px solid var(--ypn-line);
 }
 
 .ypn-ds__row > .ypn-ds__qrs {
@@ -3619,7 +3625,7 @@ body.yp-next .ypn-note-add textarea {
 
 .ypn-ds__oi {
 	padding: 10px 0;
-	border-bottom: 1px solid #f2f0eb;
+	border-bottom: 1px solid var(--ypn-line);
 }
 
 .ypn-ds__oi:last-child {
@@ -3645,9 +3651,9 @@ body.yp-next .ypn-note-add textarea {
 	justify-content: center;
 	aspect-ratio: 1;
 	padding: 6px;
-	border: 1px solid #ece9e2;
+	border: 1px solid var(--ypn-line);
 	border-radius: 10px;
-	background: repeating-conic-gradient(#f4f2ed 0% 25%, #fff 0% 50%) 50% / 14px 14px;
+	background: repeating-conic-gradient(var(--ypn-soft) 0% 25%, #fff 0% 50%) 50% / 14px 14px;
 }
 
 .ypn-ds__oimg img {
@@ -3695,7 +3701,7 @@ body.yp-next .ypn-note-add textarea {
 	padding: 10px 16px;
 	border-radius: 12px;
 	background: var(--ypn-ink);
-	color: #fff;
+	color: var(--ypn-on-ink);
 	font-weight: 600;
 	font-size: 13px;
 	box-shadow: 0 8px 30px rgba(0, 0, 0, 0.2);
@@ -3905,12 +3911,12 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	padding: 14px 16px;
 	border: 2px solid var(--ypn-mag);
 	border-radius: var(--ypn-radius);
-	background: #fff5fb;
+	background: rgba(236, 0, 140, 0.1);
 }
 
 .ypn-linked.is-warn {
 	border-color: #d9472b;
-	background: #fff1ee;
+	background: rgba(239, 68, 68, 0.14);
 }
 
 .ypn-linked__head {
@@ -3969,21 +3975,21 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	margin-top: 6px;
 	padding: 4px 8px;
 	border-radius: 8px;
-	background: #fde7f3;
-	color: #b0006a;
+	background: rgba(236, 0, 140, 0.16);
+	color: #ff5fb6;
 	font-size: 12px;
 	font-weight: 600;
 }
 
 .ypn-q__text .ypn-q__linked {
 	display: block;
-	color: #b0006a;
+	color: #ff5fb6;
 	font-size: 12px;
 	font-weight: 600;
 }
 
 .ypn-q__text .ypn-q__linked.is-warn {
-	color: #9f2a17;
+	color: #ff8a7a;
 }
 
 .ypn-ds__body .ypn-linked {
@@ -4051,7 +4057,7 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	padding: 4px;
 	border: 0;
 	border-radius: 8px;
-	background: repeating-conic-gradient(#f3f1ed 0 25%, #fbfaf8 0 50%) 0 0 / 12px 12px;
+	background: repeating-conic-gradient(var(--ypn-soft) 0 25%, var(--ypn-soft) 0 50%) 0 0 / 12px 12px;
 	cursor: zoom-in;
 	line-height: 0;
 }
@@ -4082,7 +4088,7 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 }
 
 .ypn-ds__artwait.is-error {
-	color: #b42318;
+	color: #ff8a7a;
 }
 
 .ypn-ds__row.is-done .ypn-ds__artimg {
@@ -4110,11 +4116,11 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 .ypn-ds__notes {
 	margin: 0 0 16px;
 	padding: 12px 14px;
-	border: 1px solid #f5c26b;
+	border: 1px solid rgba(255, 214, 0, 0.45);
 	border-radius: 12px;
-	background: #fff8e6;
+	background: rgba(255, 214, 0, 0.12);
 	font-size: 13px;
-	color: #5c3d00;
+	color: #ffd84d;
 }
 
 .ypn-ds__notes ul {
@@ -4143,8 +4149,8 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 .ypn-ds__noteflag {
 	padding: 2px 8px;
 	border-radius: 999px;
-	background: #fff1cc;
-	color: #7a5200;
+	background: rgba(255, 214, 0, 0.14);
+	color: #ffd84d;
 	font-size: 11px;
 	font-weight: 800;
 }
@@ -4152,7 +4158,7 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 .ypn-ds__holoflag {
 	padding: 2px 8px;
 	border-radius: 999px;
-	background: linear-gradient(120deg, #e3ecf7, #f3e4f6 50%, #dcf0f2);
+	background: linear-gradient(120deg, #16203a, #24163a 50%, #10282f);
 	color: #3b3f6b;
 	font-size: 11px;
 	font-weight: 800;
@@ -4162,7 +4168,7 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	display: block;
 	font-style: normal;
 	font-size: 11px;
-	color: #6b7280;
+	color: var(--ypn-mute);
 }
 
 .ypn-ds__row.has-notes {
@@ -4170,12 +4176,12 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 }
 
 .ypn-ds__row.has-notes .ypn-ds__note {
-	background: #fff1cc;
-	color: #5c3d00;
+	background: rgba(255, 214, 0, 0.14);
+	color: #ffd84d;
 }
 
 .ypn-ds__row.is-flash {
-	background: #fff1cc;
+	background: rgba(255, 214, 0, 0.14);
 	transition: background 0.3s;
 }
 
@@ -4191,7 +4197,7 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	padding: 10px 14px;
 	border: 1px solid var(--ypn-line, #e3e5ea);
 	border-radius: 12px;
-	background: #fff;
+	background: var(--ypn-card);
 	display: flex;
 	flex-wrap: wrap;
 	gap: 6px 14px;
@@ -4217,7 +4223,7 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 }
 
 .ypn-ds__pnote-status {
-	color: #6b7280;
+	color: var(--ypn-mute);
 }
 
 .ypn-ds__pnote-status b {
@@ -4248,17 +4254,17 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	border-radius: 6px;
 	font-size: 11px;
 	font-weight: 700;
-	background: #e5f6ee;
+	background: rgba(34, 197, 94, 0.15);
 	color: #11734d;
 }
 
 .ypn-ds__fflag.is-warn {
-	background: #fff1cc;
-	color: #7a5200;
+	background: rgba(255, 214, 0, 0.14);
+	color: #ffd84d;
 }
 
 .ypn-ds__fflag.is-bad {
-	background: #fde5eb;
+	background: rgba(239, 68, 68, 0.14);
 	color: #b01c42;
 }
 
@@ -4268,7 +4274,7 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	padding: 14px 16px;
 	border: 1px solid var(--ypn-line, #e6e2da);
 	border-radius: 12px;
-	background: #fff;
+	background: var(--ypn-card);
 }
 .ypn-ds__edit .ypn-lfe__grid {
 	display: grid;
@@ -4279,54 +4285,75 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 /* Edit labels: the customer logo box (assets/frontend/logo-upload.js; same look as the template page, yeffoprint/assets/css/configurator.css). */
 .ypn-lfe__logo { grid-column: 1 / -1; }
 .yp-logo__head { margin-bottom: 8px; }
-.yp-logo__opt { color: #66645e; font-size: 0.85em; }
+.yp-logo__opt { color: var(--ypn-mute); font-size: 0.85em; }
 .yp-logo__drop {
 	display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
-	padding: 18px 14px; border: 1.5px dashed var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 14px;
-	background: var(--wp--preset--color--white, #fff); color: var(--wp--preset--color--near-black, #14131a);
+	padding: 18px 14px; border: 1.5px dashed var(--wp--preset--color--light-gray, var(--ypn-line)); border-radius: 14px;
+	background: var(--wp--preset--color--white, var(--ypn-card)); color: var(--wp--preset--color--near-black, var(--ypn-ink));
 	font: inherit; cursor: pointer; transition: border-color 150ms ease;
 }
 .yp-logo__drop:hover { border-color: var(--wp--preset--color--cyan, #00aeef); }
-.yp-logo__drop small { color: #66645e; }
+.yp-logo__drop small { color: var(--ypn-mute); }
 .yp-logo__file {
 	display: flex; gap: 12px; align-items: center; padding: 10px;
-	border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 12px;
+	border: 1.5px solid var(--wp--preset--color--light-gray, var(--ypn-line)); border-radius: 12px;
 }
 .yp-logo__thumb {
 	flex: 0 0 auto; width: 110px; height: 56px; padding: 6px; border-radius: 8px;
 	display: flex; align-items: center; justify-content: center;
-	background: repeating-conic-gradient(#e7e8ee 0 25%, #fff 0 50%) 0 0 / 14px 14px;
+	background: repeating-conic-gradient(var(--ypn-soft) 0 25%, #fff 0 50%) 0 0 / 14px 14px;
 }
 .yp-logo__thumb img { max-width: 100%; max-height: 100%; display: block; }
 .yp-logo__meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
 .yp-logo__meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.yp-logo__meta small { color: #66645e; }
+.yp-logo__meta small { color: var(--ypn-mute); }
 .yp-logo__link { padding: 0; border: 0; background: none; font: inherit; font-size: 0.9em; text-decoration: underline; cursor: pointer; color: inherit; }
 .yp-logo__chk { margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 0.9em; line-height: 1.4; }
-.yp-logo__chk.is-ok { background: #e9f8ef; color: #14532d; }
-.yp-logo__chk.is-warn { background: #fff6e0; color: #7a4b00; }
-.yp-logo__chk.is-bad { background: #fdecee; color: #8a1c2b; }
+.yp-logo__chk.is-ok { background: rgba(34, 197, 94, 0.15); color: #6fdc9c; }
+.yp-logo__chk.is-warn { background: rgba(255, 214, 0, 0.1); color: #7a4b00; }
+.yp-logo__chk.is-bad { background: rgba(239, 68, 68, 0.14); color: #ff8a7a; }
 .yp-logo__inline { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; cursor: pointer; }
 .yp-logo__save { margin-top: 10px; font-size: 0.9em; }
 .yp-logo__h { margin: 14px 0 6px; font-weight: 600; font-size: 0.95em; }
 .yp-logo__spots { display: flex; flex-wrap: wrap; gap: 8px; }
 .yp-logo__chip {
 	display: flex; flex-direction: column; align-items: center; min-width: 110px; padding: 9px 14px;
-	border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 12px;
-	background: var(--wp--preset--color--white, #fff); color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+	border: 1.5px solid var(--wp--preset--color--light-gray, var(--ypn-line)); border-radius: 12px;
+	background: var(--wp--preset--color--white, var(--ypn-card)); color: inherit; font: inherit; font-weight: 600; cursor: pointer;
 }
-.yp-logo__chip small { font-weight: 400; font-size: 0.75em; color: #66645e; }
+.yp-logo__chip small { font-weight: 400; font-size: 0.75em; color: var(--ypn-mute); }
 .yp-logo__chip.is-on { border-color: var(--wp--preset--color--cyan, #00aeef); box-shadow: 0 0 0 3px rgba(0, 174, 239, 0.2); }
 .yp-logo__chip:disabled { opacity: 0.5; cursor: not-allowed; }
 .yp-logo__row { display: flex; flex-wrap: wrap; gap: 4px 24px; }
-.yp-logo__seg { display: inline-flex; border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 10px; overflow: hidden; }
+.yp-logo__seg { display: inline-flex; border: 1.5px solid var(--wp--preset--color--light-gray, var(--ypn-line)); border-radius: 10px; overflow: hidden; }
 .yp-logo__seg button { padding: 7px 14px; border: 0; background: none; font: inherit; font-size: 0.9em; cursor: pointer; color: inherit; }
-.yp-logo__seg button + button { border-left: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); }
-.yp-logo__seg button.is-on { background: var(--wp--preset--color--near-black, #14131a); color: #fff; }
+.yp-logo__seg button + button { border-left: 1.5px solid var(--wp--preset--color--light-gray, var(--ypn-line)); }
+.yp-logo__seg button.is-on { background: var(--wp--preset--color--near-black, #14131a); color: var(--ypn-on-ink); }
 .yp-logo__saved { display: flex; flex-wrap: wrap; gap: 8px; }
 .yp-logo__savedbtn {
-	width: 96px; height: 52px; padding: 6px; border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 10px; cursor: pointer;
-	background: repeating-conic-gradient(#e7e8ee 0 25%, #fff 0 50%) 0 0 / 14px 14px;
+	width: 96px; height: 52px; padding: 6px; border: 1.5px solid var(--wp--preset--color--light-gray, var(--ypn-line)); border-radius: 10px; cursor: pointer;
+	background: repeating-conic-gradient(var(--ypn-soft) 0 25%, var(--ypn-card) 0 50%) 0 0 / 14px 14px;
 }
 .yp-logo__savedbtn img { max-width: 100%; max-height: 100%; display: block; margin: auto; }
 .yp-logo__savedbtn:hover { border-color: var(--wp--preset--color--cyan, #00aeef); }
+
+/* ---------- Dark theme odds and ends ---------- */
+
+/* Native dropdowns keep the browser's light face unless told otherwise. */
+body.yp-next select,
+body.yp-next .yp-app select {
+	background-color: var(--ypn-soft);
+	color: var(--ypn-ink);
+	border-color: rgba(255, 255, 255, 0.16);
+}
+
+body.yp-next input::placeholder,
+body.yp-next textarea::placeholder {
+	color: rgba(255, 255, 255, 0.4);
+}
+
+/* QR codes and label pictures stay on white so they read (and scan) true. */
+body.yp-next .ypn-ds__qrimg,
+body.yp-next .ypn-ds__oimg {
+	background: #fff;
+}

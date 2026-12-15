@@ -426,8 +426,7 @@
 			{ id: 'orders', label: 'Custom Orders' },
 			{ id: 'proofs', label: 'Proofs' },
 			{ id: 'web-design-packages', label: 'Web Design Packages' },
-			{ id: 'web-design-addons', label: 'Web Design Add-ons' },
-			{ id: 'maintenance', label: 'Maintenance Subscribers' }
+			{ id: 'web-design-addons', label: 'Web Design Add-ons' }
 		] },
 		{ group: 'Store', items: [
 			{ id: 'coupons', label: 'Coupons' },
@@ -464,7 +463,7 @@
 		{ id: 'dashboard', label: 'Today', icon: 'sun', sections: [ 'dashboard', 'sales' ] },
 		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'order-history', 'manual-order', 'email-orders', 'orders', 'proofs', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
-		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'reviews', 'tracker-feedback', 'rewards', 'coupons', 'maintenance' ] },
+		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'reviews', 'tracker-feedback', 'rewards', 'coupons' ] },
 		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'print-station', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
 	];
 	var NEXT_SUB_LABELS = {
@@ -820,248 +819,6 @@
 			} );
 	}
 
-	function daysAgoLabel( isoDate, dueDateDays ) {
-		if ( ! isoDate ) {
-			return { text: '—', overdue: false, overdueBy: 0 };
-		}
-		var daysOpen = Math.floor( ( Date.now() - new Date( isoDate ).getTime() ) / 86400000 );
-		if ( daysOpen > dueDateDays ) {
-			var overdueBy = daysOpen - dueDateDays;
-			return { text: overdueBy + ( 1 === overdueBy ? ' day overdue' : ' days overdue' ), overdue: true, overdueBy: overdueBy };
-		}
-		return { text: daysOpen + ( 1 === daysOpen ? ' day ago' : ' days ago' ), overdue: false, overdueBy: 0 };
-	}
-
-	function rowHtml( row, dueDateDays, onOrderClick, rowAction, clickAttr ) {
-		var age = daysAgoLabel( row.date, dueDateDays );
-		var label = onOrderClick
-			? '<button type="button" class="yp-row-action" style="padding:0;font-weight:700;" ' + ( clickAttr || 'data-yp-dashboard-order' ) + '="' + row.id + '">' + YP.escapeHtml( row.label ) + '</button>'
-			: '<a href="' + YP.escapeAttr( row.edit_url ) + '">' + YP.escapeHtml( row.label ) + '</a>';
-		return (
-			'<div class="yp-list-row">' +
-				'<div class="yp-list-row__text">' +
-					'<span class="t">' + label + ( row.express ? ' <span class="yp-pill yp-pill--crit">Express</span>' : '' ) + '</span>' +
-					'<span class="s">' + YP.escapeHtml( row.customer || '—' ) + '</span>' +
-				'</div>' +
-				'<div class="yp-list-row__meta">' + ( age.overdue ? '<span class="yp-pill yp-pill--crit">' + age.text + '</span>' : '<span class="yp-list-row__age">' + age.text + '</span>' ) + '</div>' +
-				( rowAction ? '<div class="yp-list-row__action">' + rowAction( row ) + '</div>' : '' ) +
-			'</div>'
-		);
-	}
-
-	/**
-	 * "Ship it together" (direct request): Pending Orders rows that share
-	 * a ship_group_key (class-admin-dashboard-controller.php's
-	 * pending_wc_orders() — only ever set within this one fetched page,
-	 * see that method's own docblock) get bracketed into one visual
-	 * group so staff notice the pairing before either order ships
-	 * separately. No other panel's rows ever carry ship_group_key, so
-	 * this degrades to plain rowHtml() there.
-	 */
-	function renderRowsWithShipGroups( rows, dueDateDays, onOrderClick, rowAction, clickAttr ) {
-		var rendered = {};
-		return rows.map( function ( row ) {
-			if ( rendered[ row.id ] ) {
-				return '';
-			}
-
-			if ( ! row.ship_group_key ) {
-				return rowHtml( row, dueDateDays, onOrderClick, rowAction, clickAttr );
-			}
-
-			var group = rows.filter( function ( candidate ) {
-				return candidate.ship_group_key === row.ship_group_key;
-			} );
-			group.forEach( function ( member ) { rendered[ member.id ] = true; } );
-
-			var labels = group.map( function ( member ) { return member.label; } ).join( ' + ' );
-
-			return (
-				'<div class="yp-ship-group">' +
-					'<div class="yp-ship-group__label">&#128279; Ship together — ' + YP.escapeHtml( labels ) + '</div>' +
-					group.map( function ( member ) { return rowHtml( member, dueDateDays, onOrderClick, rowAction, clickAttr ); } ).join( '' ) +
-				'</div>'
-			);
-		} ).join( '' );
-	}
-
-	/**
-	 * Direct request: "a functional dashboard that gives me what I need
-	 * at a glance, looks polished, and just works." Rows used to render
-	 * as a plain 4-column table — every panel a different table, none of
-	 * them visually related to the "Needs attention" queue above them or
-	 * the split-view list rows Custom Orders now uses. `.yp-list-row`
-	 * (records.css) is that same compact row shape reused here: a bold
-	 * clickable title, a muted customer sub-line, the age/overdue state
-	 * and any per-row action lined up on the right — one visual language
-	 * across the whole dashboard instead of a table per panel.
-	 */
-	function dashboardSectionHtml( title, description, viewAllHref, rows, dueDateDays, onOrderClick, rowAction, clickAttr ) {
-		var body = rows.length
-			? renderRowsWithShipGroups( rows, dueDateDays, onOrderClick, rowAction, clickAttr )
-			: '<p class="yp-field__hint">Nothing here right now.</p>';
-
-		return (
-			'<div class="yp-panel">' +
-				'<div class="yp-panel__head"><h2>' + YP.escapeHtml( title ) + '</h2>' + ( viewAllHref ? '<a href="' + YP.escapeAttr( viewAllHref ) + '">View all &rarr;</a>' : '' ) + '</div>' +
-				'<p class="yp-panel__hint">' + YP.escapeHtml( description ) + '</p>' +
-				'<div class="yp-list-rows">' + body + '</div>' +
-			'</div>'
-		);
-	}
-
-	/**
-	 * Shippo's live-tracking status vocabulary (class-shippo-client.php's
-	 * track(), UPPERCASE) mapped to a pill — direct request: "I want live
-	 * tracking to show... so I can keep track of any packages that are
-	 * taking too long to deliver or get lost in transit." FAILURE/RETURNED
-	 * are exactly that signal, so they get the same crit (red) treatment
-	 * as an overdue date elsewhere on this dashboard; DELIVERED barely
-	 * matters here in practice since a delivered order drops off this
-	 * whole panel the moment the next sweep marks it Completed, but is
-	 * still handled for the brief window between "Shippo confirms
-	 * delivered" and "the next hourly sweep runs."
-	 */
-	var TRACKING_STATUS_LABELS = {
-		DELIVERED:   [ 'Delivered', 'good' ],
-		TRANSIT:     [ 'In Transit', 'neutral' ],
-		PRE_TRANSIT: [ 'Label Created', 'neutral' ],
-		FAILURE:     [ 'Delivery Failed', 'crit' ],
-		RETURNED:    [ 'Returned to Sender', 'crit' ],
-		UNKNOWN:     [ 'Unknown', 'neutral' ]
-	};
-
-	function trackingStatusPillHtml( status ) {
-		var entry = TRACKING_STATUS_LABELS[ status ] || null;
-		if ( ! entry ) {
-			return '<span class="yp-pill yp-pill--neutral">Not checked yet</span>';
-		}
-		return '<span class="yp-pill yp-pill--' + entry[ 1 ] + '">' + YP.escapeHtml( entry[ 0 ] ) + '</span>';
-	}
-
-	function timeAgoLabel( unixSeconds ) {
-		if ( ! unixSeconds ) {
-			return '';
-		}
-		var minutes = Math.round( ( Date.now() / 1000 - unixSeconds ) / 60 );
-		if ( minutes < 1 ) {
-			return 'checked just now';
-		}
-		if ( minutes < 60 ) {
-			return 'checked ' + minutes + ( 1 === minutes ? ' min ago' : ' mins ago' );
-		}
-		var hours = Math.round( minutes / 60 );
-		return 'checked ' + hours + ( 1 === hours ? ' hour ago' : ' hours ago' );
-	}
-
-	/**
-	 * "Needs attention" — direct request: "the dashboard is five separate
-	 * flat panels with nothing ranking them... an order stuck for 4 days
-	 * looks exactly as urgent as one placed an hour ago." Pulls the
-	 * genuinely urgent rows out of the panels below (already-fetched data,
-	 * no new endpoint) into one ranked list at the top: a tracking failure
-	 * first (there's no "days" to compare it against, and a lost/failed
-	 * package is as urgent as this dashboard gets), then every overdue
-	 * pending order/proof/approval, most-overdue first. The panels below
-	 * are unchanged and still show everything, overdue or not — this is a
-	 * "look here first," not a replacement for browsing the full lists.
-	 */
-	function needsAttentionItems( summary, dueDateDays, sendToPrinterButtonHtml ) {
-		var items = [];
-
-		summary.shipped_packages.forEach( function ( pkg ) {
-			if ( 'FAILURE' !== pkg.tracking_status && 'RETURNED' !== pkg.tracking_status ) {
-				return;
-			}
-			items.push( {
-				sortKey: Infinity,
-				title: pkg.order_label + ' — ' + ( 'FAILURE' === pkg.tracking_status ? 'delivery failed' : 'returned to sender' ),
-				meta: ( pkg.customer || '—' ) + ' · ' + ( pkg.carrier_label || 'Carrier' ) + ' ' + pkg.tracking_number,
-				actionHtml: '<button type="button" class="wp-block-button__link is-style-outline yp-row-action" style="padding:4px 10px;font-size:12px;" data-yp-wc-order="' + pkg.id + '">View order</button>'
-			} );
-		} );
-
-		function pushOverdue( rows, metaSuffix, actionBuilder ) {
-			rows.forEach( function ( row ) {
-				var age = daysAgoLabel( row.date, dueDateDays );
-				if ( ! age.overdue ) {
-					return;
-				}
-				items.push( {
-					sortKey: age.overdueBy,
-					title: row.label,
-					meta: ( row.customer || '—' ) + ' · ' + age.text + metaSuffix,
-					actionHtml: actionBuilder( row )
-				} );
-			} );
-		}
-
-		pushOverdue( summary.pending_orders, '', sendToPrinterButtonHtml );
-		pushOverdue( summary.pending_proofs, ' · needs a proof', function ( row ) {
-			return '<button type="button" class="wp-block-button__link is-style-outline yp-row-action" style="padding:4px 10px;font-size:12px;" data-yp-dashboard-order="' + row.id + '">View</button>';
-		} );
-		pushOverdue( summary.awaiting_approval, ' · awaiting customer approval', function ( row ) {
-			return '<button type="button" class="wp-block-button__link is-style-outline yp-row-action" style="padding:4px 10px;font-size:12px;" data-yp-dashboard-order="' + row.id + '">View</button>';
-		} );
-
-		items.sort( function ( a, b ) { return b.sortKey - a.sortKey; } );
-
-		return items.slice( 0, 6 );
-	}
-
-	function needsAttentionHtml( summary, dueDateDays, sendToPrinterButtonHtml ) {
-		var items = needsAttentionItems( summary, dueDateDays, sendToPrinterButtonHtml );
-		if ( ! items.length ) {
-			return '';
-		}
-
-		return (
-			'<div class="yp-panel yp-attn">' +
-				'<div class="yp-panel__head"><h2>Needs attention</h2><span class="yp-panel__hint" style="margin:0;">' + items.length + ( 1 === items.length ? ' item' : ' items' ) + '</span></div>' +
-				items.map( function ( item ) {
-					return (
-						'<div class="yp-attn__row">' +
-							'<div class="yp-attn__text">' +
-								'<span class="t">' + YP.escapeHtml( item.title ) + '</span>' +
-								'<span class="s">' + YP.escapeHtml( item.meta ) + '</span>' +
-							'</div>' +
-							'<div class="yp-attn__actions">' + item.actionHtml + '</div>' +
-						'</div>'
-					);
-				} ).join( '' ) +
-			'</div>'
-		);
-	}
-
-	/**
-	 * Four glanceable counts across the top of the dashboard — direct
-	 * request: "a functional dashboard that gives me what I need at a
-	 * glance." Same four sections the panels below already cover, just
-	 * as a single number each, read in one pass before scrolling into
-	 * any of the detail below.
-	 */
-	function statTilesHtml( summary ) {
-		var tiles = [
-			{ label: 'Pending Orders', count: summary.pending_orders.length },
-			{ label: 'Shipped Packages', count: summary.shipped_packages.length },
-			{ label: 'Awaiting Approval', count: summary.awaiting_approval.length },
-			{ label: 'Maintenance Subscribers', count: summary.maintenance_subscribers.length }
-		];
-
-		return (
-			'<div class="yp-stat-tiles">' +
-				tiles.map( function ( tile ) {
-					return (
-						'<div class="yp-stat-tile">' +
-							'<span class="yp-stat-tile__count">' + tile.count + '</span>' +
-							'<span class="yp-stat-tile__label">' + YP.escapeHtml( tile.label ) + '</span>' +
-						'</div>'
-					);
-				} ).join( '' ) +
-			'</div>'
-		);
-	}
-
 	/**
 	 * Direct request: "usage statistics of the new dose tracker ... total
 	 * users that have used it and daily uses." Counts only, from
@@ -1140,8 +897,6 @@
 	}
 
 	function renderDashboardSummary( summary, el ) {
-		var dueDateDays = summary.due_date_days;
-
 		// Newest first. Show the first few and put the rest behind a
 		// "Show all" button (Jeff, 2026-12-14: a long list was cut off with
 		// no way to see the rest).
@@ -1182,20 +937,6 @@
 					: '' )
 			: '<p class="yp-field__hint">Nothing here right now.</p>';
 
-		var maintenanceBody = summary.maintenance_subscribers.length
-			? '<div class="yp-list-rows">' + summary.maintenance_subscribers.map( function ( sub ) {
-					return (
-						'<div class="yp-list-row">' +
-							'<div class="yp-list-row__text">' +
-								'<span class="t">' + YP.escapeHtml( sub.name ) + '</span>' +
-								'<span class="s">' + YP.escapeHtml( sub.plan || '—' ) + '</span>' +
-							'</div>' +
-							'<div class="yp-list-row__meta"><span class="yp-list-row__age">' + ( sub.renews ? 'Renews ' + new Date( sub.renews * 1000 ).toLocaleDateString() : '—' ) + '</span></div>' +
-						'</div>'
-					);
-				} ).join( '' ) + '</div>'
-			: '<p class="yp-field__hint">Nothing here right now.</p>';
-
 		/**
 		 * Direct request: "add upcoming/overdue milestones onto my main
 		 * dashboard so I can see those at a glance." One flat, soonest-
@@ -1233,95 +974,27 @@
 				} ).join( '' ) + '</div>'
 			: '<p class="yp-field__hint">Nothing due in the next week.</p>';
 
-		/**
-		 * Direct report: clicking "Send to Printer" moved an order to
-		 * "In Production" (class-order-production-status.php) but this
-		 * panel's REST query only ever asked for "processing" orders, so
-		 * the row just vanished — staff lost track of it. Now the query
-		 * includes both statuses (class-admin-dashboard-controller.php's
-		 * pending_wc_orders()), so this only offers the Send to Printer
-		 * button on rows still actually in Processing.
-		 *
-		 * Follow-up direct request: an In Production row's status pill
-		 * alone wasn't enough — staff wanted the same one-click
-		 * convenience for the *next* pipeline step, printing the actual
-		 * shipping label, without opening the drawer first. When
-		 * WooCommerce Shipping is active (summary.shipping_label_available,
-		 * the same site-wide check the drawer's own panel already gates
-		 * on), an In Production row gets a "Print Shipping Label" button
-		 * instead of a plain pill; clicking it opens the drawer and
-		 * immediately triggers the same embed the drawer's own button
-		 * would (openWcOrderDrawer()'s autoPrintLabel param). Falls back
-		 * to the plain pill only when that plugin isn't active at all.
-		 */
-		function sendToPrinterButtonHtml( row ) {
-			if ( 'processing' !== row.status ) {
-				if ( summary.shipping_label_available ) {
-					return '<button type="button" class="wp-block-button__link is-style-outline yp-row-action" style="padding:4px 10px;font-size:12px;" data-yp-print-label-row="' + row.id + '">Print Shipping Label</button>';
-				}
-				return '<span class="yp-pill yp-pill--good">' + YP.escapeHtml( row.status_label ) + '</span>';
-			}
-			return '<button type="button" class="wp-block-button__link is-style-outline yp-row-action" style="padding:4px 10px;font-size:12px;" data-yp-send-to-printer="' + row.id + '">Send to Printer</button>';
-		}
-
+		// Today's own queue, Ship today and number cards (next/next.js)
+		// cover open orders and proofs, so only these stay from the old
+		// dashboard (owner cleanup 2026-12-14).
 		el.innerHTML =
-			statTilesHtml( summary ) +
-			needsAttentionHtml( summary, dueDateDays, sendToPrinterButtonHtml ) +
-			dashboardSectionHtml( 'Pending Orders', 'Paid, not yet shipped — processing or in production.', summary.pending_orders_url, summary.pending_orders, dueDateDays, true, sendToPrinterButtonHtml, 'data-yp-wc-order' ) +
 			'<div class="yp-panel">' +
 				'<div class="yp-panel__head"><h2>Shipped Packages</h2><button type="button" class="yp-row-action" data-yp-refresh-tracking>Check tracking now</button></div>' +
-				'<p class="yp-panel__hint">Shipped, not yet delivered — every label with a tracking number currently in transit. Delivered packages automatically move the order to Completed and drop off this list.</p>' +
+				'<p class="yp-panel__hint">On the way to the customer. Delivered packages move the order to Completed and drop off this list.</p>' +
 				shippedBody +
 			'</div>' +
-			dashboardSectionHtml( 'Pending Proofs', 'Custom orders staff still owes a proof — brand new, or the customer just requested changes.', '#/orders', summary.pending_proofs, dueDateDays, true ) +
-			dashboardSectionHtml( 'Awaiting Customer Approval', 'A proof has been sent — waiting on the customer to approve it or request changes.', '#/orders', summary.awaiting_approval, dueDateDays, true ) +
-			'<div class="yp-panel">' +
-				'<div class="yp-panel__head"><h2>Web Design Milestones</h2><a href="#/web-design-orders">View all &rarr;</a></div>' +
-				'<p class="yp-panel__hint">Overdue, or due within the next 7 days, across every Web Design project not yet live.</p>' +
-				milestonesBody +
-			'</div>' +
-			'<div class="yp-panel">' +
-				'<div class="yp-panel__head"><h2>Active Maintenance Subscribers</h2><a href="#/maintenance">View all &rarr;</a></div>' +
-				'<p class="yp-panel__hint">Customers currently paying for ongoing site maintenance &amp; monitoring.</p>' +
-				maintenanceBody +
-			'</div>' +
+			( ( summary.web_design_milestones || [] ).length
+				? '<div class="yp-panel">' +
+					'<div class="yp-panel__head"><h2>Web Design Milestones</h2><a href="#/web-design-orders">View all &rarr;</a></div>' +
+					'<p class="yp-panel__hint">Overdue, or due within the next 7 days.</p>' +
+					milestonesBody +
+				'</div>'
+				: '' ) +
 			trackerUsageHtml( summary.tracker_usage );
-
-		el.querySelectorAll( '[data-yp-dashboard-order]' ).forEach( function ( button ) {
-			button.addEventListener( 'click', function () {
-				window.location.hash = '#/orders/' + button.getAttribute( 'data-yp-dashboard-order' );
-			} );
-		} );
 
 		el.querySelectorAll( '[data-yp-wc-order]' ).forEach( function ( button ) {
 			button.addEventListener( 'click', function () {
 				YP.openOrder( parseInt( button.getAttribute( 'data-yp-wc-order' ), 10 ) );
-			} );
-		} );
-
-		el.querySelectorAll( '[data-yp-print-label-row]' ).forEach( function ( button ) {
-			button.addEventListener( 'click', function () {
-				var labelOrderId = parseInt( button.getAttribute( 'data-yp-print-label-row' ), 10 );
-				if ( NEXT && YP.views.ship ) {
-					window.location.hash = '#/ship/' + labelOrderId; // The new app's own label screen (next/next.js).
-					return;
-				}
-				openWcOrderDrawer( labelOrderId, true );
-			} );
-		} );
-
-		el.querySelectorAll( '[data-yp-send-to-printer]' ).forEach( function ( button ) {
-			button.addEventListener( 'click', function () {
-				var orderId = button.getAttribute( 'data-yp-send-to-printer' );
-				button.disabled = true;
-				button.textContent = 'Sending…';
-				YP.request( yeffoprintAdminApp.restUrl + 'admin/order/' + orderId + '/send-to-printer', { method: 'POST' } )
-					.then( loadDashboard )
-					.catch( function ( error ) {
-						button.disabled = false;
-						button.textContent = 'Send to Printer';
-						window.alert( 'Couldn’t send to printer: ' + error.message );
-					} );
 			} );
 		} );
 
