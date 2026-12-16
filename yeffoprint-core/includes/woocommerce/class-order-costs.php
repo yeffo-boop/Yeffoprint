@@ -77,7 +77,8 @@ class YeffoPrint_Order_Costs {
 			'materials'          => [],
 			// For materials with no roll entered.
 			'default_sq_in'      => 0.005,
-			'ink_sq_in'          => 0.002,
+			// Jetbest 220 ml BN2-20 cartridge $49.95 (PremierColour), about 10 ml per sq m.
+			'ink_sq_in'          => 0.0015,
 			'laminate_sq_in'     => 0.004,
 			'waste_pct'          => 5.0,
 			'labor_rate'         => 24.0,
@@ -111,7 +112,46 @@ class YeffoPrint_Order_Costs {
 			}
 		}
 		$out['materials'] = self::clean_materials( $saved['materials'] ?? [] );
+		if ( ! isset( $saved['materials'] ) ) {
+			$out['materials'] = self::starter_rolls();
+		}
 		return $out;
+	}
+
+	/**
+	 * The owner's own rolls (2026-12-16), matched to materials by name until
+	 * Settings › Costs is saved. All 20" rolls; he prints about 17.75" of
+	 * the width, so 89% usable. Supplier list prices, 2026-12-16:
+	 *   Substance PM-2755 white gloss / matte, 150 ft, $94.95
+	 *   GVR 4 mil holographic rainbow (die cut / perf cut), 150 ft, $219.99
+	 *   GVR 4 mil silver metallic, 75 ft, $149.99
+	 *   GVR printable holographic crystal / mosaic (prism), 164 ft, $249.99
+	 */
+	public const STARTER_ROLLS = [
+		'white glossy' => [ 'length_yd' => 50, 'price' => 94.95 ],
+		'white matte'  => [ 'length_yd' => 50, 'price' => 94.95 ],
+		'holographic'  => [ 'length_yd' => 50, 'price' => 219.99 ],
+		'metallic'     => [ 'length_yd' => 25, 'price' => 149.99 ],
+		'prism'        => [ 'length_yd' => 54.67, 'price' => 249.99 ],
+	];
+
+	public static function starter_rolls(): array {
+		$rows = [];
+		foreach ( self::materials() as $mat ) {
+			$roll = self::STARTER_ROLLS[ strtolower( trim( (string) $mat['name'] ) ) ] ?? null;
+			if ( ! $roll ) {
+				continue;
+			}
+			$rows[ (string) $mat['id'] ] = [
+				'width_in'     => 20.0,
+				'length_yd'    => (float) $roll['length_yd'],
+				'usable_pct'   => 89.0,
+				'price'        => (float) $roll['price'],
+				'laminated'    => true,
+				'finish_sq_in' => 0.0,
+			];
+		}
+		return $rows;
 	}
 
 	public static function save_settings( array $in ): array {

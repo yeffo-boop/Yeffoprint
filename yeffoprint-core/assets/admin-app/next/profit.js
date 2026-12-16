@@ -78,7 +78,7 @@
 				'<div class="ypn-sales__ranges ypn-profit__top" role="tablist">' + Object.keys( data.ranges ).map( function ( key ) {
 					return '<button type="button" class="ypn-chip' + ( key === data.range ? ' is-on' : '' ) + '" data-ypn-range="' + escAttr( key ) + '" role="tab" aria-selected="' + ( key === data.range ? 'true' : 'false' ) + '">' + esc( data.ranges[ key ] ) + '</button>';
 				} ).join( '' ) + '<a class="ypn-btn ypn-profit__settings" href="#/costs">Cost settings</a></div>' +
-				( data.configured ? '' : '<div class="ypn-card ypn-profit__setup"><div><b>These use starter rates</b><span>Put in your real roll prices, ink, labor and packaging so the estimates match your shop.</span></div><a class="ypn-btn ypn-btn--primary" href="#/costs">Set your costs</a></div>' ) +
+				( data.configured ? '' : '<div class="ypn-card ypn-profit__setup"><div><b>These use starter rates</b><span>Your roll and ink prices are filled in from supplier list prices. Check them, add labor and packaging, then Save.</span></div><a class="ypn-btn ypn-btn--primary" href="#/costs">Set your costs</a></div>' ) +
 				'<div class="ypn-kpis">' +
 					'<div class="ypn-card ypn-kpi"><span class="ypn-kpi__label">Revenue</span><span class="ypn-kpi__value">' + esc( money( t.revenue, sym ) ) + '</span><span class="ypn-kpi__note">' + t.orders + ( 1 === t.orders ? ' paid order' : ' paid orders' ) + ', after refunds</span></div>' +
 					'<div class="ypn-card ypn-kpi"><span class="ypn-kpi__label">What it cost you</span><span class="ypn-kpi__value">' + esc( money( t.cost, sym ) ) + '</span><span class="ypn-kpi__note">' + esc( money( t.per_order, sym, true ) ) + ' per order</span></div>' +
