@@ -68,6 +68,8 @@ register_activation_hook( __FILE__, function () {
  * only ever needs to stop it, never restart it.
  */
 register_deactivation_hook( __FILE__, function () {
+	wp_unschedule_hook( 'yp_restock_daily' );
+	wp_unschedule_hook( 'yp_restock_continue' );
 	require_once YEFFOPRINT_CORE_PATH . 'includes/custom-orders/class-proof-reminder-scheduler.php';
 	YeffoPrint_Proof_Reminder_Scheduler::unschedule();
 

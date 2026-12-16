@@ -2597,7 +2597,7 @@
 	function tilesHtml( tiles ) {
 		return '<div class="ypn-tiles">' + tiles.map( function ( t ) {
 			return (
-				'<a class="ypn-tile" href="#/' + t[ 0 ] + '">' +
+				'<a class="ypn-tile" href="' + escAttr( t[ 0 ] === 'retention' ? yeffoprintAdminApp.exitUrl + 'admin.php?page=yp-retention' : '#/' + t[ 0 ] ) + '">' +
 					'<span class="ypn-tile__icon" style="--tile:' + t[ 3 ] + '">' + esc( t[ 1 ].charAt( 0 ) ) + '</span>' +
 					'<b>' + esc( t[ 1 ] ) + '</b>' +
 					'<span class="ypn-tile__text">' + esc( t[ 2 ] ) + '</span>' +
@@ -2676,6 +2676,7 @@
 	YP.views.people = function ( viewEl ) {
 		viewEl.innerHTML = tilesHtml( [
 			[ 'customers', 'Customers', 'Everyone who has ordered, with their history.', CY ],
+			[ 'retention', 'Customer retention', 'Predicted restocks, reminders and repeat purchases.', GRN ],
 			[ 'messages', 'Messages', 'Contact form messages, web design quotes and pen measurements.', ORA ],
 			[ 'reviews', 'Reviews', 'Approve new reviews and photos.', YEL ],
 			[ 'tracker-feedback', 'Tracker Feedback', 'Help requests and ideas from the Dose Tracker.', GRN ],

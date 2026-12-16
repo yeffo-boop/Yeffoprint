@@ -381,6 +381,8 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Saved_Design_Controller();
 		new YeffoPrint_Guest_Saved_Design();
 		new YeffoPrint_Reorder();
+		require_once YEFFOPRINT_CORE_PATH . 'includes/accounts/class-restock.php';
+		new YeffoPrint_Restock();
 		new YeffoPrint_Payment_Webhook_Controller();
 		new YeffoPrint_NOWPayments_Webhook_Controller();
 		new YeffoPrint_Maintenance_Sub_Meta();
