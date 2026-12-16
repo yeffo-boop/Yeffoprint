@@ -6,23 +6,20 @@
  * free option).
  *
  * A phone can't reach a USB printer, but the computer it's plugged into
- * can. The new admin's Print station page (`#/print-station`, next.js)
- * stays open on that computer and checks this queue every few seconds;
- * "Send to label printer" on a phone adds a job here, the station loads
- * the label and prints it. With Chrome started with --kiosk-printing it
- * prints straight to the default printer with no dialog.
+ * can. "Send to label printer" on a phone adds a job here and the
+ * Windows station script (below) on that computer prints it. (The
+ * first version was a Chrome kiosk page polling this queue; removed
+ * 2026-12-16 once the script was working on the print PC.)
  *
- * - `GET  /admin/next/print-queue` — recent jobs and whether a station
- *   has checked in lately. `?station=1` is the station itself checking
- *   in: it records the time and gets only jobs still waiting.
+ * - `GET  /admin/next/print-queue` — recent jobs and whether the
+ *   station is online.
  * - `POST /admin/next/print-queue` — `{ order_id, tracking_number, kind }`
  *   queues one of that order's Shippo labels ('label') or its customs
  *   invoice ('invoice').
  * - `POST /admin/next/print-queue/{id}` — `{ status }` printed / failed /
  *   cancelled.
  * - `GET  /admin/next/print-queue/{id}/file` — the label PDF itself,
- *   served from this site so the station's page can print it (a PDF
- *   from Shippo's own domain can't be printed from script). The URL is
+ *   served from this site for the station to download. The URL is
  *   looked up from the order's own saved labels, never taken from the
  *   request.
  *
@@ -36,8 +33,7 @@
  * runs in the tray on the print PC and signs in with a station key
  * (X-YP-Station-Key, made on the Print station page, stored hashed),
  * not a browser session:
- * - it prints shipping labels to the label printer picked on the page
- *   (the browser station then stands down so nothing prints twice);
+ * - it prints shipping labels to the label printer picked on the page;
  * - "Send to printer" in the Production view uploads each material's
  *   sheet PDF here as a 'sheet' job (in chunks, so PHP's upload limit
  *   never matters) and the script drops it into that material's
@@ -57,8 +53,6 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	private const NAMESPACE = 'yeffoprint-core/v1';
 
 	public const QUEUE_OPTION = 'yeffoprint_print_queue';
-
-	public const STATION_SEEN_OPTION = 'yeffoprint_print_station_seen';
 
 	private const MAX_JOBS = 30;
 
@@ -210,15 +204,14 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	}
 
 	private function station_payload(): array {
-		$seen        = (int) get_option( self::STATION_SEEN_OPTION, 0 );
-		$script_seen = (int) get_option( self::SCRIPT_SEEN_OPTION, 0 );
-		$setup       = $this->setup();
-		$browser_on  = $seen && ( time() - $seen ) <= self::ONLINE_SECONDS;
-		$script_on   = $script_seen && ( time() - $script_seen ) <= self::ONLINE_SECONDS;
+		$script_seen   = (int) get_option( self::SCRIPT_SEEN_OPTION, 0 );
+		$setup         = $this->setup();
+		$script_on     = $script_seen && ( time() - $script_seen ) <= self::ONLINE_SECONDS;
 		$script_labels = $script_on && $setup['print_labels'] && '' !== $setup['label_printer'];
 		return [
-			'station_online' => $browser_on || $script_labels,
-			'station_seen'   => $seen ? gmdate( 'c', $seen ) : null,
+			// Only the Windows script prints labels now (the Chrome
+			// browser station was removed 2026-12-16).
+			'station_online' => $script_labels,
 			'script_online'  => $script_on,
 			'script_labels'  => $script_labels,
 			'script_seen'    => $script_seen ? gmdate( 'c', $script_seen ) : null,
@@ -246,17 +239,6 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 				'jobs'  => array_map( [ $this, 'public_job' ], $jobs ),
 				'setup' => $setup,
 			], $this->station_payload() ) );
-		}
-
-		if ( $request->get_param( 'station' ) ) {
-			// The Chrome station page. Never sheets (it would print them
-			// on the label printer), and nothing while the script prints labels.
-			update_option( self::STATION_SEEN_OPTION, time(), false );
-			$payload = $this->station_payload();
-			$jobs    = $payload['script_labels'] ? [] : array_values( array_filter( $jobs, static function ( array $job ): bool {
-				return 'pending' === $job['status'] && 'sheet' !== ( $job['kind'] ?? '' );
-			} ) );
-			return rest_ensure_response( array_merge( [ 'jobs' => array_map( [ $this, 'public_job' ], array_reverse( $jobs ) ) ], $payload ) );
 		}
 
 		return rest_ensure_response( array_merge( [ 'jobs' => array_map( [ $this, 'public_job' ], array_reverse( $jobs ) ) ], $this->station_payload() ) );

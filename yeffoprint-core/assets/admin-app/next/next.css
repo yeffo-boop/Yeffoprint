@@ -2521,18 +2521,6 @@ body.yp-next .ypn-dims input {
 	margin-top: 12px;
 }
 
-.ypn-station-card .ypn-card__title span {
-	color: var(--ypn-mute);
-}
-
-.ypn-station-card.is-on .ypn-card__title span {
-	color: var(--ypn-grn);
-}
-
-.ypn-station-card .ypn-btn + .ypn-btn {
-	margin-left: 8px;
-}
-
 /* Windows print station card (next.js scriptCard). */
 .ypn-script-card > p {
 	margin: 0 0 10px;
@@ -2649,15 +2637,6 @@ body.yp-next .ypn-dims input {
 .ypn-howto p code {
 	display: inline;
 	padding: 1px 5px;
-}
-
-.ypn-print-frame {
-	position: fixed;
-	left: -10000px;
-	top: 0;
-	width: 400px;
-	height: 600px;
-	border: 0;
 }
 
 @media (max-width: 860px) {

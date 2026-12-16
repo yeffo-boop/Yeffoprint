@@ -2035,8 +2035,8 @@
 
 		function stationLine() {
 			return station.station_online
-				? '<p class="ypn-station is-on"><i></i>Label printer is ready. <a href="#/print-station">Print station</a></p>'
-				: '<p class="ypn-station"><i></i>Label printer isn’t connected. Start the Windows print station on the computer it’s plugged into (<a href="#/print-station">Print station</a>), or use Print here.</p>';
+				? '<p class="ypn-station is-on"><i></i><span>Label printer is ready. <a href="#/print-station">Print station</a></span></p>'
+				: '<p class="ypn-station"><i></i><span>Label printer isn’t connected. Start the Windows print station on the computer it’s plugged into (<a href="#/print-station">Print station</a>), or use Print here.</span></p>';
 		}
 
 		function draw() {
@@ -2376,66 +2376,18 @@
 
 	/* ---------- Print station (#/print-station) ----------
 	   Setup for the Windows print station script (scriptCard below) and
-	   the recent print jobs. The old browser station (this page left open
-	   in Chrome, polling the queue) is only a tucked-away backup now. */
-
-	// Stops the previous visit's loop; each visit keeps its own timer so an
-	// old visit finishing a print can't cancel the new visit's polling.
-	var stopPreviousStation = null;
+	   the recent print jobs. The old Chrome browser station was removed
+	   2026-12-16 (direct request: "The windows script is working, the
+	   chrome print station can go"). */
 
 	YP.views[ 'print-station' ] = function ( viewEl ) {
-		var stationTimer = null;
-		var running = false;
-		var printed = {};
-		var wakeLock = null;
-
 		viewEl.innerHTML =
-			'<div class="ypn-op__grid">' +
-				'<div class="ypn-op__main">' +
-					'<section class="ypn-card ypn-script-card" data-ypn-script><h3 class="ypn-card__title">Windows print station</h3><p class="yp-field__hint">Loading&hellip;</p></section>' +
-					'<section class="ypn-card"><h3 class="ypn-card__title">Recent print jobs</h3><div data-ypn-jobs><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
-				'</div>' +
-				'<aside class="ypn-op__side">' +
-					// Retired (direct request, 2026-12-14): the Windows print station
-					// replaces Chrome kiosk printing. Kept as a tucked-away backup
-					// until the script has printed on the real print computer.
-					'<details class="ypn-card ypn-station-card">' +
-						'<summary class="ypn-card__title">Backup: print from this browser <span data-ypn-station-state>Off</span></summary>' +
-						'<p class="yp-field__hint">Only if the Windows print station is down. Keep this page open on the computer the label printer is plugged into; each label opens the print dialog.</p>' +
-						'<button type="button" class="ypn-btn" data-ypn-station-toggle>Start printing here</button>' +
-						'<button type="button" class="ypn-btn" data-ypn-station-test hidden>Print the last label again</button>' +
-					'</details>' +
-				'</aside>' +
+			'<div class="ypn-op__main ypn-station-page">' +
+				'<section class="ypn-card ypn-script-card" data-ypn-script><h3 class="ypn-card__title">Windows print station</h3><p class="yp-field__hint">Loading&hellip;</p></section>' +
+				'<section class="ypn-card"><h3 class="ypn-card__title">Recent print jobs</h3><div data-ypn-jobs><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
 			'</div>';
 
-		var stateEl  = viewEl.querySelector( '[data-ypn-station-state]' );
-		var toggle   = viewEl.querySelector( '[data-ypn-station-toggle]' );
-		var testBtn  = viewEl.querySelector( '[data-ypn-station-test]' );
-		var jobsEl   = viewEl.querySelector( '[data-ypn-jobs]' );
-
-		/* Loads the job's PDF with the nonce header (refreshed if the
-		   page's own has expired) and resolves to a local blob URL, or
-		   rejects if the site sent anything but a PDF. The station only
-		   ever prints that blob, so an error message can never reach
-		   the printer. */
-		function loadPdf( job, isRetry ) {
-			return fetch( api( 'admin/next/print-queue/' + job.id + '/file' ), {
-				credentials: 'same-origin',
-				cache: 'no-store',
-				headers: { 'X-WP-Nonce': yeffoprintAdminApp.nonce }
-			} ).then( function ( response ) {
-				if ( 403 === response.status && ! isRetry ) {
-					return YP.refreshNonce().then( function () { return loadPdf( job, true ); } );
-				}
-				var type = response.headers.get( 'Content-Type' ) || '';
-				if ( ! response.ok || type.indexOf( 'pdf' ) === -1 ) {
-					throw new Error( 'not a pdf' );
-				}
-				return response.blob().then( function ( blob ) {
-					return URL.createObjectURL( new Blob( [ blob ], { type: 'application/pdf' } ) );
-				} );
-			} );
-		}
+		var jobsEl = viewEl.querySelector( '[data-ypn-jobs]' );
 
 		function setJob( job, status ) {
 			return YP.request( api( 'admin/next/print-queue/' + job.id ), {
@@ -2443,40 +2395,6 @@
 				headers: { 'Content-Type': 'application/json' },
 				body: JSON.stringify( { status: status } )
 			} ).catch( function () {} );
-		}
-
-		function printJob( job ) {
-			return loadPdf( job ).then( function ( pdfUrl ) {
-				return new Promise( function ( resolve ) {
-					var frame = document.createElement( 'iframe' );
-					frame.className = 'ypn-print-frame';
-					frame.src = pdfUrl;
-					var done = false;
-					function finish( status ) {
-						if ( done ) {
-							return;
-						}
-						done = true;
-						setJob( job, status ).then( resolve );
-						window.setTimeout( function () { frame.remove(); URL.revokeObjectURL( pdfUrl ); }, 60000 );
-					}
-					frame.addEventListener( 'load', function () {
-						window.setTimeout( function () {
-							try {
-								frame.contentWindow.focus();
-								frame.contentWindow.print();
-								finish( 'printed' );
-							} catch ( e ) {
-								finish( 'failed' );
-							}
-						}, 700 );
-					} );
-					window.setTimeout( function () { finish( 'failed' ); }, 30000 );
-					document.body.appendChild( frame );
-				} );
-			}, function () {
-				return setJob( job, 'failed' );
-			} );
 		}
 
 		function jobsHtml( jobs ) {
@@ -2505,94 +2423,22 @@
 		}
 
 		var lastJobs = [];
-		var scriptLabels = false;
 
 		function refreshList() {
 			return YP.request( api( 'admin/next/print-queue' ) ).then( function ( data ) {
 				lastJobs = data.jobs;
 				jobsEl.innerHTML = jobsHtml( data.jobs );
-				testBtn.hidden = ! running || ! data.jobs.some( function ( j ) { return 'label' === j.kind; } );
-				scriptLabels = !! data.script_labels;
 			} ).catch( function ( error ) {
 				jobsEl.innerHTML = '<p class="yp-form__error">' + esc( error.message ) + '</p>';
 			} );
 		}
 
-		function tick() {
-			if ( ! running || ! document.body.contains( viewEl ) ) {
-				stop();
-				return;
-			}
-			YP.request( api( 'admin/next/print-queue?station=1' ) ).then( function ( data ) {
-				scriptLabels = !! data.script_labels;
-				var queue = data.jobs.filter( function ( j ) { return ! printed[ j.id ]; } ).reverse();
-				var chain = Promise.resolve();
-				queue.forEach( function ( job ) {
-					printed[ job.id ] = true;
-					chain = chain.then( function () { return printJob( job ); } );
-				} );
-				return chain.then( refreshList );
-			} ).catch( function () {
-				stateEl.textContent = 'Can’t reach the site, retrying';
-			} ).then( function () {
-				if ( running ) {
-					stateEl.textContent = scriptLabels ? 'Standing by: the Windows print station is printing labels' : 'On, waiting for labels';
-					stationTimer = window.setTimeout( tick, 4000 );
-				}
-			} );
-		}
-
-		function start() {
-			running = true;
-			toggle.textContent = 'Stop printing here';
-			stateEl.textContent = 'On, waiting for labels';
-			viewEl.querySelector( '.ypn-station-card' ).classList.add( 'is-on' );
-			if ( navigator.wakeLock ) {
-				navigator.wakeLock.request( 'screen' ).then( function ( lock ) { wakeLock = lock; } ).catch( function () {} );
-			}
-			tick();
-		}
-
-		function stop() {
-			running = false;
-			window.clearTimeout( stationTimer );
-			if ( wakeLock ) {
-				wakeLock.release().catch( function () {} );
-				wakeLock = null;
-			}
-			if ( document.body.contains( viewEl ) ) {
-				toggle.textContent = 'Start printing here';
-				stateEl.textContent = 'Off';
-				viewEl.querySelector( '.ypn-station-card' ).classList.remove( 'is-on' );
-			}
-		}
-
-		if ( stopPreviousStation ) {
-			stopPreviousStation();
-		}
-		stopPreviousStation = stop;
-
-		toggle.addEventListener( 'click', function () {
-			if ( running ) {
-				stop();
-			} else {
-				start();
-			}
-		} );
-
 		viewEl.addEventListener( 'click', function ( event ) {
 			var again = event.target.closest( '[data-ypn-reprint]' );
 			var job = again ? lastJobs.filter( function ( j ) { return j.id === again.getAttribute( 'data-ypn-reprint' ); } )[ 0 ] : null;
-			if ( event.target.closest( '[data-ypn-station-test]' ) ) {
-				job = lastJobs.filter( function ( j ) { return 'label' === j.kind; } )[ 0 ];
-			}
-			if ( job && ( 'sheet' === job.kind || scriptLabels ) ) {
-				// The Windows station does it: put the job back in the queue.
-				setJob( job, 'pending' ).then( refreshList );
-				return;
-			}
 			if ( job ) {
-				printJob( job ).then( refreshList );
+				// "Again" puts the job back in the queue; the Windows station prints it.
+				setJob( job, 'pending' ).then( refreshList );
 			}
 		} );
 
