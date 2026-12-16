@@ -4916,3 +4916,12 @@ body.yp-next button.ypn-more:hover {
 	.ypn-pk__line { grid-template-columns: 30px 1fr 56px; }
 	.ypn-pk__how { display: none; }
 }
+
+/* Print station page: the computer still runs the PowerShell script (1.x). */
+.ypn-station-note {
+	margin: 10px 0;
+	padding: 10px 14px;
+	border: 1px solid rgba(255, 210, 26, 0.45);
+	border-radius: 10px;
+	background: rgba(255, 210, 26, 0.08);
+}

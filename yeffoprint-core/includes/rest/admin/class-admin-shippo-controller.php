@@ -142,15 +142,41 @@ class YeffoPrint_Admin_Shippo_Controller {
 		$carrier_id    = sanitize_key( (string) ( $params['carrier_id'] ?? '' ) );
 		$carrier_label = sanitize_text_field( (string) ( $params['carrier_label'] ?? '' ) );
 
-		$label = $client->purchase_label( $rate_id, $carrier_id, $carrier_label );
-		if ( is_wp_error( $label ) ) {
-			return $label;
-		}
-
 		// The insured amount the panel asked rates for (insurance rides on
 		// the shipment those rates came from), kept with the label so the
 		// order shows it later. Informational only.
 		$insured = isset( $params['insured_amount'] ) ? max( 0.0, round( (float) $params['insured_amount'], 2 ) ) : 0.0;
+		$amount  = isset( $params['amount'] ) && is_numeric( $params['amount'] ) ? (float) $params['amount'] : null;
+
+		$label = self::buy_label( $order, $client, $rate_id, $carrier_id, $carrier_label, $amount, $insured );
+		if ( is_wp_error( $label ) ) {
+			return $label;
+		}
+
+		$labels           = YeffoPrint_Order_Tracking::get_shippo_labels( $order );
+		$label['customs'] = $labels ? end( $labels )['customs'] : null;
+		$label['insured'] = $insured;
+
+		return rest_ensure_response( [
+			'label'  => $label,
+			'id'     => $order->get_id(),
+			'status' => $order->get_status(),
+		] );
+	}
+
+	/**
+	 * Buys one rate's label and records it on the order: tracking, postage
+	 * for Profitability, insurance note, the shipped email for a second
+	 * label. The Ship screen (purchase_label) and the station app's
+	 * auto-bought labels (class-admin-pack-controller.php) both use this.
+	 *
+	 * @return array|\WP_Error the label from YeffoPrint_Shippo_Client::purchase_label()
+	 */
+	public static function buy_label( \WC_Order $order, YeffoPrint_Shippo_Client $client, string $rate_id, string $carrier_id, string $carrier_label, ?float $amount, float $insured ) {
+		$label = $client->purchase_label( $rate_id, $carrier_id, $carrier_label );
+		if ( is_wp_error( $label ) ) {
+			return $label;
+		}
 
 		// Direct request: "The site would need to send a new tracking
 		// notification if I generate a second label for an order." An
@@ -167,8 +193,8 @@ class YeffoPrint_Admin_Shippo_Controller {
 		YeffoPrint_Order_Tracking::record_shippo_label( $order, $label['tracking_number'], $label['carrier_id'], $label['label_url'], $label['transaction_id'], $label['customs'], $insured );
 		// The label's price, for Profitability's recorded postage
 		// (class-order-costs.php): the rate the panel showed and bought.
-		if ( class_exists( 'YeffoPrint_Order_Costs' ) && isset( $params['amount'] ) && is_numeric( $params['amount'] ) ) {
-			YeffoPrint_Order_Costs::record_postage( $order, (string) $label['tracking_number'], min( 1000.0, max( 0.0, (float) $params['amount'] ) ) );
+		if ( class_exists( 'YeffoPrint_Order_Costs' ) && null !== $amount ) {
+			YeffoPrint_Order_Costs::record_postage( $order, (string) $label['tracking_number'], min( 1000.0, max( 0.0, $amount ) ) );
 		}
 		if ( $insured > 0 ) {
 			/* translators: 1: amount, 2: tracking number */
@@ -177,18 +203,10 @@ class YeffoPrint_Admin_Shippo_Controller {
 		$order->save();
 
 		if ( $was_already_shipped ) {
-			$this->resend_shipped_email( $order );
+			self::resend_shipped_email( $order );
 		}
 
-		$labels           = YeffoPrint_Order_Tracking::get_shippo_labels( $order );
-		$label['customs'] = $labels ? end( $labels )['customs'] : null;
-		$label['insured'] = $insured;
-
-		return rest_ensure_response( [
-			'label'  => $label,
-			'id'     => $order->get_id(),
-			'status' => $order->get_status(),
-		] );
+		return $label;
 	}
 
 	/**
@@ -205,7 +223,7 @@ class YeffoPrint_Admin_Shippo_Controller {
 	 * label purchase itself already succeeded and shouldn't fail over a
 	 * notification.
 	 */
-	private function resend_shipped_email( \WC_Order $order ): void {
+	private static function resend_shipped_email( \WC_Order $order ): void {
 		if ( ! function_exists( 'WC' ) ) {
 			return;
 		}
@@ -259,7 +277,7 @@ class YeffoPrint_Admin_Shippo_Controller {
 	}
 
 	/** @return YeffoPrint_Shippo_Client|\WP_Error */
-	private function client() {
+	public static function client() {
 		if ( ! YeffoPrint_Shippo_Settings::is_configured() ) {
 			return new \WP_Error( 'yeffoprint_shippo_not_configured', __( 'Add a Shippo API token in Settings → Shipping first.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
@@ -301,7 +319,7 @@ class YeffoPrint_Admin_Shippo_Controller {
 	}
 
 	/** "Printed labels", "Printed labels, 3D printed item"…: never the label details. */
-	private function generic_contents( \WC_Order $order ): string {
+	public static function generic_contents( \WC_Order $order ): string {
 		return implode( ', ', array_unique( array_column( YeffoPrint_Order_Value::lines( $order ), 'description' ) ) );
 	}
 
@@ -355,7 +373,7 @@ class YeffoPrint_Admin_Shippo_Controller {
 	}
 
 	/** Falls back to billing when there's no separate shipping address, same as detail_payload()'s own shipping_address field. */
-	private function address_to( \WC_Order $order ): array {
+	public static function address_to( \WC_Order $order ): array {
 		$has_shipping = '' !== trim( $order->get_shipping_address_1() );
 
 		return [

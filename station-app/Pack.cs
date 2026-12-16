@@ -1,0 +1,432 @@
+using System;
+using System.Collections.Generic;
+using System.Linq;
+using System.Text.RegularExpressions;
+using System.Threading.Tasks;
+using System.Windows.Forms;
+
+namespace YeffoPrintStation
+{
+    internal enum ShipState { None, Checking, Quoting, Countdown, Stopped, Buying, Printing, Printed, Held, Failed }
+
+    /// <summary>
+    /// Scan-to-pack on the station (same box and rules as the dashboard's
+    /// Orders › Pack, next/pack.js and class-admin-pack-controller.php).
+    /// Scan the packing slip ("P1188") to open the box, then each print run
+    /// panel header ("P1188:WHITEG") ticks that order's labels on that
+    /// material; tap the rest. When everything is checked it asks the site
+    /// for the label it would buy, counts down 8 seconds (Esc or any scan
+    /// stops it), buys it and prints it on the label printer.
+    /// All methods run on the UI thread.
+    /// </summary>
+    internal sealed class Pack
+    {
+        public const int CountdownSeconds = 8;
+
+        private readonly Site site;
+        private readonly Station station;
+        private readonly Timer countdown = new Timer { Interval = 1000 };
+
+        public Dictionary<string, object> Box;                  // GET admin/next/pack/{id}
+        public readonly HashSet<string> Checked = new HashSet<string>();
+        public readonly Dictionary<string, string> How = new Dictionary<string, string>();   // line id -> "SCANNED" / "TAPPED"
+        public string LastScan = "";
+        public string LastScanNote = "";
+        public string Warning = "";
+        public ShipState Ship = ShipState.None;
+        public string ShipMessage = "";
+        public string ShipReason = "";
+        public Dictionary<string, object> Rate;                 // the quote's rate
+        public string Tracking = "";
+        public int SecondsLeft;
+        public List<Dictionary<string, object>> PackedToday = new List<Dictionary<string, object>>();
+        private bool saving;
+
+        public event Action Changed;
+
+        public Pack(Site site, Station station)
+        {
+            this.site = site;
+            this.station = station;
+            countdown.Tick += (s, e) => CountdownTick();
+            station.LabelPrinted += id => Ui(() =>
+            {
+                if (Box != null && Box.Int("id") == id && (Ship == ShipState.Printing || Ship == ShipState.Buying))
+                {
+                    Ship = ShipState.Printed;
+                    ShipMessage = "Label printed. Scan the next packing slip any time.";
+                    Beep(true);
+                    _ = LoadToday();
+                    Changed?.Invoke();
+                }
+            });
+            station.LabelFailed += (id, why) => Ui(() =>
+            {
+                if (Box != null && Box.Int("id") == id && (Ship == ShipState.Printing || Ship == ShipState.Buying))
+                {
+                    Ship = ShipState.Failed;
+                    ShipMessage = "The label was bought but didn't print: " + why + " Fix the printer, then press Print label again.";
+                    ShipReason = "has_label";
+                    Beep(false);
+                    Changed?.Invoke();
+                }
+            });
+        }
+
+        private static Control uiOwner;
+        public static void SetUi(Control c) => uiOwner = c;
+        private static void Ui(Action a)
+        {
+            if (uiOwner != null && uiOwner.IsHandleCreated && uiOwner.InvokeRequired) uiOwner.BeginInvoke(a);
+            else a();
+        }
+
+        public static void Beep(bool ok)
+        {
+            try { if (ok) System.Media.SystemSounds.Asterisk.Play(); else System.Media.SystemSounds.Hand.Play(); } catch { }
+        }
+
+        public List<Dictionary<string, object>> Lines => Box?.List("lines") ?? new List<Dictionary<string, object>>();
+
+        public bool AllChecked => Box != null && Lines.Count > 0 && Lines.All(l => Checked.Contains(l.Str("id")));
+
+        public bool InProgress => Box != null && !Box.Bool("done") && Checked.Count > 0;
+
+        /// <summary>"P1188:WHITEG" (sheet header), "P1188" (packing slip), "YP-1188" or "1188".</summary>
+        public static (int id, string tag)? Parse(string raw)
+        {
+            var text = (raw ?? "").Trim().ToUpperInvariant();
+            var m = Regex.Match(text, @"^P(\d+)(?::([A-Z0-9]+))?$");
+            if (m.Success) return (int.Parse(m.Groups[1].Value), m.Groups[2].Value);
+            m = Regex.Match(text, @"^(?:YP-?)?#?(\d+)$");
+            if (m.Success) return (int.Parse(m.Groups[1].Value), "");
+            return null;
+        }
+
+        private bool InBox(int id) => Box != null && Box.List("orders").Any(o => o.Int("id") == id);
+
+        private string OrderName(int id)
+        {
+            var o = Box?.List("orders").FirstOrDefault(x => x.Int("id") == id);
+            return o == null ? "#" + id : $"#{o.Str("number")} ({o.Str("customer")})";
+        }
+
+        public async Task Scan(string code)
+        {
+            LastScan = code;
+            Warning = "";
+
+            // Any scan during the countdown stops it (in case something was missed).
+            if (Ship == ShipState.Countdown)
+            {
+                StopCountdown("Stopped. Press Buy label when it's ready, or scan to keep checking.");
+                Beep(false);
+                return;
+            }
+
+            var p = Parse(code);
+            if (p == null)
+            {
+                LastScanNote = "That isn't a YeffoPrint barcode.";
+                Warning = $"\"{code}\" isn't a packing slip or print sheet barcode.";
+                Beep(false);
+                Changed?.Invoke();
+                return;
+            }
+            var (id, tag) = p.Value;
+
+            if (!InBox(id))
+            {
+                if (tag != "" && InProgress)
+                {
+                    // A panel from another order while this box is half done.
+                    string who = "#" + id;
+                    try
+                    {
+                        var other = await site.Get("admin/next/pack/" + id);
+                        who = $"#{other.Str("number")} ({other.Str("customer")})";
+                    }
+                    catch { }
+                    LastScanNote = "Not this order.";
+                    Warning = $"That panel is {who}, not this order. Put it back on its own pile.";
+                    Beep(false);
+                    Changed?.Invoke();
+                    return;
+                }
+                if (!await Open(id)) return;
+            }
+
+            if (tag == "")
+            {
+                // The packing slip itself.
+                var slip = Lines.FirstOrDefault(l => l.Str("kind") == "slip");
+                if (slip != null) Mark(slip.Str("id"), "SCANNED");
+                LastScanNote = "Packing slip. Now scan each panel header.";
+            }
+            else
+            {
+                var hits = Lines.Where(l => l.Str("kind") == "label" && l.Int("order_id") == id && l.Str("tag") == tag).ToList();
+                if (hits.Count == 0)
+                {
+                    LastScanNote = "No labels on that material.";
+                    Warning = $"{OrderName(id)} has no labels on {tag}. Check the panel.";
+                    Beep(false);
+                    Changed?.Invoke();
+                    return;
+                }
+                foreach (var l in hits) Mark(l.Str("id"), "SCANNED");
+                var material = hits[0].Str("material");
+                LastScanNote = $"Panel header, {material}: {hits.Count} label {(hits.Count == 1 ? "row" : "rows")} checked.";
+            }
+            Beep(true);
+            await Save();
+        }
+
+        private void Mark(string lineId, string how)
+        {
+            Checked.Add(lineId);
+            How[lineId] = how;
+        }
+
+        public async Task Toggle(string lineId)
+        {
+            if (Box == null || Ship == ShipState.Buying || Ship == ShipState.Printing || Ship == ShipState.Printed) return;
+            if (Ship == ShipState.Countdown) StopCountdown("Stopped. Press Buy label when it's ready.");
+            if (Checked.Contains(lineId)) { Checked.Remove(lineId); How.Remove(lineId); }
+            else Mark(lineId, "TAPPED");
+            await Save();
+        }
+
+        /// <summary>Opens a box (the order and its paid add-ons).</summary>
+        public async Task<bool> Open(int id)
+        {
+            StopCountdown(null);
+            try
+            {
+                var box = await site.Get("admin/next/pack/" + id);
+                Box = box;
+                Checked.Clear();
+                How.Clear();
+                foreach (var c in box.Strings("checked")) { Checked.Add(c); How[c] = "CHECKED"; }
+                Ship = ShipState.None;
+                ShipMessage = "";
+                ShipReason = "";
+                Rate = null;
+                Tracking = "";
+                Warning = "";
+                if (box.Bool("done"))
+                {
+                    // Opened again after it was packed: show where the label stands.
+                    _ = Quote(auto: false);
+                }
+                Changed?.Invoke();
+                return true;
+            }
+            catch (Exception e)
+            {
+                Warning = e.Message;
+                Beep(false);
+                Changed?.Invoke();
+                return false;
+            }
+        }
+
+        public void Close()
+        {
+            StopCountdown(null);
+            Box = null;
+            Checked.Clear();
+            How.Clear();
+            Ship = ShipState.None;
+            Warning = "";
+            LastScanNote = "";
+            Changed?.Invoke();
+        }
+
+        private async Task Save(bool? done = null, string shortNote = "")
+        {
+            if (Box == null) return;
+            var finished = done ?? AllChecked;
+            var wasDone = Box.Bool("done");
+            Changed?.Invoke();
+            if (saving) await Task.Delay(300);
+            saving = true;
+            try
+            {
+                var res = await site.Post("admin/next/pack/" + Box.Int("id"), new Dictionary<string, object>
+                {
+                    ["checked"] = Checked.ToList(),
+                    ["done"] = finished,
+                    ["short"] = shortNote,
+                });
+                if (res.Int("id") == Box.Int("id")) Box = res;
+            }
+            catch (Exception e)
+            {
+                Warning = "Couldn't save: " + e.Message;
+                Beep(false);
+                Changed?.Invoke();
+                return;
+            }
+            finally { saving = false; }
+
+            if (finished && !wasDone)
+            {
+                _ = LoadToday();
+                if (shortNote != "")
+                {
+                    Ship = ShipState.Held;
+                    ShipReason = "short";
+                    ShipMessage = "Packed short and noted on the order. Buy the label on the Ship screen once it's sorted.";
+                }
+                else
+                {
+                    await Quote(auto: true);
+                }
+            }
+            else if (!finished && Ship != ShipState.None && Ship != ShipState.Printed)
+            {
+                StopCountdown(null);
+                Ship = ShipState.None;
+            }
+            Changed?.Invoke();
+        }
+
+        public Task PackShort(string note) => Save(true, string.IsNullOrWhiteSpace(note) ? "missing items" : note.Trim());
+
+        /// <summary>Asks the site which label it would buy. auto: start the countdown when it's allowed.</summary>
+        public async Task Quote(bool auto)
+        {
+            if (Box == null) return;
+            Ship = ShipState.Quoting;
+            ShipMessage = "Checking the address and postage…";
+            Changed?.Invoke();
+            try
+            {
+                var q = await site.Get("admin/next/pack/" + Box.Int("id") + "/ship", timeoutSeconds: 90);
+                Rate = q.Get("rate") as Dictionary<string, object>;
+                ShipReason = q.Str("reason");
+                Tracking = q.Str("tracking");
+                if (q.Bool("ok") && Rate != null)
+                {
+                    ShipMessage = "";
+                    if (auto)
+                    {
+                        Ship = ShipState.Countdown;
+                        SecondsLeft = CountdownSeconds;
+                        countdown.Start();
+                    }
+                    else
+                    {
+                        Ship = ShipState.Stopped;
+                        ShipMessage = "Ready to buy.";
+                    }
+                }
+                else
+                {
+                    Ship = ShipState.Held;
+                    ShipMessage = q.Str("message");
+                    if (ShipReason == "has_label") ShipMessage = "Already has a label (tracking " + Tracking + ").";
+                    if (auto && ShipReason != "off") Beep(false);
+                }
+            }
+            catch (Exception e)
+            {
+                Ship = ShipState.Held;
+                ShipReason = "error";
+                ShipMessage = e.Message;
+            }
+            Changed?.Invoke();
+        }
+
+        private void CountdownTick()
+        {
+            SecondsLeft--;
+            if (SecondsLeft <= 0)
+            {
+                countdown.Stop();
+                _ = Buy(false);
+            }
+            Changed?.Invoke();
+        }
+
+        public void StopCountdown(string message)
+        {
+            countdown.Stop();
+            if (Ship == ShipState.Countdown && message != null)
+            {
+                Ship = ShipState.Stopped;
+                ShipMessage = message;
+                Changed?.Invoke();
+            }
+        }
+
+        /// <summary>Buys the quoted label and prints it. confirm: staff accepted an over-limit price.</summary>
+        public async Task Buy(bool confirm)
+        {
+            if (Box == null || Rate == null) return;
+            if (Ship == ShipState.Buying || Ship == ShipState.Printing) return;
+            countdown.Stop();
+            Ship = ShipState.Buying;
+            ShipMessage = "Buying the label…";
+            Changed?.Invoke();
+            try
+            {
+                var res = await site.Post("admin/next/pack/" + Box.Int("id") + "/ship", new Dictionary<string, object>
+                {
+                    ["rate_id"] = Rate.Str("id"),
+                    ["confirm"] = confirm,
+                }, timeoutSeconds: 90);
+                var label = res.Obj("label");
+                Tracking = label.Str("tracking_number");
+                Ship = ShipState.Printing;
+                ShipMessage = $"Label bought: {label.Str("carrier")}, ${label.Num("amount"):0.00}. Printing…";
+                Log.Info($"Auto-bought label for order {Box.Str("number")}: {label.Str("carrier")} ${label.Num("amount"):0.00}, tracking {Tracking}.");
+                Changed?.Invoke();
+                await station.CheckNow();
+            }
+            catch (SiteException e) when (e.Code == "yeffoprint_autoship_quote")
+            {
+                await Quote(auto: false);
+                ShipMessage = "The price expired, here it is again. Press Buy label.";
+            }
+            catch (Exception e)
+            {
+                Ship = ShipState.Held;
+                ShipReason = "error";
+                ShipMessage = "Couldn't buy the label: " + e.Message;
+                Beep(false);
+            }
+            Changed?.Invoke();
+        }
+
+        public async Task Reprint()
+        {
+            if (Box == null) return;
+            try
+            {
+                await site.Post("admin/next/pack/" + Box.Int("id") + "/ship", new Dictionary<string, object> { ["reprint"] = true });
+                Ship = ShipState.Printing;
+                ShipMessage = "Printing the label again…";
+                Changed?.Invoke();
+                await station.CheckNow();
+            }
+            catch (Exception e)
+            {
+                ShipMessage = e.Message;
+            }
+            Changed?.Invoke();
+        }
+
+        public async Task LoadToday()
+        {
+            try
+            {
+                var d = await site.Get("admin/next/pack");
+                PackedToday = d.List("packed");
+                Changed?.Invoke();
+            }
+            catch { }
+        }
+    }
+}
