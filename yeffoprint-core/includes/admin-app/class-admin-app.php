@@ -358,6 +358,14 @@ class YeffoPrint_Admin_App {
 				yeffoprint_core_asset_version( 'assets/admin-app/next/profit.js' ),
 				[ 'strategy' => 'defer' ]
 			);
+			// Remakes (Orders tab) and the order page's Remakes card.
+			wp_enqueue_script(
+				'yeffoprint-admin-app-remakes',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/remakes.js',
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/remakes.js' ),
+				[ 'strategy' => 'defer' ]
+			);
 			// Print runs: several ready orders on one sheet per vinyl.
 			wp_enqueue_script(
 				'yeffoprint-admin-app-print-runs',

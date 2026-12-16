@@ -105,13 +105,16 @@
 					return 'ready' === c.column || 'approval' === c.column || 'proof' === c.column;
 				} );
 				var ids = state.cards.map( function ( c ) { return c.id; } );
-				if ( ! ids.length ) {
-					return { orders: [] };
-				}
-				return YP.request( api( 'admin/print-runs?ids=' + ids.slice( 0, 40 ).join( ',' ) ) );
+				// remakes=1: remakes waiting to print come back as their own rows.
+				return YP.request( api( 'admin/print-runs?remakes=1&ids=' + ids.slice( 0, 40 ).join( ',' ) ) );
 			} ).then( function ( runs ) {
 				state.orders = {};
-				( runs.orders || [] ).forEach( function ( o ) { state.orders[ o.id ] = o; } );
+				( runs.orders || [] ).forEach( function ( o ) {
+					state.orders[ o.id ] = o;
+					if ( o.remake ) {
+						state.cards.push( { id: o.id, column: 'ready', express: false, remake: true } );
+					}
+				} );
 				state.qrSvgs = runs.qr_svgs || {};
 				state.labelSvgs = runs.label_svgs || {};
 			} );
@@ -171,6 +174,9 @@
 			}
 			if ( row.card.express ) {
 				return '<span class="ypn-pr__tag is-express">Express</span>';
+			}
+			if ( row.card.remake ) {
+				return '<span class="ypn-pr__tag is-remake">Remake</span>';
 			}
 			var p = row.card.promise;
 			if ( p && p.ship_label ) {
@@ -309,7 +315,7 @@
 				var pieces = ok.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
 				var group = {
 					key: String( row.order.id ),
-					label: 'Order #' + row.order.number + ' · ' + ( row.order.customer || 'Guest' ) + ( row.card.express ? ' · EXPRESS' : '' ) + ' · ' + plural( pieces, 'label' )
+					label: ( row.order.remake ? 'Remake #' : 'Order #' ) + row.order.number + ' · ' + ( row.order.customer || 'Guest' ) + ( row.card.express ? ' · EXPRESS' : '' ) + ' · ' + plural( pieces, 'label' )
 				};
 				ok.forEach( function ( l ) {
 					if ( tools.notesOf( l ).length ) {
@@ -331,7 +337,8 @@
 				return;
 			}
 			var s = tools.printSettings();
-			var orderIds = rows.map( function ( r ) { return r.order.id; } );
+			// A remake row prints for its original order.
+			var orderIds = rows.map( function ( r ) { return r.order.order_id || r.order.id; } ).filter( function ( id, i, all ) { return all.indexOf( id ) === i; } );
 			var filename = 'run-' + rows.map( function ( r ) { return tools.slug( r.order.number ); } ).slice( 0, 6 ).join( '-' ) + ( rows.length > 6 ? '-and-more' : '' ) + '-' + tools.slug( material ) + '-sheet.pdf';
 			var pieces = items.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
 			state.busy = true;

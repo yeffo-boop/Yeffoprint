@@ -101,6 +101,13 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 				'print_note' => $sheet['print_note'],
 			];
 		}
+		// Remakes waiting to print ride along as their own rows (#1188-R1).
+		if ( $request->get_param( 'remakes' ) && class_exists( 'YeffoPrint_Order_Remakes' ) ) {
+			foreach ( YeffoPrint_Order_Remakes::print_run_orders() as $remake ) {
+				$all      = array_merge( $all, $remake['labels'] );
+				$orders[] = $remake;
+			}
+		}
 		return rest_ensure_response( [
 			'orders'     => $orders,
 			'qr_svgs'    => (object) YeffoPrint_Order_Design_Sheet::qr_svgs( $all ),

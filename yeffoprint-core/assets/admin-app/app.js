@@ -458,7 +458,7 @@
 	var NEXT = 'next' === yeffoprintAdminApp.shell;
 	var NEXT_TABS = [
 		{ id: 'dashboard', label: 'Today', icon: 'sun', sections: [ 'dashboard', 'sales', 'profit' ] },
-		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'print-runs', 'order-history', 'manual-order', 'email-orders', 'orders', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
+		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'print-runs', 'remakes', 'order-history', 'manual-order', 'email-orders', 'orders', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
 		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'retention', 'messages', 'reviews', 'tracker-feedback', 'rewards', 'coupons' ] },
 		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'print-station', 'costs', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
@@ -467,6 +467,7 @@
 		dashboard: 'Today',
 		production: 'Production board',
 		'print-runs': 'Print runs',
+		remakes: 'Remakes',
 		'order-history': 'All orders',
 		catalog: 'Overview',
 		people: 'Overview',
@@ -493,6 +494,8 @@
 		// `#/profit` (Today) and `#/costs` (Settings): next/profit.js.
 		labelsById.profit = 'Profitability';
 		labelsById.costs = 'Costs';
+		// `#/remakes` (Orders): next/remakes.js.
+		labelsById.remakes = 'Remakes';
 	}
 
 	function nextTabFor( id ) {

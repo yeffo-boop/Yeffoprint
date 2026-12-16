@@ -1,10 +1,11 @@
 # Current handoff
 
-**Build Brand Studio, Profitability, Remakes, Scan-to-pack · claude/project-thread-j3lrzr from 6caee9af (0.9.31 live)**
+**Build Brand Studio, Profitability, Remakes, Scan-to-pack · claude/project-thread-j3lrzr restarted from Prod after #538 merged**
 
 Goal (owner 2026-12-16: "I want to build all of this", after mockups in project files mockups/brand-studio-profit/): four features, one PR each, in this order: Profitability, Remakes, Scan-to-pack, Brand Studio.
 
-Done: Profitability (0.9.35, merged with Prod 0.9.34) on this branch: class-order-costs.php (rates option, breakdown per order, recorded postage/fees/extras, purchases log, rates frozen at ship), class-admin-profit-controller.php (/admin/next/profit, /admin/next/costs, /admin/order/{id}/profit), next/profit.js (#/profit under Today, #/costs under Settings, order page Profit card), Ship screen + classic panel send the rate amount with the purchase. Sales bounds()/orders() made public static for reuse.
-Checks: local WP (SQLite, WooCommerce 11.4) with synthetic orders: Profitability, Costs (save, add expense), order card (log reprint, labor minutes), Sales all render without JS errors; site-check passes. Not tested: real Shippo purchase, real WooPayments fee meta name on live.
+Closed: Profitability (0.9.35), PR #538 merged 2026-12-16 (dad1631c), starter roll/ink prices by material name (STARTER_ROLLS).
+This branch: Remakes (0.9.36). Checked on local WP (SQLite, WooCommerce 11.4, synthetic orders): create from customer request, statuses, cancel removes the Reprint cost, Print runs row, Remakes tab, customer form with photo upload at phone width. Not tested: real email send, live Print run upload of a remake row.
+Waiting locally: Scan-to-pack commit (local branch remakes-wip, ffb7cfa6; patch in project files mockups/brand-studio-profit/scan-to-pack.patch). Bump it to the next version when it is applied.
 Not this thread: packing slip / station setting (print station thread).
-Next step: open the Profitability PR, then build Remakes (feeds _yp_cost_extras with type reprint and a ref to the remake).
+Next step: after the Remakes PR merges, restart the branch from Prod, apply Scan-to-pack, open its PR; build Brand Studio (configurator prefill of brand name, colors, logo field).
