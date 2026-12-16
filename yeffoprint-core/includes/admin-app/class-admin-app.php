@@ -366,6 +366,14 @@ class YeffoPrint_Admin_App {
 				yeffoprint_core_asset_version( 'assets/admin-app/next/remakes.js' ),
 				[ 'strategy' => 'defer' ]
 			);
+			// Scan-to-pack (Orders › Pack).
+			wp_enqueue_script(
+				'yeffoprint-admin-app-pack',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/pack.js',
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/pack.js' ),
+				[ 'strategy' => 'defer' ]
+			);
 			// Print runs: several ready orders on one sheet per vinyl.
 			wp_enqueue_script(
 				'yeffoprint-admin-app-print-runs',

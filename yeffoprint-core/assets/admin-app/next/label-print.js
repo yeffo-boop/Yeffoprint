@@ -41,6 +41,48 @@
 	var JOB_STRIP_IN = 0.25;
 	var PPI = 600;
 
+	/* ---------- Code 128 (B) barcode for print run headers (Scan-to-pack) ---------- */
+
+	var C128 = ( '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112' ).split( ' ' );
+
+	/**
+	 * Bars for text in Code 128 set B, as [ x, w ] in modules from the left
+	 * (quiet zones not included), and the total width in modules.
+	 */
+	function code128( text ) {
+		var codes = [ 104 ];
+		for ( var i = 0; i < text.length; i++ ) {
+			var c = text.charCodeAt( i ) - 32;
+			codes.push( c >= 0 && c < 95 ? c : 0 );
+		}
+		var sum = 104;
+		for ( var j = 1; j < codes.length; j++ ) {
+			sum += codes[ j ] * j;
+		}
+		codes.push( sum % 103, 106 );
+		var bars = [];
+		var x = 0;
+		codes.forEach( function ( code ) {
+			var widths = C128[ code ];
+			for ( var k = 0; k < widths.length; k++ ) {
+				var w = parseInt( widths[ k ], 10 );
+				if ( 0 === k % 2 ) {
+					bars.push( [ x, w ] );
+				}
+				x += w;
+			}
+		} );
+		return { bars: bars, width: x };
+	}
+
+	/** "P<order id>:<MATERIAL>" on print run headers; same rule as the Pack screen's material tag. */
+	function packCode( orderId, material ) {
+		var tag = String( material || '' ).normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).toUpperCase().replace( /[^A-Z0-9]/g, '' ).slice( 0, 6 );
+		return 'P' + orderId + ( tag ? ':' + tag : '' );
+	}
+	var BAR_MODULE_IN = 0.012;
+	var BAR_H_IN = 0.17;
+
 	/* ---------- Fonts (an SVG drawn as an image can't load them itself) ---------- */
 
 	var fontCssCache = {};
@@ -588,6 +630,11 @@
 				}
 				content += num( d.w * 72 ) + ' 0 0 ' + num( d.h * 72 ) + ' ' + X( d.x ) + ' ' + Y( d.y + d.h ) + ' cm /Im' + d.img + ' Do Q\n';
 			} );
+			if ( page.rects && page.rects.length ) {
+				content += 'q 0 0 0 1 k\n' + page.rects.map( function ( r ) {
+					return X( r.x ) + ' ' + Y( r.y + r.h ) + ' ' + num( r.w * 72 ) + ' ' + num( r.h * 72 ) + ' re';
+				} ).join( '\n' ) + '\nf Q\n';
+			}
 			( page.texts || [] ).forEach( function ( t ) {
 				content += 'q 0 0 0 1 k BT /F1 ' + num( t.size ) + ' Tf ' + X( t.x ) + ' ' + Y( t.y ) + ' Td ' + pdfText( t.text ) + ' Tj ET Q\n';
 			} );
@@ -698,7 +745,7 @@
 		// One art per different label (or per copy when its values differ).
 		var jobs = [];
 		items.forEach( function ( it, i ) {
-			var base = { item: it, order: i, section: String( it.section || '' ), group: it.group ? String( it.group.key ) : '', groupLabel: it.group ? String( it.group.label || '' ) : '', w: it.width_in, h: it.height_in };
+			var base = { item: it, order: i, section: String( it.section || '' ), group: it.group ? String( it.group.key ) : '', groupLabel: it.group ? String( it.group.label || '' ) : '', groupCode: it.group && it.group.code ? String( it.group.code ) : '', w: it.width_in, h: it.height_in };
 			if ( it.copies && it.copies.length ) {
 				it.copies.forEach( function ( values ) { jobs.push( Object.assign( {}, base, { values: values, count: 1 } ) ); } );
 			} else {
@@ -770,6 +817,15 @@
 				function groupHeader( job, cont ) {
 					var text = job.groupLabel + ( cont ? ' (continued)' : '' );
 					page.texts.push( { x: margin, y: y + 0.1, size: JOB_PT, text: text } );
+					// Scan-to-pack barcode at the right end of the header line.
+					if ( job.groupCode ) {
+						var bc = code128( job.groupCode );
+						var bx = W - margin - ( bc.width + 10 ) * BAR_MODULE_IN;
+						page.rects = page.rects || [];
+						bc.bars.forEach( function ( bar ) {
+							page.rects.push( { x: bx + bar[ 0 ] * BAR_MODULE_IN, y: y + 0.02, w: bar[ 1 ] * BAR_MODULE_IN, h: BAR_H_IN } );
+						} );
+					}
 					y += JOB_STRIP_IN;
 				}
 				list.forEach( function ( job ) {
@@ -838,6 +894,8 @@
 		holoBorder: holoBorder,
 		labelPdf: labelPdf,
 		sheetPdf: sheetPdf,
+		packCode: packCode,
+		_code128: code128,
 		_pdf: pdf,
 		_cutPath: cutPath
 	};

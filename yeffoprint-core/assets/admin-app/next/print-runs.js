@@ -315,7 +315,9 @@
 				var pieces = ok.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
 				var group = {
 					key: String( row.order.id ),
-					label: ( row.order.remake ? 'Remake #' : 'Order #' ) + row.order.number + ' · ' + ( row.order.customer || 'Guest' ) + ( row.card.express ? ' · EXPRESS' : '' ) + ' · ' + plural( pieces, 'label' )
+					label: ( row.order.remake ? 'Remake #' : 'Order #' ) + row.order.number + ' · ' + ( row.order.customer || 'Guest' ) + ( row.card.express ? ' · EXPRESS' : '' ) + ' · ' + plural( pieces, 'label' ),
+					// Scan-to-pack reads this barcode off the header (next/pack.js).
+					code: row.order.remake || ! printer.packCode ? '' : printer.packCode( row.order.id, material )
 				};
 				ok.forEach( function ( l ) {
 					if ( tools.notesOf( l ).length ) {
