@@ -97,7 +97,6 @@ class YeffoPrint_Template_Schema_Controller {
 			// an empty font-family.
 			'preview_font'          => (string) get_post_meta( $template->ID, YeffoPrint_Template_Meta::PREVIEW_FONT, true ),
 			// Dashboard → YeffoPrint → Settings → Label Configurator.
-			'live_preview_enabled'  => (bool) get_option( YeffoPrint_Admin_Menu::LIVE_PREVIEW_ENABLED_OPTION, true ),
 			'base_unit_price'       => function_exists( 'yeffoprint_core_base_unit_price' ) ? yeffoprint_core_base_unit_price() : 0,
 			'tiers'                 => YeffoPrint_Pricing_Rule::get_tiers(),
 			'quantity_presets'      => function_exists( 'yeffoprint_core_quantity_presets' ) ? yeffoprint_core_quantity_presets() : [],

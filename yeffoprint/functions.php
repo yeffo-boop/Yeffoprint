@@ -400,10 +400,9 @@ add_action( 'wp_enqueue_scripts', function () {
 		// whatever font the real printed label actually uses, set per
 		// Template from the admin (class-template-editor.php) — loaded
 		// only here, on that one Template's own page, not site-wide,
-		// since it's specific to this one design. Requesting a handful
-		// of weights covers the field-fitting range configurator.js
-		// already uses (field_size_min/max) without pulling every cut
-		// of the family.
+		// since it's specific to this one design. The SVG label preview
+		// draws its text in this font; a handful of weights covers it
+		// without pulling every cut of the family.
 		$preview_font = get_post_meta( get_the_ID(), YeffoPrint_Template_Meta::PREVIEW_FONT, true );
 		if ( $preview_font ) {
 			wp_enqueue_style(
