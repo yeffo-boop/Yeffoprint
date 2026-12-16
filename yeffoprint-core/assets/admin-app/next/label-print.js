@@ -585,6 +585,7 @@
 
 	/**
 	 * pages: [ { w, h (inches), trim: [x,y,w,h] | null, draws: [ { img, x, y, w, h, clip: [x,y,w,h] } ], cuts: [ path… ],
+ *            perfs: [ path… ] (optional; stroked in the PerfCutContour spot color),
 	 *            texts: [ { x, y (baseline, inches), size (pt), text } ] (optional; printed black, never cut) } ]
 	 * images: [ { data: Uint8Array (JPEG), w, h } ]
 	 */
@@ -600,20 +601,24 @@
 		}
 
 		// Object numbers: 1 catalog, 2 pages, 3 color space, 4 ext gstate,
-		// 5 font, then images, then a page + contents pair per page.
-		var imgBase = 6;
+		// 5 font, 6 perf color space, then images, then a page + contents
+		// pair per page.
+		var imgBase = 7;
 		var pageBase = imgBase + images.length;
 		var total = pageBase + pages.length * 2;
 		var objects = [];
 
 		var xobjects = images.map( function ( img, i ) { return '/Im' + i + ' ' + ( imgBase + i ) + ' 0 R'; } ).join( ' ' );
-		var resources = '<< /XObject << ' + xobjects + ' >> /ColorSpace << /CS0 3 0 R >> /ExtGState << /GS0 4 0 R >> /Font << /F1 5 0 R >> >>';
+		var resources = '<< /XObject << ' + xobjects + ' >> /ColorSpace << /CS0 3 0 R /CS1 6 0 R >> /ExtGState << /GS0 4 0 R >> /Font << /F1 5 0 R >> >>';
 
 		objects[ 1 ] = '<< /Type /Catalog /Pages 2 0 R >>';
 		objects[ 2 ] = '<< /Type /Pages /Kids [' + pages.map( function ( p, i ) { return ( pageBase + i * 2 ) + ' 0 R'; } ).join( ' ' ) + '] /Count ' + pages.length + ' >>';
 		objects[ 3 ] = '[/Separation /CutContour /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>]';
 		objects[ 4 ] = '<< /Type /ExtGState /OP true /op true /OPM 1 >>';
 		objects[ 5 ] = '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>';
+		// VersaWorks perf cuts any path in this spot color (Roland's
+		// "PerfCutContour"); Jeff's test strip on 2026-12-16 cut fine.
+		objects[ 6 ] = '[/Separation /PerfCutContour /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 0 0 0] /N 1 >>]';
 		images.forEach( function ( img, i ) {
 			objects[ imgBase + i ] = [ '<< /Type /XObject /Subtype /Image /Width ' + img.w + ' /Height ' + img.h + ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' + img.data.length + ' >>\nstream\n', img.data, '\nendstream' ];
 		} );
@@ -638,8 +643,8 @@
 			( page.texts || [] ).forEach( function ( t ) {
 				content += 'q 0 0 0 1 k BT /F1 ' + num( t.size ) + ' Tf ' + X( t.x ) + ' ' + Y( t.y ) + ' Td ' + pdfText( t.text ) + ' Tj ET Q\n';
 			} );
-			var cut = '';
-			page.cuts.forEach( function ( path ) {
+			function pathOps( path ) {
+				var cut = '';
 				path.forEach( function ( op ) {
 					if ( 'M' === op[ 0 ] ) {
 						cut += X( op[ 1 ] ) + ' ' + Y( op[ 2 ] ) + ' m\n';
@@ -651,9 +656,15 @@
 						cut += 'h\n';
 					}
 				} );
-			} );
+				return cut;
+			}
+			var cut = page.cuts.map( pathOps ).join( '' );
 			if ( cut ) {
 				content += 'q /GS0 gs /CS0 CS 1 SCN ' + STROKE_PT + ' w 1 J 1 j\n' + cut + 'S Q\n';
+			}
+			var perf = ( page.perfs || [] ).map( pathOps ).join( '' );
+			if ( perf ) {
+				content += 'q /GS0 gs /CS1 CS 1 SCN ' + STROKE_PT + ' w 0 J 0 j\n' + perf + 'S Q\n';
 			}
 			var media = '0 0 ' + num( page.w * 72 ) + ' ' + num( page.h * 72 );
 			var trim = page.trim ? X( page.trim[ 0 ] ) + ' ' + Y( page.trim[ 1 ] + page.trim[ 3 ] ) + ' ' + X( page.trim[ 0 ] + page.trim[ 2 ] ) + ' ' + Y( page.trim[ 1 ] ) : media;
@@ -704,7 +715,10 @@
 	/**
 	 * Every label repeated its quantity, in ONE PDF.
 	 * opts: { sheetWidthIn, marginIn, gapIn, maxLengthIn (0 = one long page), cornerIn,
-	 *         qrSvgs, onProgress(done, total), jobName }
+	 *         qrSvgs, onProgress(done, total), jobName, panels }
+	 * opts.panels: true or { heightIn, minWidthIn, maxWidthIn, innerIn } lays
+	 * grouped labels out on ship-size perf panels (see panelPages); falls
+	 * back to the plain sheet, with result.panelMiss saying why.
 	 * opts.jobName: printed small along the top of every page (with the
 	 * section and page number), above the labels and outside every cut line,
 	 * so sheets from different orders don't get mixed up (direct request,
@@ -755,6 +769,7 @@
 
 		var images = [];
 		var done = 0;
+		var panelMiss = '';
 		var chain = Promise.resolve();
 		jobs.forEach( function ( job ) {
 			chain = chain.then( function () {
@@ -777,6 +792,13 @@
 					sectionOrder.push( job.section );
 				}
 			} );
+			if ( opts.panels ) {
+				var paneled = panelPages( jobs, sectionOrder, { W: W, margin: margin, gap: gap, maxLen: maxLen, strip: strip, jobName: jobName, cornerOpts: opts, panels: opts.panels } );
+				if ( paneled.pages ) {
+					return { blob: pdf( paneled.pages, images ), pages: paneled.pages.length, length: paneled.length, sections: paneled.sections, panels: paneled.panels };
+				}
+				panelMiss = paneled.reason;
+			}
 			var pages = [];
 			var sections = [];
 			var page = null;
@@ -884,8 +906,211 @@
 				}
 			} );
 			var total = sections.reduce( function ( a, s ) { return a + s.length; }, 0 );
-			return { blob: pdf( pages, images ), pages: pages.length, length: total, sections: sections };
+			return { blob: pdf( pages, images ), pages: pages.length, length: total, sections: sections, panels: null, panelMiss: panelMiss };
 		} );
+	}
+
+	/* ---------- Ship-size perf panels (print runs) ---------- */
+
+	var PANEL_DEFAULTS = { heightIn: 8.5, minWidthIn: 3.5, maxWidthIn: 5.5, innerIn: 0.125 };
+
+	/**
+	 * Fill one order's labels into panels pw wide and up to ph tall: header
+	 * line at the top, labels in rows below it (same gaps, never rotated),
+	 * a new panel when the next row won't fit. Returns null when a label
+	 * can't fit in a panel at all.
+	 */
+	function fillPanels( list, pw, ph, inner, gap ) {
+		var panels = [];
+		var cur = null, x = 0, y = 0, rowH = 0;
+		var left = inner, right = pw - inner, top = inner + JOB_STRIP_IN, floor = ph - inner;
+		function open( job ) {
+			cur = { group: job.group, label: job.groupLabel, code: job.groupCode, items: [], used: top };
+			panels.push( cur );
+			x = left;
+			y = top;
+			rowH = 0;
+		}
+		for ( var i = 0; i < list.length; i++ ) {
+			var job = list[ i ];
+			if ( job.w > right - left + 1e-6 || job.h > floor - top + 1e-6 ) {
+				return null;
+			}
+			if ( ! cur || cur.group !== job.group ) {
+				open( job );
+			}
+			for ( var n = 0; n < job.count; n++ ) {
+				if ( x > left && x + job.w > right + 1e-6 ) {
+					x = left;
+					y += rowH + gap;
+					rowH = 0;
+				}
+				if ( y + job.h > floor + 1e-6 ) {
+					open( job );
+				}
+				cur.items.push( { job: job, x: x, y: y } );
+				x += job.w + gap;
+				rowH = Math.max( rowH, job.h );
+				cur.used = Math.max( cur.used, y + job.h + inner );
+			}
+		}
+		return panels;
+	}
+
+	/**
+	 * Print runs on ship-size panels (direct request 2026-12-16, after the
+	 * perf test strip): every order gets its own panel(s) sized to fit Jeff's
+	 * 6x10 bubble mailers, each with its order line and barcode. Panels sit
+	 * in a grid; the grid's lines and a box around the whole block are
+	 * PerfCutContour, so a sheet tears out of the roll and apart by order.
+	 * Each line is one straight stroke from box edge to box edge (never a
+	 * box per panel), so nothing is cut twice. One panel width per run so
+	 * the lines run straight; rows are only as tall as their fullest panel.
+	 * Resolves { pages, sections, length, panels: { across, width, count } }
+	 * or { reason } when the labels don't fit panels (caller falls back to
+	 * the plain sheet).
+	 */
+	function panelPages( jobs, sectionOrder, ctx ) {
+		var P = Object.assign( {}, PANEL_DEFAULTS, 'object' === typeof ctx.panels ? ctx.panels : {} );
+		var W = ctx.W, margin = ctx.margin, gap = ctx.gap, b = BLEED_IN;
+		var usable = W - 2 * margin;
+		var spill = Math.min( b, gap / 2 );
+		if ( jobs.some( function ( j ) { return ! j.group; } ) ) {
+			return { reason: 'Some labels have no order.' };
+		}
+		var pages = [];
+		var sections = [];
+		var summary = null;
+		var miss = '';
+		sectionOrder.forEach( function ( name ) {
+			if ( miss ) {
+				return;
+			}
+			var list = jobs.filter( function ( j ) { return j.section === name; } );
+			var groupOrder = [];
+			list.forEach( function ( j ) {
+				if ( groupOrder.indexOf( j.group ) < 0 ) {
+					groupOrder.push( j.group );
+				}
+			} );
+			list.sort( function ( p, q ) {
+				return ( groupOrder.indexOf( p.group ) - groupOrder.indexOf( q.group ) ) || ( q.h - p.h ) || ( q.w - p.w ) || ( p.order - q.order );
+			} );
+			// Try every count across; keep the one that uses the least roll.
+			var best = null;
+			for ( var n = Math.max( 1, Math.floor( ( usable + 1e-6 ) / P.minWidthIn ) ); n >= 1; n-- ) {
+				var pw = Math.min( P.maxWidthIn, usable / n );
+				if ( n > 1 && pw < P.minWidthIn - 1e-6 ) {
+					continue;
+				}
+				var panels = fillPanels( list, pw, P.heightIn, P.innerIn, gap );
+				if ( ! panels ) {
+					continue;
+				}
+				var len = 0;
+				for ( var r = 0; r < panels.length; r += n ) {
+					len += Math.max.apply( null, panels.slice( r, r + n ).map( function ( p ) { return p.used; } ) );
+				}
+				if ( ! best || len < best.len - 1e-6 ) {
+					best = { n: n, pw: pw, panels: panels, len: len };
+				}
+			}
+			if ( ! best ) {
+				miss = 'A label is too big for a ' + P.maxWidthIn + ' x ' + P.heightIn + '" ship panel.';
+				return;
+			}
+			var n2 = best.n, pw2 = best.pw;
+			var x0 = margin, x1 = margin + n2 * pw2;
+			var first = pages.length + 1;
+			var page = null, y = 0, rowsOnPage = [];
+			function closePage() {
+				if ( ! page ) {
+					return;
+				}
+				var top = margin + ctx.strip, bottom = y;
+				// The box, then one line per inside edge, box edge to box edge.
+				page.perfs.push( [ [ 'M', x0, top ], [ 'L', x1, top ], [ 'L', x1, bottom ], [ 'L', x0, bottom ], [ 'Z' ] ] );
+				for ( var k = 1; k < n2; k++ ) {
+					page.perfs.push( [ [ 'M', x0 + k * pw2, top ], [ 'L', x0 + k * pw2, bottom ] ] );
+				}
+				rowsOnPage.slice( 1 ).forEach( function ( rowTop ) {
+					page.perfs.push( [ [ 'M', x0, rowTop ], [ 'L', x1, rowTop ] ] );
+				} );
+				page.h = bottom + margin;
+			}
+			function newPage() {
+				closePage();
+				page = { w: W, h: 0, trim: null, draws: [], cuts: [], texts: [], rects: [], perfs: [] };
+				pages.push( page );
+				y = margin + ctx.strip;
+				rowsOnPage = [];
+			}
+			// "2 of 3" on an order that needs more than one panel.
+			var per = {};
+			best.panels.forEach( function ( p ) { per[ p.group ] = ( per[ p.group ] || 0 ) + 1; } );
+			var seen = {};
+			newPage();
+			for ( var r2 = 0; r2 < best.panels.length; r2 += n2 ) {
+				var row = best.panels.slice( r2, r2 + n2 );
+				var rowH = Math.max.apply( null, row.map( function ( p ) { return p.used; } ) );
+				if ( rowsOnPage.length && y + rowH > ctx.maxLen - margin + 1e-6 ) {
+					newPage();
+				}
+				rowsOnPage.push( y );
+				row.forEach( function ( p, c ) {
+					var px = x0 + c * pw2, py = y;
+					seen[ p.group ] = ( seen[ p.group ] || 0 ) + 1;
+					var text = p.label + ( per[ p.group ] > 1 ? ' · ' + seen[ p.group ] + ' of ' + per[ p.group ] : '' );
+					var room = pw2 - 2 * P.innerIn;
+					if ( p.code ) {
+						var bc = code128( p.code );
+						var bw = ( bc.width + 10 ) * BAR_MODULE_IN;
+						var bx = px + pw2 - P.innerIn - bw;
+						bc.bars.forEach( function ( bar ) {
+							page.rects.push( { x: bx + bar[ 0 ] * BAR_MODULE_IN, y: py + P.innerIn + 0.02, w: bar[ 1 ] * BAR_MODULE_IN, h: BAR_H_IN } );
+						} );
+						room -= bw + 0.05;
+					}
+					var maxChars = Math.max( 8, Math.floor( room / ( JOB_PT / 72 * 0.56 ) ) );
+					page.texts.push( { x: px + P.innerIn, y: py + P.innerIn + 0.1, size: JOB_PT, text: text.length > maxChars ? text.slice( 0, maxChars - 3 ) + '...' : text } );
+					p.items.forEach( function ( it ) {
+						var lx = px + it.x, ly = py + it.y, w = it.job.w, h = it.job.h;
+						page.draws.push( {
+							img: it.job.img,
+							x: lx - b, y: ly - b, w: w + 2 * b, h: h + 2 * b,
+							clip: [ lx - spill, ly - spill, w + 2 * spill, h + 2 * spill ]
+						} );
+						page.cuts.push( cutPath( it.job.item.shape, lx, ly, w, h, cornerOf( it.job.item, ctx.cornerOpts ) ) );
+					} );
+				} );
+				y += rowH;
+			}
+			closePage();
+			var last = pages.length;
+			var length = 0;
+			for ( var k2 = first - 1; k2 < last; k2++ ) {
+				length += pages[ k2 ].h;
+			}
+			sections.push( { name: name, first: first, last: last, length: length } );
+			summary = summary || { across: n2, width: Math.round( pw2 * 100 ) / 100, height: P.heightIn, count: 0 };
+			summary.count += best.panels.length;
+			if ( ctx.jobName ) {
+				var maxLine = Math.max( 10, Math.floor( usable / ( JOB_PT / 72 * 0.56 ) ) );
+				for ( var pg = first; pg <= last; pg++ ) {
+					var line = ctx.jobName + ( name ? ' · ' + name : '' ) + ( last > first ? ' · page ' + ( pg - first + 1 ) + ' of ' + ( last - first + 1 ) : '' );
+					pages[ pg - 1 ].texts.push( { x: margin, y: margin + 0.1, size: JOB_PT, text: line.length > maxLine ? line.slice( 0, maxLine - 3 ) + '...' : line } );
+				}
+			}
+		} );
+		if ( miss ) {
+			return { reason: miss };
+		}
+		return {
+			pages: pages,
+			sections: sections,
+			length: sections.reduce( function ( a, s ) { return a + s.length; }, 0 ),
+			panels: summary
+		};
 	}
 
 	window.YPLabelPrint = {
@@ -894,6 +1119,7 @@
 		holoBorder: holoBorder,
 		labelPdf: labelPdf,
 		sheetPdf: sheetPdf,
+		PANEL_DEFAULTS: PANEL_DEFAULTS,
 		packCode: packCode,
 		_code128: code128,
 		_pdf: pdf,
