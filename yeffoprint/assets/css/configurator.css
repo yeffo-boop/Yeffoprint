@@ -153,67 +153,6 @@
 	object-fit: cover;
 }
 
-.yp-stage__field {
-	/* transform is set per-field by configurator.js (anchorTransformFor())
-	   based on the field's own alignment — left/right alignment needs a
-	   *different* anchor edge of the box sitting at position.x, not just
-	   text-align inside a box that's always centered on x regardless
-	   (the bug this replaced: "left justified" text still looked
-	   centered because the box itself never stopped being centered on
-	   its position). This translate(-50%,-50%) is only the pre-JS
-	   fallback default (center), immediately overridden inline once
-	   rendered. */
-	position: absolute;
-	transform: translate(-50%, -50%);
-	white-space: nowrap;
-	line-height: 1.15;
-	color: var(--wp--preset--color--near-black);
-	max-width: 88%;
-}
-
-.yp-stage__field.is-multiline {
-	white-space: pre-wrap;
-	text-align: center;
-}
-
-.yp-stage__field.is-overflowing {
-	outline: 2px dashed var(--wp--preset--color--magenta);
-	outline-offset: 4px;
-}
-
-.yp-stage__field.is-swatch {
-	/* A color-type field's value is a hex string, not text to display —
-	   rendered as a small swatch at the field's position instead. */
-	width: 2rem;
-	height: 2rem;
-	border-radius: 999px;
-	border: 2px solid var(--wp--preset--color--white);
-	box-shadow: 0 0 0 1px rgba(20, 20, 20, 0.15), var(--wp--custom--shadow-elevation--low);
-}
-
-.yp-stage__field.is-qr {
-	/* qr_size (% of stage width) drives the actual width via inline
-	   style (configurator.js); height follows automatically from the
-	   image's own 1:1 intrinsic ratio. */
-	display: block;
-	aspect-ratio: 1;
-	box-shadow: 0 0 0 1px rgba(20, 20, 20, 0.1), var(--wp--custom--shadow-elevation--low);
-	background: var(--wp--preset--color--white);
-}
-
-.yp-stage__field.is-qr.is-empty {
-	/* No URL typed yet (or the src request hasn't resolved) — a faint
-	   placeholder box instead of a broken-image icon. */
-	background: repeating-linear-gradient(
-		45deg,
-		var(--wp--preset--color--light-gray),
-		var(--wp--preset--color--light-gray) 6px,
-		transparent 6px,
-		transparent 12px
-	);
-	opacity: 0.6;
-}
-
 .yp-configurator__spec-chips {
 	display: flex;
 	flex-wrap: wrap;
@@ -248,19 +187,8 @@
 	font-size: var(--wp--preset--font-size--small);
 }
 
-.yp-configurator__overflow-warning {
-	margin-top: 0.75rem;
-	padding: 0.75rem 1rem;
-	border-radius: var(--wp--custom--radius--control);
-	background: rgba(236, 0, 140, 0.08);
-	border: 1px solid var(--wp--preset--color--magenta);
-	font-size: var(--wp--preset--font-size--small);
-}
-
-/* Informational, not an error — same shape as the overflow warning
-   above, neutral tone instead of magenta since nothing is wrong here,
-   just intentionally turned off (Dashboard → YeffoPrint → Settings →
-   Label Configurator). */
+/* Informational: a template with no SVG file shows its flat picture,
+   whose text is a sample (configurator.js renderStage()). */
 .yp-configurator__live-preview-note {
 	margin-top: 0.75rem;
 	padding: 0.75rem 1rem;

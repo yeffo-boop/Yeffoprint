@@ -44,9 +44,6 @@
 		return;
 	}
 
-	var FIELD_BOX_WIDTH_RATIO = 0.86;
-	var FIELD_BOX_HEIGHT_RATIO = 0.32;
-
 	// Mirrors YeffoPrint_Field_Schema::CORNER_STYLE_OPTIONS (PHP) — a
 	// fixed, non-admin-editable two-choice set, so no REST round trip is
 	// needed to know these labels client-side (same reasoning ALIGNMENTS/
@@ -64,7 +61,6 @@
 	var skeletonEl = root.querySelector( '[data-yp-skeleton]' );
 	var layoutEl = root.querySelector( '.yp-configurator__layout' );
 	var stageEl = root.querySelector( '[data-yp-stage]' );
-	var overflowWarningEl = root.querySelector( '[data-yp-overflow-warning]' );
 	var livePreviewNoteEl = root.querySelector( '[data-yp-live-preview-note]' );
 	var descriptionEl = root.querySelector( '[data-yp-description]' );
 	var titleEl = root.querySelector( '[data-yp-title]' );
@@ -1602,15 +1598,10 @@
 
 		var fields = colorChoiceFields();
 		var isLabel = 'label' === state.view;
-		var textColor = null;
 		var backgroundImg = stageEl.querySelector( '.yp-stage__background' );
 
 		fields.forEach( function ( field, index ) {
 			var value = colorChoiceValue( field );
-
-			if ( 'text' === field.target ) {
-				textColor = value;
-			}
 
 			if ( ! isLabel ) {
 				return;
@@ -1650,16 +1641,6 @@
 			}
 		} );
 
-		// Text color wins over each field's own admin text color.
-		schema.field_schema.forEach( function ( field ) {
-			if ( 'text' !== field.type && 'textarea' !== field.type ) {
-				return;
-			}
-			var el = stageEl.querySelector( '.yp-stage__field[data-field-id="' + field.id + '"]' );
-			if ( el ) {
-				el.style.color = textColor || field.text_color || '#000000';
-			}
-		} );
 	}
 
 	/* ---------- Color choices: SVG templates ---------- */
@@ -2063,32 +2044,6 @@
 
 	/* ---------- Preview (Label View / Vial View) ---------- */
 
-	// Keyed by field id (a schema can have more than one QR field, in
-	// principle) so typing in one never cancels another's pending
-	// refresh — same one-timer-per-concern shape as pricingDebounceTimer
-	// below, just needing a map instead of a single variable.
-	var qrPreviewDebounceTimers = {};
-
-	/**
-	 * Points a QR field's <img> at the plugin's own rendering endpoint
-	 * (class-qr-controller.php) for the current URL, or clears it back
-	 * to an empty placeholder state if the customer hasn't typed
-	 * anything (or typed something too short/invalid to bother
-	 * rendering yet — the server validates properly at cart/checkout;
-	 * this is just "don't fire a request for an obviously-incomplete
-	 * URL while someone is mid-keystroke").
-	 */
-	function setQrImageSrc( imgEl, url ) {
-		var trimmed = ( url || '' ).trim();
-		if ( trimmed.length < 4 ) {
-			imgEl.removeAttribute( 'src' );
-			imgEl.classList.add( 'is-empty' );
-			return;
-		}
-		imgEl.classList.remove( 'is-empty' );
-		imgEl.src = yeffoprintConfigurator.restUrl + 'qr?format=png&text=' + encodeURIComponent( trimmed );
-	}
-
 	/**
 	 * A round Size (vial-lid stickers) masks Label View to a circle so
 	 * the customer sees what the round sticker keeps: the stage's own
@@ -2175,7 +2130,6 @@
 		if ( livePreviewNoteEl ) {
 			livePreviewNoteEl.hidden = true;
 		}
-		overflowWarningEl.hidden = true;
 
 		var mountOptions = {
 			colors: svgColors(),
@@ -2365,7 +2319,6 @@
 	function renderVial3dStage() {
 		stageEl.setAttribute( 'data-view', 'vial' );
 		stageEl.classList.add( 'is-3d' );
-		overflowWarningEl.hidden = true;
 		if ( livePreviewNoteEl ) {
 			livePreviewNoteEl.hidden = true;
 		}
@@ -2496,127 +2449,19 @@
 		stageEl.setAttribute( 'data-view', state.view );
 		applyStageShape();
 
-		// Admin kill switch (Dashboard → YeffoPrint → Settings → Label
-		// Configurator) for whenever field alignment is still being
-		// worked on — customers shouldn't see not-yet-correct live text
-		// in the meantime. Only affects Label View; Vial View never had
-		// live text to begin with, so the note below stays hidden there.
-		var livePreviewSuppressed = false === schema.live_preview_enabled && 'label' === state.view;
+		// A template without an SVG file shows its flat picture only, with
+		// a note that the sample text on it isn't the customer's. (The old
+		// per-keystroke text overlay on PNG art was retired 2026-12-16: one
+		// shared field layout couldn't line up with every picture.)
 		if ( livePreviewNoteEl ) {
-			livePreviewNoteEl.hidden = ! livePreviewSuppressed;
+			livePreviewNoteEl.hidden = 'label' !== state.view;
 		}
-
-		// Vial View is a plain reference photo of the vial, not a live
-		// proof — direct request: live-as-you-type editing should only
-		// ever show up on Label View. No field elements get appended
-		// here, which also means updateStageField() (the per-keystroke
-		// path below) naturally no-ops while this view is active: it
-		// looks a field up by data-field-id and bails out when nothing
-		// matches. Live preview being switched off reuses this exact
-		// same no-fields path.
-		if ( 'vial' === state.view || livePreviewSuppressed ) {
-			overflowWarningEl.hidden = true;
-			applyStageColors();
-			return;
-		}
-
-		var variant = activeVariant();
-
-		schema.field_schema.forEach( function ( field ) {
-			if ( false === field.show_in_preview ) {
-				// Direct request: some fields (e.g. a color picker
-				// standing in for a cap color, not anything printed on
-				// the label artwork) have nowhere sensible to render on
-				// the visual stage — admin can opt a field out entirely
-				// via the Template editor. The input control in the
-				// controls pane below is unaffected; this only skips
-				// creating a stage element, so the field stays fully
-				// usable for input/pricing/order data.
-				return;
-			}
-
-			if ( 'yes_no' === field.type ) {
-				// Drives the template's show-<name> layers, never a box of its own.
-				return;
-			}
-
-			if ( 'corner_style' === field.type ) {
-				// A fulfillment choice about the label's physical die-cut,
-				// not printed artwork — unlike every other type, there's no
-				// show_in_preview toggle that would make sense to draw this
-				// as text/swatch/QR on the stage, so it's always skipped
-				// here regardless of that flag.
-				return;
-			}
-
-			var el = document.createElement( 'qr_code' === field.type ? 'img' : 'div' );
-			el.setAttribute( 'data-field-id', field.id );
-			el.style.left = field.position.x + '%';
-			el.style.top = field.position.y + '%';
-
-			if ( 'color' === field.type ) {
-				// A hex string as literal text would look wrong on the
-				// label — this field's value is rendered as a small color
-				// swatch instead, still positioned like any other field.
-				el.className = 'yp-stage__field is-swatch';
-				el.style.transform = 'translate(-50%, -50%)';
-				el.style.background = variant.values[ field.id ] || '#cccccc';
-			} else if ( 'qr_code' === field.type ) {
-				// Renders an actual scannable code, not text — an <img>
-				// pointed at the plugin's own QR-rendering endpoint
-				// (class-qr-controller.php), sized as a square by qr_size
-				// (% of stage width) and centered on position like the
-				// color swatch above. Empty until the customer types a URL.
-				el.className = 'yp-stage__field is-qr';
-				el.alt = '';
-				el.style.transform = 'translate(-50%, -50%)';
-				el.style.width = ( field.qr_size || 20 ) + '%';
-				setQrImageSrc( el, variant.values[ field.id ] || '' );
-			} else {
-				el.className = 'yp-stage__field' + ( 'textarea' === field.type ? ' is-multiline' : '' );
-				el.style.textAlign = field.alignment;
-				el.style.transform = anchorTransformFor( field.alignment );
-				el.style.textTransform = textTransformFor( field.formatting_rule );
-				el.style.color = field.text_color || '#000000';
-				// Set per Template from the admin (class-template-editor.php),
-				// loaded on this page via functions.php — direct request, so
-				// the live preview reads as close to the actual printed
-				// label as possible instead of always showing in the site's
-				// own body font. Quoted, since a Google Fonts family name
-				// can contain spaces; empty when unset, which leaves this
-				// inheriting the theme's default rather than setting an
-				// empty font-family.
-				el.style.fontFamily = schema.preview_font ? '"' + schema.preview_font + '", sans-serif' : '';
-				el.textContent = stageValues( variant )[ field.id ] || '';
-			}
-
-			stageEl.appendChild( el );
-		} );
-
 		applyStageColors();
-		refitStageFields();
 	}
 
-	function refitStageFields() {
-		var stageRect = stageEl.getBoundingClientRect();
-		var anyOverflow = false;
-
-		schema.field_schema.forEach( function ( field ) {
-			var el = stageEl.querySelector( '[data-field-id="' + field.id + '"]' );
-			if ( ! el || 'color' === field.type || 'qr_code' === field.type ) {
-				return; // A swatch/QR image has a fixed size — nothing to font-fit.
-			}
-			anyOverflow = fitText( el, field, stageRect.width, stageRect.height ) || anyOverflow;
-		} );
-
-		overflowWarningEl.hidden = ! anyOverflow;
-	}
-
-	// Typing on the hot path: updates and refits only the one field that
-	// changed instead of tearing down and rebuilding every field's DOM
-	// node on each keystroke (that was previously renderStage()'s job
-	// here too, forcing a full layout reflow loop per field per
-	// keystroke rather than one field's).
+	// Typing on the hot path: updates only the SVG label (QR fields wait
+	// 400ms so a QR image isn't fetched per keystroke). PNG-only
+	// templates show their flat picture, so typing doesn't redraw them.
 	function updateStageField( fieldId ) {
 		if ( svgLabel ) {
 			var typed = schema.field_schema.filter( function ( f ) { return f.id === fieldId; } )[ 0 ];
@@ -2636,118 +2481,7 @@
 				refreshColorwayText();
 				syncBoxMatchArt();
 			}
-			return;
 		}
-
-		var field = schema.field_schema.filter( function ( f ) { return f.id === fieldId; } )[ 0 ];
-		var el = stageEl.querySelector( '[data-field-id="' + fieldId + '"]' );
-		if ( ! field || ! el ) {
-			return;
-		}
-
-		if ( 'color' === field.type ) {
-			el.style.background = activeVariant().values[ fieldId ] || '#cccccc';
-			return;
-		}
-
-		if ( 'qr_code' === field.type ) {
-			window.clearTimeout( qrPreviewDebounceTimers[ fieldId ] );
-			qrPreviewDebounceTimers[ fieldId ] = window.setTimeout( function () {
-				setQrImageSrc( el, activeVariant().values[ fieldId ] || '' );
-			}, 400 );
-			return;
-		}
-
-		var stageRect = stageEl.getBoundingClientRect();
-		el.textContent = stageValues()[ fieldId ] || '';
-		var overflowing = fitText( el, field, stageRect.width, stageRect.height );
-
-		var anyOverflow = overflowing || Array.prototype.some.call(
-			stageEl.querySelectorAll( '.yp-stage__field' ),
-			function ( otherEl ) {
-				return otherEl !== el && otherEl.classList.contains( 'is-overflowing' );
-			}
-		);
-		overflowWarningEl.hidden = ! anyOverflow;
-	}
-
-	function textTransformFor( rule ) {
-		switch ( rule ) {
-			case 'uppercase': return 'uppercase';
-			case 'lowercase': return 'lowercase';
-			case 'capitalize': return 'capitalize';
-			default: return 'none';
-		}
-	}
-
-	/**
-	 * A field's `position.x/y` is the point in the admin's drag-to-
-	 * position picker the field is anchored to — for "left justified"
-	 * to actually mean "the text starts at that point" (rather than
-	 * "that point is the text's centerpoint"), which edge of the box
-	 * sits at x has to change with alignment, not just the text-align
-	 * inside a box that's always centered on x regardless. Vertical
-	 * stays centered on y either way — only PROJECT_SPEC's left/center/
-	 * right alignments exist, no vertical equivalent.
-	 *
-	 * No Vial View scale-down anymore — this is only ever called from
-	 * renderStage()'s field-building loop, which now never runs while
-	 * Vial View is active.
-	 */
-	function anchorTransformFor( alignment ) {
-		var anchorX = 'left' === alignment ? '0%' : 'right' === alignment ? '-100%' : '-50%';
-		return 'translate(' + anchorX + ', -50%)';
-	}
-
-	function fitText( el, field, stageWidth, stageHeight ) {
-		var maxWidth = stageWidth * FIELD_BOX_WIDTH_RATIO;
-		var maxHeight = stageHeight * FIELD_BOX_HEIGHT_RATIO;
-		var isMultiline = 'textarea' === field.type;
-
-		el.style.maxWidth = maxWidth + 'px';
-		if ( isMultiline ) {
-			el.style.maxHeight = maxHeight + 'px';
-		}
-
-		// Each call sets fontSize and reads scrollWidth/Height, which
-		// forces a synchronous layout — worth minimizing since this runs
-		// on every keystroke. Shrinking a field's font never *increases*
-		// its box (monotonic), so the largest non-overflowing integer
-		// size can be binary-searched instead of walked down 1px at a
-		// time, trading a handful of reflows for what could be dozens
-		// on a wide font-size range.
-		function overflowsAt( size ) {
-			el.style.fontSize = size + 'px';
-			var widthOverflow = el.scrollWidth > maxWidth + 1;
-			var heightOverflow = isMultiline && el.scrollHeight > maxHeight + 1;
-			return widthOverflow || heightOverflow;
-		}
-
-		var min = field.font_size_min;
-		var max = field.font_size_max;
-		var best;
-
-		if ( ! overflowsAt( max ) ) {
-			best = max;
-		} else if ( overflowsAt( min ) ) {
-			best = min;
-		} else {
-			var low = min;
-			var high = max;
-			while ( low < high ) {
-				var mid = Math.ceil( ( low + high ) / 2 );
-				if ( overflowsAt( mid ) ) {
-					high = mid - 1;
-				} else {
-					low = mid;
-				}
-			}
-			best = low;
-		}
-
-		var stillOverflowing = overflowsAt( best );
-		el.classList.toggle( 'is-overflowing', stillOverflowing );
-		return stillOverflowing;
 	}
 
 	var viewTabs = Array.prototype.slice.call( root.querySelectorAll( '[data-yp-view]' ) );

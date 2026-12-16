@@ -213,8 +213,6 @@
 
 				'<div class="yp-panel">' +
 					'<div class="yp-panel__head"><h2>Label Configurator</h2></div>' +
-					'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-set-live-preview"' + ( settings.live_preview_enabled ? ' checked' : '' ) + ' /><label for="yp-set-live-preview">Show customers the live, per-keystroke text preview on Label View</label></div>' +
-					'<p class="yp-panel__hint">Turn off while adjusting field alignment on a Template so customers don’t see not-yet-correct positioning. Everything else keeps working either way.</p>' +
 					'<p class="yp-panel__hint">Customization fields (Compound Name, Strength, Color and the rest) are shared by every Template. Add, edit, or remove them on the <a href="#/label-fields">Label Fields</a> screen.</p>' +
 				'</div>' +
 
@@ -593,7 +591,6 @@
 				site_meta_description: viewEl.querySelector( '#yp-set-meta-description' ).value,
 				promo_enabled: viewEl.querySelector( '#yp-set-promo-enabled' ).checked,
 				promo_banners: promoBanners,
-				live_preview_enabled: viewEl.querySelector( '#yp-set-live-preview' ).checked,
 				ups_client_id: viewEl.querySelector( '#yp-set-ups-id' ).value,
 				ups_client_secret: viewEl.querySelector( '#yp-set-ups-secret' ).value,
 				usps_consumer_key: viewEl.querySelector( '#yp-set-usps-key' ).value,

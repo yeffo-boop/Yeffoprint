@@ -125,8 +125,7 @@ if ( $seo ) {
 				</ul>
 			<?php endif; ?>
 			<p class="yp-configurator__description" data-yp-description<?php echo empty( $seo['description'] ) ? ' hidden' : ''; ?>><?php echo esc_html( $seo['description'] ?? '' ); ?></p>
-			<p class="yp-configurator__live-preview-note" data-yp-live-preview-note hidden><?php esc_html_e( 'Live preview is temporarily off while we fine-tune this design — your label will still print exactly as you enter it below.', 'yeffoprint' ); ?></p>
-			<div class="yp-configurator__overflow-warning" data-yp-overflow-warning hidden><?php esc_html_e( 'Text is too long for this design.', 'yeffoprint' ); ?></div>
+			<p class="yp-configurator__live-preview-note" data-yp-live-preview-note hidden><?php esc_html_e( 'The text in this picture is a sample. Your label prints with the details you enter below.', 'yeffoprint' ); ?></p>
 		</div>
 		<div class="yp-configurator__controls">
 			<div class="yp-configurator__section" data-yp-section="size">

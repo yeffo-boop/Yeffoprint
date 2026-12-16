@@ -103,7 +103,6 @@ class YeffoPrint_Admin_Settings_Controller {
 			);
 		}
 
-		update_option( $M::LIVE_PREVIEW_ENABLED_OPTION, (int) ! empty( $params['live_preview_enabled'] ) ); // Int, not bool: update_option( key, false ) never creates a missing row, and these default to on.
 
 		// Only when sent: the Settings screen no longer offers this choice
 		// (every Template always shares the Label Fields screen's fields,
@@ -207,7 +206,6 @@ class YeffoPrint_Admin_Settings_Controller {
 			'local_pickup_label'         => (string) get_option( YeffoPrint_Local_Pickup::LABEL_OPTION, '' ),
 			'local_pickup_instructions'  => YeffoPrint_Local_Pickup::instructions(),
 			'local_pickup_products'      => YeffoPrint_Local_Pickup::products(),
-			'live_preview_enabled'       => (bool) get_option( $M::LIVE_PREVIEW_ENABLED_OPTION, true ),
 			'default_field_preset_id'    => (int) get_option( $M::DEFAULT_FIELD_PRESET_ID_OPTION, 0 ),
 			// {id, title} per published preset, for the dropdown — reuses
 			// get_presets() (already built for the Template editor's

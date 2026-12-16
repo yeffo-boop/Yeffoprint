@@ -117,7 +117,6 @@ class YeffoPrint_Admin_Menu {
 	 * until this is switched back on. Vial View (never live text to
 	 * begin with) is unaffected either way.
 	 */
-	const LIVE_PREVIEW_ENABLED_OPTION = 'yeffoprint_live_preview_enabled';
 
 	/**
 	 * Also read by class-field-schema.php. Direct request: "I want to
@@ -481,27 +480,6 @@ class YeffoPrint_Admin_Menu {
 			[ $this, 'render_usps_consumer_secret_field' ],
 			'yeffoprint-settings',
 			'yeffoprint_tracking'
-		);
-
-		register_setting( 'yeffoprint_settings', self::LIVE_PREVIEW_ENABLED_OPTION, [
-			'type'              => 'boolean',
-			'sanitize_callback' => 'rest_sanitize_boolean',
-			'default'           => true,
-		] );
-
-		add_settings_section(
-			'yeffoprint_live_preview',
-			__( 'Label Configurator', 'yeffoprint-core' ),
-			'__return_false',
-			'yeffoprint-settings'
-		);
-
-		add_settings_field(
-			self::LIVE_PREVIEW_ENABLED_OPTION,
-			__( 'Live preview', 'yeffoprint-core' ),
-			[ $this, 'render_live_preview_field' ],
-			'yeffoprint-settings',
-			'yeffoprint_live_preview'
 		);
 
 		register_setting( 'yeffoprint_settings', self::PROMO_ENABLED_OPTION, [
@@ -997,37 +975,11 @@ class YeffoPrint_Admin_Menu {
 		<?php
 	}
 
-	/**
-	 * Standard WordPress Settings API checkbox idiom: the hidden input
-	 * (same name, rendered first) submits "0" whenever the checkbox is
-	 * unchecked — browsers send both when checked, but only the last
-	 * same-named field of the two survives into $_POST either way, so
-	 * this always submits a value instead of a plain checkbox's "just
-	 * omit the key when unchecked" (which options.php would otherwise
-	 * read as "leave the previous value alone", not "turn it off").
-	 */
-	public function render_live_preview_field(): void {
-		$enabled = (bool) get_option( self::LIVE_PREVIEW_ENABLED_OPTION, true );
-		?>
-		<input type="hidden" name="<?php echo esc_attr( self::LIVE_PREVIEW_ENABLED_OPTION ); ?>" value="0" />
-		<label>
-			<input
-				type="checkbox"
-				name="<?php echo esc_attr( self::LIVE_PREVIEW_ENABLED_OPTION ); ?>"
-				value="1"
-				<?php checked( $enabled ); ?>
-			/>
-			<?php esc_html_e( 'Show customers the live, per-keystroke text preview on Label View', 'yeffoprint-core' ); ?>
-		</label>
-		<p class="description"><?php esc_html_e( 'Turn this off while adjusting field alignment on the Template editor\'s position preview so customers don\'t see not-yet-correct positioning in the meantime. Vial View, all form fields, pricing, and checkout keep working normally either way — this only hides the live on-image text on Label View. Turn it back on the same way once alignment looks right.', 'yeffoprint-core' ); ?></p>
-		<?php
-	}
-
 	public function render_promo_section_intro(): void {
 		esc_html_e( 'Themed banners between the header and the hero on the homepage. Fill in an offer and code for any theme below to make it active — active themes rotate automatically if there\'s more than one. Off by default, and this whole section stays off until at least one theme has both fields filled in.', 'yeffoprint-core' );
 	}
 
-	/** Same hidden-input-plus-checkbox idiom as render_live_preview_field() above. */
+	/** Hidden input plus checkbox, so an unchecked box saves as off. */
 	public function render_promo_enabled_field(): void {
 		$enabled = (bool) get_option( self::PROMO_ENABLED_OPTION, false );
 		?>
