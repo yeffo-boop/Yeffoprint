@@ -163,6 +163,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/uploads/class-logo-files.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-proof-approval-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/accounts/class-account-endpoints.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/accounts/class-brand-studio.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/accounts/class-social-login.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rewards/class-rewards.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rewards/class-referrals.php';
@@ -386,6 +387,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Print_Controller();
 		new YeffoPrint_Proof_Approval_Controller();
 		new YeffoPrint_Account_Endpoints();
+		new YeffoPrint_Brand_Studio();
 		new YeffoPrint_Social_Login();
 		new YeffoPrint_Rewards();
 		new YeffoPrint_Referrals();

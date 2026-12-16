@@ -80,6 +80,9 @@ class YeffoPrint_Cart_Item_Keys {
 	/** Holographic material only: 'yes' or 'no' to a thin unprinted holo border (class-holographic-vinyl.php). */
 	public const HOLO_BORDER = 'yp_holo_border';
 
+	/** Brand Studio: the brand the customer shopped as (class-brand-studio.php); becomes _yp_brand_name on the order line. */
+	public const BRAND_NAME = 'yp_brand_name';
+
 	/**
 	 * Custom Design batching only — this row's 0-based index within its
 	 * order's batch. Required on every one of a batch's add_to_cart()
