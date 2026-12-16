@@ -110,18 +110,30 @@
 		function load() {
 			return YP.request( api( 'admin/next/board' ) ).then( function ( board ) {
 				state.cards = ( board.orders || [] ).filter( function ( c ) {
-					return 'ready' === c.column || 'approval' === c.column || 'proof' === c.column;
+					// In production: an order with some materials sent still has the rest to print.
+					return 'ready' === c.column || 'printing' === c.column || 'approval' === c.column || 'proof' === c.column;
 				} );
+				// Ready orders first so they always fit in the 40 asked for.
+				state.cards = state.cards.filter( function ( c ) { return 'printing' !== c.column; } ).concat( state.cards.filter( function ( c ) { return 'printing' === c.column; } ) );
 				var ids = state.cards.map( function ( c ) { return c.id; } );
 				// remakes=1: remakes waiting to print come back as their own rows.
 				return YP.request( api( 'admin/print-runs?remakes=1&ids=' + ids.slice( 0, 40 ).join( ',' ) ) );
 			} ).then( function ( runs ) {
 				state.orders = {};
 				( runs.orders || [] ).forEach( function ( o ) {
+					// Labels already sent to VersaWorks stay off the runs (class-order-print-progress.php).
+					var sent = o.sent || {};
+					o.labels = ( o.labels || [] ).filter( function ( l ) { return ! sent[ l.key ]; } );
 					state.orders[ o.id ] = o;
 					if ( o.remake ) {
 						state.cards.push( { id: o.id, column: 'ready', express: false, remake: true } );
 					}
+				} );
+				// An In Production order only rides along once part of it went
+				// out from here: older ones were printed by hand and are done.
+				state.cards = state.cards.filter( function ( c ) {
+					var o = state.orders[ c.id ];
+					return 'printing' !== c.column || ( o && Object.keys( o.sent || {} ).length && o.labels.length );
 				} );
 				state.qrSvgs = runs.qr_svgs || {};
 				state.labelSvgs = runs.label_svgs || {};
@@ -150,7 +162,7 @@
 					}
 					var labels = mats[ m ];
 					var pieces = labels.reduce( function ( a, l ) { return a + ( l.quantity || 0 ); }, 0 );
-					var ready = 'ready' === card.column;
+					var ready = 'ready' === card.column || 'printing' === card.column;
 					var row = {
 						card: card,
 						order: order,
@@ -210,8 +222,11 @@
 
 		function draw() {
 			var list = lanes();
-			var readyCards = state.cards.filter( function ( c ) { return 'ready' === c.column; } );
-			var waiting = state.cards.length - readyCards.length;
+			// An In Production order counts while it still has labels to send.
+			var readyCards = state.cards.filter( function ( c ) {
+				return 'ready' === c.column || ( 'printing' === c.column && state.orders[ c.id ] && state.orders[ c.id ].labels.length );
+			} );
+			var waiting = state.cards.filter( function ( c ) { return 'approval' === c.column || 'proof' === c.column; } ).length;
 			var changesBefore = 0;
 			readyCards.forEach( function ( c ) {
 				var o = state.orders[ c.id ];
@@ -350,6 +365,12 @@
 			var s = tools.printSettings();
 			// A remake row prints for its original order.
 			var orderIds = rows.map( function ( r ) { return r.order.order_id || r.order.id; } ).filter( function ( id, i, all ) { return all.indexOf( id ) === i; } );
+			// Which labels each order has on this sheet, so its status can follow.
+			var sentKeys = {};
+			rows.forEach( function ( r ) {
+				var id = r.order.order_id || r.order.id;
+				sentKeys[ id ] = ( sentKeys[ id ] || [] ).concat( r.labels.filter( printable ).map( function ( l ) { return l.key; } ) );
+			} );
 			var filename = 'run-' + rows.map( function ( r ) { return tools.slug( r.order.number ); } ).slice( 0, 6 ).join( '-' ) + ( rows.length > 6 ? '-and-more' : '' ) + '-' + tools.slug( material ) + '-sheet.pdf';
 			var pieces = items.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
 			state.busy = true;
@@ -375,13 +396,20 @@
 					saveBlob( result.blob, filename );
 					return line + '.' + left;
 				}
-				return tools.upload( { order_ids: orderIds, material: material, filename: filename }, result.blob, result, function ( sent, size ) {
+				return tools.upload( { order_ids: orderIds, sent_keys: sentKeys, material: material, filename: filename }, result.blob, result, function ( sent, size ) {
 					toast( 'Sending to the print station… ' + Math.round( sent / size * 100 ) + '%', 600000 );
 				} ).then( function ( res ) {
 					return line + ' sent to VersaWorks.' + ( res && res.script_online ? ' The print station is dropping it in the hot folder now.' : ' <b>The print station on the print computer isn’t on</b>, so it’ll go in when it starts.' ) + left;
 				} );
 			} ).then( function ( msg ) {
-				toast( msg, 10000 );
+				if ( ! send ) {
+					toast( msg, 10000 );
+					return;
+				}
+				// Sent labels drop off the lanes; their orders are In Production now.
+				return load().then( draw ).catch( function () {} ).then( function () {
+					toast( msg, 10000 );
+				} );
 			} ).catch( function ( error ) {
 				toast( 'Couldn’t make the run: ' + esc( error.message ), 8000 );
 			} ).then( function () {

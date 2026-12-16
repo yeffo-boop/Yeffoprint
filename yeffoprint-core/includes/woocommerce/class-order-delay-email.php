@@ -24,7 +24,7 @@ class YeffoPrint_Order_Delay_Email {
 	public const DEFAULTS_OPTION = 'yeffoprint_delay_email_defaults';
 
 	/** Paid and not shipped yet. */
-	private const STATUSES = [ 'processing', 'on-hold', 'in-production', 'curing' ];
+	private const STATUSES = [ 'processing', 'on-hold', 'in-production', 'curing', 'preparing' ];
 
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );

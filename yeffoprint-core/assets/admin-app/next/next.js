@@ -327,7 +327,7 @@
 		}
 		var names = linked.map( orderLabel ).join( ' and ' );
 		var toPrint = linked.filter( function ( l ) { return l.needs_printing && ! l.unpaid; } );
-		var open = [ 'processing', 'in-production', 'curing' ].indexOf( order.status ) !== -1;
+		var open = [ 'processing', 'in-production', 'curing', 'preparing' ].indexOf( order.status ) !== -1;
 		var title = 'sheet' === where
 			? names + ' goes in this box too'
 			: ( 'ship' === where ? 'This box also holds ' + names : 'Ships in one box with ' + names );
@@ -539,7 +539,7 @@
 			: '<div class="ypn-empty"><b>All caught up</b><span>No proofs to make, nothing waiting to print.</span></div>';
 
 		// Curing holographic orders join once their 24 hours are up.
-		var ship = todayBoard.filter( function ( o ) { return 'printing' === o.column || ( 'curing' === o.column && curingDone( o ) ); } );
+		var ship = todayBoard.filter( function ( o ) { return 'printing' === o.column || 'preparing' === o.column || ( 'curing' === o.column && curingDone( o ) ); } );
 		todayEl.querySelector( '[data-ypn-ship-count]' ).textContent = ship.length ? String( ship.length ) : '';
 		todayEl.querySelector( '[data-ypn-ship]' ).innerHTML = ship.length
 			? ship.map( function ( o ) {
@@ -595,6 +595,7 @@
 		{ id: 'ready', label: 'Ready to print', hint: 'Paid and approved' },
 		{ id: 'printing', label: 'In production', hint: 'On the printer' },
 		{ id: 'curing', label: 'Curing', hint: 'Holographic, resting 24 hours' },
+		{ id: 'preparing', label: 'Preparing for shipment', hint: 'Every label sent to VersaWorks' },
 		{ id: 'shipped', label: 'Shipped', hint: 'Last 14 days' }
 	];
 	var PRINTABLE = [ 'proof', 'approval', 'ready' ];
@@ -817,7 +818,7 @@
 	/* ---------- Progress tracker (order page + order window) ---------- */
 
 	var STEPS = [ 'Placed', 'Paid', 'Printing', 'Shipped', 'Delivered' ];
-	var STEP_FOR_STATUS = { 'checkout-draft': 0, pending: 1, 'on-hold': 1, processing: 2, 'in-production': 2, curing: 2, shipped: 3, completed: 5 };
+	var STEP_FOR_STATUS = { 'checkout-draft': 0, pending: 1, 'on-hold': 1, processing: 2, 'in-production': 2, curing: 2, preparing: 2, shipped: 3, completed: 5 };
 
 	// Orders with a custom design go through the proof first.
 	var PROOF_STEPS = [ 'Paid', 'Proof', 'Approved', 'Printing', 'Shipped' ];
@@ -841,7 +842,7 @@
 			current = {
 				pending: 0, 'on-hold': 0, 'checkout-draft': 0,
 				processing: 'needs_proof' === proof ? 1 : ( 'proof_sent' === proof ? 2 : 3 ),
-				'in-production': 3, curing: 3, shipped: 4, completed: 5
+				'in-production': 3, curing: 3, preparing: 3, shipped: 4, completed: 5
 			}[ order.status ];
 		} else {
 			current = STEP_FOR_STATUS[ order.status ];
@@ -859,6 +860,9 @@
 			}
 			if ( 'Printing' === step && 'curing' === order.status && i === current ) {
 				label = 'Curing';
+			}
+			if ( 'Printing' === step && 'preparing' === order.status && i === current ) {
+				label = 'Preparing for shipment';
 			}
 			return '<li class="' + state + '"><i>' + ( 'done' === state ? '✓' : i + 1 ) + '</i><span>' + esc( label ) + '</span></li>';
 		} ).join( '' ) + '</ol>';
@@ -1427,7 +1431,7 @@
 			var unpaid    = [ 'pending', 'on-hold', 'checkout-draft', 'failed' ].indexOf( order.status ) !== -1;
 			var website   = !! order.web_design;
 			var printable = 'processing' === order.status && ! website;
-			var shipStage = ! website && [ 'processing', 'in-production', 'curing', 'shipped', 'completed' ].indexOf( order.status ) !== -1;
+			var shipStage = ! website && [ 'processing', 'in-production', 'curing', 'preparing', 'shipped', 'completed' ].indexOf( order.status ) !== -1;
 			// Holographic, not Express: printed → Curing for 24 hours → ship.
 			var canCure   = order.holo_cure && 'in-production' === order.status;
 			var units     = order.items.reduce( function ( n, item ) { return n + Number( item.quantity || 0 ); }, 0 );
@@ -1457,7 +1461,7 @@
 				actions.push( '<button type="button" class="ypn-act ypn-act--primary" data-ypn-act="cure">Printed, move to Curing <span>›</span></button>' );
 			}
 			if ( shipStage ) {
-				actions.push( '<button type="button" class="ypn-act' + ( ( 'in-production' === order.status && ! canCure ) || 'curing' === order.status ? ' ypn-act--primary' : '' ) + '" data-ypn-act="label">' + ( ( order.shippo_labels || [] ).length ? 'Shipping label' : 'Buy shipping label' ) + ' <span>' + esc( order.shipping_method || '›' ) + '</span></button>' );
+				actions.push( '<button type="button" class="ypn-act' + ( ( 'in-production' === order.status && ! canCure ) || 'curing' === order.status || 'preparing' === order.status ? ' ypn-act--primary' : '' ) + '" data-ypn-act="label">' + ( ( order.shippo_labels || [] ).length ? 'Shipping label' : 'Buy shipping label' ) + ' <span>' + esc( order.shipping_method || '›' ) + '</span></button>' );
 			}
 			if ( order.payment_url ) {
 				actions.push( '<button type="button" class="ypn-act" data-ypn-act="pay">Copy pay link <span>⧉</span></button>' );
@@ -1477,7 +1481,7 @@
 			actions.push( '<button type="button" class="ypn-act" data-ypn-act="status">Change status <span>' + esc( order.status_label ) + '</span></button>' );
 			if ( order.customer_email && 'trash' !== order.status ) {
 				actions.push( '<button type="button" class="ypn-act" data-ypn-act="email">Resend an email <span>✉</span></button>' );
-				if ( [ 'processing', 'on-hold', 'in-production', 'curing' ].indexOf( order.status ) !== -1 ) {
+				if ( [ 'processing', 'on-hold', 'in-production', 'curing', 'preparing' ].indexOf( order.status ) !== -1 ) {
 					actions.push( '<button type="button" class="ypn-act" data-ypn-act="delay">Send delay email <span>⏳</span></button>' );
 				}
 			}

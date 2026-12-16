@@ -99,6 +99,8 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 				'express'    => class_exists( 'YeffoPrint_Express_Order' ) && YeffoPrint_Express_Order::is_express( $order ),
 				'labels'     => $sheet['labels'],
 				'print_note' => $sheet['print_note'],
+				// Labels already sent to VersaWorks (class-order-print-progress.php): the run leaves them off.
+				'sent'       => (object) YeffoPrint_Order_Print_Progress::sent( $order ),
 			];
 		}
 		// Remakes waiting to print ride along as their own rows (#1188-R1).

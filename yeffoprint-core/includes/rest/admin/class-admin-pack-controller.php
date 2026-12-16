@@ -223,7 +223,7 @@ class YeffoPrint_Admin_Pack_Controller {
 			'checked'         => array_values( array_intersect( (array) ( $saved['checked'] ?? [] ), array_column( $lines, 'id' ) ) ),
 			'done'            => ! empty( $saved['done'] ),
 			'short'           => (string) ( $saved['short'] ?? '' ),
-			'shippable'       => in_array( $root->get_status(), [ 'processing', 'in-production', 'curing', 'on-hold' ], true ),
+			'shippable'       => in_array( $root->get_status(), [ 'processing', 'in-production', 'curing', 'preparing', 'on-hold' ], true ),
 		] );
 	}
 

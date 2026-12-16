@@ -245,7 +245,7 @@
 						} ).join( '' ) +
 					'</div>' +
 					'<div class="yp-field"><label for="yp-set-prod-closed">Other closed days (one date per line, e.g. 2026-08-14)</label><textarea id="yp-set-prod-closed" rows="3" placeholder="2026-08-14">' + YP.escapeHtml( ( production.closed_dates || [] ).join( '\n' ) ) + '</textarea></div>' +
-					( production.now ? '<p class="yp-panel__hint"><strong>Right now:</strong> ' + production.now.open + ' open orders (' + production.now.processing + ' Processing, ' + production.now.production + ' In Production, ' + production.now.curing + ' Curing) → about ' + production.now.days + ' business day' + ( production.now.days === 1 ? '' : 's' ) + '. A new order ships ' + YP.escapeHtml( production.now.ship_date ) + ', Express ' + YP.escapeHtml( production.now.express_date ) + '. Holographic adds 1 day.</p>' : '' ) +
+					( production.now ? '<p class="yp-panel__hint"><strong>Right now:</strong> ' + production.now.open + ' open orders (' + production.now.processing + ' Processing, ' + production.now.production + ' In Production, ' + production.now.curing + ' Curing, ' + ( production.now.preparing || 0 ) + ' Preparing for shipment) → about ' + production.now.days + ' business day' + ( production.now.days === 1 ? '' : 's' ) + '. A new order ships ' + YP.escapeHtml( production.now.ship_date ) + ', Express ' + YP.escapeHtml( production.now.express_date ) + '. Holographic adds 1 day.</p>' : '' ) +
 				'</div>' +
 
 

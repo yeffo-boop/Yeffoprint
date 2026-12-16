@@ -51,7 +51,7 @@ class YeffoPrint_Referrals {
 	private const COOKIE_DAYS = 30;
 	private const SESSION_REMOVED = 'yp_ref_removed';
 
-	private const PAID_STATUSES = [ 'processing', 'on-hold', 'completed', 'in-design', 'in-production', 'curing', 'shipped', 'delivered' ];
+	private const PAID_STATUSES = [ 'processing', 'on-hold', 'completed', 'in-design', 'in-production', 'curing', 'preparing', 'shipped', 'delivered' ];
 
 	/** @var array<string,int> Per-request cache of code → user id. */
 	private static $code_cache = [];

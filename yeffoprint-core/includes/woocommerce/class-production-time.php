@@ -197,7 +197,7 @@ class YeffoPrint_Production_Time {
 		}
 
 		$counts = [];
-		foreach ( [ 'processing', YeffoPrint_Order_Production_Status::STATUS, YeffoPrint_Order_Curing_Status::STATUS ] as $status ) {
+		foreach ( [ 'processing', YeffoPrint_Order_Production_Status::STATUS, YeffoPrint_Order_Curing_Status::STATUS, YeffoPrint_Order_Preparing_Status::STATUS ] as $status ) {
 			$counts[ $status ] = count( wc_get_orders( [ 'type' => 'shop_order', 'status' => $status, 'limit' => -1, 'return' => 'ids' ] ) );
 		}
 
@@ -400,7 +400,7 @@ class YeffoPrint_Production_Time {
 
 		$ship  = new \DateTimeImmutable( $saved, wp_timezone() );
 		$today = new \DateTimeImmutable( 'today', wp_timezone() );
-		$open  = in_array( $order->get_status(), [ 'processing', YeffoPrint_Order_Production_Status::STATUS, YeffoPrint_Order_Curing_Status::STATUS ], true );
+		$open  = in_array( $order->get_status(), [ 'processing', YeffoPrint_Order_Production_Status::STATUS, YeffoPrint_Order_Curing_Status::STATUS, YeffoPrint_Order_Preparing_Status::STATUS ], true );
 
 		$risk      = '';
 		$days_late = 0;
@@ -467,7 +467,7 @@ class YeffoPrint_Production_Time {
 
 		$orders = wc_get_orders( [
 			'type'       => 'shop_order',
-			'status'     => [ 'processing', YeffoPrint_Order_Production_Status::STATUS, YeffoPrint_Order_Curing_Status::STATUS ],
+			'status'     => [ 'processing', YeffoPrint_Order_Production_Status::STATUS, YeffoPrint_Order_Curing_Status::STATUS, YeffoPrint_Order_Preparing_Status::STATUS ],
 			'limit'      => -1,
 			'meta_query' => [ [ 'key' => self::META_SHIP_DATE, 'compare' => 'EXISTS' ] ], // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query -- open orders only.
 		] );
@@ -572,6 +572,7 @@ class YeffoPrint_Production_Time {
 				'processing'   => $open['processing'] ?? 0,
 				'production'   => $open[ YeffoPrint_Order_Production_Status::STATUS ] ?? 0,
 				'curing'       => $open[ YeffoPrint_Order_Curing_Status::STATUS ] ?? 0,
+				'preparing'    => $open[ YeffoPrint_Order_Preparing_Status::STATUS ] ?? 0,
 				'days'         => $days,
 				'ship_date'    => self::format_date( self::add_business_days( $days ) ),
 				'express_date' => self::format_date( self::add_business_days( 1 ) ),
