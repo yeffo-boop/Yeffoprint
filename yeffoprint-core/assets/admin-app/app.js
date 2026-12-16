@@ -856,6 +856,40 @@
 		return 'Arrives ' + eta.toLocaleDateString( undefined, { weekday: 'short', month: 'short', day: 'numeric' } );
 	}
 
+	/** Shippo tracking status pill on Shipped Packages rows. */
+	var TRACKING_STATUS_LABELS = {
+		DELIVERED:   [ 'Delivered', 'good' ],
+		TRANSIT:     [ 'In Transit', 'neutral' ],
+		PRE_TRANSIT: [ 'Label Created', 'neutral' ],
+		FAILURE:     [ 'Delivery Failed', 'crit' ],
+		RETURNED:    [ 'Returned to Sender', 'crit' ],
+		UNKNOWN:     [ 'Unknown', 'neutral' ]
+	};
+
+	function trackingStatusPillHtml( status ) {
+		var entry = TRACKING_STATUS_LABELS[ status ] || null;
+		if ( ! entry ) {
+			return '<span class="yp-pill yp-pill--neutral">Not checked yet</span>';
+		}
+		return '<span class="yp-pill yp-pill--' + entry[ 1 ] + '">' + YP.escapeHtml( entry[ 0 ] ) + '</span>';
+	}
+
+	/** "checked 5 mins ago" for a package's last tracking check (Shipped Packages). */
+	function timeAgoLabel( unixSeconds ) {
+		if ( ! unixSeconds ) {
+			return '';
+		}
+		var minutes = Math.round( ( Date.now() / 1000 - unixSeconds ) / 60 );
+		if ( minutes < 1 ) {
+			return 'checked just now';
+		}
+		if ( minutes < 60 ) {
+			return 'checked ' + minutes + ( 1 === minutes ? ' min ago' : ' mins ago' );
+		}
+		var hours = Math.round( minutes / 60 );
+		return 'checked ' + hours + ( 1 === hours ? ' hour ago' : ' hours ago' );
+	}
+
 	function renderDashboardSummary( summary, el ) {
 		// Newest first. Show the first few and put the rest behind a
 		// "Show all" button (Jeff, 2026-12-14: a long list was cut off with
