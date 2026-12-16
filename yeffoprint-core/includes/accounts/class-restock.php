@@ -16,7 +16,7 @@ final class YeffoPrint_Restock {
 		add_action( 'init', [ $this, 'schedule' ] );
 		add_action( 'yp_restock_daily', [ $this, 'sweep' ] );
 		add_action( 'yp_restock_continue', [ $this, 'sweep' ] );
-		add_action( 'admin_menu', [ YeffoPrint_Restock_Report::class, 'menu' ], 99 );
+		add_action( 'rest_api_init', [ YeffoPrint_Restock_Report::class, 'register' ] );
 	}
 
 	public static function url( string $key = '' ): string {

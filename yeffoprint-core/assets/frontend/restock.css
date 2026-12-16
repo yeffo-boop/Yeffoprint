@@ -15,3 +15,27 @@
 .yr-fields {align-items:flex-start}
 .yr-fields label {flex:1 1 160px; min-width:0; font-weight:600}
 .yr-fields input,.yr-fields select {display:block; box-sizing:border-box; width:100%; font-size:16px; padding:10px; background:#faf9f6; border:1px solid #e7e5e1; border-radius:10px}
+
+/* The transparent home header usually overlaps the hero. When a reminder
+   precedes it, reserve the header's space above the reminder instead. */
+body.home .wp-site-blocks > .yr-banner {
+	display:flex;
+	flex-wrap:wrap;
+	align-items:center;
+	justify-content:center;
+	gap:6px 18px;
+	padding:14px 18px;
+	margin:12px auto;
+	width:calc(100% - 32px);
+	box-sizing:border-box;
+	background:#171b2c;
+	border:1px solid #343b50;
+	color:#fff;
+}
+body.home .yr-banner a {color:#61d5ff}
+body.home .wp-site-blocks > .yr-banner + main.yp-home-main {
+	margin-block-start:0 !important;
+}
+body.home .yr-banner + main.yp-home-main .yp-hh {
+	--yp-header-height:0px;
+}

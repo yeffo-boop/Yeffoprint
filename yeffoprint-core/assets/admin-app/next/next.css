@@ -4749,3 +4749,7 @@ body.yp-next button.ypn-more:hover {
 	margin: 6px 0 0;
 	padding-left: 18px;
 }
+
+.ypn-retention-scroll {
+	overflow-x: auto;
+}
