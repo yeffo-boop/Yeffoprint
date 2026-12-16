@@ -444,18 +444,34 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		}
 		$order  = function_exists( 'wc_get_order' ) ? wc_get_order( absint( $params['order_id'] ?? 0 ) ) : null;
 		$size   = absint( $params['size'] ?? 0 );
-		if ( ! $order instanceof \WC_Order ) {
+		// A PDF already in the media library (e.g. a cut test file) goes
+		// straight to the station: no browser upload needed.
+		$attachment = absint( $params['attachment_id'] ?? 0 );
+		$source     = '';
+		if ( $attachment ) {
+			$source = (string) get_attached_file( $attachment );
+			if ( 'application/pdf' !== get_post_mime_type( $attachment ) || '' === $source || ! is_readable( $source ) ) {
+				return new \WP_Error( 'yeffoprint_sheet_pdf', __( 'That media file isn’t a PDF.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			$size = (int) filesize( $source );
+			if ( empty( $params['filename'] ) ) {
+				$params['filename'] = wp_basename( $source );
+			}
+		}
+		// A media library PDF may go without an order (a test file).
+		if ( ! $order instanceof \WC_Order && ! $attachment ) {
 			return new \WP_Error( 'yeffoprint_order_not_found', __( 'That order could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 		}
+		$order = $order instanceof \WC_Order ? $order : null;
 		if ( $size < 8 || $size > self::SHEET_MAX_BYTES ) {
 			return new \WP_Error( 'yeffoprint_sheet_size', __( 'That print file is too big to send.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 		$filename = sanitize_file_name( (string) ( $params['filename'] ?? '' ) );
 		if ( '' === $filename || ! preg_match( '/\.pdf$/i', $filename ) ) {
-			$filename = 'order-' . sanitize_file_name( (string) $order->get_order_number() ) . '-sheet.pdf';
+			$filename = $order ? 'order-' . sanitize_file_name( (string) $order->get_order_number() ) . '-sheet.pdf' : 'print-file.pdf';
 		}
-		$number   = (string) $order->get_order_number();
-		$customer = trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() );
+		$number   = $order ? (string) $order->get_order_number() : __( 'test file', 'yeffoprint-core' );
+		$customer = $order ? ( trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ) ) : $filename;
 		if ( count( $run_ids ) > 1 ) {
 			$numbers = [];
 			foreach ( array_slice( $run_ids, 0, 40 ) as $run_id ) {
@@ -471,7 +487,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		$jobs   = $this->jobs();
 		$job    = [
 			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
-			'order_id'        => $order->get_id(),
+			'order_id'        => $order ? $order->get_id() : 0,
 			'number'          => $number,
 			'customer'        => $customer,
 			'tracking_number' => '',
@@ -488,6 +504,13 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'created'         => gmdate( 'c' ),
 			'updated'         => gmdate( 'c' ),
 		];
+		if ( '' !== $source ) {
+			if ( ! copy( $source, $this->sheet_path( $job ) ) ) {
+				return new \WP_Error( 'yeffoprint_sheet_copy', __( 'That PDF couldn’t be copied for the station.', 'yeffoprint-core' ), [ 'status' => 500 ] );
+			}
+			$job['received'] = $size;
+			$job['status']   = 'pending';
+		}
 		$jobs[] = $job;
 		$this->save_jobs( $jobs );
 		return rest_ensure_response( [ 'job' => $this->public_job( $job ), 'chunk' => self::CHUNK_MAX_BYTES ] );
@@ -616,6 +639,11 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 
 		if ( $job && 'sheet' === ( $job['kind'] ?? '' ) ) {
 			$path = 'uploading' === $job['status'] ? '' : $this->sheet_path( $job );
+			// A job made straight from a media library PDF (attachment_id)
+			// reads that file when it has no copy of its own.
+			if ( ( '' === $path || ! is_file( $path ) ) && ! empty( $job['attachment_id'] ) && 'application/pdf' === get_post_mime_type( (int) $job['attachment_id'] ) ) {
+				$path = (string) get_attached_file( (int) $job['attachment_id'] );
+			}
 			if ( '' === $path || ! is_file( $path ) ) {
 				return new \WP_Error( 'yeffoprint_sheet_gone', __( 'That sheet file isn’t here anymore.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 			}
