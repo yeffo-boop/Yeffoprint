@@ -415,6 +415,7 @@
 			{ id: 'abandoned-carts', label: 'Abandoned Carts' },
 			{ id: 'web-design-orders', label: 'Web Design Orders' },
 			{ id: 'customers', label: 'Customers' },
+			{ id: 'retention', label: 'Customer retention' },
 			{ id: 'messages', label: 'Messages' },
 			{ id: 'disputes', label: 'Disputes' },
 			{ id: 'reviews', label: 'Reviews' },
@@ -459,7 +460,7 @@
 		{ id: 'dashboard', label: 'Today', icon: 'sun', sections: [ 'dashboard', 'sales' ] },
 		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'print-runs', 'order-history', 'manual-order', 'email-orders', 'orders', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
-		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'reviews', 'tracker-feedback', 'rewards', 'coupons' ] },
+		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'retention', 'messages', 'reviews', 'tracker-feedback', 'rewards', 'coupons' ] },
 		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'print-station', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
 	];
 	var NEXT_SUB_LABELS = {

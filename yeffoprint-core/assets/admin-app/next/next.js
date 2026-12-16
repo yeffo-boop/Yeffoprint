@@ -2620,7 +2620,7 @@
 	function tilesHtml( tiles ) {
 		return '<div class="ypn-tiles">' + tiles.map( function ( t ) {
 			return (
-				'<a class="ypn-tile" href="#/' + t[ 0 ] + '">' +
+				'<a class="ypn-tile" href="' + escAttr( '#/' + t[ 0 ] ) + '">' +
 					'<span class="ypn-tile__icon" style="--tile:' + t[ 3 ] + '">' + esc( t[ 1 ].charAt( 0 ) ) + '</span>' +
 					'<b>' + esc( t[ 1 ] ) + '</b>' +
 					'<span class="ypn-tile__text">' + esc( t[ 2 ] ) + '</span>' +
@@ -2696,9 +2696,42 @@
 		} );
 	};
 
+	YP.views.retention = function ( viewEl, subId ) {
+		var page = Math.max( 1, parseInt( subId, 10 ) || 1 );
+		viewEl.innerHTML = '<p role="status">Loading customer retention…</p>';
+		YP.request( api( 'admin/next/retention?page=' + page ) ).then( function ( data ) {
+			var metrics = [
+				[ 'Matching sales', new Intl.NumberFormat( 'en-US', { style: 'currency', currency: data.currency } ).format( data.sales ) ],
+				[ 'Messages sent', data.sent ],
+				[ 'Matching reorders', data.converted ],
+				[ 'Conversion', data.sent ? ( 100 * data.converted / data.sent ).toFixed( 1 ) + '%' : '—' ]
+			];
+			var rows = data.rows.map( function ( row ) {
+				return '<tr>' + row.map( function ( cell ) { return '<td>' + esc( String( cell ) ) + '</td>'; } ).join( '' ) + '</tr>';
+			} ).join( '' );
+			viewEl.innerHTML =
+				'<p class="ypn-muted">Last 90 days · This page covers ' + data.accounts + ' accounts and up to 100 recent orders per account.</p>' +
+				'<div class="ypn-kpis">' + metrics.map( function ( metric ) {
+					return '<div class="ypn-card ypn-kpi"><span class="ypn-kpi__label">' + metric[ 0 ] +
+						'</span><span class="ypn-kpi__value">' + esc( String( metric[ 1 ] ) ) + '</span></div>';
+				} ).join( '' ) + '</div>' +
+				'<section class="ypn-card"><h3 class="ypn-card__title">Predicted restocks</h3><p>' +
+				Object.keys( data.buckets ).map( function ( key ) { return esc( key ) + ' · ' + esc( String( data.buckets[ key ] ) ); } ).join( ' &nbsp; / &nbsp; ' ) +
+				'</p><div class="ypn-retention-scroll"><table class="ypn-table"><thead><tr><th>Customer</th><th>Design</th><th>Estimated reorder</th><th>Timing</th><th>Channel</th></tr></thead><tbody>' +
+				( rows || '<tr><td colspan="5">No predictions for these accounts yet.</td></tr>' ) +
+				'</tbody></table></div><p class="ypn-muted">Matching sales count completed items within 14 days of a reminder, excluding refunded orders, tax and shipping. A match does not establish that the reminder caused the purchase.</p>' +
+				( page > 1 ? '<a class="ypn-btn" href="#/retention/' + ( page - 1 ) + '">Previous</a> ' : '' ) +
+				'Page ' + page + ' of ' + data.pages +
+				( page < data.pages ? ' <a class="ypn-btn" href="#/retention/' + ( page + 1 ) + '">Next</a>' : '' ) + '</section>';
+		} ).catch( function ( error ) {
+			viewEl.innerHTML = '<p class="yp-form__error" role="alert">Could not load retention data. ' + esc( error.message ) + '</p>';
+		} );
+	};
+
 	YP.views.people = function ( viewEl ) {
 		viewEl.innerHTML = tilesHtml( [
 			[ 'customers', 'Customers', 'Everyone who has ordered, with their history.', CY ],
+			[ 'retention', 'Customer retention', 'Predicted restocks, reminders and repeat purchases.', GRN ],
 			[ 'messages', 'Messages', 'Contact form messages, web design quotes and pen measurements.', ORA ],
 			[ 'reviews', 'Reviews', 'Approve new reviews and photos.', YEL ],
 			[ 'tracker-feedback', 'Tracker Feedback', 'Help requests and ideas from the Dose Tracker.', GRN ],

@@ -292,6 +292,9 @@
 
 			if ( ! messagesEl.childElementCount ) {
 				renderHistory();
+				if ( window.ypRestock ) {
+					addMessage( 'bot', 'Running low on labels? Review your restock reminders ' + window.ypRestock.url, true );
+				}
 			}
 			scrollToEnd();
 

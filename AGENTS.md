@@ -16,6 +16,10 @@ Keep common instructions here. The owner may switch assistants mid-task.
 - Use one writer per checkout. Same-folder switches can see uncommitted files. For separate machines or cloud sessions, include the handoff with the work in a commit on a shared feature branch and push when authorized. Give the owner the branch and commit. A local commit alone stays local.
 - Treat Prod as live. Use a feature branch. Do not deploy, merge to Prod, or trigger real payments, customer messages or print jobs without explicit authorization.
 
+## Dashboard features
+
+Build all new staff-facing features directly inside the custom YeffoDesign dashboard. Use its navigation, views, styling and permission-checked REST endpoints. Do not add WordPress menu or submenu pages.
+
 ## Before changing site behavior
 
 Read the relevant section of docs/INTEGRATION.md. Trace both writers and readers, including historical orders and the staff interface. Run `node tools/site-check.cjs --require-php` and the relevant staging scenarios. State what was skipped. Never assume an installed PHP CLI includes a WordPress test site.
