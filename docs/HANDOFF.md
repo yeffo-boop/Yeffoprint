@@ -1,9 +1,10 @@
 # Current handoff
 
-**Station app Print tab (app 2.1.0, plugin 0.9.41) · claude/project-thread-qmlixi from Prod 82fdec96**
+**Print-ready art upload (plugin 0.9.42) · claude/project-thread-635x1k from Prod 76df741e · PR open, awaiting owner review**
 
-Goal (owner 2026-12-16: "Can I choose orders to actually print from this app? Would like to limit my need to open a browser"): a Print tab in the station app showing the real dashboard (Print runs, orders, Ship screen) via WebView2, so the sheet maker isn't duplicated.
+Goal (owner 2026-12-16: "upload an svg file of a customers labels for their order and the site creates and sends the print sheets"; owner said "Build" to mockups/svg-print-art/): order page "Print-ready art" card. See docs/SITE.md "Print-ready art (0.9.42)".
 
-Done: station-app/DashboardView.cs (toolbar Back / Print runs / Board / All orders / Reload / Open in browser; same-site pop-outs in app windows; other hosts open in the browser; fallback message if the WebView2 runtime is missing), WebView2 DLLs embedded in the exe, Pack "Open order"/"Open Ship screen" and Print station links open in the tab. APP_VERSION 2.1.0.
-Checks: dotnet build 0 warnings; mono run: embedded assembly loading works and the tab shows its fallback (no WebView2 on Linux); Pack still works. Not tested: WebView2 on real Windows, sign-in, Send to VersaWorks from inside the tab, downloads.
-Next step: after merge, check release station-v2.1.0 and /station/app; the installed app updates itself within the hour (or Settings > Check for an update).
+Done: next/print-art.js (finding labels, checks, review table, save, per-material Send to VersaWorks / Download PDFs), class-order-print-art.php (meta, files, sanitizer, sheet labels), class-admin-print-art-controller.php, sheet() merges art labels (replaced count shown in Production view), label-print.js file.exact + item.cornerIn.
+Checks: php -l, node --check, git diff --check, site-check --require-php (0 failures). Browser harness (stubbed REST, real label-print/print-file): cut-line sheet (4 labels 2x1, rounded 2 mm found, low-res/live text/near-cut/linked picture flagged, scripts dropped), groups, mm artboard, circle/star/rounded-path shapes; saved, edited qty, sent White Gloss (2-page panel sheet with CutContour), downloaded both materials, removed. PHP sanitizer tested in CLI.
+Not tested: a real WordPress install (REST routes, file writes, nonce image URLs), the Production view and Print runs rendering art rows, Pack, a real Illustrator export.
+Next step: owner reviews; after merge check /wp-json/yeffoprint-core/v1/version and try one real order's SVG.

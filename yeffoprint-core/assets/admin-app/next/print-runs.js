@@ -98,6 +98,7 @@
 				height_in: p.height_in,
 				shape: p.shape,
 				corner: p.corner,
+				cornerIn: null != p.corner_in ? p.corner_in : null,
 				quantity: label.quantity,
 				copies: p.file ? null : tools.copiesFor( label ),
 				note: noteSpot( label ) ? printNote( order, label ) : '',

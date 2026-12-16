@@ -387,7 +387,7 @@
 		if ( ! p || ! p.file ) {
 			return null;
 		}
-		return { url: p.file.url, mime: p.file.mime, widthMm: ( p.width_in || 0 ) * 25.4, heightMm: ( p.height_in || 0 ) * 25.4 };
+		return { url: p.file.url, mime: p.file.mime, exact: !! p.file.exact, widthMm: ( p.width_in || 0 ) * 25.4, heightMm: ( p.height_in || 0 ) * 25.4 };
 	}
 
 	function fileHtml( label ) {
@@ -425,6 +425,10 @@
 				flag( 'bad', 'Customer chose Print it anyway' );
 			}
 		}
+		// Uploaded print-ready art (print-art.js): what its checks found.
+		( label.art && label.art.checks || [] ).forEach( function ( ch ) {
+			flag( 'bad' === ch.level ? 'bad' : 'warn', ch.text );
+		} );
 		return '<div class="ypn-ds__file">' +
 			'<a class="ypn-btn" href="' + escAttr( file.url ) + '" target="_blank" rel="noopener noreferrer" download title="' + escAttr( file.name ) + '">Original</a>' +
 			( flags.length ? '<span class="ypn-ds__fflags">' + flags.join( '' ) + '</span>' : '' ) +
@@ -740,6 +744,7 @@
 				state.designed = results[ 1 ].designed || {};
 				state.svgs = results[ 1 ].qr_svgs || {};
 				state.labelSvgs = results[ 1 ].label_svgs || {};
+				state.replaced = results[ 1 ].replaced || 0;
 				if ( ! noteDirty ) {
 					state.note = results[ 1 ].print_note || { print: false, skip: [] };
 					state.note.skip = state.note.skip || [];
@@ -779,7 +784,7 @@
 							'<a href="#/order/' + order.id + '" data-ypn-ds-order>' + esc( number ) + '</a>' +
 							( order.express ? '<span class="ypn-tag-express">EXPRESS</span>' : '' ) +
 							'<span class="ypn-ds__who">' + esc( order.customer_name || order.customer_email || 'Guest' ) + '</span>' +
-							'<span class="ypn-ds__meta">' + [ order.label_summary, promise ].filter( Boolean ).map( esc ).join( ' · ' ) + '</span>' +
+							'<span class="ypn-ds__meta">' + [ order.label_summary, promise, state.replaced ? 'Uploaded art prints instead of ' + state.replaced + ( 1 === state.replaced ? ' form label' : ' form labels' ) : '' ].filter( Boolean ).map( esc ).join( ' · ' ) + '</span>' +
 						'</div>' +
 						'<div class="ypn-ds__prog">' +
 							'<span><b>' + done + ' of ' + labels.length + '</b> designed</span>' +
@@ -961,6 +966,7 @@
 				height_in: p.height_in,
 				shape: p.shape,
 				corner: p.corner,
+				cornerIn: null != p.corner_in ? p.corner_in : null,
 				quantity: label.quantity,
 				copies: p.file ? null : copiesFor( label ),
 				note: state.noteSpot( label ) ? state.printNote( label ) : '',

@@ -374,6 +374,14 @@ class YeffoPrint_Admin_App {
 				yeffoprint_core_asset_version( 'assets/admin-app/next/pack.js' ),
 				[ 'strategy' => 'defer' ]
 			);
+			// Print-ready art: the customer's finished labels as one SVG (order page card).
+			wp_enqueue_script(
+				'yeffoprint-admin-app-print-art',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/print-art.js',
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next', 'yeffoprint-admin-app-design-sheet' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/print-art.js' ),
+				[ 'strategy' => 'defer' ]
+			);
 			// Print runs: several ready orders on one sheet per vinyl.
 			wp_enqueue_script(
 				'yeffoprint-admin-app-print-runs',

@@ -75,9 +75,13 @@ class YeffoPrint_Order_Design_Sheet {
 	}
 
 	/**
+	 * with_art: the order's uploaded print-ready art (class-order-print-art.php)
+	 * joins the labels, and with its "print these instead" switch on it
+	 * takes the form labels' place. Off: the form labels only.
+	 *
 	 * @return array{labels: array, other_items: array}
 	 */
-	public static function sheet( \WC_Order $order ): array {
+	public static function sheet( \WC_Order $order, bool $with_art = true ): array {
 		$labels  = [];
 		$covered = [];
 
@@ -157,10 +161,23 @@ class YeffoPrint_Order_Design_Sheet {
 			}
 		}
 
+		$replaced = 0;
+		$art      = $with_art && class_exists( 'YeffoPrint_Order_Print_Art' ) ? YeffoPrint_Order_Print_Art::sheet_labels( $order ) : [];
+		if ( $art ) {
+			if ( YeffoPrint_Order_Print_Art::replaces_form( $order ) ) {
+				$replaced = count( $labels );
+				$labels   = $art;
+			} else {
+				$labels = array_merge( $labels, $art );
+			}
+		}
+
 		return [
 			'labels'      => $labels,
 			'other_items' => self::other_items( $order, $covered ),
 			'print_note'  => self::print_note( $order ),
+			// Form labels left out because uploaded art prints instead.
+			'replaced'    => $replaced,
 		];
 	}
 
