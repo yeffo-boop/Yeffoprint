@@ -79,6 +79,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-sales-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-profit-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-remakes-controller.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-pack-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-payments-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/messages/class-messages.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/messages/class-pen-measurements.php';
@@ -352,6 +353,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Admin_Profit_Controller();
 		new YeffoPrint_Order_Costs();
 		new YeffoPrint_Admin_Remakes_Controller();
+		new YeffoPrint_Admin_Pack_Controller();
 		new YeffoPrint_Remake_Request_Account();
 		new YeffoPrint_Admin_Payments_Controller();
 		new YeffoPrint_Messages();

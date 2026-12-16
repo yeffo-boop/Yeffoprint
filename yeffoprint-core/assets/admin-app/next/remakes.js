@@ -163,7 +163,7 @@
 					'</div>';
 				} ).join( '' ) +
 				( data.remakes.length ? '<div class="ypn-rm__list">' + data.remakes.slice().reverse().map( function ( r ) {
-					return '<div class="ypn-rm__job"><div><b>#' + esc( r.number ) + '</b> ' + statusPill( r ) +
+					return '<div class="ypn-rm__job"><div><b>' + esc( r.number ) + '</b> ' + statusPill( r ) +
 						'<small>' + esc( itemsText( r.items ) ) + '</small>' +
 						'<small>' + esc( r.reason_label + ' · ' + r.payer_label + ' · ' + r.ship_label ) + ( 'customer' !== r.payer && 'cancelled' !== r.status ? ' · ' + esc( money( r.cost ) ) : '' ) + '</small></div>' +
 						'<div class="ypn-rm__jobacts">' + nextStep( r ) +
@@ -343,7 +343,7 @@
 				( data.requests.length ? '<section class="ypn-card ypn-rm-view"><h3 class="ypn-card__title">Customer requests <span class="ypn-pill ypn-pill--mag">' + data.requests.length + ' new</span></h3>' +
 					'<table class="ypn-table"><thead><tr><th>Order</th><th>What they said</th><th>Labels</th><th></th></tr></thead><tbody>' +
 					data.requests.map( function ( q ) {
-						return '<tr><td><a href="#/order/' + q.order_id + '"><b>#' + esc( q.number ) + '</b></a><br><small class="ypn-muted">' + esc( q.customer ) + ' · ' + esc( when( q.at ) ) + '</small></td>' +
+						return '<tr><td><a href="#/order/' + q.order_id + '"><b>' + esc( q.number ) + '</b></a><br><small class="ypn-muted">' + esc( q.customer ) + ' · ' + esc( when( q.at ) ) + '</small></td>' +
 							'<td>' + esc( q.reason_label ) + ( q.note ? '<br><small class="ypn-muted">“' + esc( q.note.slice( 0, 140 ) ) + '”</small>' : '' ) + ( q.photos && q.photos.length ? '<br><small class="ypn-muted">' + q.photos.length + ' photo' + ( 1 === q.photos.length ? '' : 's' ) + '</small>' : '' ) + '</td>' +
 							'<td>' + esc( itemsText( q.items ) ) + '</td>' +
 							'<td><a class="ypn-btn" href="#/order/' + q.order_id + '">Review</a></td></tr>';
@@ -360,7 +360,7 @@
 						} ).join( '' ) + '</span></h3>' +
 						( jobs.length ? '<table class="ypn-table"><thead><tr><th>Remake</th><th>Labels</th><th class="ypn-hide-phone">Reason</th><th>Qty</th><th class="ypn-hide-phone">Who pays</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>' +
 							jobs.map( function ( j ) {
-								return '<tr><td><a href="#/order/' + j.order_id + '"><b>#' + esc( j.number ) + '</b></a><br><small class="ypn-muted">' + esc( j.customer || '' ) + '</small></td>' +
+								return '<tr><td><a href="#/order/' + j.order_id + '"><b>' + esc( j.number ) + '</b></a><br><small class="ypn-muted">' + esc( j.customer || '' ) + '</small></td>' +
 									'<td>' + esc( itemsText( j.items ) ) + '</td>' +
 									'<td class="ypn-hide-phone">' + esc( j.reason_label ) + '</td>' +
 									'<td>' + j.pieces + '</td>' +
