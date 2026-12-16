@@ -1,6 +1,6 @@
 # Current handoff
 
-**Print-ready art upload (plugin 0.9.42) · claude/project-thread-635x1k from Prod 76df741e · PR open, awaiting owner review**
+**Print-ready art upload (plugin 0.9.44) · claude/project-thread-635x1k from Prod 76df741e, merged Prod f89bc80d · PR open, awaiting owner review**
 
 Goal (owner 2026-12-16: "upload an svg file of a customers labels for their order and the site creates and sends the print sheets"; owner said "Build" to mockups/svg-print-art/): order page "Print-ready art" card. See docs/SITE.md "Print-ready art (0.9.42)".
 
