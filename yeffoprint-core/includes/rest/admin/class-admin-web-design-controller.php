@@ -137,7 +137,7 @@ class YeffoPrint_Admin_Web_Design_Controller {
 				'staging_due'   => $agreement['staging_due'],
 				'golive_due'    => $agreement['golive_due'],
 				'total'         => (float) $order->get_total(),
-				'date'          => $order->get_date_created() ? $order->get_date_created()->date( 'c' ) : null,
+				'date'          => $order->get_date_created() ? $order->get_date_created()->format( 'c' ) : null,
 			];
 		}, YeffoPrint_Web_Design_Project_Meta::get_all_orders() );
 

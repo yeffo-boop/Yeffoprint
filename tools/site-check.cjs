@@ -43,6 +43,13 @@ for (const ext of ['json', 'js', 'php']) {
       catch (e) { console.error(f, e.message); errors++; }
     } else if (ext === 'js') check(process.execPath, ['--check', f]);
     else {
+      // WC_DateTime::date() formats local time but labels it +00:00, so
+      // browsers read it 7-8 hours early ("paid 8h ago" on a new order).
+      const src = readFileSync(f, 'utf8');
+      if (/->date\(\s*(?:'c'|"c"|DATE_ATOM|DATE_ISO8601|'U')\s*\)/.test(src)) {
+        console.error(f, "uses WC_DateTime->date() for an ISO/Unix time; use ->format( 'c' ) or ->getTimestamp()");
+        errors++;
+      }
       const lint = spawnSync('php', ['-l', f], {encoding:'utf8'});
       if (lint.status !== 0 || lint.stderr || !lint.stdout.startsWith('No syntax errors')) {
         console.error(f, lint.error || lint.stderr, lint.stdout);

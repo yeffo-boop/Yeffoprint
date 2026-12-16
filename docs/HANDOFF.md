@@ -1,9 +1,7 @@
 # Current handoff
 
-**Cart quantity stepper fix (plugin 0.9.42) · claude/project-thread-y69ydv from Prod 76df741e**
+**Dashboard times 8h early (plugin 0.9.43) · claude/project-thread-7pjifm from Prod e29d2407**
 
-Goal (owner 2026-12-16, "Go and fix that bug"): YP-950 paid for 2 holo sticker sheets but the order saved "Sheets: 1". Cause: the Cart block's +/- stepper changes only WooCommerce's line quantity (what's charged); TOTAL_QTY, which the order meta and production read, stayed 1. YP-1054 had the same on template labels (10 -> 20 and 10 -> 2).
-
-Done: includes/woocommerce/class-cart-quantity-sync.php (before_calculate_totals priority 5 + woocommerce_store_api_product_quantity_editable). Sticker sheets follow the stepper; all other batch lines snap back to TOTAL_QTY and lose the stepper. Tests added to tools/cart-pricing-test.php.
-Checks: php -l, cart-pricing-test, site-check --require-php all pass. Not tested on a live cart block (no staging WordPress here).
-Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows the merge commit, then try the cart stepper on the live site with a test line.
+Goal (owner 2026-12-16): a new-order push arrives, but the order page says it was paid hours ago. Cause: admin REST used WC_DateTime->date( 'c' ), which is local (Pacific) time with a +00:00 label, so the browser placed every order/note/queue time 8 hours (7 in summer) early. The push itself fires right at payment (YP-1165: paid 19:31:18 UTC, alerts 19:31:21). Fix: ->format( 'c' ) in all 12 places; site-check now fails on ->date( 'c' ).
+Checks: php -l, site-check --require-php. Not tested in a browser against the live API.
+Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows the merge commit, then open a recent order in the dashboard and confirm the age matches.

@@ -164,7 +164,7 @@ class YeffoPrint_Admin_Customer_Controller {
 					return [
 						'id'           => $order->get_id(),
 						'number'       => $order->get_order_number(),
-						'date'         => $order->get_date_created() ? $order->get_date_created()->date( 'c' ) : null,
+						'date'         => $order->get_date_created() ? $order->get_date_created()->format( 'c' ) : null,
 						'status'       => $order->get_status(),
 						'status_label' => wc_get_order_status_name( $order->get_status() ),
 						'total'        => (float) $order->get_total(),
@@ -293,7 +293,7 @@ class YeffoPrint_Admin_Customer_Controller {
 			'email'            => $user->user_email,
 			'order_count'      => wc_get_customer_order_count( $user->ID ),
 			'total_spent'      => (float) wc_get_customer_total_spent( $user->ID ),
-			'last_order_date'  => $last_order && $last_order->get_date_created() ? $last_order->get_date_created()->date( 'c' ) : null,
+			'last_order_date'  => $last_order && $last_order->get_date_created() ? $last_order->get_date_created()->format( 'c' ) : null,
 			'note_count'       => YeffoPrint_Customer_Notes::count_notes( $user->user_email ),
 		];
 	}

@@ -754,7 +754,7 @@ class YeffoPrint_Referrals {
 			$rows[] = [
 				'order_id'     => $order->get_id(),
 				'order_number' => $order->get_order_number(),
-				'date'         => $order->get_date_created() ? $order->get_date_created()->date( 'c' ) : '',
+				'date'         => $order->get_date_created() ? $order->get_date_created()->format( 'c' ) : '',
 				'referrer'     => self::short_name( $referrer_id ),
 				'referrer_email' => ( $u = get_userdata( $referrer_id ) ) ? $u->user_email : '',
 				'friend'       => trim( $order->get_billing_first_name() . ' ' . $order->get_billing_last_name() ),
