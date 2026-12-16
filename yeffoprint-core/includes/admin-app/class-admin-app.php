@@ -350,6 +350,14 @@ class YeffoPrint_Admin_App {
 				yeffoprint_core_asset_version( 'assets/admin-app/next/design-sheet.js' ),
 				[ 'strategy' => 'defer' ]
 			);
+			// Profitability (Today), Costs (Settings) and the order page's Profit card.
+			wp_enqueue_script(
+				'yeffoprint-admin-app-profit',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/profit.js',
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/profit.js' ),
+				[ 'strategy' => 'defer' ]
+			);
 			// Print runs: several ready orders on one sheet per vinyl.
 			wp_enqueue_script(
 				'yeffoprint-admin-app-print-runs',

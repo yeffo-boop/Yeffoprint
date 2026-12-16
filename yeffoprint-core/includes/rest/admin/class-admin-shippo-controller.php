@@ -165,6 +165,11 @@ class YeffoPrint_Admin_Shippo_Controller {
 		$was_already_shipped = $order->has_status( YeffoPrint_Order_Shipment_Status::STATUS );
 
 		YeffoPrint_Order_Tracking::record_shippo_label( $order, $label['tracking_number'], $label['carrier_id'], $label['label_url'], $label['transaction_id'], $label['customs'], $insured );
+		// The label's price, for Profitability's recorded postage
+		// (class-order-costs.php): the rate the panel showed and bought.
+		if ( class_exists( 'YeffoPrint_Order_Costs' ) && isset( $params['amount'] ) && is_numeric( $params['amount'] ) ) {
+			YeffoPrint_Order_Costs::record_postage( $order, (string) $label['tracking_number'], min( 1000.0, max( 0.0, (float) $params['amount'] ) ) );
+		}
 		if ( $insured > 0 ) {
 			/* translators: 1: amount, 2: tracking number */
 			$order->add_order_note( sprintf( __( 'Shipping label insured with Shippo for %1$s (tracking %2$s).', 'yeffoprint-core' ), html_entity_decode( wp_strip_all_tags( wc_price( $insured, [ 'currency' => $order->get_currency() ] ) ) ), $label['tracking_number'] ), false, true );
