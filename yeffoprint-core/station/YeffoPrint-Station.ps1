@@ -17,9 +17,11 @@
         the VersaWorks hot folder set for that material on the same
         page. The file lands as .part and is renamed when complete, so
         VersaWorks never picks up half a file.
-      - Optional: keeps the packing slip script
-        (tools/packing-slips/YeffoPrint-PackingSlips.ps1) running in
-        the background and restarts it if it stops.
+      - Packing slips: when an order is paid the site queues a slip;
+        this draws it at 4x6 and prints it on the slip printer picked
+        on the page (or the label printer). No separate script, API key
+        or folder (direct request 2026-12-16: "can it not just all be
+        together?").
 
     Every setting lives on the Print station page; this computer only
     keeps station.json (site + station key). The script updates itself
@@ -39,7 +41,7 @@ param(
 $ErrorActionPreference = 'Stop'
 # Windows PowerShell's progress bar makes big downloads crawl.
 $ProgressPreference = 'SilentlyContinue'
-$StationVersion = '1.0.0'
+$StationVersion = '1.1.0'
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.ServicePointManager]::SecurityProtocol -bor [Net.SecurityProtocolType]::Tls12
 
@@ -80,7 +82,7 @@ if (-not (Test-Path $ConfigPath)) {
 $Config  = Get-Content $ConfigPath -Raw | ConvertFrom-Json
 $SiteUrl = ([string]$Config.site).TrimEnd('/')
 $Api     = "$SiteUrl/wp-json/yeffoprint-core/v1"
-$Headers = @{ 'X-YP-Station-Key' = [string]$Config.key }
+$Headers = @{ 'X-YP-Station-Key' = [string]$Config.key; 'X-YP-Station-Version' = $StationVersion }
 
 New-Item -ItemType Directory -Force -Path $WorkDir | Out-Null
 
@@ -208,62 +210,121 @@ function Send-ToHotFolder {
 }
 
 # ---------------------------------------------------------------------
-# Packing slip script (kept running when switched on)
+# Packing slips (4x6, drawn here with GDI+ from lines the site sends)
 # ---------------------------------------------------------------------
 
-$script:SlipProcess = $null
-$script:SlipStarted = [datetime]::MinValue
-$script:SlipStatus  = 'off'
-
-function Find-PackingSlipScript {
-    param([string]$Hint)
-    $name = 'YeffoPrint-PackingSlips.ps1'
-    $places = @()
-    if ($Hint) {
-        if ($Hint.ToLower().EndsWith('.ps1')) { $places += $Hint } else { $places += (Join-Path $Hint $name) }
-    }
-    $places += @(
-        (Join-Safe ([Environment]::GetFolderPath('Desktop')) $name),
-        (Join-Safe ([Environment]::GetFolderPath('Desktop')) "packing-slips\$name"),
-        (Join-Safe ([Environment]::GetFolderPath('MyDocuments')) $name),
-        (Join-Safe ([Environment]::GetFolderPath('MyDocuments')) "packing-slips\$name"),
-        "C:\YeffoPrint\$name",
-        "C:\YeffoPrint\packing-slips\$name"
-    )
-    foreach ($p in $places) { if ($p -and (Test-Path -LiteralPath $p)) { return $p } }
-    $null
+# Station 1.0.0 ran tools/packing-slips as a second script. If one was
+# left running by an older copy, stop it so slips never print twice.
+function Stop-OldSlipScript {
+    try {
+        Get-CimInstance Win32_Process -Filter "Name = 'powershell.exe'" -ErrorAction Stop |
+            Where-Object { $_.CommandLine -like '*YeffoPrint-PackingSlips.ps1*' } |
+            ForEach-Object {
+                Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue
+                Write-Log 'Stopped the old packing slip script (slips print from the station now).'
+            }
+    } catch {}
 }
 
-function Stop-PackingSlips {
-    if ($script:SlipProcess -and -not $script:SlipProcess.HasExited) {
-        try { $script:SlipProcess.Kill() } catch {}
-        Write-Log 'Stopped the packing slip script.'
+function Get-SlipFont {
+    param([string]$Style)
+    switch ($Style) {
+        'brand'       { New-Object System.Drawing.Font('Segoe UI', 13,   [System.Drawing.FontStyle]::Bold) }
+        'kicker'      { New-Object System.Drawing.Font('Segoe UI', 8,    [System.Drawing.FontStyle]::Regular) }
+        'label'       { New-Object System.Drawing.Font('Segoe UI', 8.5,  [System.Drawing.FontStyle]::Bold) }
+        'item'        { New-Object System.Drawing.Font('Segoe UI', 10.5, [System.Drawing.FontStyle]::Bold) }
+        'variant'     { New-Object System.Drawing.Font('Segoe UI', 9,    [System.Drawing.FontStyle]::Bold) }
+        'field-label' { New-Object System.Drawing.Font('Segoe UI', 9,    [System.Drawing.FontStyle]::Bold) }
+        'field-value' { New-Object System.Drawing.Font('Segoe UI', 9,    [System.Drawing.FontStyle]::Regular) }
+        'bold'        { New-Object System.Drawing.Font('Segoe UI', 9.5,  [System.Drawing.FontStyle]::Bold) }
+        'footer'      { New-Object System.Drawing.Font('Segoe UI', 7.5,  [System.Drawing.FontStyle]::Italic) }
+        default       { New-Object System.Drawing.Font('Segoe UI', 9.5,  [System.Drawing.FontStyle]::Regular) }
     }
-    $script:SlipProcess = $null
 }
 
-function Update-PackingSlips {
+function Send-PackingSlip {
+    param([object[]]$Lines, [string]$Printer)
+    Add-Type -AssemblyName System.Drawing
+    if ((Get-PrinterNames) -notcontains $Printer) { throw "Printer '$Printer' isn't on this computer." }
+    $doc = New-Object System.Drawing.Printing.PrintDocument
+    $doc.PrinterSettings.PrinterName = $Printer
+    $doc.DocumentName = 'YeffoPrint packing slip'
+    # 4x6 in hundredths of an inch, small margins.
+    $doc.DefaultPageSettings.PaperSize = New-Object System.Drawing.Printing.PaperSize('4x6 Packing Slip', 400, 600)
+    $doc.DefaultPageSettings.Margins   = New-Object System.Drawing.Printing.Margins(18, 18, 18, 18)
+    $doc.DefaultPageSettings.Landscape = $false
+    $doc.PrintController = New-Object System.Drawing.Printing.StandardPrintController
+
+    $script:SlipLines = $Lines
+    $script:SlipNext  = 0
+    $doc.add_PrintPage({
+        param($sender, $e)
+        $b = $e.MarginBounds
+        $y = [float]$b.Top
+        $gap = 3.0
+        $indentUnit = 14.0
+        $labelCol = 78.0
+        while ($script:SlipNext -lt $script:SlipLines.Count) {
+            $line = $script:SlipLines[$script:SlipNext]
+            $style = [string]$line.style
+            if ($style -eq 'rule') {
+                $y += 5
+                $pen = New-Object System.Drawing.Pen([System.Drawing.Color]::Black, 1)
+                $e.Graphics.DrawLine($pen, $b.Left, $y, $b.Right, $y)
+                $pen.Dispose()
+                $y += 7
+                $script:SlipNext++
+                continue
+            }
+            if ($style -eq 'space') { $y += 6; $script:SlipNext++; continue }
+
+            $x = $b.Left + ([int]$line.indent * $indentUnit)
+            $w = $b.Right - $x
+            if ($style -eq 'field') {
+                $lf = Get-SlipFont 'field-label'
+                $vf = Get-SlipFont 'field-value'
+                $vx = $x + $labelCol
+                $lt = '{0}:' -f $line.text
+                $lh = $e.Graphics.MeasureString($lt, $lf, [int]$labelCol).Height
+                $vh = $e.Graphics.MeasureString([string]$line.value, $vf, [int]($b.Right - $vx)).Height
+                $h = [Math]::Max($lh, $vh) + $gap
+                if (($y + $h) -gt $b.Bottom) { $lf.Dispose(); $vf.Dispose(); break }
+                $e.Graphics.DrawString($lt, $lf, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF($x, $y, $labelCol, 1000)))
+                $e.Graphics.DrawString([string]$line.value, $vf, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF($vx, $y, ($b.Right - $vx), 1000)))
+                $y += $h
+                $lf.Dispose(); $vf.Dispose()
+                $script:SlipNext++
+                continue
+            }
+            $font = Get-SlipFont $style
+            if ([string]$line.right) {
+                $far = New-Object System.Drawing.StringFormat
+                $far.Alignment = [System.Drawing.StringAlignment]::Far
+                $lh = $e.Graphics.MeasureString([string]$line.text, $font, [int]($w * 0.68)).Height
+                $rh = $e.Graphics.MeasureString([string]$line.right, $font, [int]$w, $far).Height
+                $h = [Math]::Max($lh, $rh) + $gap
+                if (($y + $h) -gt $b.Bottom) { $font.Dispose(); break }
+                $e.Graphics.DrawString([string]$line.text, $font, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF($x, $y, ($w * 0.68), 1000)))
+                $e.Graphics.DrawString([string]$line.right, $font, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF($x, $y, $w, 1000)), $far)
+            } else {
+                $h = $e.Graphics.MeasureString([string]$line.text, $font, [int]$w).Height + $gap
+                if (($y + $h) -gt $b.Bottom) { $font.Dispose(); break }
+                $e.Graphics.DrawString([string]$line.text, $font, [System.Drawing.Brushes]::Black, (New-Object System.Drawing.RectangleF($x, $y, $w, 1000)))
+            }
+            $y += $h
+            $font.Dispose()
+            $script:SlipNext++
+        }
+        $e.HasMorePages = $script:SlipNext -lt $script:SlipLines.Count
+    })
+    try { $doc.Print() } finally { $doc.Dispose() }
+}
+
+function Get-SlipPrinter {
     param($Setup)
-    if (-not $Setup.packing_slips) {
-        Stop-PackingSlips
-        $script:SlipStatus = 'off'
-        return
-    }
-    $path = Find-PackingSlipScript -Hint ([string]$Setup.packing_slips_path)
-    if (-not $path) {
-        $script:SlipStatus = 'not found'
-        return
-    }
-    if ($script:SlipProcess -and -not $script:SlipProcess.HasExited) {
-        $script:SlipStatus = "running: $path"
-        return
-    }
-    # Wait a minute between restarts so a broken config can't spin.
-    if (((Get-Date) - $script:SlipStarted).TotalSeconds -lt 60) { return }
-    $script:SlipStarted = Get-Date
-    $script:SlipProcess = Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$path`"") -WorkingDirectory (Split-Path -Parent $path) -WindowStyle Hidden -PassThru
-    $script:SlipStatus = "running: $path"
-    Write-Log "Started the packing slip script ($path)."
+    if ($Setup.slip_printer) { return [string]$Setup.slip_printer }
+    if ($Setup.label_printer) { return [string]$Setup.label_printer }
+    Get-DefaultPrinter
 }
 
 # ---------------------------------------------------------------------
@@ -304,7 +365,7 @@ function Send-Report {
         default_printer = Get-DefaultPrinter
         pdf_printer     = [bool](Find-Sumatra)
         folders         = $folders
-        packing_slips   = $script:SlipStatus
+        packing_slips   = $(if ($script:Setup -and $script:Setup.print_slips) { 'built in' } else { 'off' })
     }
     if ($r.setup) { $script:Setup = $r.setup }
     $script:LastReport = Get-Date
@@ -314,7 +375,14 @@ function Invoke-Job {
     param($Job)
     $pdf = $null
     try {
-        if ($Job.kind -eq 'sheet') {
+        if ($Job.kind -eq 'slip') {
+            $printer = Get-SlipPrinter -Setup $script:Setup
+            if (-not $printer) { throw 'No packing slip printer is picked on the Print station page.' }
+            $slip = Invoke-Site -Path "admin/next/print-queue/$($Job.id)/slip"
+            Send-PackingSlip -Lines @($slip.lines) -Printer $printer
+            Set-JobStatus -Job $Job -Status 'printed'
+            Write-Log ("Packing slip for order {0} -> {1}" -f $Job.number, $printer)
+        } elseif ($Job.kind -eq 'sheet') {
             $folder = Get-HotFolder -Setup $script:Setup -Material ([string]$Job.material)
             if (-not $folder) { throw ("No VersaWorks hot folder is set for {0}." -f $(if ($Job.material) { $Job.material } else { 'this material' })) }
             $pdf  = Get-JobFile -Job $Job
@@ -366,10 +434,10 @@ function Invoke-Check {
         if (-not $script:Online) { Write-Log "Connected to $SiteUrl." }
         $script:Online = $true
         $script:LastError = ''
-        Update-PackingSlips -Setup $script:Setup
         if (((Get-Date) - $script:LastReport).TotalMinutes -ge 5) {
             # A report that fails must never hold up printing.
             try { Send-Report } catch { $script:LastReport = Get-Date; Write-Log "Report failed: $($_.Exception.Message)" 'WARN' }
+            if ($script:Setup.print_slips) { Stop-OldSlipScript }
         }
         foreach ($job in @($data.jobs)) {
             if ($job) { Invoke-Job -Job $job }
@@ -391,7 +459,6 @@ function Invoke-Check {
 
 if ($Once) {
     Invoke-Check
-    Stop-PackingSlips
     exit 0
 }
 
@@ -444,7 +511,7 @@ function Update-Tray {
         $bits = @()
         if ($script:Setup.label_printer -and $script:Setup.print_labels) { $bits += 'labels' }
         $bits += 'VersaWorks'
-        if ($script:SlipStatus -like 'running*') { $bits += 'packing slips' }
+        if ($script:Setup.print_slips) { $bits += 'packing slips' }
         $text = 'On: ' + ($bits -join ', ')
         $script:Notify.Icon = $IconOn
     } else {
@@ -468,7 +535,6 @@ function Invoke-Tick {
             $script:LastUpdate = Get-Date
             if (Test-ForUpdate) {
                 $timer.Stop()
-                Stop-PackingSlips
                 $script:Notify.Visible = $false
                 $mutex.ReleaseMutex()
                 Start-Process -FilePath 'powershell.exe' -ArgumentList @('-NoProfile', '-ExecutionPolicy', 'Bypass', '-WindowStyle', 'Hidden', '-File', "`"$ScriptPath`"") -WindowStyle Hidden
@@ -497,7 +563,6 @@ $pauseItem.Add_Click({
 $logItem.Add_Click({ if (Test-Path $LogPath) { Start-Process notepad.exe $LogPath } })
 $quitItem.Add_Click({
     $timer.Stop()
-    Stop-PackingSlips
     $script:Notify.Visible = $false
     Write-Log 'Quit from the tray.'
     [System.Windows.Forms.Application]::Exit()
@@ -505,6 +570,7 @@ $quitItem.Add_Click({
 $script:Notify.Add_DoubleClick({ Start-Process "$SiteUrl/wp-admin/admin.php?page=yeffoprint-next#/print-station" })
 
 Write-Log "YeffoPrint Station $StationVersion starting on $env:COMPUTERNAME."
+Stop-OldSlipScript
 try { Send-Report } catch { Write-Log "First report failed: $($_.Exception.Message)" 'WARN' }
 Invoke-Tick
 $timer.Start()

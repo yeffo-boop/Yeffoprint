@@ -1482,6 +1482,7 @@
 				}
 			}
 			actions.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'slip' ) ) + '" target="_blank" rel="noopener">Print packing slip <span>⎙</span></a>' );
+			actions.push( '<button type="button" class="ypn-act" data-ypn-act="slip">Send slip to print station <span>↗</span></button>' );
 			actions.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'invoice' ) ) + '" target="_blank" rel="noopener">Print invoice <span>⎙</span></a>' );
 			actions.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'value' ) ) + '" target="_blank" rel="noopener" title="Receipt for a UPS or carrier claim. No label details.">Print proof of value <span>⎙</span></a>' );
 			actions.push( '<button type="button" class="ypn-act" data-ypn-act="details">Refunds &amp; all details <span>›</span></button>' );
@@ -1660,6 +1661,18 @@
 							button.disabled = false;
 							button.textContent = 'Printed, move to Curing';
 							window.alert( 'Couldn’t move it to Curing: ' + error.message );
+						} );
+					} else if ( 'slip' === act ) {
+						button.disabled = true;
+						YP.request( api( 'admin/next/print-queue' ), {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify( { order_id: order.id, kind: 'slip' } )
+						} ).then( function ( r ) {
+							button.innerHTML = ( r.script_online ? 'Slip sent to the print station ✓' : 'Slip queued, prints when the station is on' ) + ' <span>↗</span>';
+						} ).catch( function ( error ) {
+							button.disabled = false;
+							window.alert( 'Couldn’t send the slip: ' + error.message );
 						} );
 					} else if ( 'pay' === act ) {
 						copyText( order.payment_url, button );
@@ -2408,8 +2421,8 @@
 				if ( sheet && 'printed' === job.status ) {
 					s = [ 'In VersaWorks', 'grn' ];
 				}
-				var what = sheet ? 'VersaWorks sheet' + ( job.material ? ' · ' + job.material : '' ) : ( 'invoice' === job.kind ? 'Customs invoice' : 'Label' );
-				var href = sheet ? '#/design-sheet/' + job.order_id : '#/ship/' + job.order_id;
+				var what = sheet ? 'VersaWorks sheet' + ( job.material ? ' · ' + job.material : '' ) : ( { invoice: 'Customs invoice', slip: 'Packing slip' }[ job.kind ] || 'Label' );
+				var href = sheet ? '#/design-sheet/' + job.order_id : ( 'slip' === job.kind ? '#/order/' + job.order_id : '#/ship/' + job.order_id );
 				var again = 'pending' !== job.status && 'uploading' !== job.status && ( ! sheet || job.has_file );
 				return (
 					'<div class="ypn-q">' +
@@ -2445,6 +2458,12 @@
 		refreshList();
 		scriptCard( viewEl.querySelector( '[data-ypn-script]' ), refreshList );
 	};
+
+	/* Station 1.1.0 is the first that prints packing slips itself. */
+	function slipsNeedUpdate( version ) {
+		var a = String( version ).split( '.' ).map( Number );
+		return ( a[0] || 0 ) < 1 || ( 1 === a[0] && ( a[1] || 0 ) < 1 );
+	}
 
 	/* Windows print station (station/YeffoPrint-Station.ps1): key + install
 	   line, label printer, VersaWorks hot folder per material, packing slips.
@@ -2509,10 +2528,14 @@
 					materials.map( function ( m ) { return folderRow( m, 'data-ypn-hf="' + escAttr( m ) + '"', ( st.hot_folders || {} )[ m ] ); } ).join( '' ) +
 					folderRow( 'Anything else', 'data-ypn-hf-default', st.default_hot_folder ) +
 					'<h4>Packing slips</h4>' +
-					'<label class="ypn-check"><input type="checkbox" data-ypn-set-slips' + ( st.packing_slips ? ' checked' : '' ) + '> Keep the packing slip script running</label>' +
-					'<label class="ypn-hf"><span>Script folder</span><input type="text" placeholder="Blank: look on the Desktop, in Documents and C:\\YeffoPrint" value="' + escAttr( st.packing_slips_path || '' ) + '" data-ypn-set-slippath>' +
-						( st.packing_slips && info.packing_slips ? '<em class="ypn-hf__state' + ( /^running/.test( info.packing_slips ) ? ' is-ok">✓ ' : ' is-bad">' ) + esc( info.packing_slips ) + '</em>' : '' ) + '</label>' +
-					'<p class="yp-field__hint">If you start the packing slip script another way now (a window or Task Scheduler), turn that off so slips don’t print twice.</p>' +
+					'<label class="ypn-check"><input type="checkbox" data-ypn-set-slips' + ( st.print_slips ? ' checked' : '' ) + '> Print a 4×6 packing slip when an order is paid</label>' +
+					'<label class="ypn-hf"><span>Slip printer</span><select data-ypn-set-slipprinter>' +
+						'<option value="">Same as the label printer</option>' +
+						printers.concat( st.slip_printer && printers.indexOf( st.slip_printer ) < 0 ? [ st.slip_printer ] : [] ).map( function ( p ) {
+							return '<option' + ( p === st.slip_printer ? ' selected' : '' ) + '>' + esc( p ) + '</option>';
+						} ).join( '' ) +
+					'</select>' + ( info.version && slipsNeedUpdate( info.version ) ? '<em class="ypn-hf__state">The station updates itself within the hour to print slips</em>' : '' ) + '</label>' +
+					'<p class="yp-field__hint">Built into the station: no separate script, key or folder. If you still run the old packing slip script some other way (a window or Task Scheduler), close it so slips don’t print twice. To print one again, use <b>Again</b> below or <b>Send slip to print station</b> on the order.</p>' +
 					'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-savescript>Save</button> <span class="yp-field__hint" data-ypn-scriptmsg></span>' +
 				'</div>';
 		}
@@ -2573,8 +2596,8 @@
 					label_printer: card.querySelector( '[data-ypn-set-printer]' ).value,
 					hot_folders: hot,
 					default_hot_folder: card.querySelector( '[data-ypn-hf-default]' ).value.trim(),
-					packing_slips: card.querySelector( '[data-ypn-set-slips]' ).checked,
-					packing_slips_path: card.querySelector( '[data-ypn-set-slippath]' ).value.trim()
+					print_slips: card.querySelector( '[data-ypn-set-slips]' ).checked,
+					slip_printer: card.querySelector( '[data-ypn-set-slipprinter]' ).value
 				} } ).then( function () {
 					var m = card.querySelector( '[data-ypn-scriptmsg]' );
 					if ( m ) {
