@@ -1,0 +1,32 @@
+# YeffoPrint Station app
+
+The Windows app on the print computer (direct request 2026-12-16: one small
+app for labels, VersaWorks, packing slips and scan-to-pack, with the label
+bought and printed once a box is verified). It replaces
+`yeffoprint-core/station/YeffoPrint-Station.ps1` and uses the same station
+key, jobs and Print station page settings.
+
+- **Build:** `dotnet build -c Release` (Linux or Windows, .NET SDK 8). Output
+  `bin/Release/net48/YeffoPrintStation.exe` targets .NET Framework 4.8,
+  which ships with Windows 10 and 11, so nothing else is installed.
+- **Release:** `.github/workflows/station-app.yml` builds every change and,
+  on Prod, publishes release `station-v<Version>`. Bump `<Version>` here and
+  `APP_VERSION` in `class-admin-print-queue-controller.php` together (the
+  workflow fails if they differ). Installed copies check `/station/app`
+  every hour and swap themselves in between boxes.
+- **Install:** the one-line PowerShell from the Print station page
+  (`station/Install-YeffoPrintStation.ps1`) downloads the exe into
+  `%LOCALAPPDATA%\YeffoPrint\Station`, writes `station.json`, stops the old
+  script and points the Startup shortcut at the app. Downloading from
+  PowerShell avoids the SmartScreen prompt for the unsigned exe.
+- **Scanner:** `Scanner.cs` opens USB serial (COM) ports, so scans never go
+  to another window. Keyboard-mode scanners type into the Pack screen's box
+  while the window is in front.
+- **Pack:** `Pack.cs` follows `next/pack.js`: "P<id>" (packing slip) opens a
+  box, "P<id>:<MATERIAL>" ticks that order's labels on that material, other
+  rows are taps. When all are checked it asks the site for the label rate
+  (`class-station-auto-ship.php`), counts down 8 seconds (Esc or any scan
+  stops it), buys it and prints it.
+- **Local test:** `station.json` may point at `http://localhost` or
+  `http://127.0.0.1` for a fake site. Mono runs it on Linux for layout
+  checks (no printers, WMI or COM ports there).

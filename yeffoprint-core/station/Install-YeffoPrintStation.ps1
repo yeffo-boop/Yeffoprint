@@ -3,12 +3,16 @@
 # Run the one line from the site's Print station page in PowerShell on
 # the print computer. It sets $env:YP_STATION_KEY and pipes this file
 # into Invoke-Expression. It:
-#   1. puts YeffoPrint-Station.ps1 in %LOCALAPPDATA%\YeffoPrint\Station
-#   2. saves station.json (site + station key)
-#   3. downloads SumatraPDF (free, silent PDF printing) if it isn't there
-#   4. adds a Startup shortcut so it runs when you sign in to Windows
-#   5. starts it (look for the round "Y" icon by the clock)
-# Safe to run again: it replaces the script and key, keeps everything else.
+#   1. stops the PowerShell station script (1.x) if it's running
+#   2. downloads the YeffoPrint Station app (YeffoPrintStation.exe, 2.x)
+#      into %LOCALAPPDATA%\YeffoPrint\Station
+#   3. saves station.json (site + station key)
+#   4. downloads SumatraPDF (free, silent PDF printing) if it isn't there
+#   5. points the Startup shortcut at the app so it runs when you sign in
+#   6. starts it
+# Safe to run again: it replaces the app and key, keeps everything else.
+# Downloading from PowerShell (and Unblock-File) means Windows doesn't show
+# the "Windows protected your PC" screen for the unsigned app.
 
 & {
     $ErrorActionPreference = 'Stop'
@@ -28,12 +32,31 @@
     Get-CimInstance Win32_Process -Filter "Name='powershell.exe'" -ErrorAction SilentlyContinue |
         Where-Object { $_.CommandLine -like '*YeffoPrint-Station.ps1*' } |
         ForEach-Object { Stop-Process -Id $_.ProcessId -Force -ErrorAction SilentlyContinue }
+    Get-Process -Name 'YeffoPrintStation' -ErrorAction SilentlyContinue | Stop-Process -Force -ErrorAction SilentlyContinue
+    Start-Sleep -Milliseconds 500
 
-    $script = Join-Path $dir 'YeffoPrint-Station.ps1'
-    Invoke-WebRequest -Uri "$site/wp-json/yeffoprint-core/v1/station/script" -OutFile $script -UseBasicParsing
-    Unblock-File -LiteralPath $script -ErrorAction SilentlyContinue
+    $app  = Invoke-RestMethod -Uri "$site/wp-json/yeffoprint-core/v1/station/app" -UseBasicParsing
+    $exe  = Join-Path $dir 'YeffoPrintStation.exe'
+    $part = "$exe.download"
+    Write-Host "Downloading YeffoPrint Station $($app.version)..."
+    Invoke-WebRequest -Uri $app.url -OutFile $part -UseBasicParsing
+    $head = [IO.File]::ReadAllBytes($part)[0..1]
+    if ($head[0] -ne 0x4D -or $head[1] -ne 0x5A) { Remove-Item -LiteralPath $part -Force; throw 'The download isn''t the station app. Try again in a few minutes.' }
+    Move-Item -LiteralPath $part -Destination $exe -Force
+    Unblock-File -LiteralPath $exe -ErrorAction SilentlyContinue
 
-    @{ site = $site; key = $key } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir 'station.json') -Encoding UTF8
+    # The PowerShell script stays on disk as a fallback but no longer starts.
+    $oldScript = Join-Path $dir 'YeffoPrint-Station.ps1'
+    if (Test-Path -LiteralPath $oldScript) {
+        Write-Host 'The old PowerShell station is stopped; the app replaces it.'
+    }
+
+    $scanner = 'auto'
+    $cfgPath = Join-Path $dir 'station.json'
+    if (Test-Path -LiteralPath $cfgPath) {
+        try { $prev = Get-Content -LiteralPath $cfgPath -Raw | ConvertFrom-Json; if ($prev.scanner) { $scanner = [string]$prev.scanner } } catch {}
+    }
+    @{ site = $site; key = $key; scanner = $scanner } | ConvertTo-Json | Set-Content -LiteralPath (Join-Path $dir 'station.json') -Encoding UTF8
     # Only this Windows account can read the key.
     try { icacls (Join-Path $dir 'station.json') /inheritance:r /grant:r "$($env:USERNAME):F" | Out-Null } catch {}
 
@@ -66,16 +89,16 @@
     $startup  = [Environment]::GetFolderPath('Startup')
     $shell    = New-Object -ComObject WScript.Shell
     $shortcut = $shell.CreateShortcut((Join-Path $startup 'YeffoPrint Station.lnk'))
-    $shortcut.TargetPath       = Join-Path $env:SystemRoot 'System32\WindowsPowerShell\v1.0\powershell.exe'
-    $shortcut.Arguments        = "-NoProfile -ExecutionPolicy Bypass -WindowStyle Hidden -File `"$script`""
+    $shortcut.TargetPath       = $exe
+    $shortcut.Arguments        = ''
     $shortcut.WorkingDirectory = $dir
-    $shortcut.WindowStyle      = 7
-    $shortcut.Description      = 'YeffoPrint Station: shipping labels and VersaWorks hot folders'
+    $shortcut.WindowStyle      = 1
+    $shortcut.Description      = 'YeffoPrint Station: labels, packing slips, VersaWorks hot folders and scan-to-pack'
     $shortcut.Save()
 
-    Start-Process -FilePath $shortcut.TargetPath -ArgumentList $shortcut.Arguments -WorkingDirectory $dir -WindowStyle Hidden
+    Start-Process -FilePath $exe -WorkingDirectory $dir
     Write-Host ''
-    Write-Host 'Done. YeffoPrint Station is running (the round "Y" icon by the clock; it may be under the ^ arrow).'
-    Write-Host 'It starts by itself when you sign in to Windows. Pick the label printer and hot folders on the Print station page.'
+    Write-Host 'Done. The YeffoPrint Station window is open (closing it keeps it running by the clock).'
+    Write-Host 'It starts by itself when you sign in to Windows. Printers, hot folders and auto-buy are on the Print station page.'
     Remove-Item Env:\YP_STATION_KEY -ErrorAction SilentlyContinue
 }

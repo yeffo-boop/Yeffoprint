@@ -118,6 +118,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-value.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-label-count.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-costs.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-station-auto-ship.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-remakes.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-remake-request-account.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-store-stats.php';
