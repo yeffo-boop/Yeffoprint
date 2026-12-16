@@ -1,10 +1,9 @@
 # Current handoff
 
-**Ship-size perf panels (0.9.40) · claude/project-thread-7skhgq from bd746aee**
+**Station app Print tab (app 2.1.0, plugin 0.9.41) · claude/project-thread-qmlixi from Prod 82fdec96**
 
-Goal (owner 2026-12-16, after the perf test strip cut fine): Print runs sheets on ship-size perf panels, with perf lines all the way to the edge or a box around the sheet (the test strip had neither).
+Goal (owner 2026-12-16: "Can I choose orders to actually print from this app? Would like to limit my need to open a browser"): a Print tab in the station app showing the real dashboard (Print runs, orders, Ship screen) via WebView2, so the sheet maker isn't duplicated.
 
-Done: label-print.js pdf() gained a PerfCutContour separation (page.perfs) and sheetPdf opts.panels (panelPages/fillPanels); print-runs.js passes panels with a Print plan switch. See docs/SITE.md "Ship-size perf panels".
-Checked on local WP: Clear and White Gloss lanes downloaded at 17.75" width, 3 across 5.5" panels, box + grid perf, headers and barcodes inside panels. site-check run before PR.
-Not tested: a real VersaWorks cut of the full box (owner to print one run).
-Next step: after merge, check /version shows 0.9.40.
+Done: station-app/DashboardView.cs (toolbar Back / Print runs / Board / All orders / Reload / Open in browser; same-site pop-outs in app windows; other hosts open in the browser; fallback message if the WebView2 runtime is missing), WebView2 DLLs embedded in the exe, Pack "Open order"/"Open Ship screen" and Print station links open in the tab. APP_VERSION 2.1.0.
+Checks: dotnet build 0 warnings; mono run: embedded assembly loading works and the tab shows its fallback (no WebView2 on Linux); Pack still works. Not tested: WebView2 on real Windows, sign-in, Send to VersaWorks from inside the tab, downloads.
+Next step: after merge, check release station-v2.1.0 and /station/app; the installed app updates itself within the hour (or Settings > Check for an update).

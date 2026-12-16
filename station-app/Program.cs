@@ -22,6 +22,8 @@ namespace YeffoPrintStation
         [STAThread]
         private static void Main(string[] args)
         {
+            // WebView2 (Print tab) DLLs live inside the exe.
+            Embedded.Hook();
             Application.EnableVisualStyles();
             Application.SetCompatibleTextRenderingDefault(false);
 

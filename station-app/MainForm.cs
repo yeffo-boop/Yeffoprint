@@ -88,7 +88,7 @@ namespace YeffoPrintStation
         private readonly Panel buttons = new Panel { Dock = DockStyle.Bottom, Height = 60, Padding = new Padding(0, 14, 0, 0) };
         private readonly FlatButton mainButton = new FlatButton("Scan a packing slip", Theme.CyanBg, Color.FromArgb(159, 215, 245)) { Dock = DockStyle.Fill };
         private readonly FlatButton shortButton = new FlatButton("Pack short…", Theme.NavOn, Theme.Text) { Dock = DockStyle.Right, Width = 150 };
-        private readonly FlatButton dashButton = new FlatButton("Open in dashboard", Theme.NavOn, Theme.Text) { Dock = DockStyle.Right, Width = 190 };
+        private readonly FlatButton dashButton = new FlatButton("Open order", Theme.NavOn, Theme.Text) { Dock = DockStyle.Right, Width = 190 };
         private readonly FlatButton closeButton = new FlatButton("Close box", Theme.NavOn, Theme.Text) { Dock = DockStyle.Right, Width = 130 };
 
         // Print queue view.
@@ -126,6 +126,7 @@ namespace YeffoPrintStation
 
             BuildNav();
             BuildPackView();
+            BuildPrintView();
             BuildQueueView();
             BuildSettingsView();
             Controls.Add(content);
@@ -233,7 +234,7 @@ namespace YeffoPrintStation
         {
             var brand = new Label { Text = "YeffoPrint Station", Dock = DockStyle.Top, Height = 42, Font = Theme.F(12.5f, FontStyle.Bold), ForeColor = Theme.Text };
             var list = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 200, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Nav };
-            foreach (var (id, text) in new[] { ("pack", "Pack"), ("queue", "Print queue"), ("settings", "Settings") })
+            foreach (var (id, text) in new[] { ("pack", "Pack"), ("print", "Print"), ("queue", "Print queue"), ("settings", "Settings") })
             {
                 var item = new Label { Text = text, Width = 184, Height = 42, Padding = new Padding(12, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Body, ForeColor = Theme.Muted, Cursor = Cursors.Hand, Margin = new Padding(0, 0, 0, 4) };
                 item.Click += (s, e) => Show(id);
@@ -265,6 +266,7 @@ namespace YeffoPrintStation
             if (id == "queue") RenderQueue();
             if (id == "settings") RenderSettings();
             if (id == "pack") typed.Focus();
+            if (id == "print" && !printOpened) { printOpened = true; dashboard.Go("print-runs"); }
         }
 
         private void BuildPackView()
@@ -301,7 +303,7 @@ namespace YeffoPrintStation
                 var note = Prompt("Pack short", "What's missing? It's saved as a note on the order and no label is bought.");
                 if (note != null) await pack.PackShort(note);
             };
-            dashButton.Click += (s, e) => { if (pack.Box != null) Open(site.Dashboard((pack.Ship == ShipState.Held ? "ship/" : "order/") + pack.Box.Int("id"))); };
+            dashButton.Click += (s, e) => { if (pack.Box != null) ShowDashboard((pack.Ship == ShipState.Held ? "ship/" : "order/") + pack.Box.Int("id")); };
             closeButton.Click += (s, e) => pack.Close();
             buttons.Controls.Add(mainButton);
             buttons.Controls.Add(Spacer());
@@ -324,6 +326,26 @@ namespace YeffoPrintStation
         private readonly List<Panel> spacers = new List<Panel>();
         private Panel Spacer() { var p = new Panel { Dock = DockStyle.Right, Width = 12 }; spacers.Add(p); return p; }
 
+        private DashboardView dashboard;
+
+        /// <summary>The Print tab: the dashboard inside the app (DashboardView).</summary>
+        private void BuildPrintView()
+        {
+            var v = View("print");
+            dashboard = new DashboardView(site);
+            v.Controls.Add(dashboard);
+        }
+
+        /// <summary>Opens a dashboard route in the Print tab instead of a browser.</summary>
+        private void ShowDashboard(string route)
+        {
+            ShowWindow();
+            Show("print");
+            dashboard.Go(route);
+        }
+
+        private bool printOpened;
+
         private void BuildQueueView()
         {
             var v = View("queue");
@@ -335,7 +357,7 @@ namespace YeffoPrintStation
             var log = new FlatButton("Open log", Theme.NavOn, Theme.Text) { Width = 130 };
             log.Click += (s, e) => { try { Process.Start("notepad.exe", "\"" + Log.PathName + "\""); } catch { } };
             var page = new FlatButton("Print station page", Theme.NavOn, Theme.Text) { Width = 190 };
-            page.Click += (s, e) => Open(site.Dashboard("print-station"));
+            page.Click += (s, e) => ShowDashboard("print-station");
             bar.Controls.AddRange(new Control[] { check, pause, log, page });
             v.Controls.Add(queueText);
             v.Controls.Add(bar);
@@ -361,7 +383,7 @@ namespace YeffoPrintStation
                 try { config.Save(); Log.Info("Scanner set to " + config.Scanner + "."); } catch (Exception ex) { MessageBox.Show(ex.Message); }
             };
             var page = new FlatButton("Open the Print station page", Theme.NavOn, Theme.Text) { Width = 280, Margin = new Padding(0, 8, 0, 0) };
-            page.Click += (s, e) => Open(site.Dashboard("print-station"));
+            page.Click += (s, e) => ShowDashboard("print-station");
             var update = new FlatButton("Check for an update", Theme.NavOn, Theme.Text) { Width = 220, Margin = new Padding(0, 8, 0, 0) };
             update.Click += async (s, e) =>
             {
@@ -472,7 +494,7 @@ namespace YeffoPrintStation
             dashButton.Visible = open;
             closeButton.Visible = open;
             for (int i = 0; i < spacers.Count; i++) spacers[i].Visible = i == 0 ? shortButton.Visible : open;
-            dashButton.Text = pack.Ship == ShipState.Held ? "Open Ship screen" : "Open in dashboard";
+            dashButton.Text = pack.Ship == ShipState.Held ? "Open Ship screen" : "Open order";
 
             var (text, enabled, back, fore) = MainButtonState();
             mainButton.Text = text;
@@ -531,7 +553,7 @@ namespace YeffoPrintStation
                     }
                     if (pack.ShipReason == "has_label") { await pack.Reprint(); return; }
                     if (pack.ShipReason == "error" || pack.ShipReason == "rates") { await pack.Quote(auto: false); return; }
-                    Open(site.Dashboard("ship/" + box.Int("id")));
+                    ShowDashboard("ship/" + box.Int("id"));
                     return;
             }
             if (pack.AllChecked && box.Bool("done")) await pack.Quote(auto: false);
@@ -595,7 +617,7 @@ namespace YeffoPrintStation
             menu.Items.Add("Check now", null, (s, e) => _ = station.CheckNow());
             trayPause.Click += (s, e) => TogglePause();
             menu.Items.Add(trayPause);
-            menu.Items.Add("Open Print station page", null, (s, e) => Open(site.Dashboard("print-station")));
+            menu.Items.Add("Open Print station page", null, (s, e) => ShowDashboard("print-station"));
             menu.Items.Add("Open log", null, (s, e) => { try { Process.Start("notepad.exe", "\"" + Log.PathName + "\""); } catch { } });
             menu.Items.Add(new ToolStripSeparator());
             menu.Items.Add("Quit", null, (s, e) => Quit());

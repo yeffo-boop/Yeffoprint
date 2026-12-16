@@ -17,7 +17,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>YeffoPrintStation</AssemblyName>
     <RootNamespace>YeffoPrintStation</RootNamespace>
-    <Version>2.0.0</Version>
+    <Version>2.1.0</Version>
     <Product>YeffoPrint Station</Product>
     <Company>YeffoDesign</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
@@ -27,6 +27,15 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NETFramework.ReferenceAssemblies" Version="1.0.3" PrivateAssets="all" />
+    <!-- The Print tab (DashboardView.cs). Its DLLs are embedded in the exe
+         below and loaded from there, so the app stays one download. -->
+    <PackageReference Include="Microsoft.Web.WebView2" Version="1.0.4402.50" GeneratePathProperty="true" />
+  </ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/lib/net462/Microsoft.Web.WebView2.Core.dll" LogicalName="embed.Microsoft.Web.WebView2.Core.dll" Visible="false" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/lib/net462/Microsoft.Web.WebView2.WinForms.dll" LogicalName="embed.Microsoft.Web.WebView2.WinForms.dll" Visible="false" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x64/native/WebView2Loader.dll" LogicalName="embed.x64.WebView2Loader.dll" Visible="false" />
+    <EmbeddedResource Include="$(PkgMicrosoft_Web_WebView2)/runtimes/win-x86/native/WebView2Loader.dll" LogicalName="embed.x86.WebView2Loader.dll" Visible="false" />
   </ItemGroup>
   <ItemGroup>
     <Reference Include="System.Net.Http" />
