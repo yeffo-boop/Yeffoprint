@@ -87,6 +87,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/email-orders/class-email-orders.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-email-orders-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-print-queue-controller.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-packing-slip-lines.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-settings-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-surcharge-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-rewards-controller.php';
