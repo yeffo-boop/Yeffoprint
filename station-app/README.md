@@ -27,6 +27,11 @@ key, jobs and Print station page settings.
   rows are taps. When all are checked it asks the site for the label rate
   (`class-station-auto-ship.php`), counts down 8 seconds (Esc or any scan
   stops it), buys it and prints it.
+- **Print tab:** `DashboardView.cs` shows the dashboard (Print runs by
+  default) in WebView2, the Edge engine Windows 10/11 already have. The
+  WebView2 DLLs are embedded resources (`Embedded.Hook()` loads them;
+  the native WebView2Loader.dll is written to `WebView2Bin\`), so the
+  exe is still the only download. Sign-in lives in `WebView2Data\`.
 - **Local test:** `station.json` may point at `http://localhost` or
   `http://127.0.0.1` for a fake site. Mono runs it on Linux for layout
   checks (no printers, WMI or COM ports there).
