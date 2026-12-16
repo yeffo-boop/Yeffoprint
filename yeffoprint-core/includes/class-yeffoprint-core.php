@@ -105,6 +105,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-linked-product.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-web-design-package-product.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-cart-pricing.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-cart-quantity-sync.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-meta-pixel.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-meta-catalog-feed.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-card-surcharge.php';
@@ -308,6 +309,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Linked_Product();
 		new YeffoPrint_Web_Design_Package_Product();
 		new YeffoPrint_Cart_Pricing();
+		new YeffoPrint_Cart_Quantity_Sync();
 		new YeffoPrint_Meta_Pixel();
 		new YeffoPrint_Meta_Catalog_Feed();
 		new YeffoPrint_Card_Surcharge();
