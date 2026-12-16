@@ -646,7 +646,7 @@
 	 * Uploads one sheet PDF as a print job, in small pieces (any PHP or
 	 * web server upload limit), for the Windows station script to drop
 	 * into that material's VersaWorks hot folder (class-admin-print-queue-controller.php).
-	 * meta: { order_id } or { order_ids } for a print run, plus material, filename.
+	 * meta: { order_id, keys } or { order_ids, sent_keys: { id: keys } } for a print run, plus material, filename.
 	 */
 	function uploadSheetJob( meta, blob, result, onProgress ) {
 		return YP.request( api( 'admin/next/print-queue/sheet' ), {
@@ -1033,9 +1033,9 @@
 
 		var pendingSheet = null;
 
-		/** One order's sheet as a print job (uploadSheetJob). */
-		function uploadSheet( blob, material, filename, result, onProgress ) {
-			return uploadSheetJob( { order_id: state.order.id, material: material, filename: filename }, blob, result, onProgress );
+		/** One order's sheet as a print job (uploadSheetJob). keys: the labels on it, so the order's status can follow (class-order-print-progress.php). */
+		function uploadSheet( blob, material, filename, result, onProgress, keys ) {
+			return uploadSheetJob( { order_id: state.order.id, material: material, filename: filename, keys: keys || [] }, blob, result, onProgress );
 		}
 
 		/** Sheet PDFs for every label: one file per material, never mixed. send: queue them for VersaWorks instead of downloading. */
@@ -1096,7 +1096,7 @@
 							if ( send ) {
 								return uploadSheet( result.blob, 'labels' === m ? '' : m, filename, result, function ( sent, size ) {
 									toast( 'Sending ' + esc( m ) + ' to the print station… ' + Math.round( sent / size * 100 ) + '%', 600000 );
-								} ).then( function ( res ) {
+								}, group.map( function ( l ) { return l.key; } ) ).then( function ( res ) {
 									made.push( line );
 									stationUp = !! ( res && res.script_online );
 								} );

@@ -327,7 +327,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	public function public_job( array $job ): array {
 		if ( 'sheet' === ( $job['kind'] ?? '' ) ) {
 			$job['has_file'] = ! empty( $job['file'] );
-			unset( $job['file'] );
+			unset( $job['file'], $job['sent_keys'] );
 		}
 		return $job;
 	}
@@ -576,6 +576,9 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'note'            => '',
 			'created'         => gmdate( 'c' ),
 			'updated'         => gmdate( 'c' ),
+			// Labels on the sheet by order, so finishing the upload can move
+			// each order along (class-order-print-progress.php).
+			'sent_keys'       => $this->sent_keys( $params, $order, $run_ids ),
 		];
 		if ( '' !== $source ) {
 			if ( ! copy( $source, $this->sheet_path( $job ) ) ) {
@@ -586,7 +589,36 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		}
 		$jobs[] = $job;
 		$this->save_jobs( $jobs );
+		if ( 'pending' === $job['status'] ) {
+			$this->record_sent( $job );
+		}
 		return rest_ensure_response( [ 'job' => $this->public_job( $job ), 'chunk' => self::CHUNK_MAX_BYTES ] );
+	}
+
+	/**
+	 * `{ order_id: [keys] }` from the request's `sent_keys` (a print run) or
+	 * `keys` (one order). An order the page named without keys maps to []
+	 * (every label on the sheet's material).
+	 */
+	private function sent_keys( array $params, ?\WC_Order $order, array $run_ids ): array {
+		$ids = $run_ids ?: ( $order ? [ $order->get_id() ] : [] );
+		$out = [];
+		$map = is_array( $params['sent_keys'] ?? null ) ? $params['sent_keys'] : [];
+		foreach ( array_slice( $ids, 0, 40 ) as $id ) {
+			$keys = $map[ $id ] ?? $map[ (string) $id ] ?? ( 1 === count( $ids ) ? ( $params['keys'] ?? [] ) : [] );
+			$out[ (string) $id ] = YeffoPrint_Order_Print_Progress::clean_keys( $keys );
+		}
+		return $out;
+	}
+
+	/** A sheet finished uploading: each of its orders moves along (In Production, Preparing for Shipment). */
+	private function record_sent( array $job ): void {
+		foreach ( (array) ( $job['sent_keys'] ?? [] ) as $id => $keys ) {
+			$order = wc_get_order( (int) $id );
+			if ( $order instanceof \WC_Order ) {
+				YeffoPrint_Order_Print_Progress::record( $order, (array) $keys, (string) ( $job['material'] ?? '' ) );
+			}
+		}
 	}
 
 	/** Raw PDF bytes at `?offset=`; the last chunk queues the job for the station. */
@@ -631,6 +663,9 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		}
 		unset( $row );
 		$this->save_jobs( $jobs );
+		if ( 'pending' === $job['status'] ) {
+			$this->record_sent( $job );
+		}
 		return rest_ensure_response( array_merge( [ 'job' => $this->public_job( $job ) ], $this->station_payload() ) );
 	}
 

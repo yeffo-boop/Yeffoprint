@@ -130,6 +130,8 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-express-order.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-holographic-vinyl.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-curing-status.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-preparing-status.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-print-progress.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-local-pickup.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-shipping.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-live-shipping-rates.php';
@@ -324,6 +326,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Order_Delay_Email();
 		new YeffoPrint_Holographic_Vinyl();
 		new YeffoPrint_Order_Curing_Status();
+		new YeffoPrint_Order_Preparing_Status();
 		new YeffoPrint_Express_Order();
 		new YeffoPrint_Local_Pickup();
 		new YeffoPrint_Print_Shipping();

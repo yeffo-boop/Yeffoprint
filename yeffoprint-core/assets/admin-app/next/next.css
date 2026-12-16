@@ -559,6 +559,7 @@ body.yp-next .ypn-search {
 .ypn-col--ready .ypn-col__head i { background: #7c3aed; }
 .ypn-col--printing .ypn-col__head i { background: var(--ypn-mag); }
 .ypn-col--curing .ypn-col__head i { background: linear-gradient(115deg, #ff9ad5, #9ee7ff, #c9ff9e, #ffe39e); }
+.ypn-col--preparing .ypn-col__head i { background: var(--ypn-cy); }
 .ypn-col--shipped .ypn-col__head i { background: var(--ypn-grn); }
 
 .ypn-col__hint {

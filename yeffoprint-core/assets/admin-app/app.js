@@ -1222,6 +1222,7 @@
 		'in-design':    'neutral',
 		'in-production': 'neutral',
 		curing: 'neutral',
+		preparing: 'neutral',
 		'on-hold':      'warn',
 		pending:        'warn',
 		cancelled:      'crit',

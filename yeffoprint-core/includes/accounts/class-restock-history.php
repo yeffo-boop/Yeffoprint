@@ -81,7 +81,7 @@ final class YeffoPrint_Restock_History {
 		$orders = wc_get_orders( [
 			'customer_id' => $uid, 'type' => 'shop_order', 'limit' => 100,
 			'orderby' => 'date', 'order' => 'DESC',
-			'status' => [ 'completed', 'processing', 'shipped', 'in-production', 'curing', 'on-hold', 'pending' ],
+			'status' => [ 'completed', 'processing', 'shipped', 'in-production', 'curing', 'preparing', 'on-hold', 'pending' ],
 		] );
 		$groups = [];
 		foreach ( $orders as $order ) {

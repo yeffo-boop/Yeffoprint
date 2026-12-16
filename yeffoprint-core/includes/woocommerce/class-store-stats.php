@@ -30,7 +30,7 @@ class YeffoPrint_Store_Stats {
 	private const BATCH     = 200;
 
 	/** Paid order statuses (no wc- prefix). */
-	private const PAID_STATUSES = [ 'processing', 'in-design', 'in-production', 'curing', 'shipped', 'completed' ];
+	private const PAID_STATUSES = [ 'processing', 'in-design', 'in-production', 'curing', 'preparing', 'shipped', 'completed' ];
 
 	/** Statuses whose labels have been printed and sent. */
 	private const DONE_STATUSES = [ 'shipped', 'completed' ];

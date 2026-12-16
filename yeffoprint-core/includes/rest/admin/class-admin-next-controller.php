@@ -35,7 +35,7 @@ class YeffoPrint_Admin_Next_Controller {
 	private const BEST_SELLER_DAYS = 30;
 
 	/** Statuses that mean the customer has paid. Revenue on Today only counts these. */
-	private const PAID_STATUSES = [ 'processing', 'in-design', 'in-production', 'curing', 'shipped', 'completed' ];
+	private const PAID_STATUSES = [ 'processing', 'in-design', 'in-production', 'curing', 'preparing', 'shipped', 'completed' ];
 
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
@@ -100,7 +100,7 @@ class YeffoPrint_Admin_Next_Controller {
 
 		$open = wc_get_orders( [
 			'type' => 'shop_order',
-			'status'  => [ 'pending', 'on-hold', 'processing', YeffoPrint_Order_Design_Status::STATUS, YeffoPrint_Order_Production_Status::STATUS, YeffoPrint_Order_Curing_Status::STATUS ],
+			'status'  => [ 'pending', 'on-hold', 'processing', YeffoPrint_Order_Design_Status::STATUS, YeffoPrint_Order_Production_Status::STATUS, YeffoPrint_Order_Curing_Status::STATUS, YeffoPrint_Order_Preparing_Status::STATUS ],
 			'limit'   => 200,
 			'orderby' => 'date',
 			'order'   => 'ASC',
@@ -202,6 +202,8 @@ class YeffoPrint_Admin_Next_Controller {
 			$column = 'printing';
 		} elseif ( YeffoPrint_Order_Curing_Status::STATUS === $status ) {
 			$column = 'curing';
+		} elseif ( YeffoPrint_Order_Preparing_Status::STATUS === $status ) {
+			$column = 'preparing';
 		} else {
 			$column = 'shipped';
 		}

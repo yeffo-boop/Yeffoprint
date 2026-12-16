@@ -52,7 +52,7 @@ class YeffoPrint_Station_Auto_Ship {
 		if ( '' !== $active ) {
 			return $hold( 'has_label', __( 'This order already has a shipping label.', 'yeffoprint-core' ), $active );
 		}
-		if ( ! in_array( $root->get_status(), [ 'processing', 'in-production', 'curing', 'on-hold' ], true ) ) {
+		if ( ! in_array( $root->get_status(), [ 'processing', 'in-production', 'curing', 'preparing', 'on-hold' ], true ) ) {
 			return $hold( 'status', sprintf(
 				/* translators: %s: order status */
 				__( 'The order is %s, so no label is bought.', 'yeffoprint-core' ),

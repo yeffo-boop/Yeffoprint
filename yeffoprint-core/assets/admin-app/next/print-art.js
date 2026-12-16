@@ -1000,7 +1000,7 @@
 								made.push( line );
 								return new Promise( function ( r ) { setTimeout( r, 400 ); } );
 							}
-							return tools.upload( { order_id: o.id, material: m, filename: filename }, result.blob, result, function ( sent, size ) {
+							return tools.upload( { order_id: o.id, material: m, filename: filename, keys: list.map( function ( l ) { return 'art:' + l.id; } ) }, result.blob, result, function ( sent, size ) {
 								setStatus( 'Sending ' + esc( m ) + ' to the print station… ' + Math.round( sent / size * 100 ) + '%' );
 							} ).then( function ( res ) {
 								stationUp = !! ( res && res.script_online );
