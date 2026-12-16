@@ -116,6 +116,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-away-mode-checkout-notice.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-international-duties-notice.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-sales-pause.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-minimum.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-delay-email.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-value.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-label-count.php';
@@ -323,6 +324,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Away_Mode_Checkout_Notice();
 		new YeffoPrint_International_Duties_Notice();
 		new YeffoPrint_Sales_Pause();
+		new YeffoPrint_Order_Minimum();
 		new YeffoPrint_Order_Delay_Email();
 		new YeffoPrint_Holographic_Vinyl();
 		new YeffoPrint_Order_Curing_Status();

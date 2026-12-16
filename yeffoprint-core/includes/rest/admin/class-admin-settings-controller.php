@@ -131,6 +131,11 @@ class YeffoPrint_Admin_Settings_Controller {
 		update_option( YeffoPrint_Sales_Pause::ENABLED_OPTION, (int) ! empty( $params['sales_paused'] ) );
 		update_option( YeffoPrint_Sales_Pause::MESSAGE_OPTION, sanitize_text_field( (string) ( $params['sales_paused_message'] ?? '' ) ) );
 
+		// Only when sent, so an older Settings screen can't switch the minimum off.
+		if ( array_key_exists( 'order_minimum_enabled', $params ) ) {
+			YeffoPrint_Order_Minimum::save( ! empty( $params['order_minimum_enabled'] ), $params['order_minimum_amount'] ?? null );
+		}
+
 		update_option( $M::AWAY_MODE_ENABLED_OPTION, (bool) ( $params['away_mode_enabled'] ?? false ) );
 		update_option( $M::AWAY_MODE_RETURN_DATE_OPTION, sanitize_text_field( (string) ( $params['away_mode_return_date'] ?? '' ) ) );
 
@@ -224,6 +229,8 @@ class YeffoPrint_Admin_Settings_Controller {
 			'sales_paused'               => YeffoPrint_Sales_Pause::is_paused(),
 			'sales_paused_message'       => (string) get_option( YeffoPrint_Sales_Pause::MESSAGE_OPTION, '' ),
 			'sales_paused_default_message' => YeffoPrint_Sales_Pause::default_message(),
+			'order_minimum_enabled'      => YeffoPrint_Order_Minimum::is_enabled(),
+			'order_minimum_amount'       => YeffoPrint_Order_Minimum::amount(),
 			'away_mode_enabled'          => (bool) get_option( $M::AWAY_MODE_ENABLED_OPTION, false ),
 			'away_mode_return_date'      => (string) get_option( $M::AWAY_MODE_RETURN_DATE_OPTION, '' ),
 			'express_enabled'            => (bool) get_option( $M::EXPRESS_ENABLED_OPTION, true ),

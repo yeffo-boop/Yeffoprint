@@ -190,6 +190,13 @@
 				'</div>' +
 
 				'<div class="yp-panel">' +
+					'<div class="yp-panel__head"><h2>Order minimum</h2></div>' +
+					'<p class="yp-panel__hint">Checkout won’t place an order until the items (before coupons and shipping) reach this amount, and the cart says how much more to add. Add to Order carts are exempt since they ship in a box that’s already paid for. Create Order, Telegram and email orders, and pay links are not affected.</p>' +
+					'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-set-order-minimum"' + ( settings.order_minimum_enabled ? ' checked' : '' ) + ' /><label for="yp-set-order-minimum">Require a minimum order</label></div>' +
+					'<div class="yp-field"><label for="yp-set-order-minimum-amount">Minimum in items ($)</label><input type="number" id="yp-set-order-minimum-amount" min="0" step="1" value="' + YP.escapeAttr( String( settings.order_minimum_amount ) ) + '" /></div>' +
+				'</div>' +
+
+				'<div class="yp-panel">' +
 					'<div class="yp-panel__head"><h2>Away Mode</h2></div>' +
 					'<p class="yp-panel__hint">For the rare stretch when production is paused (vacation, out of town). Turning this on shows a delay notice on the storefront, at checkout, and in the order confirmation email — off by default, since this only fires occasionally.</p>' +
 					'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-set-away-enabled"' + ( settings.away_mode_enabled ? ' checked' : '' ) + ' /><label for="yp-set-away-enabled">Show a delay notice everywhere</label></div>' +
@@ -610,6 +617,8 @@
 				splash_image_id: parseInt( viewEl.querySelector( '[data-yp-splash-id]' ).value, 10 ) || 0,
 				sales_paused: viewEl.querySelector( '#yp-set-sales-paused' ).checked,
 				sales_paused_message: viewEl.querySelector( '#yp-set-sales-paused-message' ).value,
+				order_minimum_enabled: viewEl.querySelector( '#yp-set-order-minimum' ).checked,
+				order_minimum_amount: viewEl.querySelector( '#yp-set-order-minimum-amount' ).value,
 				away_mode_enabled: viewEl.querySelector( '#yp-set-away-enabled' ).checked,
 				away_mode_return_date: viewEl.querySelector( '#yp-set-away-return' ).value,
 				express_enabled: viewEl.querySelector( '#yp-set-express-enabled' ).checked,

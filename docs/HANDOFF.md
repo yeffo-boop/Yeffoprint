@@ -1,10 +1,10 @@
 # Current handoff
 
-**Auto-advance order status from print and ship (plugin 0.9.45) · claude/project-thread-5fusi3 from Prod c7668109 · PR open, awaiting owner review**
+**$10 order minimum at checkout (plugin 0.9.46) · claude/project-thread-ehqo58 from Prod 41a39450 · PR open, awaiting owner review**
 
-Goal (owner 2026-12-16: "When I send an order to versaworks can the status of the order move to in production? Then when all parts are sent to versaworks change status to 'preparing for shipment' then when the shipping label is printed it will change to shipped?"). Owner picked: orders with stickers/3D prints/other items stay In Production until moved by hand.
+Goal (owner 2026-12-16: "What kind of item minimum do I need to set to remain profitable always"; picked "$10 in items"). Analysis: Profitability uses default cost settings (Settings › Costs never saved); fixed cost per order about $3.65 (8 min labor at $24/h, $0.87 box, $0.30 card fee, less $1 shipping markup), each $0.35 label earns about $0.30, break-even about 13 labels.
 
-Done: class-order-preparing-status.php (status 'preparing', "Preparing for Shipment"), class-order-print-progress.php (_yp_sent_labels, advance), print queue stores sent_keys per sheet job and records on upload complete, Production view / Print runs / Print-ready art send label keys, Print runs keep In Production orders with unsent labels and reload after a send, board column + progress + pills, status added to every open/paid status list, Shipped now also from Preparing. See docs/SITE.md "Status from printing (0.9.45)".
-Checks: php -l, node --check, git diff --check, site-check --require-php (0 failures), PHP CLI harness of record()/advance() with stubs (first send, all sent, other items stay, holo to Curing, shipped untouched).
-Not tested: a real WordPress install (status registration/ordering, REST sends), real station.
-Next step: owner reviews; after merge check /wp-json/yeffoprint-core/v1/version, then send one real order's sheets and watch the status.
+Done: class-order-minimum.php (Store API checkout RouteException, Store API cart errors, classic checkout + cart notice; add-on carts exempt), settings read/save (only when order_minimum_enabled is sent), Settings › Storefront panel, Store quick switch 'order_minimum'. See docs/SITE.md "Order minimum (0.9.46)".
+Not done (offered, owner hasn't asked): lower labor minutes for add-on orders in Profitability.
+Checks: see PR. Not tested on a real WordPress install (cart block display of the error, checkout refusal).
+Next step: owner reviews; after merge check /wp-json/yeffoprint-core/v1/version, then try a 10-label cart on the live site and confirm the message and that 30 labels checks out.

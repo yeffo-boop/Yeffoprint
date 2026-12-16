@@ -323,6 +323,7 @@ class YeffoPrint_Admin_Next_Controller {
 	private function switches(): array {
 		return [
 			'sales_paused' => [ YeffoPrint_Sales_Pause::ENABLED_OPTION, false ],
+			'order_minimum' => [ YeffoPrint_Order_Minimum::ENABLED_OPTION, true ],
 			'away_mode'    => [ YeffoPrint_Admin_Menu::AWAY_MODE_ENABLED_OPTION, false ],
 			'express'      => [ YeffoPrint_Admin_Menu::EXPRESS_ENABLED_OPTION, true ],
 			'local_pickup' => [ YeffoPrint_Local_Pickup::ENABLED_OPTION, false ],
