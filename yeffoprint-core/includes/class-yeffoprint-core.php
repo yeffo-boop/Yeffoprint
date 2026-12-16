@@ -197,6 +197,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/security/class-secret-box.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/security/class-login-throttle.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/security/class-spam-guard.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/security/class-post-author-guard.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/security/class-retired-plugins.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-web-design-project-meta.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-web-design-credential-purge.php';
@@ -424,6 +425,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Web_Chat_Controller();
 		new YeffoPrint_Login_Throttle();
 		new YeffoPrint_Spam_Guard();
+		new YeffoPrint_Post_Author_Guard();
 		new YeffoPrint_Retired_Plugins();
 		new YeffoPrint_Tracker_Store();
 		new YeffoPrint_Tracker_Usage();

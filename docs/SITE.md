@@ -21,6 +21,10 @@ For a label change, trace the design from the template through customization, ba
 - Read docs/PROJECT_SPEC.md for intent. Search docs/ARCHITECTURE.md by feature for decisions, then verify against current code and recent commits. See docs/backup-setup.md and docs/venmo-zelle-setup.md for operations.
 - Recent work through 7f8e1427 includes order logo replacement (#527), print sheet headers (#525), phone skins marked Coming soon (#524), and Windows print station integration (#523). Check current feature visibility before promising availability.
 
+## Post authors
+
+Customers must never author store content: WordPress emails a post's author on approved comments (with commenter email and IP). yeffoprint-core/includes/security/class-post-author-guard.php reassigns any non-customer-owned post type to the site owner. A new post type that customers own via post_author must be added to its CUSTOMER_OWNED list.
+
 ## Verification
 
 Run git diff --check, php -l on changed PHP files and node --check on changed classic JavaScript. Exercise affected flows on a test WordPress installation. For tracker changes run each of the following and check output for skipped PHP coverage.
