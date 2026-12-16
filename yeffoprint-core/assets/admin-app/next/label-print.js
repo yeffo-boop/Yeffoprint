@@ -666,6 +666,10 @@
 	 * (a batch number counting up on every printed label).
 	 * items[].section: labels with different sections (materials) never
 	 * share a page; each section starts a new page, in first-seen order.
+	 * items[].group: { key, label } (print runs): one order's labels stay
+	 * together, starting a new row under its label printed as a header line,
+	 * groups in first-seen order; "(continued)" when one runs onto the next
+	 * page. Same gaps, never rotated.
 	 * Resolves { blob, pages, length (inches of media), sections: [ { name, first, last, length } ] }.
 	 *
 	 * Packing, to save vinyl ("to save time and vinyl"): every label faces
@@ -694,7 +698,7 @@
 		// One art per different label (or per copy when its values differ).
 		var jobs = [];
 		items.forEach( function ( it, i ) {
-			var base = { item: it, order: i, section: String( it.section || '' ), w: it.width_in, h: it.height_in };
+			var base = { item: it, order: i, section: String( it.section || '' ), group: it.group ? String( it.group.key ) : '', groupLabel: it.group ? String( it.group.label || '' ) : '', w: it.width_in, h: it.height_in };
 			if ( it.copies && it.copies.length ) {
 				it.copies.forEach( function ( values ) { jobs.push( Object.assign( {}, base, { values: values, count: 1 } ) ); } );
 			} else {
@@ -750,12 +754,38 @@
 				newPage();
 				var first = pages.length;
 				var list = jobs.filter( function ( j ) { return j.section === name; } );
+				// Print runs: each order's labels stay together in their own
+				// block under a printed header line, orders in the order given.
+				var groupOrder = [];
+				list.forEach( function ( j ) {
+					if ( j.group && groupOrder.indexOf( j.group ) < 0 ) {
+						groupOrder.push( j.group );
+					}
+				} );
 				// Tallest first, same sizes together, otherwise keep the order.
 				list.sort( function ( p, q ) {
-					return ( q.h - p.h ) || ( q.w - p.w ) || ( p.order - q.order );
+					return ( groupOrder.indexOf( p.group ) - groupOrder.indexOf( q.group ) ) || ( q.h - p.h ) || ( q.w - p.w ) || ( p.order - q.order );
 				} );
+				var curGroup = null;
+				function groupHeader( job, cont ) {
+					var text = job.groupLabel + ( cont ? ' (continued)' : '' );
+					page.texts.push( { x: margin, y: y + 0.1, size: JOB_PT, text: text } );
+					y += JOB_STRIP_IN;
+				}
 				list.forEach( function ( job ) {
 					var it = job.item, w = job.w, h = job.h;
+					if ( job.group && job.group !== curGroup ) {
+						if ( x > margin ) {
+							x = margin;
+							y += rowH + gap;
+							rowH = 0;
+						}
+						if ( page.draws.length && y + JOB_STRIP_IN + h > maxLen - margin + 1e-6 ) {
+							newPage();
+						}
+						curGroup = job.group;
+						groupHeader( job, false );
+					}
 					for ( var n = 0; n < job.count; n++ ) {
 						if ( x > margin && x + w > W - margin + 1e-6 ) {
 							x = margin;
@@ -764,6 +794,9 @@
 						}
 						if ( page.draws.length && y + h > maxLen - margin + 1e-6 ) {
 							newPage();
+							if ( job.group ) {
+								groupHeader( job, true );
+							}
 						}
 						page.draws.push( {
 							img: job.img,

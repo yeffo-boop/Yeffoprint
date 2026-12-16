@@ -461,7 +461,7 @@
 	var NEXT = 'next' === yeffoprintAdminApp.shell;
 	var NEXT_TABS = [
 		{ id: 'dashboard', label: 'Today', icon: 'sun', sections: [ 'dashboard', 'sales' ] },
-		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'order-history', 'manual-order', 'email-orders', 'orders', 'proofs', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
+		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'print-runs', 'order-history', 'manual-order', 'email-orders', 'orders', 'proofs', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
 		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'reviews', 'tracker-feedback', 'rewards', 'coupons' ] },
 		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'print-station', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
@@ -469,6 +469,7 @@
 	var NEXT_SUB_LABELS = {
 		dashboard: 'Today',
 		production: 'Production board',
+		'print-runs': 'Print runs',
 		'order-history': 'All orders',
 		catalog: 'Overview',
 		people: 'Overview',
@@ -490,6 +491,8 @@
 		labelsById[ 'print-station' ] = 'Print station';
 		// `#/design-sheet/{id}`: that order's labels to keep open beside the design app (next/design-sheet.js).
 		labelsById[ 'design-sheet' ] = 'Production view';
+		// `#/print-runs`: ready orders batched by vinyl, one sheet per material (next/print-runs.js).
+		labelsById[ 'print-runs' ] = 'Print runs';
 	}
 
 	function nextTabFor( id ) {

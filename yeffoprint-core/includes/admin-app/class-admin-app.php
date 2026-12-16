@@ -350,6 +350,14 @@ class YeffoPrint_Admin_App {
 				yeffoprint_core_asset_version( 'assets/admin-app/next/design-sheet.js' ),
 				[ 'strategy' => 'defer' ]
 			);
+			// Print runs: several ready orders on one sheet per vinyl.
+			wp_enqueue_script(
+				'yeffoprint-admin-app-print-runs',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/print-runs.js',
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next', 'yeffoprint-admin-app-design-sheet' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/print-runs.js' ),
+				[ 'strategy' => 'defer' ]
+			);
 		}
 	}
 

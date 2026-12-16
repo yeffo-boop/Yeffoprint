@@ -14,4 +14,6 @@ Goal (owner approved 2026-12-14, mockups in project files mockups/production-bat
 
 Constraints: no deploy or merge without the owner's "merge". Historical orders and print files must keep working. One PDF per material, labels never rotated, gap >= 3mm.
 Local test site: WordPress + SQLite + WooCommerce in /tmp/wp (not committed), php -S localhost:8099.
-Next step: theme pass on next.css with screenshots.
+Done so far: dark theme (next.css + darkified records/app-shell/field-schema css), Today cleanup + Maintenance removed (commit 1f264c8e). Print runs tab: next/print-runs.js, GET /admin/print-runs?ids= (design-sheet controller), sheet jobs accept order_ids (print queue), sheetPdf items[].group = per-order header rows, YP.sheetTools exported from design-sheet.js. Tested locally: lanes render, White Gloss run PDF downloads with order header blocks.
+Pending owner: 5x9 perf ship panels (PerfCutContour grid lines) after his test strip (project files print-files/perf-test/).
+Next step: order page takes over pop-out window actions + Proofs list (removal 3 and 5).

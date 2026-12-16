@@ -428,6 +428,12 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	/** `{ order_id, material, filename, size, pages, length_in }` starts an upload; returns the job. */
 	public function add_sheet( \WP_REST_Request $request ) {
 		$params = $request->get_json_params() ?: [];
+		// A print run (#/print-runs) sends every order on the sheet; the job
+		// is filed under the first one and lists the rest.
+		$run_ids = array_values( array_unique( array_filter( array_map( 'absint', (array) ( $params['order_ids'] ?? [] ) ) ) ) );
+		if ( $run_ids && empty( $params['order_id'] ) ) {
+			$params['order_id'] = $run_ids[0];
+		}
 		$order  = function_exists( 'wc_get_order' ) ? wc_get_order( absint( $params['order_id'] ?? 0 ) ) : null;
 		$size   = absint( $params['size'] ?? 0 );
 		if ( ! $order instanceof \WC_Order ) {
@@ -440,12 +446,26 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		if ( '' === $filename || ! preg_match( '/\.pdf$/i', $filename ) ) {
 			$filename = 'order-' . sanitize_file_name( (string) $order->get_order_number() ) . '-sheet.pdf';
 		}
+		$number   = (string) $order->get_order_number();
+		$customer = trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() );
+		if ( count( $run_ids ) > 1 ) {
+			$numbers = [];
+			foreach ( array_slice( $run_ids, 0, 40 ) as $run_id ) {
+				$run_order = wc_get_order( $run_id );
+				if ( $run_order instanceof \WC_Order ) {
+					$numbers[] = (string) $run_order->get_order_number();
+				}
+			}
+			$number   = implode( ', ', $numbers );
+			/* translators: %d: number of orders on one print sheet */
+			$customer = sprintf( __( 'Print run · %d orders', 'yeffoprint-core' ), count( $numbers ) );
+		}
 		$jobs   = $this->jobs();
 		$job    = [
 			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
 			'order_id'        => $order->get_id(),
-			'number'          => (string) $order->get_order_number(),
-			'customer'        => trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ),
+			'number'          => $number,
+			'customer'        => $customer,
 			'tracking_number' => '',
 			'kind'            => 'sheet',
 			'material'        => substr( sanitize_text_field( (string) ( $params['material'] ?? '' ) ), 0, 80 ),
