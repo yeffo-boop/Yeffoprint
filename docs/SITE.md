@@ -19,8 +19,12 @@ For a label change, trace the design from the template through customization, ba
 - docs/deploy-setup.md describes symlinks to the **top-level** theme and plugin. Avoid editing duplicate copies under wp-content/themes or plugins. Check wp-content/mu-plugins separately for site-wide behavior.
 - deploy/pull-and-deploy.sh tracks **Prod** and hard-resets the server clone. Never use it to refresh a development checkout. Verify live state separately. Git cannot show current WordPress settings, uploads, orders or server cron state.
 - Read docs/PROJECT_SPEC.md for intent. Search docs/ARCHITECTURE.md by feature for decisions, then verify against current code and recent commits. See docs/backup-setup.md and docs/venmo-zelle-setup.md for operations.
-- Admin app (0.9.28): dark theme; Orders › Print runs batches ready orders by vinyl into one sheet per material (next/print-runs.js); the old pop-out order window and Proofs list are folded into the order page; /peptide-calculator/ redirects to /tracker/?tab=calc.
+- Admin app (0.9.29): dark theme; Orders › Print runs batches ready orders by vinyl into one sheet per material (next/print-runs.js); the old pop-out order window and Proofs list are folded into the order page; /peptide-calculator/ redirects to /tracker/?tab=calc.
 - Recent work through 7f8e1427 includes order logo replacement (#527), print sheet headers (#525), phone skins marked Coming soon (#524), and Windows print station integration (#523). Check current feature visibility before promising availability.
+
+## Post authors
+
+Customers must never author store content: WordPress emails a post's author on approved comments (with commenter email and IP). yeffoprint-core/includes/security/class-post-author-guard.php reassigns any non-customer-owned post type to the site owner. A new post type that customers own via post_author must be added to its CUSTOMER_OWNED list.
 
 ## Verification
 
