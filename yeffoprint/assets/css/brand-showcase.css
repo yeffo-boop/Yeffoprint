@@ -1480,20 +1480,50 @@ body.home .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 }
 
 .yp-hg-tile--prints {
-	background: radial-gradient(circle at 70% 30%, #3a2a7a, #0e1030 70%);
+	background: #21061c;
+	container-type: size;
+}
+
+.yp-hg-tile--prints .yp-hg-tile__bg {
+	object-position: center top;
+	transform-origin: center top;
 }
 
 .yp-hg-tile--prints .yp-hg-tile__shade {
-	display: none;
+	background: linear-gradient(0deg, #110715 0%, rgba(17, 7, 21, .78) 28%, transparent 62%);
 }
 
-.yp-hg-tile__cube {
-	position: absolute;
-	top: 2.2rem;
-	right: 2rem;
-	width: 120px;
-	height: 120px;
-	color: #ffe600;
+@container (aspect-ratio < 7/5) {
+	.yp-hg-tile--prints .yp-hg-tile__bg {
+		left: auto;
+		width: 82%;
+		height: 62%;
+		mask-image: linear-gradient(to right, transparent, black 18%);
+	}
+
+	.yp-hg-tile--prints .yp-hg-tile__title {
+		font-size: clamp(1.2rem, 9cqw, 1.65rem);
+	}
+
+	.yp-hg-tile--prints .yp-hg-tile__shade {
+		background: linear-gradient(0deg, #21061c 38%, transparent 59%);
+	}
+}
+
+@container (min-aspect-ratio: 7/5) {
+	.yp-hg-tile--prints .yp-hg-tile__bg {
+		left: auto;
+		width: min(68%, 135cqh);
+		mask-image: linear-gradient(to right, transparent, black 22%);
+	}
+
+	.yp-hg-tile--prints .yp-hg-tile__body {
+		max-width: 45%;
+	}
+
+	.yp-hg-tile--prints .yp-hg-tile__shade {
+		background: linear-gradient(90deg, #21061c 15%, transparent 64%);
+	}
 }
 
 .yp-hg__reviews {
@@ -1671,13 +1701,6 @@ body.home .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 
 	.yp-hg-tile--wide .yp-hg-tile__shade {
 		background: linear-gradient(0deg, rgba(6, 8, 22, 0.92), rgba(6, 8, 22, 0.05) 62%);
-	}
-
-	.yp-hg-tile__cube {
-		width: 70px;
-		height: 70px;
-		top: 1.2rem;
-		right: 1.2rem;
 	}
 
 	.yp-hg__reviews {
