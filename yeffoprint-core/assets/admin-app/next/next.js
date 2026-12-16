@@ -1576,6 +1576,7 @@
 								! paid && balance > 0 && Number( order.amount_received || 0 ) > 0 ? [ 'Still owed', '<b class="ypn-bad">' + esc( money( balance ) ) + '</b>' ] : null,
 								Number( order.total_refunded || 0 ) > 0 ? [ 'Refunded', esc( money( order.total_refunded ) ) ] : null
 							] ) + '</section>' +
+							( paid && YP.mountRemakesCard ? '<section class="ypn-card ypn-rm-card" data-ypn-remakes></section>' : '' ) +
 							( paid && YP.mountProfitCard ? '<section class="ypn-card ypn-profit-card" data-ypn-profit></section>' : '' ) +
 							'<p class="ypn-op__woo"><a href="' + escAttr( order.edit_url ) + '" target="_blank" rel="noopener noreferrer">Open in WooCommerce &rarr;</a></p>' +
 						'</aside>' +
@@ -1596,6 +1597,9 @@
 
 		function bind( order, needsProofFor ) {
 			bindNotes( order );
+			if ( YP.mountRemakesCard ) {
+				YP.mountRemakesCard( viewEl.querySelector( '[data-ypn-remakes]' ), order.id );
+			}
 			if ( YP.mountProfitCard ) {
 				YP.mountProfitCard( viewEl.querySelector( '[data-ypn-profit]' ), order.id );
 			}
