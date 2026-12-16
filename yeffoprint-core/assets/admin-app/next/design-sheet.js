@@ -610,6 +610,88 @@
 
 	/* ---------- View ---------- */
 
+	/** "A-001 to A-020" on a label of 20: each printed copy gets its own number. */
+	function copiesFor( label ) {
+		var qty = label.quantity;
+		var batch = ( label.fields || [] ).filter( function ( f ) { return f.id && /batch|lot/i.test( f.label ); } )[ 0 ];
+		var raw = batch ? String( label.print.values[ batch.id ] || '' ) : '';
+		var m = /^(.*?)(\d+)(\D*) to (.*?)(\d+)(\D*)$/.exec( raw );
+		if ( ! m || qty < 2 || m[ 1 ] !== m[ 4 ] || m[ 3 ] !== m[ 6 ] ) {
+			return null;
+		}
+		var first = parseInt( m[ 2 ], 10 );
+		var last = parseInt( m[ 5 ], 10 );
+		var step = ( last - first ) / ( qty - 1 );
+		if ( step < 1 || step !== Math.floor( step ) || qty > 2000 ) {
+			return null;
+		}
+		var copies = [];
+		for ( var i = 0; i < qty; i++ ) {
+			var n = String( first + i * step );
+			while ( n.length < m[ 2 ].length ) {
+				n = '0' + n;
+			}
+			var values = Object.assign( {}, label.print.values );
+			values[ batch.id ] = m[ 1 ] + n + m[ 3 ];
+			copies.push( values );
+		}
+		return copies;
+	}
+
+	/**
+	 * Uploads one sheet PDF as a print job, in small pieces (any PHP or
+	 * web server upload limit), for the Windows station script to drop
+	 * into that material's VersaWorks hot folder (class-admin-print-queue-controller.php).
+	 * meta: { order_id } or { order_ids } for a print run, plus material, filename.
+	 */
+	function uploadSheetJob( meta, blob, result, onProgress ) {
+		return YP.request( api( 'admin/next/print-queue/sheet' ), {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( Object.assign( {}, meta, {
+				size: blob.size,
+				pages: result.pages,
+				length_in: result.length
+			} ) )
+		} ).then( function ( started ) {
+			var step = started.chunk || 900 * 1024;
+			var offset = 0;
+			var last = null;
+			function next() {
+				if ( offset >= blob.size ) {
+					return last;
+				}
+				var piece = blob.slice( offset, offset + step );
+				return YP.request( api( 'admin/next/print-queue/sheet/' + started.job.id + '/chunk?offset=' + offset ), {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/octet-stream' },
+					body: piece
+				} ).then( function ( res ) {
+					offset += piece.size;
+					last = res;
+					if ( onProgress ) {
+						onProgress( offset, blob.size );
+					}
+					return next();
+				} );
+			}
+			return next();
+		} );
+	}
+
+	// Shared with the Print runs tab (print-runs.js), so a run's sheets are
+	// laid out exactly like one order's.
+	YP.sheetTools = {
+		printSettings: printSettings,
+		cornerIn: cornerIn,
+		holoIn: holoIn,
+		notesOf: notesOf,
+		slug: slug,
+		fileOf: fileOf,
+		copiesFor: copiesFor,
+		upload: uploadSheetJob
+	};
+
 	YP.views[ 'design-sheet' ] = function ( viewEl, subId ) {
 		var id = parseInt( subId, 10 );
 		if ( ! id ) {
@@ -868,34 +950,6 @@
 			} );
 		}
 
-		/** "A-001 to A-020" on a label of 20: each printed copy gets its own number. */
-		function copiesFor( label ) {
-			var qty = label.quantity;
-			var batch = ( label.fields || [] ).filter( function ( f ) { return f.id && /batch|lot/i.test( f.label ); } )[ 0 ];
-			var raw = batch ? String( label.print.values[ batch.id ] || '' ) : '';
-			var m = /^(.*?)(\d+)(\D*) to (.*?)(\d+)(\D*)$/.exec( raw );
-			if ( ! m || qty < 2 || m[ 1 ] !== m[ 4 ] || m[ 3 ] !== m[ 6 ] ) {
-				return null;
-			}
-			var first = parseInt( m[ 2 ], 10 );
-			var last = parseInt( m[ 5 ], 10 );
-			var step = ( last - first ) / ( qty - 1 );
-			if ( step < 1 || step !== Math.floor( step ) || qty > 2000 ) {
-				return null;
-			}
-			var copies = [];
-			for ( var i = 0; i < qty; i++ ) {
-				var n = String( first + i * step );
-				while ( n.length < m[ 2 ].length ) {
-					n = '0' + n;
-				}
-				var values = Object.assign( {}, label.print.values );
-				values[ batch.id ] = m[ 1 ] + n + m[ 3 ];
-				copies.push( values );
-			}
-			return copies;
-		}
-
 		function printItem( label ) {
 			var p = label.print;
 			return {
@@ -973,47 +1027,9 @@
 
 		var pendingSheet = null;
 
-		/**
-		 * Uploads one sheet PDF as a print job, in small pieces (any PHP or
-		 * web server upload limit), for the Windows station script to drop
-		 * into that material's VersaWorks hot folder (class-admin-print-queue-controller.php).
-		 */
+		/** One order's sheet as a print job (uploadSheetJob). */
 		function uploadSheet( blob, material, filename, result, onProgress ) {
-			return YP.request( api( 'admin/next/print-queue/sheet' ), {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify( {
-					order_id: state.order.id,
-					material: material,
-					filename: filename,
-					size: blob.size,
-					pages: result.pages,
-					length_in: result.length
-				} )
-			} ).then( function ( started ) {
-				var step = started.chunk || 900 * 1024;
-				var offset = 0;
-				var last = null;
-				function next() {
-					if ( offset >= blob.size ) {
-						return last;
-					}
-					var piece = blob.slice( offset, offset + step );
-					return YP.request( api( 'admin/next/print-queue/sheet/' + started.job.id + '/chunk?offset=' + offset ), {
-						method: 'POST',
-						headers: { 'Content-Type': 'application/octet-stream' },
-						body: piece
-					} ).then( function ( res ) {
-						offset += piece.size;
-						last = res;
-						if ( onProgress ) {
-							onProgress( offset, blob.size );
-						}
-						return next();
-					} );
-				}
-				return next();
-			} );
+			return uploadSheetJob( { order_id: state.order.id, material: material, filename: filename }, blob, result, onProgress );
 		}
 
 		/** Sheet PDFs for every label: one file per material, never mixed. send: queue them for VersaWorks instead of downloading. */

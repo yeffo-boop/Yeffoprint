@@ -922,7 +922,33 @@
 
 	YP.next.openDetails = function ( id, focus ) {
 		pendingFocus = focus || '';
-		YP.openWcOrderDrawer( id );
+		var host = document.querySelector( '[data-ypn-inline-host="' + parseInt( id, 10 ) + '"]' );
+		if ( ! host ) {
+			// Anywhere else, go to the order's page and open it there.
+			window.location.hash = '#/order/' + parseInt( id, 10 );
+			return;
+		}
+		var box = host.closest( 'details' );
+		var body = host.querySelector( '[data-yp-body]' );
+		if ( box ) {
+			box.open = true;
+		}
+		if ( body && body.querySelector( '.yp-panel' ) ) {
+			applyFocus( null, body );
+		} else if ( ! body ) {
+			YP.embedWcOrderDetail( id, host );
+		}
+	};
+
+	// The old pop-out order window is retired in this app: everything
+	// that opened it opens the order's page instead (its "Status,
+	// payments & editing" card holds the same panels).
+	YP.openWcOrderDrawer = function ( id, autoPrintLabel ) {
+		if ( autoPrintLabel ) {
+			window.location.hash = '#/ship/' + parseInt( id, 10 );
+			return;
+		}
+		YP.next.openDetails( id, '' );
 	};
 
 	function panelByHeading( bodyEl, text ) {
@@ -951,7 +977,7 @@
 				edit.click();
 			}
 			target = bodyEl.querySelector( '[data-yp-items-panel]' );
-		} else if ( 'label' === focus ) {
+		} else if ( 'label' === focus && order ) {
 			if ( ! order.shippo_configured && order.shipping_label_available ) {
 				var print = bodyEl.querySelector( '[data-yp-print-label]' );
 				if ( print ) {
@@ -974,6 +1000,11 @@
 	/* ---------- Order window: progress + quick actions ---------- */
 
 	YP.onOrderDetail = function ( order, drawer, bodyEl ) {
+		if ( drawer.hasAttribute( 'data-ypn-inline' ) ) {
+			// On the order page, which has its own actions and progress.
+			applyFocus( order, bodyEl );
+			return;
+		}
 		var onPage = /^#\/order\//.test( window.location.hash );
 		var actions = [];
 		if ( ! onPage ) {
@@ -1325,6 +1356,14 @@
 						( c.approval_url ? ' · <button type="button" class="ypn-link" data-ypn-copy="' + escAttr( c.approval_url ) + '">Copy approval link</button>' : '' ) +
 					'</p>'
 					: '' ) +
+				// Every earlier proof for this design (the old Proofs list, folded in here).
+				( c.proofs && c.proofs.length > 1
+					? '<details class="ypn-proof__older"><summary>' + ( c.proofs.length - 1 ) + ' earlier ' + ( 2 === c.proofs.length ? 'proof' : 'proofs' ) + '</summary><ul>' +
+						c.proofs.slice( 1 ).map( function ( p ) {
+							return '<li>' + esc( new Date( p.date ).toLocaleDateString( undefined, { month: 'short', day: 'numeric', year: 'numeric' } ) ) +
+								( p.file_url ? ' · <a href="' + escAttr( p.file_url ) + '" target="_blank" rel="noopener noreferrer">View file</a>' : '' ) + '</li>';
+						} ).join( '' ) + '</ul></details>'
+					: '' ) +
 				dropZone +
 				'<p class="ypn-proof__foot"><a href="#/orders/' + c.id + '">Open in Custom Orders &rsaquo;</a></p>' +
 			'</section>'
@@ -1508,6 +1547,11 @@
 								'</div>' +
 								orderNotesHtml( order.order_notes || [] ) +
 							'</section>' +
+							// What the old pop-out order window held, opened on demand.
+							'<details class="ypn-card ypn-op__more" data-ypn-more>' +
+								'<summary class="ypn-card__title">Status, payments &amp; editing <span>status, record payment, refunds, Shippo, edit order</span></summary>' +
+								'<div data-ypn-inline-host="' + order.id + '"></div>' +
+							'</details>' +
 						'</div>' +
 						'<aside class="ypn-op__side">' +
 							'<section class="ypn-card ypn-acts"><h3 class="ypn-card__title">Actions</h3>' + actions.join( '' ) + '</section>' +
@@ -1550,6 +1594,18 @@
 
 		function bind( order, needsProofFor ) {
 			bindNotes( order );
+			var more = viewEl.querySelector( '[data-ypn-more]' );
+			if ( more ) {
+				more.addEventListener( 'toggle', function () {
+					var host = more.querySelector( '[data-ypn-inline-host]' );
+					if ( more.open && host && ! host.querySelector( '[data-yp-body]' ) ) {
+						YP.embedWcOrderDetail( order.id, host );
+					}
+				} );
+				if ( pendingFocus ) {
+					YP.next.openDetails( order.id, pendingFocus );
+				}
+			}
 			var wd = viewEl.querySelector( '[data-ypn-wd]' );
 			if ( wd && YP.loadWebDesignPanel ) {
 				YP.loadWebDesignPanel( order, wd );
@@ -1980,7 +2036,7 @@
 		function stationLine() {
 			return station.station_online
 				? '<p class="ypn-station is-on"><i></i>Label printer is ready. <a href="#/print-station">Print station</a></p>'
-				: '<p class="ypn-station"><i></i>Label printer isn’t connected. Open the <a href="#/print-station">Print station</a> on the computer it’s plugged into, or use Print here.</p>';
+				: '<p class="ypn-station"><i></i>Label printer isn’t connected. Start the Windows print station on the computer it’s plugged into (<a href="#/print-station">Print station</a>), or use Print here.</p>';
 		}
 
 		function draw() {
@@ -2253,7 +2309,7 @@
 			}
 			var wcs = viewEl.querySelector( '[data-ypn-wcs]' );
 			if ( wcs ) {
-				wcs.addEventListener( 'click', function () { YP.openWcOrderDrawer( id, true ); } );
+				wcs.addEventListener( 'click', function () { YP.next.openDetails( id, 'label' ); } );
 			}
 			var insureBox = viewEl.querySelector( '[data-ypn-insure]' );
 			if ( insureBox ) {
@@ -2319,10 +2375,9 @@
 	};
 
 	/* ---------- Print station (#/print-station) ----------
-	   Left open on the computer the label printer is plugged into. It
-	   checks the print queue every few seconds and prints whatever a
-	   phone sent ("Send to label printer"). Chrome started with
-	   --kiosk-printing prints straight to the default printer. */
+	   Setup for the Windows print station script (scriptCard below) and
+	   the recent print jobs. The old browser station (this page left open
+	   in Chrome, polling the queue) is only a tucked-away backup now. */
 
 	// Stops the previous visit's loop; each visit keeps its own timer so an
 	// old visit finishing a print can't cancel the new visit's polling.
@@ -2338,25 +2393,18 @@
 			'<div class="ypn-op__grid">' +
 				'<div class="ypn-op__main">' +
 					'<section class="ypn-card ypn-script-card" data-ypn-script><h3 class="ypn-card__title">Windows print station</h3><p class="yp-field__hint">Loading&hellip;</p></section>' +
-					'<section class="ypn-card ypn-station-card">' +
-						'<h3 class="ypn-card__title">Print from this browser <span data-ypn-station-state>Off</span></h3>' +
-						'<p>The old way: keep this page open in Chrome on the computer your label printer is plugged into. Not needed once the Windows print station prints labels.</p>' +
-						'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-station-toggle>Start printing here</button>' +
-						'<button type="button" class="ypn-btn" data-ypn-station-test hidden>Print the last label again</button>' +
-					'</section>' +
 					'<section class="ypn-card"><h3 class="ypn-card__title">Recent print jobs</h3><div data-ypn-jobs><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
 				'</div>' +
 				'<aside class="ypn-op__side">' +
-					'<section class="ypn-card"><h3 class="ypn-card__title">Browser setup (old way)</h3>' +
-						'<ol class="ypn-steps">' +
-							'<li>Make your label printer the <b>default printer</b> on this computer, with 4×6 paper.</li>' +
-							'<li>Make a Chrome shortcut that starts with <b>--kiosk-printing</b> so labels print without a dialog (details below).</li>' +
-							'<li>Open YeffoDesign (new) › Settings › <b>Print station</b> in that Chrome and tap <b>Start printing here</b>. Leave the window open.</li>' +
-						'</ol>' +
-						'<details class="ypn-howto"><summary>Mac</summary><p>Open Terminal once and run:</p><code>open -na "Google Chrome" --args --kiosk-printing</code></details>' +
-						'<details class="ypn-howto"><summary>Windows</summary><p>Right-click your Chrome shortcut › Properties. At the end of <b>Target</b>, after the quotes, add a space and <code>--kiosk-printing</code>. Close all Chrome windows, then open Chrome from that shortcut.</p></details>' +
-						'<p class="yp-field__hint">Without the shortcut it still works, you just click Print on each label.</p>' +
-					'</section>' +
+					// Retired (direct request, 2026-12-14): the Windows print station
+					// replaces Chrome kiosk printing. Kept as a tucked-away backup
+					// until the script has printed on the real print computer.
+					'<details class="ypn-card ypn-station-card">' +
+						'<summary class="ypn-card__title">Backup: print from this browser <span data-ypn-station-state>Off</span></summary>' +
+						'<p class="yp-field__hint">Only if the Windows print station is down. Keep this page open on the computer the label printer is plugged into; each label opens the print dialog.</p>' +
+						'<button type="button" class="ypn-btn" data-ypn-station-toggle>Start printing here</button>' +
+						'<button type="button" class="ypn-btn" data-ypn-station-test hidden>Print the last label again</button>' +
+					'</details>' +
 				'</aside>' +
 			'</div>';
 
@@ -2497,7 +2545,6 @@
 		function start() {
 			running = true;
 			toggle.textContent = 'Stop printing here';
-			toggle.classList.remove( 'ypn-btn--primary' );
 			stateEl.textContent = 'On, waiting for labels';
 			viewEl.querySelector( '.ypn-station-card' ).classList.add( 'is-on' );
 			if ( navigator.wakeLock ) {
@@ -2515,7 +2562,6 @@
 			}
 			if ( document.body.contains( viewEl ) ) {
 				toggle.textContent = 'Start printing here';
-				toggle.classList.add( 'ypn-btn--primary' );
 				stateEl.textContent = 'Off';
 				viewEl.querySelector( '.ypn-station-card' ).classList.remove( 'is-on' );
 			}
@@ -2788,8 +2834,7 @@
 			[ 'reviews', 'Reviews', 'Approve new reviews and photos.', YEL ],
 			[ 'tracker-feedback', 'Tracker Feedback', 'Help requests and ideas from the Dose Tracker.', GRN ],
 			[ 'rewards', 'Rewards', 'Points and reward settings.', MAG ],
-			[ 'coupons', 'Coupons', 'Discount codes.', MAG ],
-			[ 'maintenance', 'Maintenance Subscribers', 'Web design maintenance plans.', VIO ]
+			[ 'coupons', 'Coupons', 'Discount codes.', MAG ]
 		] );
 	};
 

@@ -72,6 +72,19 @@ class YeffoPrint_Calculator_App {
 			$this->serve_manifest();
 			exit;
 		}
+		// Retired (direct request, 2026-12-14 cleanup): the calculator page
+		// duplicated the Dose Tracker's Calculator tab, which works signed
+		// out too. Old links, bookmarks and Home Screen icons land there.
+		// 302 so it can be undone without browsers remembering it.
+		if ( self::is_calculator_page() ) {
+			wp_safe_redirect( self::tracker_calculator_url(), 302 );
+			exit;
+		}
+	}
+
+	/** The Dose Tracker opened on its Calculator tab (assets/tracker/tracker.js reads ?tab=calc). */
+	public static function tracker_calculator_url(): string {
+		return home_url( '/tracker/?tab=calc' );
 	}
 
 	private function serve_service_worker(): void {

@@ -541,10 +541,8 @@ final class YeffoPrint_Core {
 			require_once YEFFOPRINT_CORE_PATH . 'includes/admin/class-pricing-rule-editor.php';
 			require_once YEFFOPRINT_CORE_PATH . 'includes/admin/class-custom-order-editor.php';
 			require_once YEFFOPRINT_CORE_PATH . 'includes/admin/class-proof-editor.php';
-			require_once YEFFOPRINT_CORE_PATH . 'includes/admin/class-rewards-admin.php';
 			require_once YEFFOPRINT_CORE_PATH . 'includes/admin/class-rewards-order-box.php';
 			require_once YEFFOPRINT_CORE_PATH . 'includes/admin/class-design-setup-menu.php';
-			require_once YEFFOPRINT_CORE_PATH . 'includes/admin/class-surcharge-admin.php';
 			require_once YEFFOPRINT_CORE_PATH . 'includes/admin/class-web-design-package-editor.php';
 
 			new YeffoPrint_Admin_Shell();
@@ -555,10 +553,8 @@ final class YeffoPrint_Core {
 			new YeffoPrint_Pricing_Rule_Editor();
 			new YeffoPrint_Custom_Order_Editor();
 			new YeffoPrint_Proof_Editor();
-			new YeffoPrint_Rewards_Admin();
 			new YeffoPrint_Rewards_Order_Box();
 			new YeffoPrint_Design_Setup_Menu();
-			new YeffoPrint_Surcharge_Admin();
 			new YeffoPrint_Web_Design_Package_Editor();
 		}
 

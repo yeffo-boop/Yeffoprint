@@ -48,7 +48,7 @@ body.wp-admin.wp-core-ui.yeffoprint-app :where(
 	-webkit-text-fill-color: var(--wp--preset--color--near-black);
 	color-scheme: light;
 	background-color: var(--wp--preset--color--white);
-	border: 1.5px solid #d6d3ce;
+	border: 1.5px solid rgba(255, 255, 255, 0.2);
 	border-radius: var(--wp--custom--radius--control);
 	box-shadow: none;
 	transition: border-color 150ms ease, box-shadow 150ms ease;
@@ -403,7 +403,7 @@ body.wp-admin.wp-core-ui.yeffoprint-app :where(input[type="checkbox"], input[typ
  */
 .yp-pill--crit {
 	background: rgba(179, 49, 28, 0.1);
-	color: #b3311c;
+	color: #ff8a7a;
 }
 
 .yp-chip {
@@ -815,7 +815,7 @@ body.wp-admin.wp-core-ui.yeffoprint-app :where(input[type="checkbox"], input[typ
    dedicated red rather than reusing the interactive accent color. */
 .yp-form__error {
 	background: rgba(179, 49, 28, 0.08);
-	color: #b3311c;
+	color: #ff8a7a;
 	border-radius: var(--wp--custom--radius--control);
 	padding: 0.65rem 0.9rem;
 	font-size: 0.85rem;
@@ -2119,8 +2119,8 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 
 .yp-print-editor__hint {
 	font-size: 0.82rem;
-	background: #fff9d6;
-	border: 1px solid #f1e28a;
+	background: rgba(255, 214, 0, 0.12);
+	border: 1px solid rgba(255, 214, 0, 0.4);
 	border-radius: var(--wp--custom--radius--control);
 	padding: 0.45rem 0.7rem;
 	margin: 0.4rem 0 0.6rem;
@@ -2182,7 +2182,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 
 .yp-print-slot.is-active {
 	border: 2px solid var(--wp--preset--color--cyan);
-	background: #f4fbfe;
+	background: rgba(0, 174, 239, 0.08);
 }
 
 .yp-print-slot__head {
@@ -2224,14 +2224,14 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	font: inherit;
 	font-size: 0.78rem;
 	font-weight: 600;
-	background: #e6f6fd;
+	background: rgba(0, 174, 239, 0.15);
 	color: var(--wp--preset--color--cyan-deep);
 	white-space: nowrap;
 	cursor: pointer;
 }
 
 .yp-print-where.is-set {
-	background: #e8f5ec;
+	background: rgba(34, 197, 94, 0.15);
 	color: #1e7b3a;
 }
 
@@ -2356,7 +2356,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 .yp-color-choices__add {
 	width: 100%;
 	padding: 0.8rem;
-	border: 1.5px dashed #cfccc6;
+	border: 1.5px dashed rgba(255, 255, 255, 0.18);
 	border-radius: 14px;
 	background: transparent;
 	color: var(--wp--preset--color--cyan-deep, #0078a4);
@@ -2369,7 +2369,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	margin: 0.2rem 0 0.4rem;
 	font-size: 0.75rem;
 	font-weight: 600;
-	color: #3a3a3c;
+	color: var(--ypn-ink);
 }
 
 .yp-color-choices__targets {
@@ -2384,19 +2384,19 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	flex-direction: column;
 	gap: 0.1rem;
 	padding: 0.5rem 0.65rem;
-	border: 1.5px solid #e7e5e1;
+	border: 1.5px solid var(--ypn-line);
 	border-radius: 10px;
-	background: #fff;
+	background: var(--ypn-card);
 	font: inherit;
 	font-size: 0.78rem;
-	color: #3a3a3c;
+	color: var(--ypn-ink);
 	text-align: left;
 	cursor: pointer;
 }
 
 .yp-color-choices__target strong {
 	font-size: 0.82rem;
-	color: #141414;
+	color: var(--ypn-ink);
 }
 
 .yp-color-choices__target.is-on {
@@ -2411,9 +2411,9 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	margin-bottom: 0.75rem;
 	padding: 0.5rem 0.65rem;
 	border-radius: 10px;
-	background: #f7f6f3;
+	background: var(--ypn-soft);
 	font-size: 0.8rem;
-	color: #3a3a3c;
+	color: var(--ypn-ink);
 }
 
 .yp-color-choices__layer img {
@@ -2651,7 +2651,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	height: 22px;
 	margin: -11px 0 0 -11px;
 	border-radius: 50%;
-	border: 3px solid #fff;
+	border: 3px solid var(--ypn-card);
 	box-shadow: 0 0 0 2px #141414, 0 2px 6px rgba(0, 0, 0, 0.35);
 	pointer-events: none;
 }
@@ -2831,7 +2831,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 /* Web design order: Showcase panel (app.js webDesignShowcaseHtml). */
 .yp-wd-showcase--prompt {
 	border-color: #bfe9cf;
-	background: linear-gradient(90deg, #e8fbef, #fff 60%);
+	background: linear-gradient(90deg, #e8fbef, var(--ypn-card) 60%);
 }
 
 .yp-wd-showcase__shots {
@@ -2842,10 +2842,10 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 }
 
 .yp-wd-showcase__shot {
-	border: 1px dashed #d6d3cd;
+	border: 1px dashed rgba(255, 255, 255, 0.2);
 	border-radius: 12px;
 	padding: 8px;
-	background: #faf9f6;
+	background: var(--ypn-bg);
 	display: flex;
 	flex-direction: column;
 	gap: 6px;
@@ -2898,8 +2898,8 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	margin-bottom: var(--wp--preset--spacing--sm, 12px);
 	padding: 10px 12px;
 	border-radius: 12px;
-	background: #fff4fa;
-	border: 1px solid #f6c3df;
+	background: rgba(236, 0, 140, 0.1);
+	border: 1px solid rgba(236, 0, 140, 0.4);
 }
 .yp-bulk-bar b { margin-right: 4px; }
 .yp-bulk-bar__group { display: inline-flex; gap: 6px; align-items: center; }
@@ -2921,7 +2921,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	align-items: flex-end;
 	gap: 10px;
 	padding: 12px 0;
-	border-top: 1px solid #ecebe8;
+	border-top: 1px solid var(--ypn-line);
 }
 .yp-ship-method__on { display: inline-flex; gap: 6px; align-items: center; padding-bottom: 8px; font-weight: 600; }
 .yp-ship-method__field { display: flex; flex-direction: column; gap: 4px; flex: 1 1 180px; min-width: 0; }
@@ -2931,13 +2931,13 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 .yp-ship-zone__form .yp-field__hint { flex-basis: 100%; margin: 0; }
 .yp-ship-method__actions { display: inline-flex; gap: 10px; align-items: center; padding-bottom: 4px; }
 .yp-ship-method__msg { font-size: 12px; color: #1f7a3d; padding-bottom: 8px; }
-.yp-ship-zone__add { display: flex; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid #ecebe8; }
+.yp-ship-zone__add { display: flex; gap: 8px; align-items: center; padding-top: 12px; border-top: 1px solid var(--ypn-line); }
 
 /* Template categories (views/template-categories.js). */
 .yp-terms { margin-bottom: var(--wp--preset--spacing--sm, 12px); }
 .yp-terms h3 { margin: 0 0 2px; }
 .yp-terms__list { list-style: none; margin: 8px 0; padding: 0; }
-.yp-terms__list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid #ecebe8; }
+.yp-terms__list li { display: flex; align-items: center; gap: 10px; padding: 6px 0; border-top: 1px solid var(--ypn-line); }
 .yp-terms__list input { flex: 1 1 auto; min-width: 0; }
 .yp-terms__list .yp-field__hint { margin: 0; white-space: nowrap; }
 .yp-terms__add { display: flex; gap: 8px; margin-top: 8px; }
@@ -2967,7 +2967,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	margin: 0.75rem 0;
 	padding: 1rem;
 	background: #fff;
-	border: 1px solid #e5e7eb;
+	border: 1px solid var(--ypn-line);
 	border-radius: 10px;
 }
 
@@ -3027,9 +3027,9 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	gap: 0.9rem;
 	align-items: start;
 	padding: 0.75rem;
-	border: 1px solid #e5e7eb;
+	border: 1px solid var(--ypn-line);
 	border-radius: 10px;
-	background: #fff;
+	background: var(--ypn-card);
 }
 
 @media (max-width: 600px) {
@@ -3062,7 +3062,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	width: 30px;
 	height: 30px;
 	padding: 0;
-	border: 1px solid #d1d5db;
+	border: 1px solid rgba(255, 255, 255, 0.2);
 	border-radius: 50%;
 	overflow: hidden;
 	cursor: pointer;
@@ -3070,7 +3070,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 
 /* ---------- Customer designs (views/templates.js + views/customers.js) ---------- */
 .yp-chip--customer {
-	background: #fde6f3;
+	background: rgba(236, 0, 140, 0.16);
 	border-color: #f7b9dc;
 	color: #8a0053;
 	font-family: inherit;
@@ -3080,7 +3080,7 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.5rem;
-	background: #fde6f3;
+	background: rgba(236, 0, 140, 0.16);
 	color: #8a0053;
 	border-radius: 999px;
 	padding: 0.3rem 0.4rem 0.3rem 0.9rem;
@@ -3092,8 +3092,8 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 .yp-customer-design__results { display: flex; flex-direction: column; gap: 0.25rem; margin-top: 0.35rem; }
 .yp-customer-design__result {
 	text-align: left;
-	background: #fff;
-	border: 1px solid var(--wp--preset--color--light-gray, #e7e5e1);
+	background: var(--ypn-card);
+	border: 1px solid var(--wp--preset--color--light-gray, var(--ypn-line));
 	border-radius: 10px;
 	padding: 0.5rem 0.75rem;
 	cursor: pointer;
@@ -3106,21 +3106,21 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	display: flex;
 	align-items: center;
 	gap: 0.6rem;
-	background: var(--wp--preset--color--warm-white, #faf9f6);
+	background: var(--wp--preset--color--warm-white, var(--ypn-bg));
 	border-radius: 10px;
 	padding: 0.45rem 0.7rem;
 	font-size: 0.85rem;
 }
-.yp-customer-design__links > div.is-main { background: #e0f5fd; }
+.yp-customer-design__links > div.is-main { background: rgba(0, 174, 239, 0.15); }
 .yp-customer-design__links .k { font-weight: 700; white-space: nowrap; }
 .yp-customer-design__links code { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .yp-customer-designs .yp-panel__head { display: flex; align-items: center; justify-content: space-between; gap: 0.75rem; }
 .yp-customer-designs__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 0.75rem; }
 .yp-customer-designs__card {
-	border: 1px solid var(--wp--preset--color--light-gray, #e7e5e1);
+	border: 1px solid var(--wp--preset--color--light-gray, var(--ypn-line));
 	border-radius: 12px;
 	padding: 0.5rem;
-	background: var(--wp--preset--color--warm-white, #faf9f6);
+	background: var(--wp--preset--color--warm-white, var(--ypn-bg));
 }
 .yp-customer-designs__art { border-radius: 8px; overflow: hidden; line-height: 0; margin-bottom: 0.4rem; min-height: 40px; }
 .yp-customer-designs__art svg { width: 100%; height: auto; display: block; }
@@ -3157,6 +3157,6 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 
 /* Create Order: the customer's own saved designs as one-tap picks. */
 .yp-mo-own-designs { margin-bottom: 0.25rem; }
-.yp-mo-own-design { font: inherit; text-align: left; cursor: pointer; background: #fff; }
+.yp-mo-own-design { font: inherit; text-align: left; cursor: pointer; background: var(--ypn-card); }
 .yp-mo-own-design:hover, .yp-mo-own-design:focus-visible { border-color: var(--wp--preset--color--charcoal); }
 .yp-mo-own-design .yp-customer-designs__art { display: block; }

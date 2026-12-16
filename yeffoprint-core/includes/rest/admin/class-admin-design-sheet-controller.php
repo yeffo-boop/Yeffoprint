@@ -11,6 +11,8 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 
 	private const NAMESPACE = 'yeffoprint-core/v1';
 
+	private const MAX_RUN_ORDERS = 40;
+
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
 	}
@@ -25,6 +27,15 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 		register_rest_route( self::NAMESPACE, '/admin/order/(?P<id>\d+)/designed', [
 			'methods'             => \WP_REST_Server::CREATABLE,
 			'callback'            => [ $this, 'save_designed' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+
+		// Print runs (#/print-runs): several orders' sheets at once, so their
+		// labels can go on one sheet per vinyl (direct request: "group orders
+		// together for printing if they're on the same material").
+		register_rest_route( self::NAMESPACE, '/admin/print-runs', [
+			'methods'             => \WP_REST_Server::READABLE,
+			'callback'            => [ $this, 'get_runs' ],
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 		] );
 
@@ -63,6 +74,38 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 				'label_svgs' => (object) YeffoPrint_Order_Design_Sheet::label_svgs( $sheet['labels'] ),
 			]
 		) );
+	}
+
+	/**
+	 * `?ids=1,2,3` (at most MAX_RUN_ORDERS): each order's labels, design
+	 * notes setting and who it's for, plus every QR code and template
+	 * file once for all of them.
+	 */
+	public function get_runs( \WP_REST_Request $request ) {
+		$ids    = array_slice( array_unique( array_filter( array_map( 'absint', explode( ',', (string) $request->get_param( 'ids' ) ) ) ) ), 0, self::MAX_RUN_ORDERS );
+		$orders = [];
+		$all    = [];
+		foreach ( $ids as $id ) {
+			$order = function_exists( 'wc_get_order' ) ? wc_get_order( $id ) : null;
+			if ( ! $order instanceof \WC_Order ) {
+				continue;
+			}
+			$sheet    = YeffoPrint_Order_Design_Sheet::sheet( $order );
+			$all      = array_merge( $all, $sheet['labels'] );
+			$orders[] = [
+				'id'         => $order->get_id(),
+				'number'     => (string) $order->get_order_number(),
+				'customer'   => trim( $order->get_formatted_shipping_full_name() ) ?: ( trim( $order->get_formatted_billing_full_name() ) ?: $order->get_billing_email() ),
+				'express'    => class_exists( 'YeffoPrint_Express_Order' ) && YeffoPrint_Express_Order::is_express( $order ),
+				'labels'     => $sheet['labels'],
+				'print_note' => $sheet['print_note'],
+			];
+		}
+		return rest_ensure_response( [
+			'orders'     => $orders,
+			'qr_svgs'    => (object) YeffoPrint_Order_Design_Sheet::qr_svgs( $all ),
+			'label_svgs' => (object) YeffoPrint_Order_Design_Sheet::label_svgs( $all ),
+		] );
 	}
 
 	/** Body: { keys: ["itemId:index", …], done: true|false }. */

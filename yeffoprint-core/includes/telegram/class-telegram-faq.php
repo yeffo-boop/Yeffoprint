@@ -221,7 +221,7 @@ class YeffoPrint_Telegram_Faq {
 			__( "💊 YeffoHealth: free tools for people who mix and track their own peptides and medications. %1\$s\n\n• Tracker: log doses, get reminders, see what's left in each vial or pen, and track your progress. Your dose data is encrypted. %2\$s\n• Calculator: how many units to draw on a U-100 syringe for any vial, blends included. Works signed out. %3\$s\n• Android app: %4\$s\n\nBoth open like an app from your Home Screen (ask me \"home screen\" for steps). YeffoHealth doesn't give medical or dosage advice.", 'yeffoprint-core' ),
 			home_url( '/health/' ),
 			home_url( '/tracker/' ),
-			home_url( '/peptide-calculator/' ),
+			home_url( '/tracker/?tab=calc' ),
 			'https://play.google.com/store/apps/details?id=com.yeffohealth.app'
 		);
 	}
@@ -240,8 +240,8 @@ class YeffoPrint_Telegram_Faq {
 	private static function home_screen_answer(): string {
 		return sprintf(
 			/* translators: 1: Peptide Calculator URL, 2: Dose Tracker URL, 3: picture guide URL, 4: Google Play URL */
-			__( "You can put the YeffoHealth Peptide Calculator and Dose Tracker on your Home Screen so they open like an app. They're free. On Android there's also the YeffoHealth app on Google Play: %4\$s\n\nPeptide Calculator: %1\$s\nDose Tracker: %2\$s\n\nStep-by-step with pictures: %3\$s\n\n📱 iPhone or iPad (Safari)\n1. Open the link above in Safari.\n2. Tap the menu button with three lines (☰) just left of the web address, then tap Share. On older iPhones, the Share button (a square with an arrow pointing up) is right in the bottom bar.\n3. Scroll down and tap \"Add to Home Screen\".\n4. If you see \"Open as Web App\", leave it on, then tap Add.\n\n🤖 Android (Chrome)\n1. Open the link above in Chrome.\n2. If the page shows an \"Install app\" button, tap it and you're done.\n3. Otherwise tap ⋮ at the top right, then \"Add to Home screen\" (or \"Install app\"), then Install.\n\nThe calculator and the tracker are two separate icons, so add each one you want. For the Dose Tracker, open it from the new icon and sign in once; it keeps you signed in. On iPhone, dose reminders only work when the tracker is opened from the Home Screen (iOS 16.4 or newer).", 'yeffoprint-core' ),
-			home_url( '/peptide-calculator/' ),
+			__( "You can put the YeffoHealth Peptide Calculator and Dose Tracker on your Home Screen so they open like an app. They're free. On Android there's also the YeffoHealth app on Google Play: %4\$s\n\nPeptide Calculator: %1\$s\nDose Tracker: %2\$s\n\nStep-by-step with pictures: %3\$s\n\n📱 iPhone or iPad (Safari)\n1. Open the link above in Safari.\n2. Tap the menu button with three lines (☰) just left of the web address, then tap Share. On older iPhones, the Share button (a square with an arrow pointing up) is right in the bottom bar.\n3. Scroll down and tap \"Add to Home Screen\".\n4. If you see \"Open as Web App\", leave it on, then tap Add.\n\n🤖 Android (Chrome)\n1. Open the link above in Chrome.\n2. If the page shows an \"Install app\" button, tap it and you're done.\n3. Otherwise tap ⋮ at the top right, then \"Add to Home screen\" (or \"Install app\"), then Install.\n\nThe calculator is inside the Dose Tracker, so one icon covers both. Open it from the new icon and sign in once to log doses; it keeps you signed in. On iPhone, dose reminders only work when the tracker is opened from the Home Screen (iOS 16.4 or newer).", 'yeffoprint-core' ),
+			home_url( '/tracker/?tab=calc' ),
 			home_url( '/tracker/' ),
 			YeffoPrint_Home_Screen_Help::url(),
 			'https://play.google.com/store/apps/details?id=com.yeffohealth.app'

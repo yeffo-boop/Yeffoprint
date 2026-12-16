@@ -1351,16 +1351,6 @@ class YeffoPrint_Admin_Menu {
 				'url'         => admin_url( 'edit.php?post_type=yp_proof' ),
 			],
 			[
-				'title'       => __( 'Rewards', 'yeffoprint-core' ),
-				'description' => __( 'Points/referral rates, manual balance adjustments', 'yeffoprint-core' ),
-				'url'         => admin_url( 'admin.php?page=yeffoprint-rewards' ),
-			],
-			[
-				'title'       => __( 'Card Surcharge', 'yeffoprint-core' ),
-				'description' => __( 'Per-gateway card processing fee rates', 'yeffoprint-core' ),
-				'url'         => admin_url( 'admin.php?page=yeffoprint-surcharge' ),
-			],
-			[
 				'title'       => __( 'Settings', 'yeffoprint-core' ),
 				'description' => __( 'Announcement bar, promo banner, tracking, contact form', 'yeffoprint-core' ),
 				'url'         => admin_url( 'admin.php?page=yeffoprint-settings' ),
