@@ -215,8 +215,8 @@ class YeffoPrint_Admin_Next_Controller {
 			'status_label'   => wc_get_order_status_name( $status ),
 			'column'         => $column,
 			'proof'          => $proof,
-			'date'           => $date ? $date->date( 'c' ) : null,
-			'date_paid'      => $order->get_date_paid() ? $order->get_date_paid()->date( 'c' ) : null,
+			'date'           => $date ? $date->format( 'c' ) : null,
+			'date_paid'      => $order->get_date_paid() ? $order->get_date_paid()->format( 'c' ) : null,
 			// Queue age, Late tag and column order count from payment (class-order-queue-date.php).
 			'queue_date'     => YeffoPrint_Order_Queue_Date::iso( $order ),
 			'customer'       => trim( $order->get_formatted_billing_full_name() ) ?: $order->get_billing_email(),

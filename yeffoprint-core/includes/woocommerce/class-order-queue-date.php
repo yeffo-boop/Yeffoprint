@@ -28,6 +28,6 @@ class YeffoPrint_Order_Queue_Date {
 	/** The queue date as ISO 8601 for the admin app, or null. */
 	public static function iso( \WC_Order $order ): ?string {
 		$date = self::get( $order );
-		return $date ? $date->date( 'c' ) : null;
+		return $date ? $date->format( 'c' ) : null;
 	}
 }

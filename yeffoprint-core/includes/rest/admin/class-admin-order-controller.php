@@ -242,7 +242,7 @@ class YeffoPrint_Admin_Order_Controller {
 			'number'         => $order->get_order_number(),
 			'status'         => $order->get_status(),
 			'status_label'   => wc_get_order_status_name( $order->get_status() ),
-			'date'           => $order->get_date_created() ? $order->get_date_created()->date( 'c' ) : null,
+			'date'           => $order->get_date_created() ? $order->get_date_created()->format( 'c' ) : null,
 			'customer_name'  => trim( $order->get_formatted_billing_full_name() ),
 			'customer_email' => $order->get_billing_email(),
 			'total'          => (float) $order->get_total(),
@@ -559,7 +559,7 @@ class YeffoPrint_Admin_Order_Controller {
 			return [
 				'id'       => (int) $note->id,
 				'content'  => wp_kses_post( (string) $note->content ),
-				'date'     => $note->date_created instanceof \WC_DateTime ? $note->date_created->date( 'c' ) : null,
+				'date'     => $note->date_created instanceof \WC_DateTime ? $note->date_created->format( 'c' ) : null,
 				'customer' => (bool) $note->customer_note,
 				'by'       => 'system' === $added_by ? '' : $added_by,
 			];
@@ -587,9 +587,9 @@ class YeffoPrint_Admin_Order_Controller {
 			'status'               => $order->get_status(),
 			'status_label'         => wc_get_order_status_name( $order->get_status() ),
 			'statuses'             => $this->status_options(),
-			'date'                 => $order->get_date_created() ? $order->get_date_created()->date( 'c' ) : null,
+			'date'                 => $order->get_date_created() ? $order->get_date_created()->format( 'c' ) : null,
 			// Drives the drawer's Cancel order button (unpaid orders only).
-			'date_paid'            => $order->get_date_paid() ? $order->get_date_paid()->date( 'c' ) : null,
+			'date_paid'            => $order->get_date_paid() ? $order->get_date_paid()->format( 'c' ) : null,
 			// Add items lists this customer's own saved designs (views/manual-order.js).
 			'customer_id'          => (int) $order->get_customer_id(),
 			'customer_name'        => trim( $order->get_formatted_billing_full_name() ),
@@ -730,7 +730,7 @@ class YeffoPrint_Admin_Order_Controller {
 					'id'     => $refund->get_id(),
 					'amount' => (float) $refund->get_amount(),
 					'reason' => $refund->get_reason(),
-					'date'   => $refund->get_date_created() ? $refund->get_date_created()->date( 'c' ) : null,
+					'date'   => $refund->get_date_created() ? $refund->get_date_created()->format( 'c' ) : null,
 				];
 			}, $order->get_refunds() ),
 			// Direct request: "add notes to customers so when I print
