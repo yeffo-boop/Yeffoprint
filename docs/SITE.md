@@ -20,6 +20,7 @@ For a label change, trace the design from the template through customization, ba
 - deploy/pull-and-deploy.sh tracks **Prod** and hard-resets the server clone. Never use it to refresh a development checkout. Verify live state separately. Git cannot show current WordPress settings, uploads, orders or server cron state.
 - Read docs/PROJECT_SPEC.md for intent. Search docs/ARCHITECTURE.md by feature for decisions, then verify against current code and recent commits. See docs/backup-setup.md and docs/venmo-zelle-setup.md for operations.
 - Admin app (0.9.29): dark theme; Orders › Print runs batches ready orders by vinyl into one sheet per material (next/print-runs.js); the old pop-out order window and Proofs list are folded into the order page; /peptide-calculator/ redirects to /tracker/?tab=calc.
+- Print station (0.9.31): only the Windows station script (yeffoprint-core/station/) prints labels and VersaWorks sheets; the Chrome browser station is gone.
 - Template live preview (0.9.30): only SVG templates draw the customer's text. A template with only a flat PNG shows the picture plus a "sample text" note; the old PNG text overlay and its Settings switch (live_preview_enabled) are gone.
 - Recent work through 7f8e1427 includes order logo replacement (#527), print sheet headers (#525), phone skins marked Coming soon (#524), and Windows print station integration (#523). Check current feature visibility before promising availability.
 
