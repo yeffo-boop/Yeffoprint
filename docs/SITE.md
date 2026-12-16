@@ -47,3 +47,5 @@ See [Integration guide](INTEGRATION.md) for cross-feature rules, staging checks 
 - Customers → Customer retention opens the native #/retention view with a manage_options REST endpoint. Figures are per page of accounts. A matching completed line within 14 days counts once against the most recent reminder. Sales are in store currency, excluding tax and shipping. Message history is capped at 30 per design.
 
 The 3D Prints homepage tile in patterns/home-grid.php uses photo-vial-cases.webp. Keep the single left latch and two right latches visible when cropping in brand-showcase.css.
+
+The storefront header SVG stripes loop every three seconds in yeffoprint/assets/css/global.css. Reduced motion keeps the logo static.

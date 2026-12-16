@@ -1,3 +1,4 @@
 # Current handoff
 
-codex/vial-case-photo from bb2012df. Homepage tile updated with single-latch YeffoPep and two-latch YeffoPen artwork. Staging browser checked 320–1440px, link to 3D Prints, WebP and responsive text placement. Next verify deployed asset and page after merge. Prior Smart Restock live verification passed.
+codex/header-logo-loop from e40aab4c. Publish approved three-second header loop. Verify staging repeat and reduced motion, run site checks then verify live.
+Staging browser verified desktop and mobile repeat timing, reduced motion and absence of demo controls. Site-check with PHP passed. Next verify live after merge.
