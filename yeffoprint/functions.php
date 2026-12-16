@@ -139,9 +139,9 @@ function yeffoprint_register_label_proofing(): void {
  * rather than pointing at a 404 if this ships first.
  */
 function yeffoprint_reconstitution_calculator_url(): string {
-	$page = get_page_by_path( 'peptide-calculator' );
-
-	return ( $page && 'publish' === $page->post_status ) ? esc_url_raw( get_permalink( $page ) ) : '';
+	// The calculator page now sends people to the Dose Tracker's
+	// Calculator tab (class-calculator-app.php), so link there directly.
+	return esc_url_raw( home_url( '/tracker/?tab=calc' ) );
 }
 
 add_filter( 'wp_resource_hints', function ( $urls, $relation_type ) {

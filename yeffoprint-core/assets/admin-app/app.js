@@ -388,11 +388,8 @@
 	};
 
 	/**
-	 * One entry per planned section (docs/ARCHITECTURE.md's phase list).
-	 * `id`s with no matching `YP.views[id]` render the shared
-	 * placeholder view until their own phase ships. Nothing here is a
-	 * promise the *order* work ships in; it mirrors the plan's own
-	 * grouping so the whole map is navigable from day one.
+	 * Every screen's id and title (labelsById, the router and Jump to).
+	 * The tabs that show them are NEXT_TABS below.
 	 */
 	var SECTIONS = [
 		{ group: 'Overview', items: [
@@ -424,7 +421,6 @@
 			{ id: 'tracker-feedback', label: 'Tracker Feedback' },
 			{ id: 'pricing', label: 'Pricing Rules' },
 			{ id: 'orders', label: 'Custom Orders' },
-			{ id: 'proofs', label: 'Proofs' },
 			{ id: 'web-design-packages', label: 'Web Design Packages' },
 			{ id: 'web-design-addons', label: 'Web Design Add-ons' }
 		] },
@@ -461,7 +457,7 @@
 	var NEXT = 'next' === yeffoprintAdminApp.shell;
 	var NEXT_TABS = [
 		{ id: 'dashboard', label: 'Today', icon: 'sun', sections: [ 'dashboard', 'sales' ] },
-		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'print-runs', 'order-history', 'manual-order', 'email-orders', 'orders', 'proofs', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
+		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'print-runs', 'order-history', 'manual-order', 'email-orders', 'orders', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
 		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'reviews', 'tracker-feedback', 'rewards', 'coupons' ] },
 		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'print-station', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
@@ -520,7 +516,9 @@
 		return '<svg viewBox="0 0 24 24" aria-hidden="true" focusable="false">' + NEXT_ICONS[ name ] + '</svg>';
 	}
 
-	root.innerHTML = NEXT ? (
+	// The classic sidebar shell is gone (2026-12-14 cleanup): every admin
+	// app screen uses this one.
+	root.innerHTML = (
 		'<div class="yp-app yp-app--next">' +
 			'<header class="ypn-header">' +
 				'<a class="ypn-brand" href="#/dashboard" aria-label="YeffoDesign home">' +
@@ -533,8 +531,8 @@
 					'<a class="ypn-btn ypn-btn--primary" href="#/manual-order">+ New order</a>' +
 					'<a class="ypn-exit-link" href="' + YP.escapeAttr( yeffoprintAdminApp.exitUrl ) + '">&larr; Exit to WordPress</a>' +
 				'</div>' +
-				// The classic shell's off-canvas nav pieces, kept (hidden)
-				// so the shared code below works unchanged on both pages.
+				// Off-canvas nav hooks from the old sidebar shell, kept
+				// hidden so the nav code below needs no special case.
 				'<div hidden data-yp-nav-panel></div><div hidden data-yp-nav-backdrop></div><button type="button" hidden data-yp-menu-toggle></button>' +
 			'</header>' +
 			'<main class="ypn-main">' +
@@ -547,33 +545,7 @@
 			'</main>' +
 			'<nav class="ypn-bottom" data-ypn-bottom aria-label="Sections"></nav>' +
 		'</div>'
-	) :
-		'<div class="yp-app">' +
-			'<div class="yp-app__nav-backdrop" data-yp-nav-backdrop></div>' +
-			'<nav class="yp-app__nav" data-yp-nav-panel>' +
-				'<div class="yp-app__brand">' +
-					'<div class="yp-app__mark"></div>' +
-					'<div class="yp-app__wordmark">YeffoDesign</div>' +
-				'</div>' +
-				'<div class="yp-app__groups" data-yp-nav></div>' +
-				'<div class="yp-app__foot">' +
-					'<a class="yp-app__exit" href="' + YP.escapeAttr( yeffoprintAdminApp.nextUrl ) + '">Try the new admin &rarr;</a>' +
-					'<a class="yp-app__exit" href="' + YP.escapeAttr( yeffoprintAdminApp.exitUrl ) + '">&larr; Exit to WordPress</a>' +
-				'</div>' +
-			'</nav>' +
-			'<div class="yp-app__main">' +
-				'<div class="yp-app__topbar">' +
-					'<div class="yp-app__title-row">' +
-						'<button type="button" class="yp-app__menu-toggle" data-yp-menu-toggle aria-label="Toggle menu" aria-expanded="false">' +
-							'<svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true" focusable="false"><line x1="2" y1="4.5" x2="16" y2="4.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><line x1="2" y1="9" x2="16" y2="9" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /><line x1="2" y1="13.5" x2="16" y2="13.5" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" /></svg>' +
-						'</button>' +
-						'<div class="yp-app__title" data-yp-title></div>' +
-					'</div>' +
-					'<div class="yp-app__status" data-yp-status data-state="loading"><span class="yp-app__status-dot"></span><span data-yp-status-text>Connecting&hellip;</span></div>' +
-				'</div>' +
-				'<div class="yp-app__view" data-yp-view></div>' +
-			'</div>' +
-		'</div>';
+	);
 
 	var navEl = root.querySelector( '[data-yp-nav]' );
 	var navPanelEl = root.querySelector( '[data-yp-nav-panel]' );
@@ -642,22 +614,7 @@
 				return false;
 			} );
 		} );
-	} else navEl.innerHTML = SECTIONS.map( function ( group ) {
-		var items = group.items.map( function ( item ) {
-			return (
-				'<button type="button" class="yp-nav-item" data-yp-nav-item="' + item.id + '">' +
-					'<span class="yp-nav-item__dot"></span>' + YP.escapeHtml( item.label ) +
-				'</button>'
-			);
-		} ).join( '' );
-
-		return (
-			'<div>' +
-				'<div class="yp-app__group-label">' + YP.escapeHtml( group.group ) + '</div>' +
-				'<div class="yp-app__items">' + items + '</div>' +
-			'</div>'
-		);
-	} ).join( '' );
+	}
 
 	root.querySelectorAll( '[data-yp-nav-item]' ).forEach( function ( button ) {
 		button.addEventListener( 'click', function () {
@@ -1091,6 +1048,21 @@
 	// in a new tab; it opens this same drawer in place instead, so staff
 	// never have to leave the app's own order view.
 	YP.openWcOrderDrawer = openWcOrderDrawer;
+
+	/**
+	 * The same order panels (status, payments, refunds, Shippo, editing)
+	 * drawn inside hostEl instead of a pop-out window: the new app's order
+	 * page shows them in its "Status, payments & editing" card (direct
+	 * request, 2026-12-14: retire the old pop-out order window). Actions
+	 * inside reload in place, the same way they did in the window.
+	 */
+	YP.embedWcOrderDetail = function ( id, hostEl ) {
+		hostEl.innerHTML = '<div class="ypn-inline-detail" data-ypn-inline>' +
+			'<span hidden data-yp-drawer-title></span>' +
+			'<div data-yp-body><p class="yp-field__hint">Loading&hellip;</p></div>' +
+		'</div>';
+		loadWcOrderDetail( id, hostEl.firstChild );
+	};
 
 	// The new app's shipping label screen (next/next.js) reuses these.
 	YP.printLabelUrl = function ( url ) { printLabelUrl( url ); };

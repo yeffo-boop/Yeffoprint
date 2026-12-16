@@ -4712,3 +4712,61 @@ body.yp-next .ypn-pr__plan h3 {
 		flex: 1;
 	}
 }
+
+/* Order page: the old order window's panels, inline (app.js YP.embedWcOrderDetail) */
+.ypn-op__more > summary {
+	cursor: pointer;
+	list-style: none;
+	margin: 0;
+}
+
+.ypn-op__more > summary::-webkit-details-marker {
+	display: none;
+}
+
+.ypn-op__more > summary::after {
+	content: "▸";
+	margin-left: auto;
+	color: var(--ypn-mute);
+}
+
+.ypn-op__more[open] > summary::after {
+	content: "▾";
+}
+
+.ypn-op__more[open] > summary {
+	margin-bottom: 14px;
+}
+
+.ypn-inline-detail .yp-panel {
+	scroll-margin-top: 90px;
+}
+
+/* Link-style buttons ("Edit", "Edit labels") had the browser's grey button box on dark. */
+body.yp-next button.ypn-more {
+	padding: 0;
+	border: 0;
+	background: none;
+	color: #ff5fb6;
+	font-family: inherit;
+	cursor: pointer;
+}
+
+body.yp-next button.ypn-more:hover {
+	text-decoration: underline;
+}
+
+.ypn-proof__older {
+	margin: 6px 0 12px;
+	font-size: 13px;
+}
+
+.ypn-proof__older summary {
+	cursor: pointer;
+	color: var(--ypn-mute);
+}
+
+.ypn-proof__older ul {
+	margin: 6px 0 0;
+	padding-left: 18px;
+}

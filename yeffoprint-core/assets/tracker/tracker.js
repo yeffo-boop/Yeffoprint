@@ -13101,6 +13101,13 @@
 	if ( savedUi && savedUi.tab && savedUi.tab !== 'today' ) {
 		ui.tab = savedUi.tab;
 	}
+	// /tracker/?tab=calc: links (and the old /peptide-calculator/ page,
+	// class-calculator-app.php) open straight on the Calculator.
+	try {
+		if ( 'calc' === new URLSearchParams( window.location.search ).get( 'tab' ) ) {
+			ui.tab = 'calc';
+		}
+	} catch ( e ) {}
 	if ( savedUi && savedUi.supplyView ) {
 		ui.supplyView = savedUi.supplyView;
 	}

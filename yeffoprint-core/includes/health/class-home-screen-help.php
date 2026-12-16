@@ -49,7 +49,7 @@ class YeffoPrint_Home_Screen_Help {
 		status_header( 200 );
 		header( 'Content-Type: text/html; charset=utf-8' );
 
-		$calculator_url = home_url( '/peptide-calculator/' );
+		$calculator_url = home_url( '/tracker/?tab=calc' );
 		$tracker_url    = home_url( '/tracker/' );
 		$images         = YEFFOPRINT_CORE_URL . 'assets/home-screen/';
 		$calculator_icon = YEFFOPRINT_CORE_URL . 'assets/calculator/icons/apple-touch-icon.png';

@@ -6,8 +6,8 @@
  * (`class-surcharge-admin.php`'s own docblock: "needs an explicit
  * schema to be REST-visible; nothing here reads it over REST" — true
  * until now), so this is the first thing that actually exposes it. The
- * sanitize rule below is the same one `YeffoPrint_Surcharge_Admin::sanitize_gateway_rates()`
- * already enforces for the classic Settings-API page: only currently-
+ * sanitize rule below matches the retired classic Card Surcharge page's
+ * (removed 2026-12): only currently-
  * registered gateway ids, and only a strictly-positive rate — dropping
  * a stale or zeroed-out row rather than saving it as a no-op.
  */

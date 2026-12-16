@@ -165,7 +165,7 @@ switch ( $yp_page ) {
 			'lede'  => __( 'Simple tools for people who mix and track their own peptides and medications. Free to use, on your phone or computer.', 'yeffoprint' ),
 			'btns'  => [
 				[ __( 'Open the Tracker', 'yeffoprint' ), home_url( '/tracker/' ), 'mag', true ],
-				[ __( 'Open the Calculator', 'yeffoprint' ), home_url( '/peptide-calculator/' ), 'ghost', false ],
+				[ __( 'Open the Calculator', 'yeffoprint' ), home_url( '/tracker/?tab=calc' ), 'ghost', false ],
 			],
 			'stats' => [
 				[ __( 'Free', 'yeffoprint' ), __( 'to use', 'yeffoprint' ) ],
