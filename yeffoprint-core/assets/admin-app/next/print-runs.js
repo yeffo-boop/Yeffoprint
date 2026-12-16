@@ -51,6 +51,13 @@
 		return 'white';
 	}
 
+	// Ship-size perf panels on by default (direct request 2026-12-16); the
+	// switch in the Print plan box is remembered on this computer.
+	var PANELS_KEY = 'ypPrintRunPanels';
+	function panelsOn() {
+		try { return '0' !== window.localStorage.getItem( PANELS_KEY ); } catch ( e ) { return true; }
+	}
+
 	function plural( n, one, many ) {
 		return n.toLocaleString() + ' ' + ( 1 === n ? one : ( many || one + 's' ) );
 	}
@@ -267,6 +274,7 @@
 					return '<li><span class="ypn-pr__sw ypn-pr__sw--' + swatchClass( lane.material ) + '"></span><span><b>' + esc( lane.material ) + '</b><small>' + plural( t.rows.length, 'order' ) + ' · ' + plural( t.pieces, 'label' ) + '</small></span></li>';
 				} ).join( '' ) + '</ol>' +
 				'<p class="ypn-pr__note">Holographic goes <b>last</b> so it can cure overnight. Express orders sit at the top of each run.</p>' +
+				'<label class="ypn-pr__panels"><input type="checkbox" data-ypn-pr-panels' + ( panelsOn() ? ' checked' : '' ) + '> <span><b>Ship-size perf panels</b><small>Each order gets its own panel, up to 5.5 × 8.5" to fit the 6×10 mailers, with a perf box around the sheet and perf lines between panels so it tears apart by order.</small></span></label>' +
 				'<p class="yp-field__hint">Each order’s labels stay together on the sheet under a printed order line, so you can split the sheet and bag by order. Sheet setup (width, gap, corners) is the same as the Production view’s.</p>' +
 			'</aside>';
 		}
@@ -352,12 +360,15 @@
 				maxLengthIn: s.length,
 				cornerIn: tools.cornerIn( s ),
 				qrSvgs: state.qrSvgs,
+				panels: panelsOn(),
 				jobName: 'Print run · ' + plural( rows.length, 'order' ) + ' · ' + material,
 				onProgress: function ( done, total ) {
 					toast( 'Drawing ' + esc( material ) + '… ' + done + ' of ' + total, 600000 );
 				}
 			} ).then( function ( result ) {
-				var line = pieces.toLocaleString() + ' labels from ' + plural( rows.length, 'order' ) + ' on ' + result.length.toFixed( 1 ) + '" of ' + esc( material ) + ( result.pages > 1 ? ' (' + result.pages + ' pages)' : '' );
+				var line = pieces.toLocaleString() + ' labels from ' + plural( rows.length, 'order' ) + ' on ' + result.length.toFixed( 1 ) + '" of ' + esc( material ) + ( result.pages > 1 ? ' (' + result.pages + ' pages)' : '' ) +
+					( result.panels ? ', ' + plural( result.panels.count, 'perf panel' ) + ' ' + result.panels.width + '" wide, ' + result.panels.across + ' across' : '' ) +
+					( result.panelMiss ? ' as a plain sheet (' + esc( result.panelMiss ) + ')' : '' );
 				var left = skipped ? ' ' + plural( skipped, 'design' ) + ' left off (no SVG file or no size); print ' + ( 1 === skipped ? 'it' : 'them' ) + ' from the order’s Production view.' : '';
 				if ( ! send ) {
 					saveBlob( result.blob, filename );
@@ -378,6 +389,10 @@
 		}
 
 		viewEl.addEventListener( 'change', function ( e ) {
+			if ( e.target.closest( '[data-ypn-pr-panels]' ) ) {
+				try { window.localStorage.setItem( PANELS_KEY, e.target.checked ? '1' : '0' ); } catch ( err ) {}
+				return;
+			}
 			var box = e.target.closest( '[data-ypn-pr-pick]' );
 			if ( ! box ) {
 				return;

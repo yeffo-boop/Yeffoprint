@@ -1,11 +1,10 @@
 # Current handoff
 
-**Brand Studio (0.9.39) · claude/project-thread-j3lrzr, merged Prod (station app 0.9.38) into it**
+**Ship-size perf panels (0.9.40) · claude/project-thread-7skhgq from bd746aee**
 
-Goal (owner 2026-12-16: "I want to build all of this", mockups in project files mockups/brand-studio-profit/ 1a-1d): last of four features (Profitability #538, Remakes #543, Scan-to-pack #544 merged and live).
+Goal (owner 2026-12-16, after the perf test strip cut fine): Print runs sheets on ship-size perf panels, with perf lines all the way to the edge or a box around the sheet (the test strip had neither).
 
-This branch (PR #546): My Account › Brand Studio, template page prefill and "Showing as" picker, brand name on cart line and order item (_yp_brand_name). See docs/SITE.md "Brand Studio".
-Checked on local WP: create brand with uploaded logo, list card, template prefill, cart/add brand_id, cart Brand row, checkout line-item hook. site-check 0 failures.
-Not tested: real checkout end to end, phone layout, PNG-only templates.
-Station app (PR #545, 0.9.38) is a separate thread: see its notes in docs/SITE.md "Print station".
-Next step: after merge, check /version shows 0.9.39.
+Done: label-print.js pdf() gained a PerfCutContour separation (page.perfs) and sheetPdf opts.panels (panelPages/fillPanels); print-runs.js passes panels with a Print plan switch. See docs/SITE.md "Ship-size perf panels".
+Checked on local WP: Clear and White Gloss lanes downloaded at 17.75" width, 3 across 5.5" panels, box + grid perf, headers and barcodes inside panels. site-check run before PR.
+Not tested: a real VersaWorks cut of the full box (owner to print one run).
+Next step: after merge, check /version shows 0.9.40.
