@@ -1,9 +1,9 @@
 # Current handoff
 
-**Station app Print tab (app 2.1.0, plugin 0.9.41) · claude/project-thread-qmlixi from Prod 82fdec96**
+**Cart quantity stepper fix (plugin 0.9.42) · claude/project-thread-y69ydv from Prod 76df741e**
 
-Goal (owner 2026-12-16: "Can I choose orders to actually print from this app? Would like to limit my need to open a browser"): a Print tab in the station app showing the real dashboard (Print runs, orders, Ship screen) via WebView2, so the sheet maker isn't duplicated.
+Goal (owner 2026-12-16, "Go and fix that bug"): YP-950 paid for 2 holo sticker sheets but the order saved "Sheets: 1". Cause: the Cart block's +/- stepper changes only WooCommerce's line quantity (what's charged); TOTAL_QTY, which the order meta and production read, stayed 1. YP-1054 had the same on template labels (10 -> 20 and 10 -> 2).
 
-Done: station-app/DashboardView.cs (toolbar Back / Print runs / Board / All orders / Reload / Open in browser; same-site pop-outs in app windows; other hosts open in the browser; fallback message if the WebView2 runtime is missing), WebView2 DLLs embedded in the exe, Pack "Open order"/"Open Ship screen" and Print station links open in the tab. APP_VERSION 2.1.0.
-Checks: dotnet build 0 warnings; mono run: embedded assembly loading works and the tab shows its fallback (no WebView2 on Linux); Pack still works. Not tested: WebView2 on real Windows, sign-in, Send to VersaWorks from inside the tab, downloads.
-Next step: after merge, check release station-v2.1.0 and /station/app; the installed app updates itself within the hour (or Settings > Check for an update).
+Done: includes/woocommerce/class-cart-quantity-sync.php (before_calculate_totals priority 5 + woocommerce_store_api_product_quantity_editable). Sticker sheets follow the stepper; all other batch lines snap back to TOTAL_QTY and lose the stepper. Tests added to tools/cart-pricing-test.php.
+Checks: php -l, cart-pricing-test, site-check --require-php all pass. Not tested on a live cart block (no staging WordPress here).
+Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows the merge commit, then try the cart stepper on the live site with a test line.
