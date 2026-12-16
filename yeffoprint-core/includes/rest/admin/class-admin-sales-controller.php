@@ -52,11 +52,11 @@ class YeffoPrint_Admin_Sales_Controller {
 			$range = '30d';
 		}
 
-		[ $start, $end, $prev_start, $prev_end ] = $this->bounds( $range );
+		[ $start, $end, $prev_start, $prev_end ] = self::bounds( $range );
 		$by_month = in_array( $range, [ 'year', 'last_year' ], true );
 
-		$current  = $this->orders( $start, $end );
-		$previous = $this->orders( $prev_start, $prev_end );
+		$current  = self::orders( $start, $end );
+		$previous = self::orders( $prev_start, $prev_end );
 
 		$totals      = $this->totals( $current );
 		$prev_totals = $this->totals( $previous );
@@ -78,7 +78,7 @@ class YeffoPrint_Admin_Sales_Controller {
 	}
 
 	/** @return \DateTimeImmutable[] [ start, end (exclusive), previous start, previous end ] in the site's timezone. */
-	private function bounds( string $range ): array {
+	public static function bounds( string $range ): array {
 		$tz       = wp_timezone();
 		$tomorrow = new \DateTimeImmutable( 'tomorrow', $tz );
 
@@ -117,7 +117,7 @@ class YeffoPrint_Admin_Sales_Controller {
 	}
 
 	/** @return \WC_Order[] Orders paid in [start, end). */
-	private function orders( \DateTimeImmutable $start, \DateTimeImmutable $end ): array {
+	public static function orders( \DateTimeImmutable $start, \DateTimeImmutable $end ): array {
 		return wc_get_orders( [
 			'status'    => self::PAID_STATUSES,
 			'limit'     => -1,

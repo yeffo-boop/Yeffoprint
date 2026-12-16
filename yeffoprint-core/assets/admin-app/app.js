@@ -457,11 +457,11 @@
 	 */
 	var NEXT = 'next' === yeffoprintAdminApp.shell;
 	var NEXT_TABS = [
-		{ id: 'dashboard', label: 'Today', icon: 'sun', sections: [ 'dashboard', 'sales' ] },
+		{ id: 'dashboard', label: 'Today', icon: 'sun', sections: [ 'dashboard', 'sales', 'profit' ] },
 		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'print-runs', 'order-history', 'manual-order', 'email-orders', 'orders', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
 		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'retention', 'messages', 'reviews', 'tracker-feedback', 'rewards', 'coupons' ] },
-		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'print-station', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
+		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'print-station', 'costs', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
 	];
 	var NEXT_SUB_LABELS = {
 		dashboard: 'Today',
@@ -490,6 +490,9 @@
 		labelsById[ 'design-sheet' ] = 'Production view';
 		// `#/print-runs`: ready orders batched by vinyl, one sheet per material (next/print-runs.js).
 		labelsById[ 'print-runs' ] = 'Print runs';
+		// `#/profit` (Today) and `#/costs` (Settings): next/profit.js.
+		labelsById.profit = 'Profitability';
+		labelsById.costs = 'Costs';
 	}
 
 	function nextTabFor( id ) {
@@ -3277,7 +3280,7 @@
 		YP.request( yeffoprintAdminApp.restUrl + 'admin/order/' + order.id + '/shippo/purchase', {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify( { rate_id: rate.id, carrier_id: rate.carrier_id, carrier_label: rate.carrier_label, insured_amount: parseFloat( panel.getAttribute( 'data-yp-rated-insured' ) ) || 0 } )
+			body: JSON.stringify( { rate_id: rate.id, carrier_id: rate.carrier_id, carrier_label: rate.carrier_label, insured_amount: parseFloat( panel.getAttribute( 'data-yp-rated-insured' ) ) || 0, amount: rate.amount } )
 		} )
 			.then( function ( response ) {
 				resultEl.innerHTML =

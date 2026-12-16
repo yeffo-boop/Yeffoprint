@@ -4753,3 +4753,96 @@ body.yp-next button.ypn-more:hover {
 .ypn-retention-scroll {
 	overflow-x: auto;
 }
+
+/* ---------- Profitability (next/profit.js) ---------- */
+
+.ypn-src {
+	display: inline-flex;
+	padding: 3px 7px;
+	border-radius: 5px;
+	font: 700 9.5px/1.2 var(--wp--preset--font-family--body, Inter, sans-serif);
+	font-style: normal;
+	letter-spacing: 0.06em;
+	text-transform: uppercase;
+	white-space: nowrap;
+}
+.ypn-src--rec { background: rgba(34, 197, 94, 0.15); color: #6fdc9c; }
+.ypn-src--est { background: rgba(255, 230, 0, 0.12); color: #ffe866; border: 1px dashed rgba(255, 230, 0, 0.45); }
+.ypn-src--mix { background: rgba(0, 174, 239, 0.15); color: #5fd0ff; }
+.ypn-src--bad { background: rgba(236, 0, 140, 0.18); color: #ff6bbd; }
+
+.ypn-profit__top { display: flex; flex-wrap: wrap; align-items: center; gap: 6px; }
+.ypn-profit__settings { margin-left: auto; }
+.ypn-kpi--good { border-color: rgba(74, 222, 128, 0.45); }
+.ypn-kpi__value small { font-size: 0.5em; color: var(--ypn-mute); font-weight: 600; }
+.ypn-profit__cov { display: flex; gap: 2px; height: 9px; margin: 8px 0 4px; border-radius: 5px; overflow: hidden; background: rgba(255, 255, 255, 0.06); }
+.ypn-profit__cov i { display: block; height: 100%; background: var(--ypn-grn); }
+
+.ypn-profit__cov i.is-est,
+.ypn-profit__track i.is-est,
+.ypn-profit__legend i.is-est { background: repeating-linear-gradient(135deg, rgba(0, 174, 239, 0.85) 0 3px, rgba(0, 174, 239, 0.18) 3px 7px); }
+.ypn-profit__cov i.is-est { background: repeating-linear-gradient(135deg, rgba(255, 230, 0, 0.7) 0 3px, rgba(255, 230, 0, 0.15) 3px 7px); }
+
+.ypn-profit__grid { display: grid; grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); gap: 16px; margin-bottom: 16px; }
+.ypn-profit__grid > .ypn-card { margin: 0; }
+.ypn-profit__legend { display: flex; flex-wrap: wrap; gap: 14px; margin: 0 0 8px; font-size: 12.5px; color: var(--ypn-mute); }
+.ypn-profit__legend i { display: inline-block; width: 14px; height: 10px; border-radius: 3px; margin-right: 6px; vertical-align: -1px; }
+.ypn-profit__legend i.is-rec,
+.ypn-profit__track i.is-rec { background: var(--ypn-cy); }
+.ypn-profit__bar { display: grid; grid-template-columns: 150px minmax(0, 1fr) 78px 104px; gap: 12px; align-items: center; padding: 9px 0; border-top: 1px solid var(--ypn-line); font-size: 13.5px; }
+.ypn-profit__bar b { text-align: right; font-variant-numeric: tabular-nums; }
+.ypn-profit__track { display: flex; gap: 2px; height: 14px; min-width: 6px; }
+.ypn-profit__track i { display: block; height: 100%; border-radius: 4px; }
+.ypn-profit__m { white-space: nowrap; }
+.ypn-profit__m i { display: inline-block; height: 8px; margin-right: 8px; border-radius: 4px; background: var(--ypn-grn); vertical-align: 1px; }
+.ypn-profit__m i.is-low { background: #ff6bbd; }
+.ypn-profit__foot { margin: 12px 0 0; font-size: 12.5px; }
+.ypn-profit__orders td { vertical-align: top; }
+
+.ypn-profit__lines > div { display: grid; grid-template-columns: minmax(0, 1fr) auto 46px; gap: 10px; align-items: center; padding: 8px 0; border-top: 1px solid var(--ypn-line); font-size: 13.5px; }
+.ypn-profit__lines > div:first-child { border-top: 0; }
+.ypn-profit__lines small { display: block; color: var(--ypn-mute); font-size: 12px; }
+.ypn-profit__lines b { font-variant-numeric: tabular-nums; text-align: right; }
+.ypn-profit__total { border-top-width: 2px !important; }
+.ypn-profit__acts { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 12px; }
+.ypn-profit__form { display: grid; grid-template-columns: 110px 100px minmax(0, 1fr) auto; gap: 8px; margin-top: 10px; }
+.ypn-profit__extras { font-size: 12.5px; }
+
+.ypn-costs__intro { margin: 0 0 14px; max-width: 760px; }
+.ypn-costs__scroll { overflow-x: auto; }
+.ypn-costs__rolls input[type="number"] { width: 84px; }
+.ypn-costs__grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+.ypn-costs__grid > .ypn-card { margin: 0; }
+.ypn-costs__rate { display: grid; grid-template-columns: minmax(0, 1fr) 110px; gap: 10px; align-items: center; padding: 9px 0; border-top: 1px solid var(--ypn-line); font-size: 13.5px; }
+.ypn-costs__rate:first-of-type { border-top: 0; }
+.ypn-costs__rate small { display: block; color: var(--ypn-mute); font-size: 12px; font-weight: 400; }
+.ypn-costs__save { display: flex; align-items: center; gap: 12px; margin: 16px 0; }
+.ypn-costs__add { display: grid; grid-template-columns: 150px minmax(0, 1fr) 140px 110px auto; gap: 8px; margin-bottom: 12px; }
+
+.ypn-profit__form input, .ypn-profit__form select,
+.ypn-costs__rolls input, .ypn-costs__rate input, .ypn-costs__add input, .ypn-costs__add select {
+	box-sizing: border-box;
+	padding: 7px 9px;
+	border: 1px solid var(--ypn-line);
+	border-radius: 8px;
+	background: var(--ypn-bg);
+	color: var(--ypn-ink);
+	font: inherit;
+	font-size: 13px;
+	font-variant-numeric: tabular-nums;
+}
+.ypn-costs__rate input { text-align: right; }
+
+@media (max-width: 900px) {
+	.ypn-profit__grid, .ypn-costs__grid { grid-template-columns: 1fr; }
+	.ypn-profit__bar { grid-template-columns: 96px minmax(0, 1fr) 64px; }
+	.ypn-profit__bar .ypn-src { display: none; }
+	.ypn-costs__add, .ypn-profit__form { grid-template-columns: 1fr 1fr; }
+}
+.ypn-profit__form[hidden] { display: none; }
+.ypn-profit__setup { display: flex; align-items: center; gap: 14px; border-color: rgba(255, 230, 0, 0.4); }
+.ypn-profit__setup > div { flex: 1; }
+.ypn-profit__setup b { display: block; }
+.ypn-profit__setup span { color: var(--ypn-mute); font-size: 13px; }
+.ypn-profit__orders a { color: var(--ypn-ink); text-decoration: none; }
+.ypn-profit__orders a:hover { text-decoration: underline; }

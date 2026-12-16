@@ -1576,6 +1576,7 @@
 								! paid && balance > 0 && Number( order.amount_received || 0 ) > 0 ? [ 'Still owed', '<b class="ypn-bad">' + esc( money( balance ) ) + '</b>' ] : null,
 								Number( order.total_refunded || 0 ) > 0 ? [ 'Refunded', esc( money( order.total_refunded ) ) ] : null
 							] ) + '</section>' +
+							( paid && YP.mountProfitCard ? '<section class="ypn-card ypn-profit-card" data-ypn-profit></section>' : '' ) +
 							'<p class="ypn-op__woo"><a href="' + escAttr( order.edit_url ) + '" target="_blank" rel="noopener noreferrer">Open in WooCommerce &rarr;</a></p>' +
 						'</aside>' +
 					'</div>' +
@@ -1595,6 +1596,9 @@
 
 		function bind( order, needsProofFor ) {
 			bindNotes( order );
+			if ( YP.mountProfitCard ) {
+				YP.mountProfitCard( viewEl.querySelector( '[data-ypn-profit]' ), order.id );
+			}
 			var more = viewEl.querySelector( '[data-ypn-more]' );
 			if ( more ) {
 				more.addEventListener( 'toggle', function () {
@@ -2275,7 +2279,7 @@
 					YP.request( api( 'admin/order/' + id + '/shippo/purchase' ), {
 						method: 'POST',
 						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify( { rate_id: rate.id, carrier_id: rate.carrier_id, carrier_label: rate.carrier_label, insured_amount: ratedInsured } )
+						body: JSON.stringify( { rate_id: rate.id, carrier_id: rate.carrier_id, carrier_label: rate.carrier_label, insured_amount: ratedInsured, amount: rate.amount } )
 					} ).then( function ( response ) {
 						var label = response.label || {};
 						rates = [];
@@ -2767,6 +2771,7 @@
 				[ 'settings/integrations', 'Integrations', 'Telegram, social logins and payment keys.', VIO ],
 				[ 'payments', 'Payments', 'Turn Venmo, Zelle, crypto and cards on or off.', GRN ],
 				[ 'surcharge', 'Card Surcharge', 'Extra fee on card payments.', YEL ],
+				[ 'costs', 'Costs', 'Vinyl rolls, ink, labor, packaging and fees for Profitability.', MAG ],
 				[ 'web-design-packages', 'Web Design Packages', 'Packages customers can pick.', GRN ],
 				[ 'web-design-addons', 'Web Design Add-ons', 'Extras for web design orders.', GRN ],
 				// The phone bottom bar has no Customers tab, so this is the way in there.
