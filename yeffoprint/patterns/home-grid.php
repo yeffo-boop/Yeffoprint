@@ -93,8 +93,8 @@ $tiles = [
 	[
 		'mod'   => 'prints',
 		'url'   => home_url( '/3d-prints/' ),
-		'photo' => '',
-		'alt'   => '',
+		'photo' => 'photo-vial-cases',
+		'alt'   => __( 'Open YeffoPep 25-vial box and YeffoPen four-pen case with cyan inserts', 'yeffoprint' ),
 		'kick'  => __( '3D Prints', 'yeffoprint' ),
 		'title' => __( 'Vial boxes & cases', 'yeffoprint' ),
 		'line'  => __( 'Printed to order in the filament color you pick.', 'yeffoprint' ),
@@ -116,11 +116,7 @@ $tiles = [
 		<div class="yp-hg__grid">
 			<?php foreach ( $tiles as $tile ) : ?>
 			<a class="yp-hg-tile<?php echo $tile['mod'] ? ' yp-hg-tile--' . esc_attr( $tile['mod'] ) : ''; ?>" href="<?php echo esc_url( $tile['url'] ); ?>">
-				<?php if ( $tile['photo'] ) : ?>
-					<?php echo $yp_img( $tile['photo'], $tile['alt'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in yeffoprint_showcase_img(). ?>
-				<?php else : ?>
-					<svg class="yp-hg-tile__cube" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1" aria-hidden="true"><path d="M12 2l9 5v10l-9 5-9-5V7z"/><path d="M12 22V12M21 7l-9 5-9-5"/></svg>
-				<?php endif; ?>
+				<?php echo $yp_img( $tile['photo'], $tile['alt'] ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in yeffoprint_showcase_img(). ?>
 				<span class="yp-hg-tile__shade"></span>
 				<?php if ( $tile['chip'] ) : ?><span class="yp-hg-tile__chip"><?php echo esc_html( $tile['chip'] ); ?></span><?php endif; ?>
 				<span class="yp-hg-tile__body">

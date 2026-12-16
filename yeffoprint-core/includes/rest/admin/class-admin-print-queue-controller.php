@@ -76,8 +76,17 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	// Small enough for nginx's default 1 MB body limit and PHP's post_max_size.
 	private const CHUNK_MAX_BYTES = 900 * KB_IN_BYTES;
 
+	/** Order meta: when a packing slip job was queued for the station. */
+	public const SLIP_META = '_yp_station_slip_queued';
+
+	/** First station script version that prints packing slips itself. */
+	private const SLIP_STATION_VERSION = '1.1.0';
+
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
+		// A packing slip prints on the station when an order is paid.
+		add_action( 'woocommerce_payment_complete', [ $this, 'queue_slip_for_paid_order' ], 30 );
+		add_action( 'woocommerce_order_status_changed', [ $this, 'queue_slip_on_status' ], 30, 4 );
 	}
 
 	public function register_routes(): void {
@@ -128,6 +137,12 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/(?P<id>[a-z0-9]+)', [
 			'methods'             => \WP_REST_Server::CREATABLE,
 			'callback'            => [ $this, 'update_job' ],
+			'permission_callback' => [ $this, 'station_or_admin' ],
+		] );
+
+		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/(?P<id>[a-z0-9]+)/slip', [
+			'methods'             => \WP_REST_Server::READABLE,
+			'callback'            => [ $this, 'job_slip' ],
 			'permission_callback' => [ $this, 'station_or_admin' ],
 		] );
 
@@ -226,12 +241,18 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			// The Windows script: every waiting job it is set up for, and its settings.
 			update_option( self::SCRIPT_SEEN_OPTION, time(), false );
 			$setup = $this->setup();
-			$jobs  = array_values( array_filter( $jobs, static function ( array $job ) use ( $setup ): bool {
+			$slips = $this->station_prints_slips( $request );
+			$jobs  = array_values( array_filter( $jobs, static function ( array $job ) use ( $setup, $slips ): bool {
 				if ( 'pending' !== $job['status'] ) {
 					return false;
 				}
 				if ( 'sheet' === ( $job['kind'] ?? '' ) ) {
 					return true;
+				}
+				if ( 'slip' === ( $job['kind'] ?? '' ) ) {
+					// An older station (before 1.1.0) can't draw slips; it
+					// gets them once it updates itself.
+					return $slips;
 				}
 				return $setup['print_labels'] && '' !== $setup['label_printer'];
 			} ) );
@@ -271,8 +292,13 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'label_printer'      => sanitize_text_field( (string) ( $saved['label_printer'] ?? '' ) ),
 			'hot_folders'        => (object) $folders,
 			'default_hot_folder' => $this->clean_path( (string) ( $saved['default_hot_folder'] ?? '' ) ),
-			'packing_slips'      => ! empty( $saved['packing_slips'] ),
-			'packing_slips_path' => $this->clean_path( (string) ( $saved['packing_slips_path'] ?? '' ) ),
+			// Packing slips print on the station itself, on by default
+			// (direct request 2026-12-16). '' slip printer = label printer.
+			'print_slips'        => ! isset( $saved['print_slips'] ) || ! empty( $saved['print_slips'] ),
+			'slip_printer'       => sanitize_text_field( (string) ( $saved['slip_printer'] ?? '' ) ),
+			// Station 1.0.0 started tools/packing-slips as a second script
+			// when this was true; false makes an old station stop it.
+			'packing_slips'      => false,
 		];
 	}
 
@@ -333,8 +359,8 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 				'label_printer'      => array_key_exists( 'label_printer', $in ) ? (string) $in['label_printer'] : $current['label_printer'],
 				'hot_folders'        => array_key_exists( 'hot_folders', $in ) ? (array) $in['hot_folders'] : (array) $current['hot_folders'],
 				'default_hot_folder' => array_key_exists( 'default_hot_folder', $in ) ? (string) $in['default_hot_folder'] : $current['default_hot_folder'],
-				'packing_slips'      => array_key_exists( 'packing_slips', $in ) ? ! empty( $in['packing_slips'] ) : $current['packing_slips'],
-				'packing_slips_path' => array_key_exists( 'packing_slips_path', $in ) ? (string) $in['packing_slips_path'] : $current['packing_slips_path'],
+				'print_slips'        => array_key_exists( 'print_slips', $in ) ? ! empty( $in['print_slips'] ) : $current['print_slips'],
+				'slip_printer'       => array_key_exists( 'slip_printer', $in ) ? (string) $in['slip_printer'] : $current['slip_printer'],
 			];
 			update_option( self::SETUP_OPTION, $merged, false );
 		}
@@ -418,18 +444,34 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		}
 		$order  = function_exists( 'wc_get_order' ) ? wc_get_order( absint( $params['order_id'] ?? 0 ) ) : null;
 		$size   = absint( $params['size'] ?? 0 );
-		if ( ! $order instanceof \WC_Order ) {
+		// A PDF already in the media library (e.g. a cut test file) goes
+		// straight to the station: no browser upload needed.
+		$attachment = absint( $params['attachment_id'] ?? 0 );
+		$source     = '';
+		if ( $attachment ) {
+			$source = (string) get_attached_file( $attachment );
+			if ( 'application/pdf' !== get_post_mime_type( $attachment ) || '' === $source || ! is_readable( $source ) ) {
+				return new \WP_Error( 'yeffoprint_sheet_pdf', __( 'That media file isn’t a PDF.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			$size = (int) filesize( $source );
+			if ( empty( $params['filename'] ) ) {
+				$params['filename'] = wp_basename( $source );
+			}
+		}
+		// A media library PDF may go without an order (a test file).
+		if ( ! $order instanceof \WC_Order && ! $attachment ) {
 			return new \WP_Error( 'yeffoprint_order_not_found', __( 'That order could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 		}
+		$order = $order instanceof \WC_Order ? $order : null;
 		if ( $size < 8 || $size > self::SHEET_MAX_BYTES ) {
 			return new \WP_Error( 'yeffoprint_sheet_size', __( 'That print file is too big to send.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 		$filename = sanitize_file_name( (string) ( $params['filename'] ?? '' ) );
 		if ( '' === $filename || ! preg_match( '/\.pdf$/i', $filename ) ) {
-			$filename = 'order-' . sanitize_file_name( (string) $order->get_order_number() ) . '-sheet.pdf';
+			$filename = $order ? 'order-' . sanitize_file_name( (string) $order->get_order_number() ) . '-sheet.pdf' : 'print-file.pdf';
 		}
-		$number   = (string) $order->get_order_number();
-		$customer = trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() );
+		$number   = $order ? (string) $order->get_order_number() : __( 'test file', 'yeffoprint-core' );
+		$customer = $order ? ( trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ) ) : $filename;
 		if ( count( $run_ids ) > 1 ) {
 			$numbers = [];
 			foreach ( array_slice( $run_ids, 0, 40 ) as $run_id ) {
@@ -445,7 +487,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		$jobs   = $this->jobs();
 		$job    = [
 			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
-			'order_id'        => $order->get_id(),
+			'order_id'        => $order ? $order->get_id() : 0,
 			'number'          => $number,
 			'customer'        => $customer,
 			'tracking_number' => '',
@@ -462,6 +504,13 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'created'         => gmdate( 'c' ),
 			'updated'         => gmdate( 'c' ),
 		];
+		if ( '' !== $source ) {
+			if ( ! copy( $source, $this->sheet_path( $job ) ) ) {
+				return new \WP_Error( 'yeffoprint_sheet_copy', __( 'That PDF couldn’t be copied for the station.', 'yeffoprint-core' ), [ 'status' => 500 ] );
+			}
+			$job['received'] = $size;
+			$job['status']   = 'pending';
+		}
 		$jobs[] = $job;
 		$this->save_jobs( $jobs );
 		return rest_ensure_response( [ 'job' => $this->public_job( $job ), 'chunk' => self::CHUNK_MAX_BYTES ] );
@@ -517,10 +566,15 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		$params   = $request->get_json_params() ?: [];
 		$order    = function_exists( 'wc_get_order' ) ? wc_get_order( absint( $params['order_id'] ?? 0 ) ) : null;
 		$tracking = sanitize_text_field( (string) ( $params['tracking_number'] ?? '' ) );
-		$kind     = 'invoice' === ( $params['kind'] ?? '' ) ? 'invoice' : 'label';
+		$kind     = in_array( $params['kind'] ?? '', [ 'invoice', 'slip' ], true ) ? $params['kind'] : 'label';
 
 		if ( ! $order instanceof \WC_Order ) {
 			return new \WP_Error( 'yeffoprint_order_not_found', __( 'That order could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+
+		if ( 'slip' === $kind ) {
+			$job = $this->queue_slip( $order );
+			return rest_ensure_response( array_merge( [ 'job' => $job ], $this->station_payload() ) );
 		}
 
 		if ( '' === $this->file_url( $order, $tracking, $kind ) ) {
@@ -585,6 +639,11 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 
 		if ( $job && 'sheet' === ( $job['kind'] ?? '' ) ) {
 			$path = 'uploading' === $job['status'] ? '' : $this->sheet_path( $job );
+			// A job made straight from a media library PDF (attachment_id)
+			// reads that file when it has no copy of its own.
+			if ( ( '' === $path || ! is_file( $path ) ) && ! empty( $job['attachment_id'] ) && 'application/pdf' === get_post_mime_type( (int) $job['attachment_id'] ) ) {
+				$path = (string) get_attached_file( (int) $job['attachment_id'] );
+			}
 			if ( '' === $path || ! is_file( $path ) ) {
 				return new \WP_Error( 'yeffoprint_sheet_gone', __( 'That sheet file isn’t here anymore.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 			}
@@ -613,6 +672,86 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		header( 'Content-Disposition: inline; filename="label-' . sanitize_file_name( $job['number'] ) . '.pdf"' );
 		echo wp_remote_retrieve_body( $response ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- a PDF from the order's own Shippo label.
 		exit;
+	}
+
+	/* ---------- Packing slips (drawn by the station, 4x6) ---------- */
+
+	/** Adds a packing slip job for this order and returns it. */
+	public function queue_slip( \WC_Order $order ): array {
+		$jobs = $this->jobs();
+		$job  = [
+			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
+			'order_id'        => $order->get_id(),
+			'number'          => (string) $order->get_order_number(),
+			'customer'        => trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ),
+			'tracking_number' => '',
+			'kind'            => 'slip',
+			'status'          => 'pending',
+			'created'         => gmdate( 'c' ),
+			'updated'         => gmdate( 'c' ),
+		];
+		$jobs[] = $job;
+		$this->save_jobs( $jobs );
+		$order->update_meta_data( self::SLIP_META, time() );
+		$order->save_meta_data();
+		return $job;
+	}
+
+	/** woocommerce_payment_complete. */
+	public function queue_slip_for_paid_order( $order_id ): void {
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $order_id ) : null;
+		if ( $order instanceof \WC_Order ) {
+			$this->maybe_queue_slip( $order );
+		}
+	}
+
+	/** woocommerce_order_status_changed: unpaid to paid (Venmo/Zelle marked paid, admin orders). */
+	public function queue_slip_on_status( $order_id, $from, $to, $order = null ): void {
+		if ( ! in_array( (string) $from, [ 'pending', 'on-hold', 'failed', 'checkout-draft' ], true ) || ! in_array( (string) $to, wc_get_is_paid_statuses(), true ) || 'completed' === $to ) {
+			return;
+		}
+		$order = $order instanceof \WC_Order ? $order : wc_get_order( $order_id );
+		if ( $order instanceof \WC_Order ) {
+			$this->maybe_queue_slip( $order );
+		}
+	}
+
+	/** One automatic slip per order, only while a station is set up and slips are on. */
+	private function maybe_queue_slip( \WC_Order $order ): void {
+		if ( ! $this->setup()['print_slips'] || '' === (string) get_option( self::STATION_KEY_OPTION, '' ) ) {
+			return;
+		}
+		if ( $order->get_meta( self::SLIP_META ) || 'shop_order_refund' === $order->get_type() || 0 === count( $order->get_items() ) ) {
+			return;
+		}
+		$this->queue_slip( $order );
+	}
+
+	/** True when the station asking draws packing slips (version 1.1.0+) and slips are on. */
+	private function station_prints_slips( \WP_REST_Request $request ): bool {
+		if ( ! $this->setup()['print_slips'] ) {
+			return false;
+		}
+		$version = (string) $request->get_header( 'X-YP-Station-Version' );
+		return '' !== $version && version_compare( $version, self::SLIP_STATION_VERSION, '>=' );
+	}
+
+	/** `{ lines }` for a slip job: what the station draws. */
+	public function job_slip( \WP_REST_Request $request ) {
+		foreach ( $this->jobs() as $job ) {
+			if ( $job['id'] !== $request['id'] || 'slip' !== ( $job['kind'] ?? '' ) ) {
+				continue;
+			}
+			$order = function_exists( 'wc_get_order' ) ? wc_get_order( (int) $job['order_id'] ) : null;
+			if ( ! $order instanceof \WC_Order ) {
+				break;
+			}
+			return rest_ensure_response( [
+				'number' => (string) $order->get_order_number(),
+				'lines'  => YeffoPrint_Packing_Slip_Lines::for_order( $order ),
+			] );
+		}
+		return new \WP_Error( 'yeffoprint_job_not_found', __( 'That order could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 	}
 
 	/** The saved label (or its customs invoice) URL for this tracking number, '' if it isn't there or was voided. */

@@ -1482,6 +1482,7 @@
 				}
 			}
 			actions.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'slip' ) ) + '" target="_blank" rel="noopener">Print packing slip <span>⎙</span></a>' );
+			actions.push( '<button type="button" class="ypn-act" data-ypn-act="slip">Send slip to print station <span>↗</span></button>' );
 			actions.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'invoice' ) ) + '" target="_blank" rel="noopener">Print invoice <span>⎙</span></a>' );
 			actions.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'value' ) ) + '" target="_blank" rel="noopener" title="Receipt for a UPS or carrier claim. No label details.">Print proof of value <span>⎙</span></a>' );
 			actions.push( '<button type="button" class="ypn-act" data-ypn-act="details">Refunds &amp; all details <span>›</span></button>' );
@@ -1664,6 +1665,18 @@
 							button.disabled = false;
 							button.textContent = 'Printed, move to Curing';
 							window.alert( 'Couldn’t move it to Curing: ' + error.message );
+						} );
+					} else if ( 'slip' === act ) {
+						button.disabled = true;
+						YP.request( api( 'admin/next/print-queue' ), {
+							method: 'POST',
+							headers: { 'Content-Type': 'application/json' },
+							body: JSON.stringify( { order_id: order.id, kind: 'slip' } )
+						} ).then( function ( r ) {
+							button.innerHTML = ( r.script_online ? 'Slip sent to the print station ✓' : 'Slip queued, prints when the station is on' ) + ' <span>↗</span>';
+						} ).catch( function ( error ) {
+							button.disabled = false;
+							window.alert( 'Couldn’t send the slip: ' + error.message );
 						} );
 					} else if ( 'pay' === act ) {
 						copyText( order.payment_url, button );
@@ -2412,8 +2425,8 @@
 				if ( sheet && 'printed' === job.status ) {
 					s = [ 'In VersaWorks', 'grn' ];
 				}
-				var what = sheet ? 'VersaWorks sheet' + ( job.material ? ' · ' + job.material : '' ) : ( 'invoice' === job.kind ? 'Customs invoice' : 'Label' );
-				var href = sheet ? '#/design-sheet/' + job.order_id : '#/ship/' + job.order_id;
+				var what = sheet ? 'VersaWorks sheet' + ( job.material ? ' · ' + job.material : '' ) : ( { invoice: 'Customs invoice', slip: 'Packing slip' }[ job.kind ] || 'Label' );
+				var href = sheet ? '#/design-sheet/' + job.order_id : ( 'slip' === job.kind ? '#/order/' + job.order_id : '#/ship/' + job.order_id );
 				var again = 'pending' !== job.status && 'uploading' !== job.status && ( ! sheet || job.has_file );
 				return (
 					'<div class="ypn-q">' +
@@ -2449,6 +2462,12 @@
 		refreshList();
 		scriptCard( viewEl.querySelector( '[data-ypn-script]' ), refreshList );
 	};
+
+	/* Station 1.1.0 is the first that prints packing slips itself. */
+	function slipsNeedUpdate( version ) {
+		var a = String( version ).split( '.' ).map( Number );
+		return ( a[0] || 0 ) < 1 || ( 1 === a[0] && ( a[1] || 0 ) < 1 );
+	}
 
 	/* Windows print station (station/YeffoPrint-Station.ps1): key + install
 	   line, label printer, VersaWorks hot folder per material, packing slips.
@@ -2513,10 +2532,14 @@
 					materials.map( function ( m ) { return folderRow( m, 'data-ypn-hf="' + escAttr( m ) + '"', ( st.hot_folders || {} )[ m ] ); } ).join( '' ) +
 					folderRow( 'Anything else', 'data-ypn-hf-default', st.default_hot_folder ) +
 					'<h4>Packing slips</h4>' +
-					'<label class="ypn-check"><input type="checkbox" data-ypn-set-slips' + ( st.packing_slips ? ' checked' : '' ) + '> Keep the packing slip script running</label>' +
-					'<label class="ypn-hf"><span>Script folder</span><input type="text" placeholder="Blank: look on the Desktop, in Documents and C:\\YeffoPrint" value="' + escAttr( st.packing_slips_path || '' ) + '" data-ypn-set-slippath>' +
-						( st.packing_slips && info.packing_slips ? '<em class="ypn-hf__state' + ( /^running/.test( info.packing_slips ) ? ' is-ok">✓ ' : ' is-bad">' ) + esc( info.packing_slips ) + '</em>' : '' ) + '</label>' +
-					'<p class="yp-field__hint">If you start the packing slip script another way now (a window or Task Scheduler), turn that off so slips don’t print twice.</p>' +
+					'<label class="ypn-check"><input type="checkbox" data-ypn-set-slips' + ( st.print_slips ? ' checked' : '' ) + '> Print a 4×6 packing slip when an order is paid</label>' +
+					'<label class="ypn-hf"><span>Slip printer</span><select data-ypn-set-slipprinter>' +
+						'<option value="">Same as the label printer</option>' +
+						printers.concat( st.slip_printer && printers.indexOf( st.slip_printer ) < 0 ? [ st.slip_printer ] : [] ).map( function ( p ) {
+							return '<option' + ( p === st.slip_printer ? ' selected' : '' ) + '>' + esc( p ) + '</option>';
+						} ).join( '' ) +
+					'</select>' + ( info.version && slipsNeedUpdate( info.version ) ? '<em class="ypn-hf__state">The station updates itself within the hour to print slips</em>' : '' ) + '</label>' +
+					'<p class="yp-field__hint">Built into the station: no separate script, key or folder. If you still run the old packing slip script some other way (a window or Task Scheduler), close it so slips don’t print twice. To print one again, use <b>Again</b> below or <b>Send slip to print station</b> on the order.</p>' +
 					'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-savescript>Save</button> <span class="yp-field__hint" data-ypn-scriptmsg></span>' +
 				'</div>';
 		}
@@ -2577,8 +2600,8 @@
 					label_printer: card.querySelector( '[data-ypn-set-printer]' ).value,
 					hot_folders: hot,
 					default_hot_folder: card.querySelector( '[data-ypn-hf-default]' ).value.trim(),
-					packing_slips: card.querySelector( '[data-ypn-set-slips]' ).checked,
-					packing_slips_path: card.querySelector( '[data-ypn-set-slippath]' ).value.trim()
+					print_slips: card.querySelector( '[data-ypn-set-slips]' ).checked,
+					slip_printer: card.querySelector( '[data-ypn-set-slipprinter]' ).value
 				} } ).then( function () {
 					var m = card.querySelector( '[data-ypn-scriptmsg]' );
 					if ( m ) {
@@ -2601,7 +2624,7 @@
 	function tilesHtml( tiles ) {
 		return '<div class="ypn-tiles">' + tiles.map( function ( t ) {
 			return (
-				'<a class="ypn-tile" href="#/' + t[ 0 ] + '">' +
+				'<a class="ypn-tile" href="' + escAttr( '#/' + t[ 0 ] ) + '">' +
 					'<span class="ypn-tile__icon" style="--tile:' + t[ 3 ] + '">' + esc( t[ 1 ].charAt( 0 ) ) + '</span>' +
 					'<b>' + esc( t[ 1 ] ) + '</b>' +
 					'<span class="ypn-tile__text">' + esc( t[ 2 ] ) + '</span>' +
@@ -2677,9 +2700,42 @@
 		} );
 	};
 
+	YP.views.retention = function ( viewEl, subId ) {
+		var page = Math.max( 1, parseInt( subId, 10 ) || 1 );
+		viewEl.innerHTML = '<p role="status">Loading customer retention…</p>';
+		YP.request( api( 'admin/next/retention?page=' + page ) ).then( function ( data ) {
+			var metrics = [
+				[ 'Matching sales', new Intl.NumberFormat( 'en-US', { style: 'currency', currency: data.currency } ).format( data.sales ) ],
+				[ 'Messages sent', data.sent ],
+				[ 'Matching reorders', data.converted ],
+				[ 'Conversion', data.sent ? ( 100 * data.converted / data.sent ).toFixed( 1 ) + '%' : '—' ]
+			];
+			var rows = data.rows.map( function ( row ) {
+				return '<tr>' + row.map( function ( cell ) { return '<td>' + esc( String( cell ) ) + '</td>'; } ).join( '' ) + '</tr>';
+			} ).join( '' );
+			viewEl.innerHTML =
+				'<p class="ypn-muted">Last 90 days · This page covers ' + data.accounts + ' accounts and up to 100 recent orders per account.</p>' +
+				'<div class="ypn-kpis">' + metrics.map( function ( metric ) {
+					return '<div class="ypn-card ypn-kpi"><span class="ypn-kpi__label">' + metric[ 0 ] +
+						'</span><span class="ypn-kpi__value">' + esc( String( metric[ 1 ] ) ) + '</span></div>';
+				} ).join( '' ) + '</div>' +
+				'<section class="ypn-card"><h3 class="ypn-card__title">Predicted restocks</h3><p>' +
+				Object.keys( data.buckets ).map( function ( key ) { return esc( key ) + ' · ' + esc( String( data.buckets[ key ] ) ); } ).join( ' &nbsp; / &nbsp; ' ) +
+				'</p><div class="ypn-retention-scroll"><table class="ypn-table"><thead><tr><th>Customer</th><th>Design</th><th>Estimated reorder</th><th>Timing</th><th>Channel</th></tr></thead><tbody>' +
+				( rows || '<tr><td colspan="5">No predictions for these accounts yet.</td></tr>' ) +
+				'</tbody></table></div><p class="ypn-muted">Matching sales count completed items within 14 days of a reminder, excluding refunded orders, tax and shipping. A match does not establish that the reminder caused the purchase.</p>' +
+				( page > 1 ? '<a class="ypn-btn" href="#/retention/' + ( page - 1 ) + '">Previous</a> ' : '' ) +
+				'Page ' + page + ' of ' + data.pages +
+				( page < data.pages ? ' <a class="ypn-btn" href="#/retention/' + ( page + 1 ) + '">Next</a>' : '' ) + '</section>';
+		} ).catch( function ( error ) {
+			viewEl.innerHTML = '<p class="yp-form__error" role="alert">Could not load retention data. ' + esc( error.message ) + '</p>';
+		} );
+	};
+
 	YP.views.people = function ( viewEl ) {
 		viewEl.innerHTML = tilesHtml( [
 			[ 'customers', 'Customers', 'Everyone who has ordered, with their history.', CY ],
+			[ 'retention', 'Customer retention', 'Predicted restocks, reminders and repeat purchases.', GRN ],
 			[ 'messages', 'Messages', 'Contact form messages, web design quotes and pen measurements.', ORA ],
 			[ 'reviews', 'Reviews', 'Approve new reviews and photos.', YEL ],
 			[ 'tracker-feedback', 'Tracker Feedback', 'Help requests and ideas from the Dose Tracker.', GRN ],

@@ -4750,6 +4750,10 @@ body.yp-next button.ypn-more:hover {
 	padding-left: 18px;
 }
 
+.ypn-retention-scroll {
+	overflow-x: auto;
+}
+
 /* ---------- Profitability (next/profit.js) ---------- */
 
 .ypn-src {

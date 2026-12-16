@@ -88,6 +88,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/email-orders/class-email-orders.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-email-orders-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-print-queue-controller.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-packing-slip-lines.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-settings-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-surcharge-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-rewards-controller.php';
@@ -385,6 +386,8 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Saved_Design_Controller();
 		new YeffoPrint_Guest_Saved_Design();
 		new YeffoPrint_Reorder();
+		require_once YEFFOPRINT_CORE_PATH . 'includes/accounts/class-restock.php';
+		new YeffoPrint_Restock();
 		new YeffoPrint_Payment_Webhook_Controller();
 		new YeffoPrint_NOWPayments_Webhook_Controller();
 		new YeffoPrint_Maintenance_Sub_Meta();
