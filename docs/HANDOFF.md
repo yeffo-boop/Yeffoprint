@@ -1,9 +1,11 @@
 # Current handoff
 
-**Build the Windows print station app · claude/project-thread-qmlixi from Prod a50ec30 (0.9.37 live)**
+**Brand Studio (0.9.39) · claude/project-thread-j3lrzr, merged Prod (station app 0.9.38) into it**
 
-Goal (owner 2026-12-16, picked "Real Windows app (.exe)"): one Windows app replaces station/YeffoPrint-Station.ps1, reads the scanner itself, runs Pack, and once a box is verified buys and prints the label. Mockups: project files mockups/print-station-app/ (built/ has screenshots from mono).
+Goal (owner 2026-12-16: "I want to build all of this", mockups in project files mockups/brand-studio-profit/ 1a-1d): last of four features (Profitability #538, Remakes #543, Scan-to-pack #544 merged and live).
 
-Done (0.9.38, app 2.0.0): station-app/ (README there), station key on Pack routes, GET/POST admin/next/pack/{id}/ship (woocommerce/class-station-auto-ship.php; Shippo buy_label() shared with the Ship screen), Print station page auto-buy switch + limit (off by default), install line installs the app, /station/app, release workflow, slip barcode "P<order id>".
-Checks: dotnet build (0 warnings); app run under mono + Xvfb against a fake site: slip scan, panel scans, wrong-order warning, taps, quote, countdown, buy, label job (failed as expected, no printer); php -l; pick_rate() unit check; site-check passes. Not tested: real Windows, real printers/SumatraPDF/GDI+ slip barcode, a real COM scanner, real Shippo quote/buy, the release workflow (runs on Prod), the install line.
-Next step: after merge, check the station-v2.0.0 release exists and /station/app answers, then Jeff runs the new install line on the print PC; turn on Auto-buy on the Print station page when ready.
+This branch (PR #546): My Account › Brand Studio, template page prefill and "Showing as" picker, brand name on cart line and order item (_yp_brand_name). See docs/SITE.md "Brand Studio".
+Checked on local WP: create brand with uploaded logo, list card, template prefill, cart/add brand_id, cart Brand row, checkout line-item hook. site-check 0 failures.
+Not tested: real checkout end to end, phone layout, PNG-only templates.
+Station app (PR #545, 0.9.38) is a separate thread: see its notes in docs/SITE.md "Print station".
+Next step: after merge, check /version shows 0.9.39.

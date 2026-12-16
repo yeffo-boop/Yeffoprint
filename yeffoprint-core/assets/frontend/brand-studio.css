@@ -1,0 +1,125 @@
+/* My Account › Brand Studio (assets/frontend/brand-studio.js) + the
+   "Showing as" brand bar on template pages (configurator.js). */
+.yp-brand-studio { --bs-ink: #161B2C; --bs-muted: #5B6275; --bs-line: #E3E6EE; --bs-accent: #E6007E; color: var(--bs-ink); }
+.yp-bs__lede { color: var(--bs-muted); max-width: 40rem; margin: 0 0 1rem; }
+.yp-bs__grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 0.875rem; }
+.yp-bs__card { background: #fff; border: 1px solid var(--bs-line); border-radius: 14px; padding: 0.875rem; display: flex; flex-direction: column; }
+.yp-bs__card h3 { margin: 0.75rem 0 0.25rem; font-size: 1.0625rem; }
+.yp-bs__tag { display: inline-block; vertical-align: middle; font-size: 0.6875rem; font-weight: 700; border-radius: 99px; padding: 0.1rem 0.5rem; background: #EAF7F1; color: #11865F; }
+.yp-bs__meta { margin: 0.125rem 0; color: var(--bs-muted); font-size: 0.8125rem; }
+.yp-bs__dot { display: inline-block; width: 12px; height: 12px; border-radius: 50%; border: 1px solid rgba(0,0,0,.15); vertical-align: -1px; margin-right: 2px; }
+.yp-bs__mini { position: relative; height: 84px; border-radius: 10px; display: flex; align-items: center; justify-content: center; gap: 0.5rem; padding: 0 0.75rem; overflow: hidden; }
+.yp-bs__mini img { max-height: 46px; max-width: 40%; object-fit: contain; }
+.yp-bs__mini b { font-size: 1rem; letter-spacing: .02em; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yp-bs__mini i { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; }
+.yp-bs__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: auto; padding-top: 0.75rem; }
+.yp-bs__acts .button { margin: 0; font-size: 0.875rem; padding: 0.5rem 0.9rem; line-height: 1.2; }
+.yp-brand-studio .yp-bs__ghost { background: #fff !important; color: var(--bs-ink) !important; border: 2px solid var(--bs-line) !important; }
+.yp-bs__add { border: 2px dashed #C9CEDB; border-radius: 14px; background: #FAFBFD; color: var(--bs-ink); font: inherit; padding: 1.25rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; text-align: center; min-height: 220px; }
+.yp-bs__add span { font-size: 2rem; line-height: 1; color: var(--bs-accent); }
+.yp-bs__add small { color: var(--bs-muted); max-width: 16rem; }
+.yp-bs__add:hover { border-color: var(--bs-accent); }
+.yp-bs__safe { margin: 1rem 0 0; padding: 0.75rem 1rem; border-radius: 12px; background: #F3F6FF; color: var(--bs-ink); font-size: 0.875rem; }
+.yp-bs__link { background: none; border: 0; padding: 0; font: inherit; color: var(--bs-accent); cursor: pointer; text-decoration: underline; }
+.yp-bs__danger { color: #B42318; margin-left: auto; }
+.yp-bs__edit { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 1.25rem; align-items: start; }
+.yp-bs__form h2 { margin: 0 0 0.25rem; }
+.yp-bs__field { display: block; margin: 1rem 0 0; }
+.yp-bs__field > span { display: block; font-weight: 600; font-size: 0.875rem; margin-bottom: 0.375rem; }
+.yp-bs__field > small, .yp-bs__color small { display: block; color: var(--bs-muted); font-size: 0.8125rem; margin-top: 0.25rem; }
+.yp-brand-studio input[type="text"], .yp-brand-studio input[type="url"], .yp-brand-studio select { width: 100%; box-sizing: border-box; padding: 0.55rem 0.7rem; border: 1px solid #C9CEDB; border-radius: 10px; font: inherit; font-size: 1rem; background: #fff; color: var(--bs-ink); }
+.yp-bs__sub { display: block; font-size: 0.875rem; color: var(--bs-muted); margin-bottom: 0.625rem; }
+.yp-bs__sub input, .yp-bs__sub select { margin-top: 0.25rem; }
+.yp-bs__color { margin-bottom: 0.75rem; }
+.yp-bs__color > span { display: block; font-size: 0.875rem; color: var(--bs-muted); margin-bottom: 0.25rem; }
+.yp-bs__swatches { display: flex; flex-wrap: wrap; gap: 0.375rem; align-items: center; }
+.yp-bs__sw { width: 30px; height: 30px; border-radius: 50%; border: 2px solid rgba(0,0,0,.12); padding: 0; cursor: pointer; }
+.yp-bs__sw.is-on { outline: 3px solid var(--bs-accent); outline-offset: 2px; }
+.yp-bs__any { width: 30px; height: 30px; border-radius: 50%; overflow: hidden; border: 2px dashed #C9CEDB; display: inline-block; position: relative; background: conic-gradient(red, yellow, lime, cyan, blue, magenta, red); }
+.yp-bs__any input { position: absolute; inset: -4px; width: 40px; height: 40px; opacity: 0; cursor: pointer; }
+.yp-bs__msg { min-height: 1.25rem; margin: 0.75rem 0 0; font-size: 0.875rem; color: var(--bs-muted); }
+.yp-bs__msg.is-bad { color: #B42318; }
+.yp-bs__side { position: sticky; top: 1rem; background: #fff; border: 1px solid var(--bs-line); border-radius: 14px; padding: 1rem; }
+.yp-bs__side h3 { margin: 0 0 0.75rem; font-size: 1rem; }
+.yp-bs__label { position: relative; aspect-ratio: 45 / 21; border-radius: 8px; padding: 8% 7%; box-sizing: border-box; display: flex; flex-direction: column; justify-content: center; overflow: hidden; box-shadow: 0 1px 4px rgba(0,0,0,.15); }
+.yp-bs__label small { font-size: 0.6875rem; opacity: .8; text-transform: uppercase; letter-spacing: .06em; }
+.yp-bs__label b { font-size: 1.5rem; line-height: 1.1; }
+.yp-bs__label span { font-size: 0.8125rem; }
+.yp-bs__label em { position: absolute; left: 7%; bottom: 10%; font-style: normal; font-size: 0.625rem; opacity: .8; }
+.yp-bs__label i { position: absolute; left: 0; right: 0; bottom: 0; height: 8%; }
+.yp-bs__logo { position: absolute; object-fit: contain; max-width: 32%; max-height: 34%; }
+.yp-bs__logo--s { max-height: 22%; max-width: 22%; }
+.yp-bs__logo--l { max-height: 44%; max-width: 40%; }
+.yp-bs__logo--top-right { top: 8%; right: 6%; }
+.yp-bs__logo--top-left { top: 8%; left: 6%; }
+.yp-bs__logo--top { top: 8%; left: 50%; transform: translateX(-50%); }
+.yp-bs__logo--middle, .yp-bs__logo--left { top: 50%; transform: translateY(-50%); right: 6%; }
+.yp-bs__logo--left { right: auto; left: 6%; }
+.yp-bs__logo--bottom { bottom: 12%; left: 50%; transform: translateX(-50%); }
+.yp-bs__logo--bottom-right { bottom: 12%; right: 6%; }
+.yp-bs__note { color: var(--bs-muted); font-size: 0.8125rem; margin: 0.5rem 0 0; }
+@media (max-width: 760px) {
+	.yp-bs__edit { grid-template-columns: 1fr; }
+	.yp-bs__side { position: static; order: -1; }
+}
+
+/* Template page: "Showing as <brand>" bar above the designer. */
+.yp-brand-bar { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem 0.75rem; padding: 0.5rem 0.75rem; margin: 0 0 0.75rem; border-radius: 12px; border: 1px solid rgba(127,127,127,.3); font-size: 0.875rem; }
+.yp-brand-bar label { display: inline-flex; white-space: nowrap; align-items: center; gap: 0.5rem; font-weight: 600; }
+.yp-brand-bar select { padding: 0.3rem 0.5rem; border-radius: 8px; font: inherit; }
+.yp-brand-bar a { margin-left: auto; }
+.yp-brand-bar small { opacity: .75; }
+
+/* Logo box (YPLogoUpload) — same look as on template pages (configurator.css). */
+.yp-brand-studio .yp-logo__head { margin-bottom: 8px; }
+.yp-brand-studio .yp-logo__opt { color: #66645e; font-size: 0.85em; }
+.yp-brand-studio .yp-logo__drop {
+	display: flex; flex-direction: column; align-items: center; gap: 4px; width: 100%;
+	padding: 18px 14px; border: 1.5px dashed var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 14px;
+	background: var(--wp--preset--color--white, #fff); color: var(--wp--preset--color--near-black, #14131a);
+	font: inherit; cursor: pointer; transition: border-color 150ms ease;
+}
+.yp-brand-studio .yp-logo__drop:hover { border-color: var(--wp--preset--color--cyan, #00aeef); }
+.yp-brand-studio .yp-logo__drop small { color: #66645e; }
+.yp-brand-studio .yp-logo__file {
+	display: flex; gap: 12px; align-items: center; padding: 10px;
+	border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 12px;
+}
+.yp-brand-studio .yp-logo__thumb {
+	flex: 0 0 auto; width: 110px; height: 56px; padding: 6px; border-radius: 8px;
+	display: flex; align-items: center; justify-content: center;
+	background: repeating-conic-gradient(#e7e8ee 0 25%, #fff 0 50%) 0 0 / 14px 14px;
+}
+.yp-brand-studio .yp-logo__thumb img { max-width: 100%; max-height: 100%; display: block; }
+.yp-brand-studio .yp-logo__meta { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.yp-brand-studio .yp-logo__meta b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.yp-brand-studio .yp-logo__meta small { color: #66645e; }
+.yp-brand-studio .yp-logo__link { padding: 0; border: 0; background: none; font: inherit; font-size: 0.9em; text-decoration: underline; cursor: pointer; color: inherit; }
+.yp-brand-studio .yp-logo__chk { margin-top: 8px; padding: 8px 10px; border-radius: 8px; font-size: 0.9em; line-height: 1.4; }
+.yp-brand-studio .yp-logo__chk.is-ok { background: #e9f8ef; color: #14532d; }
+.yp-brand-studio .yp-logo__chk.is-warn { background: #fff6e0; color: #7a4b00; }
+.yp-brand-studio .yp-logo__chk.is-bad { background: #fdecee; color: #8a1c2b; }
+.yp-brand-studio .yp-logo__inline { display: inline-flex; gap: 6px; align-items: center; font-weight: 400; cursor: pointer; }
+.yp-brand-studio .yp-logo__save { margin-top: 10px; font-size: 0.9em; }
+.yp-brand-studio .yp-logo__h { margin: 14px 0 6px; font-weight: 600; font-size: 0.95em; }
+.yp-brand-studio .yp-logo__spots { display: flex; flex-wrap: wrap; gap: 8px; }
+.yp-brand-studio .yp-logo__chip {
+	display: flex; flex-direction: column; align-items: center; min-width: 110px; padding: 9px 14px;
+	border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 12px;
+	background: var(--wp--preset--color--white, #fff); color: inherit; font: inherit; font-weight: 600; cursor: pointer;
+}
+.yp-brand-studio .yp-logo__chip small { font-weight: 400; font-size: 0.75em; color: #66645e; }
+.yp-brand-studio .yp-logo__chip.is-on { border-color: var(--wp--preset--color--cyan, #00aeef); box-shadow: 0 0 0 3px rgba(0, 174, 239, 0.2); }
+.yp-brand-studio .yp-logo__chip:disabled { opacity: 0.5; cursor: not-allowed; }
+.yp-brand-studio .yp-logo__row { display: flex; flex-wrap: wrap; gap: 4px 24px; }
+.yp-brand-studio .yp-logo__seg { display: inline-flex; border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 10px; overflow: hidden; }
+.yp-brand-studio .yp-logo__seg button { padding: 7px 14px; border: 0; background: none; font: inherit; font-size: 0.9em; cursor: pointer; color: inherit; }
+.yp-brand-studio .yp-logo__seg button + button { border-left: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); }
+.yp-brand-studio .yp-logo__seg button.is-on { background: var(--wp--preset--color--near-black, #14131a); color: #fff; }
+.yp-brand-studio .yp-logo__saved { display: flex; flex-wrap: wrap; gap: 8px; }
+.yp-brand-studio .yp-logo__savedbtn {
+	width: 96px; height: 52px; padding: 6px; border: 1.5px solid var(--wp--preset--color--light-gray, #d9dbe3); border-radius: 10px; cursor: pointer;
+	background: repeating-conic-gradient(#e7e8ee 0 25%, #fff 0 50%) 0 0 / 14px 14px;
+}
+.yp-brand-studio .yp-logo__savedbtn img { max-width: 100%; max-height: 100%; display: block; margin: auto; }
+.yp-brand-studio .yp-logo__savedbtn:hover { border-color: var(--wp--preset--color--cyan, #00aeef); }

@@ -107,7 +107,9 @@
 		customWidthIn: '',
 		customHeightIn: '',
 		// Holographic only: print with a thin unprinted holo border.
-		holoBorder: true
+		holoBorder: true,
+		// Brand Studio: the brand this design started in ('none' = Original colors).
+		brandId: ''
 	};
 	var nextVariantId = 1;
 
@@ -244,8 +246,119 @@
 			);
 		} else {
 			applyDefaultState();
+			applyBrand( pickBrand( params ) );
 			finishInit();
+			renderBrandBar();
 		}
+	}
+
+	/* ---------- Brand Studio (My Account › Brand Studio) ---------- */
+
+	/*
+	 * window.ypBrands comes from class-brand-studio.php for signed-in
+	 * customers. A fresh design starts in the active brand: ?brand=<id>
+	 * (from "Shop with this brand"), else the last one picked, else the
+	 * default brand. ?brand=none (Original colors) shows the template
+	 * as drawn. Edit / reorder / saved designs keep their own values.
+	 */
+	var BRAND_KEY = 'ypActiveBrand';
+
+	function customerBrands() {
+		return window.ypBrands && Array.isArray( window.ypBrands.brands ) ? window.ypBrands.brands : [];
+	}
+
+	function pickBrand( params ) {
+		var list = customerBrands();
+		if ( ! list.length ) {
+			return null;
+		}
+		var wanted = params.get( 'brand' );
+		try {
+			if ( wanted ) {
+				window.localStorage.setItem( BRAND_KEY, wanted );
+			} else {
+				wanted = window.localStorage.getItem( BRAND_KEY ) || '';
+			}
+		} catch ( e ) {}
+		if ( 'none' === wanted ) {
+			state.brandId = 'none';
+			return null;
+		}
+		var found = list.filter( function ( b ) { return b.id === wanted; } )[ 0 ];
+		return found || list.filter( function ( b ) { return b.default; } )[ 0 ] || list[ 0 ];
+	}
+
+	function applyBrand( brand ) {
+		if ( ! brand ) {
+			return;
+		}
+		state.brandId = brand.id;
+		var layerDone = false;
+		var sets = {};
+		colorChoiceFields().forEach( function ( field ) {
+			var hex = '';
+			if ( 'background' === field.target ) {
+				hex = brand.bg;
+			} else if ( 'text' === field.target ) {
+				hex = brand.text;
+			} else if ( ( 'layer' === field.target || 'part' === field.target ) && ! layerDone ) {
+				hex = brand.accent;
+				layerDone = !! hex;
+			}
+			if ( hex ) {
+				sets[ field.id ] = String( hex ).toUpperCase();
+			}
+		} );
+		var logo = logoField();
+		var spots = logo && schema.svg && schema.svg.logos ? schema.svg.logos : [];
+		var parsed = brand.logo && window.YPLogoUpload ? window.YPLogoUpload.parse( brand.logo ) : null;
+		if ( logo && spots.length && parsed ) {
+			var spot = spots.filter( function ( s ) { return s.key === parsed.spot; } )[ 0 ] || spots[ 0 ];
+			sets[ logo.id ] = [ parsed.code, spot.key, parsed.size, parsed.color ].join( '|' ) + ( parsed.anyway ? '|anyway' : '' );
+		}
+		schema.field_schema.forEach( function ( field ) {
+			if ( 'qr_code' === field.type && brand.qr_url && ! field.default ) {
+				sets[ field.id ] = String( brand.qr_url ).slice( 0, field.max_chars || 500 );
+			}
+		} );
+		var batch = autofillField( 'batch' );
+		if ( batch && brand.lot_prefix && ! batch.default ) {
+			sets[ batch.id ] = String( brand.lot_prefix ).slice( 0, batch.max_chars || 40 );
+		}
+		state.variants.forEach( function ( v ) {
+			Object.keys( sets ).forEach( function ( id ) { v.values[ id ] = sets[ id ]; } );
+		} );
+		var material = ( schema.materials || [] ).filter( function ( m ) { return m.id === Number( brand.material_id ) && false !== m.in_stock; } )[ 0 ];
+		if ( material ) {
+			state.materialId = material.id;
+		}
+	}
+
+	function renderBrandBar() {
+		var list = customerBrands();
+		if ( ! list.length || ! layoutEl || ! layoutEl.parentNode || state.editKey ) {
+			return;
+		}
+		var bar = document.createElement( 'div' );
+		bar.className = 'yp-brand-bar';
+		var current = state.brandId || '';
+		bar.innerHTML = '<label>Showing as <select data-yp-brand-pick>' +
+			list.map( function ( b ) {
+				return '<option value="' + escapeHtml( b.id ) + '"' + ( b.id === current ? ' selected' : '' ) + '>' + escapeHtml( b.name ) + '</option>';
+			} ).join( '' ) +
+			'<option value="none"' + ( 'none' === current || ! current ? ' selected' : '' ) + '>Original colors</option></select></label>' +
+			( current && 'none' !== current ? '<small>Your brand colors and logo are filled in. Change anything per label.</small>' : '' ) +
+			( window.ypBrands.studioUrl ? '<a href="' + escapeHtml( window.ypBrands.studioUrl ) + '">Brand Studio</a>' : '' );
+		layoutEl.parentNode.insertBefore( bar, layoutEl );
+		bar.querySelector( '[data-yp-brand-pick]' ).addEventListener( 'change', function ( e ) {
+			var url = new URL( window.location.href );
+			url.searchParams.delete( 'edit' );
+			url.searchParams.delete( 'reorder' );
+			url.searchParams.delete( 'saved' );
+			url.searchParams.delete( 'pending' );
+			url.searchParams.set( 'brand', e.target.value );
+			window.location.href = url.toString();
+		} );
 	}
 
 	function applyDefaultState() {
@@ -3075,6 +3188,10 @@
 
 		if ( holoSelected() ) {
 			payload.holo_border = state.holoBorder ? 'yes' : 'no';
+		}
+
+		if ( state.brandId && 'none' !== state.brandId ) {
+			payload.brand_id = state.brandId;
 		}
 
 		if ( needsCustomSize() ) {

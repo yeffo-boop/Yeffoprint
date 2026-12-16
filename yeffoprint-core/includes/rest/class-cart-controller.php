@@ -190,6 +190,12 @@ class YeffoPrint_Cart_Controller {
 			$cart_item_data[ YeffoPrint_Cart_Item_Keys::HOLO_BORDER ] = $holo_border;
 		}
 
+		// Brand Studio: "Showing as <brand>" on the template page.
+		$brand_name = class_exists( 'YeffoPrint_Brand_Studio' ) ? YeffoPrint_Brand_Studio::name_for_request( sanitize_key( (string) $request->get_param( 'brand_id' ) ) ) : '';
+		if ( '' !== $brand_name ) {
+			$cart_item_data[ YeffoPrint_Cart_Item_Keys::BRAND_NAME ] = $brand_name;
+		}
+
 		if ( $custom_width_in > 0 ) {
 			$cart_item_data[ YeffoPrint_Cart_Item_Keys::CUSTOM_WIDTH_IN ]  = $custom_width_in;
 			$cart_item_data[ YeffoPrint_Cart_Item_Keys::CUSTOM_HEIGHT_IN ] = $custom_height_in;
@@ -220,6 +226,10 @@ class YeffoPrint_Cart_Controller {
 			$original = $cart->get_cart_item( $edit_key );
 			if ( (int) ( $original[ YeffoPrint_Cart_Item_Keys::TEMPLATE_ID ] ?? 0 ) !== $template_id || ! $cart->remove_cart_item( $edit_key ) ) {
 				return new \WP_Error( 'yeffoprint_stale_edit', __( 'This batch has changed. Reopen your cart and select the batch to edit.', 'yeffoprint-core' ), [ 'status' => 409 ] );
+			}
+			// Editing a branded batch keeps its brand.
+			if ( '' === $brand_name && ! empty( $original[ YeffoPrint_Cart_Item_Keys::BRAND_NAME ] ) ) {
+				$cart_item_data[ YeffoPrint_Cart_Item_Keys::BRAND_NAME ] = (string) $original[ YeffoPrint_Cart_Item_Keys::BRAND_NAME ];
 			}
 		}
 

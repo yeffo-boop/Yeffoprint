@@ -30,6 +30,8 @@ class YeffoPrint_Account_Endpoints {
 		// Private customer designs (YeffoPrint_Customer_Template renders it;
 		// the menu item only shows for customers who have one).
 		'my-designs'    => 'My Designs',
+		// Brand Studio (YeffoPrint_Brand_Studio renders it).
+		'brand-studio'  => 'Brand Studio',
 		'saved-designs' => 'Saved Designs',
 		'rewards'       => 'Rewards',
 		'proofs'        => 'Proofs',
