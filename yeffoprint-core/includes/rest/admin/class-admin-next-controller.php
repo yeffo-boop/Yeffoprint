@@ -132,7 +132,48 @@ class YeffoPrint_Admin_Next_Controller {
 		return rest_ensure_response( [
 			'orders'       => $cards,
 			'shipped_days' => self::SHIPPED_DAYS,
+			'remakes'      => self::open_remakes(),
 		] );
+	}
+
+	/**
+	 * Direct request (2026-12-16, "They need to show up in the queue on the
+	 * today screen"): remakes waiting to print or ship live on shipped
+	 * orders, so the open-order cards never showed them. Today's queue
+	 * lists these alongside the orders.
+	 *
+	 * @return array<int, array<string, mixed>>
+	 */
+	private static function open_remakes(): array {
+		$orders = wc_get_orders( [
+			'limit'        => 100,
+			'type'         => 'shop_order',
+			'meta_key'     => YeffoPrint_Order_Remakes::META_REMAKES, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_compare' => 'EXISTS',
+			'orderby'      => 'date',
+			'order'        => 'ASC',
+		] );
+		$out = [];
+		foreach ( $orders as $order ) {
+			foreach ( YeffoPrint_Order_Remakes::remakes( $order ) as $remake ) {
+				$status = (string) ( $remake['status'] ?? '' );
+				if ( ! in_array( $status, [ 'print', 'ready' ], true ) ) {
+					continue;
+				}
+				$out[] = [
+					'order_id' => $order->get_id(),
+					'id'       => (string) $remake['id'],
+					'number'   => YeffoPrint_Order_Remakes::number( $order, $remake ),
+					'status'   => $status,
+					'ship'     => (string) ( $remake['ship'] ?? 'new' ),
+					'pieces'   => (int) ( $remake['pieces'] ?? 0 ),
+					'customer' => trim( $order->get_formatted_shipping_full_name() ) ?: ( trim( $order->get_formatted_billing_full_name() ) ?: $order->get_billing_email() ),
+					'created'  => gmdate( 'c', (int) ( $remake['created'] ?? time() ) ),
+					'note'     => (string) ( $remake['note'] ?? '' ),
+				];
+			}
+		}
+		return $out;
 	}
 
 	/**

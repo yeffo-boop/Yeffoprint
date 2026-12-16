@@ -232,6 +232,7 @@
 
 	var todayEl = null;
 	var todayBoard = null;
+	var todayRemakes = []; // Remakes waiting to print or ship (board endpoint 'remakes').
 	var todayProblems = [];
 
 	// Bar color and order of each kind of queue item, most urgent first.
@@ -242,6 +243,7 @@
 		proof: { rank: 1, color: 'var(--ypn-mag)' },
 		ready: { rank: 2, color: '#7c3aed' },
 		cured: { rank: 2, color: '#5b3fb8' },
+		remake: { rank: 2, color: '#b91c1c' },
 		approval: { rank: 3, color: 'var(--ypn-yel)' },
 		unpaid: { rank: 4, color: '#9a9aa0' },
 		emailorder: { rank: 1, color: 'var(--ypn-cy, #00AEEF)' },
@@ -275,6 +277,7 @@
 		loadTodayExtras();
 		YP.request( api( 'admin/next/board' ) ).then( function ( data ) {
 			todayBoard = data.orders;
+			todayRemakes = data.remakes || [];
 			drawToday();
 		} ).catch( function ( error ) {
 			if ( todayEl && document.body.contains( todayEl ) ) {
@@ -479,6 +482,21 @@
 			} else if ( 'unpaid' === o.column && ( o.express || age > 2 * day ) ) {
 				items.push( Object.assign( base, { kind: 'unpaid', title: 'Payment still due on ' + orderLabel( o ), action: 'Open' } ) );
 			}
+		} );
+
+		// Remakes live on already-shipped orders, so they never show up as board cards.
+		todayRemakes.forEach( function ( r ) {
+			var label = ( /^\d/.test( String( r.number ) ) ? '#' : '' ) + r.number;
+			var printing = 'print' === r.status;
+			items.push( {
+				kind: 'remake',
+				id: r.order_id,
+				href: printing ? '#/print-runs' : '#/order/' + r.order_id,
+				title: printing ? 'Print remake ' + label : 'Ship remake ' + label,
+				meta: ( r.customer || 'Customer' ) + ' · ' + r.pieces + ( 1 === r.pieces ? ' label' : ' labels' ) + ( r.note ? ' · ' + r.note : '' ) + ' · ' + ago( r.created ),
+				action: printing ? 'Print runs' : 'Open',
+				date: r.created
+			} );
 		} );
 
 		items.sort( function ( a, b ) {
