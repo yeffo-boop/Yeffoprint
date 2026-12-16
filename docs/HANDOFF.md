@@ -1,7 +1,10 @@
 # Current handoff
 
-**Dashboard times 8h early (plugin 0.9.43) · claude/project-thread-7pjifm from Prod e29d2407**
+**Print-ready art upload (plugin 0.9.44) · claude/project-thread-635x1k from Prod 76df741e, merged Prod f89bc80d · PR open, awaiting owner review**
 
-Goal (owner 2026-12-16): a new-order push arrives, but the order page says it was paid hours ago. Cause: admin REST used WC_DateTime->date( 'c' ), which is local (Pacific) time with a +00:00 label, so the browser placed every order/note/queue time 8 hours (7 in summer) early. The push itself fires right at payment (YP-1165: paid 19:31:18 UTC, alerts 19:31:21). Fix: ->format( 'c' ) in all 12 places; site-check now fails on ->date( 'c' ).
-Checks: php -l, site-check --require-php. Not tested in a browser against the live API.
-Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows the merge commit, then open a recent order in the dashboard and confirm the age matches.
+Goal (owner 2026-12-16: "upload an svg file of a customers labels for their order and the site creates and sends the print sheets"; owner said "Build" to mockups/svg-print-art/): order page "Print-ready art" card. See docs/SITE.md "Print-ready art (0.9.42)".
+
+Done: next/print-art.js (finding labels, checks, review table, save, per-material Send to VersaWorks / Download PDFs), class-order-print-art.php (meta, files, sanitizer, sheet labels), class-admin-print-art-controller.php, sheet() merges art labels (replaced count shown in Production view), label-print.js file.exact + item.cornerIn.
+Checks: php -l, node --check, git diff --check, site-check --require-php (0 failures). Browser harness (stubbed REST, real label-print/print-file): cut-line sheet (4 labels 2x1, rounded 2 mm found, low-res/live text/near-cut/linked picture flagged, scripts dropped), groups, mm artboard, circle/star/rounded-path shapes; saved, edited qty, sent White Gloss (2-page panel sheet with CutContour), downloaded both materials, removed. PHP sanitizer tested in CLI.
+Not tested: a real WordPress install (REST routes, file writes, nonce image URLs), the Production view and Print runs rendering art rows, Pack, a real Illustrator export.
+Next step: owner reviews; after merge check /wp-json/yeffoprint-core/v1/version and try one real order's SVG.

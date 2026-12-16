@@ -14,8 +14,9 @@
  *   YPLabelPrint.labelPdf( item, opts )                         -> Promise<Blob>  one label, cut line
  *   YPLabelPrint.sheetPdf( items, opts )                        -> Promise<{ blob, pages, length, sections }>  every label × its quantity, one file
  *
- * An item is { svg, values, width_in, height_in, shape, copies, quantity, holoBorderIn, file }.
- * file ({ url, mime }): a customer's own print-ready file is the art
+ * An item is { svg, values, width_in, height_in, shape, corner, cornerIn, copies, quantity, holoBorderIn, file }.
+ * cornerIn (inches) overrides corner for art whose cut line had its own radius.
+ * file ({ url, mime, exact }): a customer's own print-ready file is the art
  * instead of a template (Custom Labels rows, print-file.js).
  * holoBorderIn > 0 (holographic labels whose customer wanted the border)
  * shrinks the printed art inside the cut by that much on every side and
@@ -356,6 +357,11 @@
 			return Promise.reject( new Error( 'The file reader didn’t load. Reload the page.' ) );
 		}
 		return window.YPPrintFile.render( file.url, file.mime ).then( function ( rendered ) {
+			// Already cut to the label's edge (uploaded art, print-art.js):
+			// no trimming, white margins included.
+			if ( file.exact ) {
+				return { canvas: rendered.canvas, ratio: rendered.canvas.height / rendered.canvas.width };
+			}
 			var check = window.YPPrintFile.analyze( rendered, file.widthMm || 0, file.heightMm || 0 );
 			var art = window.YPPrintFile.crop( rendered, check.box );
 			return { canvas: art, ratio: art.height / art.width };
@@ -694,6 +700,10 @@
 	/* ---------- Public: one label, and a whole sheet ---------- */
 
 	function cornerOf( item, opts ) {
+		// Uploaded print-ready art (print-art.js) carries the corner its cut line had.
+		if ( null != item.cornerIn && '' !== item.cornerIn ) {
+			return Math.max( 0, Number( item.cornerIn ) || 0 );
+		}
 		return 'rounded' === item.corner ? ( opts.cornerIn || CORNER_IN ) : 0;
 	}
 

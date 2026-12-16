@@ -1529,6 +1529,8 @@
 								'<div data-ypn-label-form hidden></div>' +
 								( order.items.length ? '<div class="ypn-labs">' + order.items.map( labelCardHtml ).join( '' ) + '</div>' : '<p class="yp-field__hint">No items on this order.</p>' ) +
 							'</section>' +
+							// Customer's finished labels as one SVG -> print sheets (print-art.js).
+							( ! website && YP.mountPrintArtCard ? '<section class="ypn-card ypn-pa" data-ypn-print-art></section>' : '' ) +
 							( order.customer_note
 								? '<section class="ypn-card"><h3 class="ypn-card__title">Note from the customer</h3><p class="ypn-op__note">' + esc( order.customer_note ) + '</p></section>'
 								: '' ) +
@@ -1602,6 +1604,9 @@
 			}
 			if ( YP.mountProfitCard ) {
 				YP.mountProfitCard( viewEl.querySelector( '[data-ypn-profit]' ), order.id );
+			}
+			if ( YP.mountPrintArtCard ) {
+				YP.mountPrintArtCard( viewEl.querySelector( '[data-ypn-print-art]' ), order.id );
 			}
 			var more = viewEl.querySelector( '[data-ypn-more]' );
 			if ( more ) {
