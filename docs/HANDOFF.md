@@ -1,10 +1,9 @@
 # Current handoff
 
-**Build Brand Studio, Profitability, Remakes, Scan-to-pack · claude/project-thread-j3lrzr restarted from Prod after #543 merged**
+**Build the Windows print station app · claude/project-thread-qmlixi from Prod a50ec30 (0.9.37 live)**
 
-Goal (owner 2026-12-16: "I want to build all of this", after mockups in project files mockups/brand-studio-profit/): four features, one PR each, in this order: Profitability, Remakes, Scan-to-pack, Brand Studio.
+Goal (owner 2026-12-16, picked "Real Windows app (.exe)"): one Windows app replaces station/YeffoPrint-Station.ps1, reads the scanner itself, runs Pack, and once a box is verified buys and prints the label. Mockups: project files mockups/print-station-app/ (built/ has screenshots from mono).
 
-Closed: Profitability (0.9.35, PR #538) and Remakes (0.9.36, PR #543), both merged 2026-12-16.
-This branch: Scan-to-pack (0.9.37). Checked: the Code 128 header barcode decodes from a rendered PDF at 600 and 200 dpi (zxing-cpp); Pack flow on local WP (scan opens the box, warning for another order's sheet, taps, done goes to #/ship). Not tested: a real print run PDF with SVG templates, phone camera (BarcodeDetector works in Chrome on Android, not iPhone Safari), USB scanner.
-Related: thread "Build Windows print station desktop app" may read the scanner in a station app and use the Pack screen.
-Next step: after this PR merges, restart the branch from Prod and build Brand Studio (user meta brands; My Account page; configurator prefill of brand name, colors and logo field in yeffoprint/assets/js/configurator.js).
+Done (0.9.38, app 2.0.0): station-app/ (README there), station key on Pack routes, GET/POST admin/next/pack/{id}/ship (woocommerce/class-station-auto-ship.php; Shippo buy_label() shared with the Ship screen), Print station page auto-buy switch + limit (off by default), install line installs the app, /station/app, release workflow, slip barcode "P<order id>".
+Checks: dotnet build (0 warnings); app run under mono + Xvfb against a fake site: slip scan, panel scans, wrong-order warning, taps, quote, countdown, buy, label job (failed as expected, no printer); php -l; pick_rate() unit check; site-check passes. Not tested: real Windows, real printers/SumatraPDF/GDI+ slip barcode, a real COM scanner, real Shippo quote/buy, the release workflow (runs on Prod), the install line.
+Next step: after merge, check the station-v2.0.0 release exists and /station/app answers, then Jeff runs the new install line on the print PC; turn on Auto-buy on the Print station page when ready.

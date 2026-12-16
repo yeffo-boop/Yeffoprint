@@ -2473,9 +2473,16 @@
 		return ( a[0] || 0 ) < 1 || ( 1 === a[0] && ( a[1] || 0 ) < 1 );
 	}
 
-	/* Windows print station (station/YeffoPrint-Station.ps1): key + install
-	   line, label printer, VersaWorks hot folder per material, packing slips.
-	   Everything is set here; the script reads it on every check. */
+	/* Windows print station: key + install line, label printer, VersaWorks
+	   hot folder per material, packing slips, auto-bought labels. The install
+	   line puts the YeffoPrint Station app (station-app/, 2.x) on the print
+	   computer; older computers may still run station/YeffoPrint-Station.ps1
+	   (1.x). Everything is set here; the station reads it on every check. */
+
+	/* True for the PowerShell script (1.x), which can't scan or buy labels. */
+	function isScriptStation( version ) {
+		return !! version && ( parseInt( String( version ).split( '.' )[ 0 ], 10 ) || 0 ) < 2;
+	}
 	function scriptCard( card, onSaved ) {
 		var data = null;
 		var newKey = '';
@@ -2514,10 +2521,14 @@
 
 			card.innerHTML =
 				'<h3 class="ypn-card__title">Windows print station</h3>' +
-				'<p>A small program in the Windows tray on your print computer. It starts with Windows, prints shipping labels without Chrome, and drops <b>Send to VersaWorks</b> sheets into the right hot folder.</p>' +
+				'<p>The YeffoPrint Station app on your print computer. It starts with Windows, prints shipping labels and packing slips, drops <b>Send to VersaWorks</b> sheets into the right hot folder, reads the barcode scanner for packing, and can buy and print the label once a box is fully checked.</p>' +
 				status +
+				( info.version && isScriptStation( info.version )
+					? '<p class="ypn-station-note"><b>That computer still runs the PowerShell script.</b> To switch to the app (scanner + auto-bought labels), make a new key below and run the line in PowerShell there. It replaces the script.</p>'
+					: '' ) +
+				( info.scanner ? '<p class="yp-field__hint">Scanner: ' + esc( info.scanner ) + '</p>' : '' ) +
 				( cmd
-					? '<div class="ypn-install"><p><b>On the print computer</b>, open PowerShell (Start › type <i>PowerShell</i>), paste this line and press Enter. The key is shown only once.</p>' +
+					? '<div class="ypn-install"><p><b>On the print computer</b>, open PowerShell (Start › type <i>PowerShell</i>), paste this line and press Enter. It installs the YeffoPrint Station app ' + esc( data.app || '' ) + ' and stops the old script. The key is shown only once.</p>' +
 						'<code data-ypn-install>' + esc( cmd ) + '</code>' +
 						'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-copyinstall>Copy</button></div>'
 					: '<p><button type="button" class="ypn-btn' + ( data.key_set ? '' : ' ypn-btn--primary' ) + '" data-ypn-newkey>' + ( data.key_set ? 'Install on another computer (new key)' : 'Set up the print computer' ) + '</button>' +
@@ -2543,7 +2554,11 @@
 							return '<option' + ( p === st.slip_printer ? ' selected' : '' ) + '>' + esc( p ) + '</option>';
 						} ).join( '' ) +
 					'</select>' + ( info.version && slipsNeedUpdate( info.version ) ? '<em class="ypn-hf__state">The station updates itself within the hour to print slips</em>' : '' ) + '</label>' +
-					'<p class="yp-field__hint">Built into the station: no separate script, key or folder. If you still run the old packing slip script some other way (a window or Task Scheduler), close it so slips don’t print twice. To print one again, use <b>Again</b> below or <b>Send slip to print station</b> on the order.</p>' +
+					'<p class="yp-field__hint">Built into the station: no separate script, key or folder. If you still run the old packing slip script some other way (a window or Task Scheduler), close it so slips don’t print twice. To print one again, use <b>Again</b> below or <b>Send slip to print station</b> on the order. The app prints a barcode at the top: scanning it opens that box on the Pack screen.</p>' +
+					'<h4>Auto-buy labels after packing</h4>' +
+					'<label class="ypn-check"><input type="checkbox" data-ypn-set-autoship' + ( st.auto_ship ? ' checked' : '' ) + '> When every item in a box is checked on the station app, buy the Shippo label and print it</label>' +
+					'<label class="ypn-hf"><span>Ask first above</span><input type="number" min="1" max="500" step="1" value="' + escAttr( String( st.auto_ship_max ) ) + '" data-ypn-set-automax style="max-width:120px"><em class="ypn-hf__state">postage, in dollars</em></label>' +
+					'<p class="yp-field__hint">It buys the service the customer picked at checkout (else the cheapest, like the Ship screen), with the default package and the usual insurance rule, after an 8-second countdown you can stop with Esc or any scan. It always asks instead for international orders, local pickup, an address that doesn’t verify, a box packed short, or an order that already has a label.</p>' +
 					'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-savescript>Save</button> <span class="yp-field__hint" data-ypn-scriptmsg></span>' +
 				'</div>';
 		}
@@ -2605,7 +2620,9 @@
 					hot_folders: hot,
 					default_hot_folder: card.querySelector( '[data-ypn-hf-default]' ).value.trim(),
 					print_slips: card.querySelector( '[data-ypn-set-slips]' ).checked,
-					slip_printer: card.querySelector( '[data-ypn-set-slipprinter]' ).value
+					slip_printer: card.querySelector( '[data-ypn-set-slipprinter]' ).value,
+					auto_ship: card.querySelector( '[data-ypn-set-autoship]' ).checked,
+					auto_ship_max: parseFloat( card.querySelector( '[data-ypn-set-automax]' ).value ) || 25
 				} } ).then( function () {
 					var m = card.querySelector( '[data-ypn-scriptmsg]' );
 					if ( m ) {

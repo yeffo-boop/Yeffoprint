@@ -1,0 +1,58 @@
+# YeffoPrint Station app (station-app/): builds YeffoPrintStation.exe on
+# every change, and on Prod publishes it as GitHub release
+# station-v<Version> (Version from station-app/YeffoPrintStation.csproj).
+# The site's /station/app (APP_VERSION in
+# class-admin-print-queue-controller.php) points the installer and the
+# app's hourly update check at that release, so bump both together.
+name: Station app
+
+on:
+  push:
+    branches: [Prod]
+    paths:
+      - 'station-app/**'
+      - '.github/workflows/station-app.yml'
+  pull_request:
+    paths:
+      - 'station-app/**'
+      - '.github/workflows/station-app.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '8.0.x'
+      - name: Build
+        run: dotnet build station-app/YeffoPrintStation.csproj -c Release
+      - name: Check the version matches the site
+        run: |
+          app=$(sed -n 's:.*<Version>\(.*\)</Version>.*:\1:p' station-app/YeffoPrintStation.csproj)
+          site=$(sed -n "s/.*APP_VERSION = '\(.*\)';.*/\1/p" yeffoprint-core/includes/rest/admin/class-admin-print-queue-controller.php)
+          echo "app $app, site $site"
+          test "$app" = "$site"
+          echo "VERSION=$app" >> "$GITHUB_ENV"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: YeffoPrintStation-${{ env.VERSION }}
+          path: station-app/bin/Release/net48/YeffoPrintStation.exe
+      - name: Publish release
+        if: github.event_name != 'pull_request' && github.ref == 'refs/heads/Prod'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="station-v$VERSION"
+          if gh release view "$tag" >/dev/null 2>&1; then
+            echo "$tag already published; bump <Version> to ship a change."
+          else
+            gh release create "$tag" station-app/bin/Release/net48/YeffoPrintStation.exe \
+              --title "YeffoPrint Station $VERSION" \
+              --notes "Windows print station app. Install with the line on the site's Print station page; installed copies update themselves within the hour." \
+              --target "$GITHUB_SHA"
+          fi

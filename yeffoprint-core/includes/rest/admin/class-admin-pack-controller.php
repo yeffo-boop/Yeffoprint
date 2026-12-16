@@ -18,6 +18,14 @@
  *
  * Saved on the root order as META ({ checked, at, done, short }), with an
  * order note when it's packed or packed short.
+ *
+ * The Windows station app (station-app/) uses these routes with its
+ * station key, reads the scanner itself and, once a box is done, buys the
+ * label (class-station-auto-ship.php):
+ * - GET  /admin/next/pack/(?P<id>\d+)/ship  the rate it would buy, or why it won't
+ * - POST /admin/next/pack/(?P<id>\d+)/ship  { rate_id, confirm } buys it and queues
+ *   the label for the label printer; { reprint: true } queues the
+ *   order's current label again.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -33,7 +41,8 @@ class YeffoPrint_Admin_Pack_Controller {
 	}
 
 	public function register_routes(): void {
-		$admin = [ 'YeffoPrint_Rest_Security', 'admin_write' ];
+		// Staff in the dashboard, or the station app with its key.
+		$admin = [ 'YeffoPrint_Admin_Print_Queue_Controller', 'station_or_staff' ];
 		register_rest_route( self::NAMESPACE, '/admin/next/pack', [
 			'methods'             => \WP_REST_Server::READABLE,
 			'callback'            => [ $this, 'get_today' ],
@@ -51,6 +60,72 @@ class YeffoPrint_Admin_Pack_Controller {
 				'permission_callback' => $admin,
 			],
 		] );
+		register_rest_route( self::NAMESPACE, '/admin/next/pack/(?P<id>\d+)/ship', [
+			[
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => [ $this, 'ship_quote' ],
+				'permission_callback' => $admin,
+			],
+			[
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => [ $this, 'ship_buy' ],
+				'permission_callback' => $admin,
+			],
+		] );
+	}
+
+	/** @return \WC_Order|\WP_Error the box's root order. */
+	private static function root_for( int $id ) {
+		$order = function_exists( 'wc_get_order' ) ? wc_get_order( $id ) : null;
+		if ( ! $order instanceof \WC_Order ) {
+			return new \WP_Error( 'yeffoprint_order_not_found', __( 'No order with that number.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+		$ids = self::box_ids( $order );
+		return wc_get_order( $ids[0] ) ?: $order;
+	}
+
+	private static function pack_state( \WC_Order $root ): array {
+		$saved = $root->get_meta( self::META, true );
+		return is_array( $saved ) ? $saved : [];
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public function ship_quote( \WP_REST_Request $request ) {
+		$root = self::root_for( (int) $request['id'] );
+		if ( is_wp_error( $root ) ) {
+			return $root;
+		}
+		return rest_ensure_response( array_merge( [ 'id' => $root->get_id() ], YeffoPrint_Station_Auto_Ship::quote( $root, self::pack_state( $root ) ) ) );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public function ship_buy( \WP_REST_Request $request ) {
+		$root = self::root_for( (int) $request['id'] );
+		if ( is_wp_error( $root ) ) {
+			return $root;
+		}
+		if ( $request->get_param( 'reprint' ) ) {
+			$tracking = YeffoPrint_Station_Auto_Ship::active_label( $root );
+			$queue    = YeffoPrint_Admin_Print_Queue_Controller::instance();
+			if ( '' === $tracking || ! $queue ) {
+				return new \WP_Error( 'yeffoprint_label_not_found', __( 'This order has no shipping label to print.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+			}
+			$job = $queue->queue_label( $root, $tracking );
+			if ( is_wp_error( $job ) ) {
+				return $job;
+			}
+			return rest_ensure_response( [ 'id' => $root->get_id(), 'job' => $job, 'label' => [ 'tracking_number' => $tracking ] ] );
+		}
+		$result = YeffoPrint_Station_Auto_Ship::buy(
+			$root,
+			self::pack_state( $root ),
+			sanitize_text_field( (string) $request->get_param( 'rate_id' ) ),
+			(bool) $request->get_param( 'confirm' )
+		);
+		if ( is_wp_error( $result ) ) {
+			return $result;
+		}
+		return rest_ensure_response( array_merge( [ 'id' => $root->get_id() ], $result ) );
 	}
 
 	/** "Holographic" -> "HOLOGR"; the same rule as label-print.js packCode(). */

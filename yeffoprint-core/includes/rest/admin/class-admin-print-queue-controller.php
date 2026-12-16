@@ -44,6 +44,18 @@
  * - `POST /admin/next/print-queue/sheet`, `/sheet/{id}/chunk` — upload.
  * - `GET /station/script|install` — the script itself (no secrets in it),
  *   for the one-line install and its own hourly self-update.
+ *
+ * Station app (direct request 2026-12-16: "Is there any way to have a
+ * little app on the windows PC that runs the powershell script/versaworks
+ * ... Could everything get built into this little app?"; Jeff picked a
+ * real Windows app). station-app/ in the repository builds
+ * YeffoPrintStation.exe; a GitHub workflow publishes it as a release
+ * when Prod changes. It uses the same key and jobs as the script, plus
+ * Scan-to-pack (class-admin-pack-controller.php) with auto-bought labels.
+ * - `GET /station/app` — the app version this site expects and where to
+ *   download it (the installer and the app's own update check).
+ * - The install line now installs the app; the script stays served at
+ *   /station/script as a fallback until the app has run on the print PC.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -82,7 +94,27 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	/** First station script version that prints packing slips itself. */
 	private const SLIP_STATION_VERSION = '1.1.0';
 
+	/**
+	 * The station app this site expects (station-app/YeffoPrintStation.csproj
+	 * <Version>; site-check compares them). The release workflow publishes
+	 * it as tag station-v<version>.
+	 */
+	public const APP_VERSION = '2.0.0';
+
+	private const APP_RELEASE_URL = 'https://github.com/yeffo-boop/Yeffoprint/releases/download/station-v%s/YeffoPrintStation.exe';
+
+	/** Default most an auto-bought label may cost before the station asks. */
+	public const AUTO_SHIP_MAX_DEFAULT = 25.0;
+
+	/** @var self|null */
+	private static $instance = null;
+
+	public static function instance(): ?self {
+		return self::$instance;
+	}
+
 	public function __construct() {
+		self::$instance = $this;
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
 		// A packing slip prints on the station when an order is paid.
 		add_action( 'woocommerce_payment_complete', [ $this, 'queue_slip_for_paid_order' ], 30 );
@@ -158,15 +190,41 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'callback'            => [ $this, 'station_file' ],
 			'permission_callback' => '__return_true',
 		] );
+
+		// Where the station app downloads from: public, no secrets.
+		register_rest_route( self::NAMESPACE, '/station/app', [
+			'methods'             => \WP_REST_Server::READABLE,
+			'callback'            => [ $this, 'station_app' ],
+			'permission_callback' => '__return_true',
+		] );
+	}
+
+	/** `{ version, url }` for the station app. */
+	public function station_app(): \WP_REST_Response {
+		$response = rest_ensure_response( [
+			'version' => self::APP_VERSION,
+			'url'     => sprintf( self::APP_RELEASE_URL, self::APP_VERSION ),
+		] );
+		$response->header( 'Cache-Control', 'no-cache, must-revalidate, max-age=0' );
+		return $response;
 	}
 
 	/* ---------- Who is asking ---------- */
 
 	/** True when the request carries this shop's station key. */
-	private function is_station( \WP_REST_Request $request ): bool {
+	public static function request_is_station( \WP_REST_Request $request ): bool {
 		$key  = (string) $request->get_header( 'X-YP-Station-Key' );
 		$hash = (string) get_option( self::STATION_KEY_OPTION, '' );
 		return '' !== $key && '' !== $hash && hash_equals( $hash, hash( 'sha256', $key ) );
+	}
+
+	/** Permission callback for other controllers: the station app, or staff. @return true|\WP_Error */
+	public static function station_or_staff( \WP_REST_Request $request ) {
+		return self::request_is_station( $request ) ? true : YeffoPrint_Rest_Security::admin_write( $request );
+	}
+
+	private function is_station( \WP_REST_Request $request ): bool {
+		return self::request_is_station( $request );
 	}
 
 	/** @return true|\WP_Error */
@@ -276,6 +334,10 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 
 	/* ---------- Station setup (Print station page) ---------- */
 
+	public static function current_setup(): array {
+		return self::$instance ? self::$instance->setup() : [];
+	}
+
 	private function setup(): array {
 		$saved = get_option( self::SETUP_OPTION, [] );
 		$saved = is_array( $saved ) ? $saved : [];
@@ -299,6 +361,12 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			// Station 1.0.0 started tools/packing-slips as a second script
 			// when this was true; false makes an old station stop it.
 			'packing_slips'      => false,
+			// Station app: buy + print the Shippo label once a box is fully
+			// scanned (direct request: "once an order is all verified, the
+			// label is purchased automatically and printed"). Off until
+			// switched on, since it spends real postage.
+			'auto_ship'          => ! empty( $saved['auto_ship'] ),
+			'auto_ship_max'      => isset( $saved['auto_ship_max'] ) && (float) $saved['auto_ship_max'] > 0 ? min( 500.0, round( (float) $saved['auto_ship_max'], 2 ) ) : self::AUTO_SHIP_MAX_DEFAULT,
 		];
 	}
 
@@ -336,6 +404,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'key_set'   => '' !== (string) get_option( self::STATION_KEY_OPTION, '' ),
 			'script'    => is_array( $info ) ? $info : [],
 			'install'   => rest_url( self::NAMESPACE . '/station/install' ),
+			'app'       => self::APP_VERSION,
 		], $this->station_payload() );
 	}
 
@@ -361,6 +430,8 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 				'default_hot_folder' => array_key_exists( 'default_hot_folder', $in ) ? (string) $in['default_hot_folder'] : $current['default_hot_folder'],
 				'print_slips'        => array_key_exists( 'print_slips', $in ) ? ! empty( $in['print_slips'] ) : $current['print_slips'],
 				'slip_printer'       => array_key_exists( 'slip_printer', $in ) ? (string) $in['slip_printer'] : $current['slip_printer'],
+				'auto_ship'          => array_key_exists( 'auto_ship', $in ) ? ! empty( $in['auto_ship'] ) : $current['auto_ship'],
+				'auto_ship_max'      => array_key_exists( 'auto_ship_max', $in ) ? (float) $in['auto_ship_max'] : $current['auto_ship_max'],
 			];
 			update_option( self::SETUP_OPTION, $merged, false );
 		}
@@ -386,6 +457,8 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'pdf_printer'    => ! empty( $params['pdf_printer'] ),
 			'folders'        => (object) $folders,
 			'packing_slips'  => $text( $params['packing_slips'] ?? '', 200 ),
+			// Station app: what it found for the barcode scanner.
+			'scanner'        => $text( $params['scanner'] ?? '', 200 ),
 			'reported'       => gmdate( 'c' ),
 		], false );
 		update_option( self::SCRIPT_SEEN_OPTION, time(), false );
@@ -577,6 +650,22 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			return rest_ensure_response( array_merge( [ 'job' => $job ], $this->station_payload() ) );
 		}
 
+		$job = $this->queue_label( $order, $tracking, $kind );
+		if ( is_wp_error( $job ) ) {
+			return $job;
+		}
+
+		return rest_ensure_response( array_merge( [ 'job' => $job ], $this->station_payload() ) );
+	}
+
+	/**
+	 * Queues one of the order's Shippo labels ('label') or its customs
+	 * invoice ('invoice') for the station. Also used by the Pack screen's
+	 * auto-bought labels.
+	 *
+	 * @return array|\WP_Error the job
+	 */
+	public function queue_label( \WC_Order $order, string $tracking, string $kind = 'label' ) {
 		if ( '' === $this->file_url( $order, $tracking, $kind ) ) {
 			return new \WP_Error( 'yeffoprint_label_not_found', __( 'That label isn’t on this order anymore.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 		}
@@ -595,7 +684,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		];
 		$this->save_jobs( $jobs );
 
-		return rest_ensure_response( array_merge( [ 'job' => end( $jobs ) ], $this->station_payload() ) );
+		return end( $jobs );
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */
