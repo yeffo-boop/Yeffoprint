@@ -1,9 +1,9 @@
 # Current handoff
 
-**Remakes in Today's queue (plugin 0.9.47) · claude/project-thread-6kjjyb from Prod 917005ed · PR open**
+**Remakes close when their label is bought (plugin 0.9.48) · claude/project-thread-6kjjyb from Prod 75ff1a1c · PR open**
 
-Goal (owner 2026-12-16: "They need to show up in the queue on the today screen"): waiting remakes (created for YP-1140, YP-950, YP-1054) weren't in Today's "Your queue" because they live on shipped orders.
+Goal (owner 2026-12-17: "The remake orders don't disappear off the today screen even after I mark them shipped by printing a label"): buying a shipping label should mark the order's open remakes Shipped so they leave Today.
 
-Done: class-admin-next-controller.php get_board adds `remakes` (open_remakes(): status print/ready). next.js queueItems() adds kind 'remake' items: print → "Print remake #N" linking #/print-runs; ready → "Ship remake #N" linking the order page.
-Checks: php -l, node --check, git diff --check, site-check (see PR). Not tested on a real WordPress install.
-Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows 0.9.47 and that Today lists the three remakes.
+Done: class-order-remakes.php ship_open() + last_label_time(); class-admin-shippo-controller.php buy_label() calls ship_open() before saving (covers the Ship screen and station auto-ship); class-admin-next-controller.php open_remakes() backfills remakes that already had a live label bought after they were created.
+Checks: php -l, git diff --check, site-check (see PR). Not tested on a real WordPress install.
+Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows 0.9.48 and that Today no longer lists remakes whose label was bought (YP-1140-R1 had one).
