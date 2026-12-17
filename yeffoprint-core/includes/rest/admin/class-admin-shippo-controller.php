@@ -196,6 +196,11 @@ class YeffoPrint_Admin_Shippo_Controller {
 		if ( class_exists( 'YeffoPrint_Order_Costs' ) && null !== $amount ) {
 			YeffoPrint_Order_Costs::record_postage( $order, (string) $label['tracking_number'], min( 1000.0, max( 0.0, $amount ) ) );
 		}
+		// Direct report (2026-12-17): open remakes on this order go out in
+		// this box, so they're Shipped and leave Today's queue.
+		if ( class_exists( 'YeffoPrint_Order_Remakes' ) ) {
+			YeffoPrint_Order_Remakes::ship_open( $order, (string) $label['tracking_number'] );
+		}
 		if ( $insured > 0 ) {
 			/* translators: 1: amount, 2: tracking number */
 			$order->add_order_note( sprintf( __( 'Shipping label insured with Shippo for %1$s (tracking %2$s).', 'yeffoprint-core' ), html_entity_decode( wp_strip_all_tags( wc_price( $insured, [ 'currency' => $order->get_currency() ] ) ) ), $label['tracking_number'] ), false, true );
