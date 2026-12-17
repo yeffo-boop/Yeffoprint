@@ -60,7 +60,7 @@ class YeffoPrint_Order_Remakes {
 
 	public const STATUSES = [
 		'print'     => 'Waiting to print',
-		'ready'     => 'Printed, ready to ship',
+		'ready'     => 'Printed, ready to pack',
 		'shipped'   => 'Shipped',
 		'cancelled' => 'Cancelled',
 	];
@@ -302,18 +302,22 @@ class YeffoPrint_Order_Remakes {
 	 * Direct report (2026-12-17): "The remake orders don't disappear off
 	 * the today screen even after I mark them shipped by printing a
 	 * label". A shipping label bought on an order sends whatever remakes
-	 * are still open on it, so those become Shipped. $before limits it to
-	 * remakes created before that time (used for labels bought before
-	 * this existed). Adds an order note; the caller saves the order.
+	 * are still open on it (not pickup ones), so those become Shipped.
+	 * $only: just that remake (its own Ship screen / Pack box). $before:
+	 * only remakes created before then (labels bought before this
+	 * existed). Adds an order note; the caller saves the order.
 	 *
-	 * @return string[] numbers of the remakes marked shipped
+	 * @return array[] the remakes marked shipped (with 'number')
 	 */
-	public static function ship_open( \WC_Order $order, string $tracking = '', ?int $before = null ): array {
+	public static function ship_open( \WC_Order $order, string $tracking = '', ?int $before = null, string $only = '', string $carrier = '' ): array {
 		$rows    = self::remakes( $order );
 		$shipped = [];
 		$now     = time();
 		foreach ( $rows as $i => $row ) {
 			if ( ! in_array( (string) ( $row['status'] ?? '' ), [ 'print', 'ready' ], true ) ) {
+				continue;
+			}
+			if ( '' !== $only ? (string) ( $row['id'] ?? '' ) !== $only : 'pickup' === ( $row['ship'] ?? '' ) ) {
 				continue;
 			}
 			if ( null !== $before && (int) ( $row['created'] ?? 0 ) >= $before ) {
@@ -323,19 +327,117 @@ class YeffoPrint_Order_Remakes {
 			$rows[ $i ]['shipped_at'] = $before ?? $now;
 			if ( '' !== $tracking ) {
 				$rows[ $i ]['tracking'] = $tracking;
+				$rows[ $i ]['carrier']  = $carrier;
 			}
-			$shipped[] = self::number( $order, $rows[ $i ] );
+			$shipped[] = $rows[ $i ] + [ 'number' => self::number( $order, $rows[ $i ] ) ];
 		}
 		if ( $shipped ) {
 			$order->update_meta_data( self::META_REMAKES, $rows );
 			$order->add_order_note( sprintf(
 				/* translators: 1: remake numbers, 2: tracking number */
 				__( 'Remake %1$s marked shipped (shipping label %2$s).', 'yeffoprint-core' ),
-				implode( ', ', $shipped ),
+				implode( ', ', array_column( $shipped, 'number' ) ),
 				'' !== $tracking ? $tracking : __( 'bought', 'yeffoprint-core' )
 			) );
 		}
 		return $shipped;
+	}
+
+	/**
+	 * Labels from a print run reached the print station (sent_remakes on
+	 * the sheet job). Once every label on the remake has gone out it's
+	 * "Printed, ready to pack": no Printed tap needed.
+	 */
+	public static function record_sent( \WC_Order $order, string $id, array $keys ): void {
+		$rows    = self::remakes( $order );
+		$changed = false;
+		foreach ( $rows as $i => $row ) {
+			if ( (string) ( $row['id'] ?? '' ) !== $id || 'print' !== ( $row['status'] ?? '' ) ) {
+				continue;
+			}
+			$sent = array_values( array_unique( array_merge( (array) ( $row['sent'] ?? [] ), $keys ) ) );
+			$rows[ $i ]['sent'] = $sent;
+			$changed            = true;
+			$left = array_diff( array_column( (array) $row['items'], 'key' ), $sent );
+			if ( ! $left ) {
+				$rows[ $i ]['status']   = 'ready';
+				$rows[ $i ]['ready_at'] = time();
+				$order->add_order_note( sprintf(
+					/* translators: %s: remake number */
+					__( 'Remake %s sent to VersaWorks: ready to pack.', 'yeffoprint-core' ),
+					self::number( $order, $row )
+				) );
+			}
+		}
+		if ( $changed ) {
+			$order->update_meta_data( self::META_REMAKES, $rows );
+			$order->save();
+		}
+	}
+
+	/** Saves a remake's Scan-to-pack progress on the remake. */
+	public static function save_pack( \WC_Order $order, string $id, array $pack ): void {
+		$rows = self::remakes( $order );
+		foreach ( $rows as $i => $row ) {
+			if ( (string) ( $row['id'] ?? '' ) === $id ) {
+				$rows[ $i ]['pack'] = $pack;
+			}
+		}
+		$order->update_meta_data( self::META_REMAKES, $rows );
+	}
+
+	/**
+	 * Open remakes set to "With their next order" that belong to this
+	 * order's customer (same account, or same email for guests), from
+	 * their other orders. They go in this order's box.
+	 *
+	 * @return array<int,array{order:\WC_Order,remake:array}>
+	 */
+	public static function riding_with( \WC_Order $order ): array {
+		$args = [
+			'limit'        => 30,
+			'type'         => 'shop_order',
+			'meta_key'     => self::META_REMAKES, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_compare' => 'EXISTS',
+			'exclude'      => [ $order->get_id() ],
+		];
+		if ( $order->get_customer_id() ) {
+			$args['customer_id'] = $order->get_customer_id();
+		} elseif ( '' !== (string) $order->get_billing_email() ) {
+			$args['billing_email'] = $order->get_billing_email();
+		} else {
+			return [];
+		}
+		$out = [];
+		foreach ( wc_get_orders( $args ) as $other ) {
+			foreach ( self::remakes( $other ) as $remake ) {
+				if ( 'next' === ( $remake['ship'] ?? '' ) && in_array( (string) ( $remake['status'] ?? '' ), [ 'print', 'ready' ], true ) ) {
+					$out[] = [ 'order' => $other, 'remake' => $remake ];
+				}
+			}
+		}
+		return $out;
+	}
+
+	/** "Your replacement labels shipped", with tracking, for a remake in its own package. */
+	public static function email_shipped( \WC_Order $order, array $remake, string $tracking, string $carrier = '' ): bool {
+		$to = $order->get_billing_email();
+		if ( ! $to || ! function_exists( 'WC' ) ) {
+			return false;
+		}
+		$lines = array_map( static fn( array $i ): string => sprintf( '%d × %s', $i['qty'], $i['title'] ), (array) $remake['items'] );
+		$url   = class_exists( 'YeffoPrint_Order_Tracking' ) ? YeffoPrint_Order_Tracking::carrier_direct_url( $carrier, $tracking ) : '';
+		$name  = $order->get_billing_first_name();
+		$body  = '<p>' . esc_html( sprintf( /* translators: %s: first name */ __( 'Hi %s,', 'yeffoprint-core' ), $name ?: __( 'there', 'yeffoprint-core' ) ) ) . '</p>'
+			. '<p>' . esc_html( sprintf( /* translators: %s: order number */ __( 'Your replacement labels for order #%s are on the way:', 'yeffoprint-core' ), $order->get_order_number() ) ) . '</p>'
+			. '<ul><li>' . implode( '</li><li>', array_map( 'esc_html', $lines ) ) . '</li></ul>'
+			. '<p>' . esc_html__( 'Tracking:', 'yeffoprint-core' ) . ' '
+			. ( '' !== $url ? '<a href="' . esc_url( $url ) . '">' . esc_html( $tracking ) . '</a>' : esc_html( $tracking ) ) . '</p>'
+			. '<p>' . esc_html__( 'Sorry again for the trouble, and thanks for your patience.', 'yeffoprint-core' ) . '</p>'
+			. '<p>' . esc_html__( 'Yeffo', 'yeffoprint-core' ) . '</p>';
+		$mailer  = WC()->mailer();
+		$subject = sprintf( /* translators: %s: order number */ __( 'Your replacement labels for order #%s shipped', 'yeffoprint-core' ), $order->get_order_number() );
+		return (bool) $mailer->send( $to, $subject, $mailer->wrap_message( __( 'Replacement labels on the way', 'yeffoprint-core' ), $body ) );
 	}
 
 	/**

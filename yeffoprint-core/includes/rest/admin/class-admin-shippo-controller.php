@@ -148,7 +148,13 @@ class YeffoPrint_Admin_Shippo_Controller {
 		$insured = isset( $params['insured_amount'] ) ? max( 0.0, round( (float) $params['insured_amount'], 2 ) ) : 0.0;
 		$amount  = isset( $params['amount'] ) && is_numeric( $params['amount'] ) ? (float) $params['amount'] : null;
 
-		$label = self::buy_label( $order, $client, $rate_id, $carrier_id, $carrier_label, $amount, $insured );
+		// A remake's own Ship screen (#/ship/1188-R1).
+		$remake = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) ( $params['remake'] ?? '' ) ) );
+		if ( '' !== $remake && ! YeffoPrint_Order_Remakes::find( $order, $remake ) ) {
+			return new \WP_Error( 'yeffoprint_remake_missing', __( 'That remake could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+
+		$label = self::buy_label( $order, $client, $rate_id, $carrier_id, $carrier_label, $amount, $insured, $remake );
 		if ( is_wp_error( $label ) ) {
 			return $label;
 		}
@@ -172,7 +178,7 @@ class YeffoPrint_Admin_Shippo_Controller {
 	 *
 	 * @return array|\WP_Error the label from YeffoPrint_Shippo_Client::purchase_label()
 	 */
-	public static function buy_label( \WC_Order $order, YeffoPrint_Shippo_Client $client, string $rate_id, string $carrier_id, string $carrier_label, ?float $amount, float $insured ) {
+	public static function buy_label( \WC_Order $order, YeffoPrint_Shippo_Client $client, string $rate_id, string $carrier_id, string $carrier_label, ?float $amount, float $insured, string $remake = '' ) {
 		$label = $client->purchase_label( $rate_id, $carrier_id, $carrier_label );
 		if ( is_wp_error( $label ) ) {
 			return $label;
@@ -197,9 +203,21 @@ class YeffoPrint_Admin_Shippo_Controller {
 			YeffoPrint_Order_Costs::record_postage( $order, (string) $label['tracking_number'], min( 1000.0, max( 0.0, $amount ) ) );
 		}
 		// Direct report (2026-12-17): open remakes on this order go out in
-		// this box, so they're Shipped and leave Today's queue.
+		// this box, so they're Shipped and leave Today's queue. A label
+		// bought for one remake ($remake: its Ship screen or Pack box)
+		// ships just that one. Remakes from the customer's other orders
+		// set to "With their next order" ride in this order's own box.
+		$remakes_shipped = [];
 		if ( class_exists( 'YeffoPrint_Order_Remakes' ) ) {
-			YeffoPrint_Order_Remakes::ship_open( $order, (string) $label['tracking_number'] );
+			$tracking        = (string) $label['tracking_number'];
+			$remakes_shipped = YeffoPrint_Order_Remakes::ship_open( $order, $tracking, null, $remake, (string) $label['carrier_id'] );
+			if ( '' === $remake && ! $was_already_shipped ) {
+				foreach ( YeffoPrint_Order_Remakes::riding_with( $order ) as $ride ) {
+					if ( YeffoPrint_Order_Remakes::ship_open( $ride['order'], $tracking, null, (string) $ride['remake']['id'], (string) $label['carrier_id'] ) ) {
+						$ride['order']->save();
+					}
+				}
+			}
 		}
 		if ( $insured > 0 ) {
 			/* translators: 1: amount, 2: tracking number */
@@ -207,7 +225,14 @@ class YeffoPrint_Admin_Shippo_Controller {
 		}
 		$order->save();
 
-		if ( $was_already_shipped ) {
+		// A remake in its own package gets "Your replacement labels
+		// shipped" instead of the order's Shipped email again.
+		$own_box = array_filter( $remakes_shipped, static fn( array $r ): bool => 'new' === ( $r['ship'] ?? 'new' ) );
+		if ( $own_box && ( '' !== $remake || $was_already_shipped ) ) {
+			foreach ( $own_box as $row ) {
+				YeffoPrint_Order_Remakes::email_shipped( $order, $row, (string) $label['tracking_number'], (string) $label['carrier_id'] );
+			}
+		} elseif ( $was_already_shipped ) {
 			self::resend_shipped_email( $order );
 		}
 

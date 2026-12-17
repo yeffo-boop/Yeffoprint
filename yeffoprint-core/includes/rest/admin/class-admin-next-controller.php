@@ -176,6 +176,7 @@ class YeffoPrint_Admin_Next_Controller {
 					'customer' => trim( $order->get_formatted_shipping_full_name() ) ?: ( trim( $order->get_formatted_billing_full_name() ) ?: $order->get_billing_email() ),
 					'created'  => gmdate( 'c', (int) ( $remake['created'] ?? time() ) ),
 					'note'     => (string) ( $remake['note'] ?? '' ),
+					'packed'   => ! empty( $remake['pack']['done'] ),
 				];
 			}
 		}

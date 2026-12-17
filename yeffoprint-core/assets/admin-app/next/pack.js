@@ -24,15 +24,20 @@
 	var esc = YP.escapeHtml;
 	var escAttr = YP.escapeAttr;
 
-	/** "P1188:HOLOGR" | "YP-1188" | "1188" -> { id, tag }. */
+	/** "P1188:HOLOGR" | "P1188R1:HOLOGR" (a remake) | "YP-1188" | "1188-R1" -> { id, remake, tag }. */
 	function parse( raw ) {
 		var text = String( raw || '' ).trim().toUpperCase();
-		var m = /^P(\d+)(?::([A-Z0-9]+))?$/.exec( text );
+		var m = /^P(\d+)(R\d+)?(?::([A-Z0-9]+))?$/.exec( text );
 		if ( m ) {
-			return { id: parseInt( m[ 1 ], 10 ), tag: m[ 2 ] || '', sheet: true };
+			return { id: parseInt( m[ 1 ], 10 ), remake: m[ 2 ] || '', tag: m[ 3 ] || '', sheet: true };
 		}
-		m = /^(?:YP-?)?#?(\d+)$/.exec( text );
-		return m ? { id: parseInt( m[ 1 ], 10 ), tag: '', sheet: false } : null;
+		m = /^(?:YP-?)?#?(\d+)(?:-?(R\d+))?$/.exec( text );
+		return m ? { id: parseInt( m[ 1 ], 10 ), remake: m[ 2 ] || '', tag: '', sheet: false } : null;
+	}
+
+	/** API path of a box: "1188" or "1188-R1". */
+	function boxPath( id, remake ) {
+		return String( id ) + ( remake ? '-' + remake : '' );
 	}
 
 	function beep( ok ) {
@@ -94,27 +99,28 @@
 			} ).catch( function () {} );
 		}
 
-		function open( id, tag ) {
-			return YP.request( api( 'admin/next/pack/' + id ) ).then( function ( d ) {
+		function open( id, tag, remake ) {
+			return YP.request( api( 'admin/next/pack/' + boxPath( id, remake ) ) ).then( function ( d ) {
 				box = d;
+				box.path = d.path || String( d.id );
 				checked = {};
 				d.checked.forEach( function ( k ) { checked[ k ] = true; } );
 				warn = '';
 				if ( tag ) {
-					tick( d.asked, tag );
+					tick( d.asked, tag, d.remake || '' );
 				}
-				if ( window.location.hash !== '#/pack/' + d.id ) {
-					window.history.replaceState( null, '', '#/pack/' + d.id );
+				if ( window.location.hash !== '#/pack/' + box.path ) {
+					window.history.replaceState( null, '', '#/pack/' + box.path );
 				}
 				draw();
 			} );
 		}
 
-		/** Tick that order's labels on that material. Returns how many. */
-		function tick( orderId, tag ) {
+		/** Tick that order's (or remake's) labels on that material. Returns how many. */
+		function tick( orderId, tag, remake ) {
 			var n = 0;
 			box.lines.forEach( function ( l ) {
-				if ( 'label' === l.kind && l.order_id === orderId && ( ! tag || l.tag === tag ) && ! checked[ l.id ] ) {
+				if ( 'label' === l.kind && l.order_id === orderId && ( l.remake || '' ) === ( remake || '' ) && ( ! tag || l.tag === tag ) && ! checked[ l.id ] ) {
 					checked[ l.id ] = true;
 					n++;
 				}
@@ -133,10 +139,10 @@
 				draw();
 				return;
 			}
-			var inBox = box && box.orders.some( function ( o ) { return o.id === code.id; } );
+			var inBox = box && box.orders.some( function ( o ) { return o.id === code.id && ( o.remake || '' ) === code.remake; } );
 			if ( box && inBox ) {
 				if ( code.sheet ) {
-					var n = tick( code.id, code.tag );
+					var n = tick( code.id, code.tag, code.remake );
 					warn = n ? '' : 'Already checked.';
 				}
 				beep( true );
@@ -146,8 +152,8 @@
 			var left = box ? box.lines.filter( function ( l ) { return ! checked[ l.id ]; } ).length : 0;
 			if ( box && code.sheet && left && ! box.done ) {
 				// A sheet from another order while this box is half packed.
-				YP.request( api( 'admin/next/pack/' + code.id ) ).then( function ( other ) {
-					warn = 'That panel is <b>' + esc( other.number ) + '</b> (' + esc( other.customer ) + '), not this order. Put it back on the ' + esc( other.number ) + ' pile. <button type="button" class="ypn-more" data-ypn-pk-switch="' + code.id + '">Pack ' + esc( other.number ) + ' instead</button>';
+				YP.request( api( 'admin/next/pack/' + boxPath( code.id, code.remake ) ) ).then( function ( other ) {
+					warn = 'That panel is <b>' + esc( other.number ) + '</b> (' + esc( other.customer ) + '), not this box. Put it back on the ' + esc( other.number ) + ' pile. <button type="button" class="ypn-more" data-ypn-pk-switch="' + escAttr( boxPath( code.id, code.remake ) ) + '">Pack ' + esc( other.number ) + ' instead</button>';
 					beep( false );
 					draw();
 				} ).catch( function () {
@@ -157,7 +163,7 @@
 				} );
 				return;
 			}
-			open( code.id, code.sheet ? code.tag : '' ).then( function () { beep( true ); } ).catch( function ( error ) {
+			open( code.id, code.sheet ? code.tag : '', code.remake ).then( function () { beep( true ); } ).catch( function ( error ) {
 				warn = esc( error.message );
 				beep( false );
 				draw();
@@ -171,13 +177,14 @@
 			window.clearTimeout( saveTimer );
 			var body = { checked: Object.keys( checked ), done: !! done, short: short || '' };
 			var run = function () {
-				return YP.request( api( 'admin/next/pack/' + box.id ), {
+				return YP.request( api( 'admin/next/pack/' + box.path ), {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
 					body: JSON.stringify( body )
 				} ).then( function ( d ) {
 					if ( done ) {
 						box = d;
+						box.path = d.path || String( d.id );
 					}
 					loadToday();
 					return d;
@@ -200,9 +207,12 @@
 			}
 			var total = box.lines.length;
 			var done = box.lines.filter( function ( l ) { return checked[ l.id ]; } ).length;
-			var addons = box.orders.filter( function ( o ) { return o.addon; } );
+			var addons = box.orders.filter( function ( o ) { return o.addon && ! o.remake; } );
+			var riding = box.orders.filter( function ( o ) { return o.addon && o.remake; } );
 			var sub = [
+				box.remake ? 'Remake' : '',
 				addons.length ? 'Ships with add-on ' + addons.map( function ( o ) { return esc( o.number ); } ).join( ', ' ) : '',
+				riding.length ? 'Remake ' + riding.map( function ( o ) { return esc( o.number ); } ).join( ', ' ) + ' goes in this box' : '',
 				esc( box.shipping_method || '' ),
 				esc( box.status_label )
 			].filter( Boolean ).join( ' · ' );
@@ -210,6 +220,7 @@
 				'<section class="ypn-card ypn-pk__box">' +
 					'<p class="ypn-pk__kicker">Now packing</p>' +
 					'<h2><a href="#/order/' + box.id + '">' + esc( box.number ) + '</a> · ' + esc( box.customer ) + '</h2>' +
+					( box.tracking ? '<p class="ypn-good">Shipped · tracking ' + esc( box.tracking ) + '</p>' : '' ) +
 					'<p class="ypn-muted">' + sub + '</p>' +
 					'<div class="ypn-pk__prog"><i style="width:' + ( total ? done / total * 100 : 0 ) + '%"></i></div>' +
 					'<p class="ypn-pk__count"><b>' + done + ' of ' + total + '</b> checked</p>' +
@@ -219,8 +230,8 @@
 						var order = box.orders.filter( function ( o ) { return o.id === l.order_id; } )[ 0 ];
 						return '<button type="button" class="ypn-pk__line' + ( on ? ' is-on' : '' ) + '" data-ypn-pk-line="' + escAttr( l.id ) + '">' +
 							'<span class="ypn-pk__ok">' + ( on ? '✓' : '' ) + '</span>' +
-							'<span class="ypn-pk__what"><b>' + esc( l.title ) + '</b><small>' + esc( [ order && order.addon ? 'Add-on ' + order.number : '', l.detail ].filter( Boolean ).join( ' · ' ) ) + '</small></span>' +
-							'<span class="ypn-pk__qty">' + ( 'slip' === l.kind ? '' : l.quantity.toLocaleString() ) + '</span>' +
+							'<span class="ypn-pk__what"><b>' + esc( l.title ) + '</b><small>' + esc( [ order && order.addon && ! l.remake ? 'Add-on ' + order.number : '', l.detail ].filter( Boolean ).join( ' · ' ) ) + '</small></span>' +
+							'<span class="ypn-pk__qty">' + ( 'slip' === l.kind || 'note' === l.kind ? '' : l.quantity.toLocaleString() ) + '</span>' +
 							'<span class="ypn-pk__how ypn-muted">' + ( on ? ( 'label' === l.kind ? 'Checked' : 'Tapped' ) : ( 'label' === l.kind ? 'Scan or tap' : 'Tap to check' ) ) + '</span>' +
 						'</button>';
 					} ).join( '' ) + '</div>' +
@@ -268,12 +279,15 @@
 				return;
 			}
 			if ( t.getAttribute( 'data-ypn-pk-switch' ) ) {
-				open( parseInt( t.getAttribute( 'data-ypn-pk-switch' ), 10 ), '' );
+				var sw = parse( t.getAttribute( 'data-ypn-pk-switch' ) );
+				if ( sw ) {
+					open( sw.id, '', sw.remake );
+				}
 			} else if ( t.hasAttribute( 'data-ypn-pk-done' ) ) {
 				t.disabled = true;
 				save( true, '' ).then( function () {
 					if ( box.shippable ) {
-						window.location.hash = '#/ship/' + box.id;
+						window.location.hash = '#/ship/' + box.path;
 					} else {
 						draw();
 					}
@@ -353,8 +367,9 @@
 		} );
 
 		loadToday();
-		if ( subId && /^\d+$/.test( subId ) ) {
-			open( parseInt( subId, 10 ), '' ).catch( function ( error ) {
+		var start = subId ? parse( subId ) : null;
+		if ( start && ! start.sheet ) {
+			open( start.id, '', start.remake ).catch( function ( error ) {
 				warn = esc( error.message );
 				draw();
 			} );

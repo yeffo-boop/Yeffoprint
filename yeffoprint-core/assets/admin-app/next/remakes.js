@@ -50,9 +50,17 @@
 	}
 
 	/** The next step button for a remake. */
-	function nextStep( r ) {
+	function nextStep( r, orderId ) {
 		if ( 'print' === r.status ) {
+			// Sending it from Print runs moves it on by itself; this is for a reprint done by hand.
 			return '<button type="button" class="ypn-btn" data-ypn-rm-status="ready" data-ypn-rm="' + escAttr( r.id ) + '">Printed</button>';
+		}
+		if ( 'ready' === r.status && 'new' === r.ship && orderId ) {
+			var box = orderId + '-' + r.id;
+			return ( r.pack && r.pack.done
+				? '<a class="ypn-btn ypn-btn--primary" href="#/ship/' + escAttr( box ) + '">Buy label</a>'
+				: '<a class="ypn-btn ypn-btn--primary" href="#/pack/' + escAttr( box ) + '">Pack</a><a class="ypn-btn" href="#/ship/' + escAttr( box ) + '">Buy label</a>' ) +
+				'<button type="button" class="ypn-more" data-ypn-rm-status="shipped" data-ypn-rm="' + escAttr( r.id ) + '" title="Shipped some other way">Mark shipped</button>';
 		}
 		if ( 'ready' === r.status ) {
 			return '<button type="button" class="ypn-btn" data-ypn-rm-status="shipped" data-ypn-rm="' + escAttr( r.id ) + '">' + ( 'new' === r.ship ? 'Shipped' : 'Handed over' ) + '</button>';
@@ -166,7 +174,7 @@
 					return '<div class="ypn-rm__job"><div><b>' + esc( r.number ) + '</b> ' + statusPill( r ) +
 						'<small>' + esc( itemsText( r.items ) ) + '</small>' +
 						'<small>' + esc( r.reason_label + ' · ' + r.payer_label + ' · ' + r.ship_label ) + ( 'customer' !== r.payer && 'cancelled' !== r.status ? ' · ' + esc( money( r.cost ) ) : '' ) + '</small></div>' +
-						'<div class="ypn-rm__jobacts">' + nextStep( r ) +
+						'<div class="ypn-rm__jobacts">' + nextStep( r, orderId ) +
 						( 'print' === r.status || 'ready' === r.status ? '<button type="button" class="ypn-more" data-ypn-rm-status="cancelled" data-ypn-rm="' + escAttr( r.id ) + '">Cancel</button>' : '' ) + '</div></div>';
 				} ).join( '' ) + '</div>' : '' ) +
 				( form ? formHtml() : ( data.labels.length
@@ -367,7 +375,7 @@
 									'<td class="ypn-hide-phone">' + esc( j.payer_label ) + '</td>' +
 									'<td>' + ( 'customer' === j.payer || 'cancelled' === j.status ? '—' : money( j.cost ) ) + '</td>' +
 									'<td>' + statusPill( j ) + '</td>' +
-									'<td>' + nextStep( j ).replace( 'data-ypn-rm=', 'data-ypn-order="' + j.order_id + '" data-ypn-rm=' ) + '</td></tr>';
+									'<td>' + nextStep( j, j.order_id ).replace( 'data-ypn-rm=', 'data-ypn-order="' + j.order_id + '" data-ypn-rm=' ) + '</td></tr>';
 							} ).join( '' ) + '</tbody></table>'
 							: '<p class="ypn-muted">' + ( 'open' === show ? 'No remakes waiting. Start one from an order page with “+ Remake labels”.' : 'Nothing here for this period.' ) + '</p>' ) +
 						'<p class="ypn-muted">Remakes waiting to print are in <a href="#/print-runs">Print runs</a> as their own rows.</p>' +
