@@ -330,6 +330,9 @@ class YeffoPrint_Admin_Custom_Order_Controller {
 				'preview_url'        => YeffoPrint_Sticker_Design::preview_url( $sticker_design ),
 				// Art at size with bleed + CutContour cut line, '' for older orders.
 				'print_pdf_url'      => YeffoPrint_Cut_Pdf::admin_url( $post->ID ),
+				// What that PDF holds (panels / die / kiss / sheet / lettering) and when it last went to VersaWorks.
+				'print_layout'       => YeffoPrint_Cut_Pdf::layout( $post->ID ),
+				'print_sent_at'      => $this->sticker_sent_at( $post->ID ),
 			];
 		} elseif ( $is_template ) {
 			$template_id = (int) $m( YeffoPrint_Custom_Order_Meta::TEMPLATE_ID );
@@ -403,6 +406,22 @@ class YeffoPrint_Admin_Custom_Order_Controller {
 	}
 
 	/** @param int[] $attachment_ids @return array<int, array{id:int, url:string, name:string}> */
+	/** When this request's print file last went to VersaWorks (ISO time), or ''. */
+	private function sticker_sent_at( int $custom_order_id ): string {
+		$wc    = (int) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::WC_ORDER_ID, true );
+		$order = $wc && function_exists( 'wc_get_order' ) ? wc_get_order( $wc ) : null;
+		if ( ! $order instanceof \WC_Order || ! class_exists( 'YeffoPrint_Order_Print_Progress' ) ) {
+			return '';
+		}
+		$sent = YeffoPrint_Order_Print_Progress::sent( $order );
+		foreach ( $order->get_items() as $item ) {
+			if ( (int) $item->get_meta( '_yp_custom_order_id' ) === $custom_order_id && isset( $sent[ 'sticker:' . $item->get_id() ] ) ) {
+				return gmdate( 'c', $sent[ 'sticker:' . $item->get_id() ] );
+			}
+		}
+		return '';
+	}
+
 	private function upload_payload( array $attachment_ids ): array {
 		$result = [];
 		foreach ( $attachment_ids as $attachment_id ) {

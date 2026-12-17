@@ -448,6 +448,7 @@ class YeffoPrint_Order_Design_Sheet {
 	private static function other_items( \WC_Order $order, array $covered ): array {
 		$fee_product = class_exists( 'YeffoPrint_Custom_Design_Fee_Product' ) ? (int) YeffoPrint_Custom_Design_Fee_Product::get_product_id() : 0;
 		$items       = [];
+		$sent        = class_exists( 'YeffoPrint_Order_Print_Progress' ) ? YeffoPrint_Order_Print_Progress::sent( $order ) : [];
 
 		foreach ( $order->get_items() as $item ) {
 			if ( ! $item instanceof \WC_Order_Item_Product || isset( $covered[ $item->get_id() ] ) ) {
@@ -470,7 +471,15 @@ class YeffoPrint_Order_Design_Sheet {
 				}
 			}
 
+			$custom_order_id = (int) $item->get_meta( '_yp_custom_order_id' );
+			$print_file      = $custom_order_id && class_exists( 'YeffoPrint_Cut_Pdf' ) && YeffoPrint_Cut_Pdf::available( $custom_order_id );
 			$items[] = [
+				'item_id'  => $item->get_id(),
+				// Site-made print file (every copy, cut + perf): Send to VersaWorks.
+				'custom_order_id' => $print_file ? $custom_order_id : 0,
+				'print_file'      => $print_file,
+				'print_layout'    => $print_file ? YeffoPrint_Cut_Pdf::layout( $custom_order_id ) : '',
+				'sent_at'         => $print_file && isset( $sent[ 'sticker:' . $item->get_id() ] ) ? gmdate( 'c', $sent[ 'sticker:' . $item->get_id() ] ) : '',
 				'name'     => $item->get_name(),
 				'quantity' => $count ? (int) $count['quantity'] : (int) $item->get_quantity(),
 				'details'  => $details,

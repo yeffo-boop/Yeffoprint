@@ -1,34 +1,58 @@
 <?php
 /**
- * Print-ready PDF with a cut line for every sticker or label whose final
+ * Print-ready PDF with cut lines for every sticker or label whose final
  * art the site itself draws (direct request: "Make sure all customized
  * labels/stickers get me a final pdf download with the proper cutlines").
  *
- * The PDF is one page: the art at its exact printed size with 1/16"
- * bleed past the cut, and the cut path stroked in a spot color named
- * "CutContour" (0.25 pt, overprint), the name Roland VersaWorks reads
- * as a cut line. TrimBox is the finished size, BleedBox the page.
+ * The PDF holds every copy the customer bought, laid out for the roll
+ * (direct request 2026-12-16: "we need to get perf cuts into shipping
+ * size pieces for everything practical, all of the food labels for
+ * instance. Die cut stickers still need to be made onto a sheet but with
+ * perfcut around each sticker rather than a contour cut ... stickers
+ * should send the proper number of stickers in the order"), so the same
+ * file is the download and what "Send to VersaWorks" drops into the
+ * material's hot folder (YeffoPrint_Admin_Print_Queue_Controller::add_sticker).
+ * Print one copy. Art has 1/16" bleed past the cut; cut lines are 0.25 pt
+ * overprint spot colors VersaWorks reads: "CutContour" (cut through the
+ * vinyl only) and "PerfCutContour" (perforated through the backing, so a
+ * piece tears or pops out). A job line names the order on every page.
+ *
+ * Layouts (layout()):
+ *  - 'panels' — food labels, statement stickers, sticker packs and cap
+ *    stickers (preset rounded rectangles or circles): CutContour around
+ *    each label, labels filled into ship-size panels (up to 5.5 x 8.5",
+ *    like Print runs: order line and Scan-to-pack barcode on each) with
+ *    a PerfCutContour grid between panels, each line drawn once. A label
+ *    too big for a panel prints at its real size in plain rows with no
+ *    perf (Jeff: never shrink to fit, he packs those differently).
+ *  - 'die' — Sticker Designer die-cut stickers (and printed car decals
+ *    ordered die-cut): every sticker in rows with a PerfCutContour line
+ *    on its own outline instead of a CutContour, so each pops out of
+ *    the roll. No perf between them.
+ *  - 'kiss' — kiss-cut stickers: CutContour around the sticker, and its
+ *    square backing is a cell of a PerfCutContour grid.
+ *  - 'skin' — phone skins: CutContour on the skin (and its camera holes)
+ *    with its bleed, in rows, no perf (Jeff peels the backing off).
+ *  - 'sheet' — sticker sheets: every sheet bought stacked at its picked
+ *    size, PerfCutContour box and one line between sheets (sheets_pdf()).
+ *  - 'lettering' — car decal vinyl lettering: vector letters plus their
+ *    CutContour and weeding box, one copy under another.
  *
  * Where the art and cut come from:
- *  - Sticker Designer orders (custom-sticker-form.js): the browser saves
- *    a print image with the bleed already drawn and the cut path traced
- *    from the sticker's own outline (sticker design 'cut', see
- *    YeffoPrint_Sticker_Design::sanitize_cut()). Sheets are one page
- *    with every sticker's cut.
+ *  - Sticker Designer orders (custom-sticker-form.js), phone skins:
+ *    the browser saves a print image with the bleed (kiss-cut: backing
+ *    margin) already drawn and the cut path traced (sticker design
+ *    'cut', see YeffoPrint_Sticker_Design::sanitize_cut()).
  *  - Food labels and sticker packs (incl. cap stickers): the 600 dpi
  *    print PNG is the label at its finished size, transparent outside a
  *    rounded rectangle or circle. The cut is that exact shape (corner
  *    radius saved as 'corner_in'; older orders: 0.06" food, 0.14" packs)
  *    and the bleed is made here by smearing the art's edge outward.
- *
  *  - Car decal vinyl lettering (class-car-decals.php): solid-color
- *    letters printed on white outdoor vinyl (Jeff prints his colors
- *    rather than stocking colored cut vinyl), laminated, then cut around
- *    each letter and inside a weeding box. The PDF is vector: filled
- *    letters plus the CutContour lines, one page.
+ *    letters printed on white outdoor vinyl, laminated, then cut.
  *
- * Template labels and Custom Design labels are designed in the shop's
- * own design software, so they have no site-drawn final art to export.
+ * Template labels, customer print-ready files and Print-ready art go
+ * through the Production view and Print runs sheets instead.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -48,6 +72,26 @@ class YeffoPrint_Cut_Pdf {
 
 	/** Most sheets one PDF holds. */
 	private const MAX_SHEETS = 500;
+
+	/** Job line: 7 pt text in a 0.25" strip, like the dashboard's sheets (label-print.js). */
+	private const JOB_PT = 7;
+	private const JOB_STRIP_IN = 0.25;
+
+	/** Space between labels or die-cut stickers (Print runs' 3.2 mm default). */
+	private const GAP_IN = 0.125;
+
+	/** Ship-size panels, as label-print.js PANEL_DEFAULTS: fit the 6x10 bubble mailers. */
+	private const PANEL_H_IN     = 8.5;
+	private const PANEL_MIN_W_IN = 3.5;
+	private const PANEL_MAX_W_IN = 5.5;
+	private const PANEL_INNER_IN = 0.125;
+
+	/** Code 128 bars on panel headers (same size as Print runs). */
+	private const BAR_MODULE_IN = 0.012;
+	private const BAR_H_IN      = 0.17;
+
+	/** Most copies one PDF lays out. */
+	private const MAX_COPIES = 5000;
 
 	private const FOOD_CORNER_IN = 0.06;
 	private const PACK_CORNER_IN = 0.14;
@@ -88,35 +132,96 @@ class YeffoPrint_Cut_Pdf {
 		if ( is_wp_error( $source ) ) {
 			return $source;
 		}
+		$job    = self::job( $custom_order_id );
+		$layout = self::layout( $custom_order_id, $source );
 
-		if ( 'lettering' === $source['kind'] ) {
-			return self::lettering_pdf( $source['page_w'], $source['page_h'], $source['layers'] );
+		if ( 'lettering' === $layout ) {
+			return self::lettering_pdf( $source['page_w'], $source['page_h'], $source['layers'], $job['copies'], $job['line'] );
 		}
 
-		if ( 'sheet' === $source['kind'] ) {
+		if ( 'sheet' === $layout ) {
 			$image = self::jpeg_from_file( $source['file'] );
 			if ( is_wp_error( $image ) ) {
 				return $image;
 			}
-			return self::sheets_pdf( $source, $image );
+			return self::sheets_pdf( $source, $image, $job['line'] );
 		}
 
-		if ( 'saved' === $source['kind'] ) {
+		if ( in_array( $layout, [ 'die', 'kiss', 'skin' ], true ) ) {
 			$image = self::jpeg_from_file( $source['file'] );
 			if ( is_wp_error( $image ) ) {
 				return $image;
 			}
-			return self::pdf( $source['page_w'], $source['page_h'], $source['trim'], $image, $source['paths'] );
+			return self::cells_pdf( $source, $image, $job, $layout );
 		}
 
 		// Exact shape: smear a bleed around the trim-size print PNG.
-		$b     = self::BLEED_IN;
-		$image = self::jpeg_with_bleed( $source['file'], $source['w'], $b );
+		$image = self::jpeg_with_bleed( $source['file'], $source['w'], self::BLEED_IN );
 		if ( is_wp_error( $image ) ) {
 			return $image;
 		}
-		$paths = [ self::shape_path( $source['shape'], $b, $b, $source['w'], $source['h'], $source['corner_in'] ) ];
-		return self::pdf( $source['w'] + 2 * $b, $source['h'] + 2 * $b, [ $b, $b, $source['w'], $source['h'] ], $image, $paths );
+		return self::panels_pdf( $source, $image, $job );
+	}
+
+	/**
+	 * Which layout a request prints in: 'panels', 'die', 'kiss', 'skin',
+	 * 'sheet' or 'lettering' (see the class comment).
+	 */
+	public static function layout( int $custom_order_id, ?array $source = null ): string {
+		$source = $source ?? self::source( $custom_order_id );
+		if ( is_wp_error( $source ) ) {
+			return '';
+		}
+		if ( in_array( $source['kind'], [ 'lettering', 'sheet' ], true ) ) {
+			return $source['kind'];
+		}
+		if ( 'shape' === $source['kind'] ) {
+			return 'panels';
+		}
+		// Phone skins: kiss cut with their bleed, no perf (Jeff peels the
+		// backing off before sending, 2026-12-16).
+		if ( 0 === strpos( (string) get_post_field( 'post_title', $custom_order_id ), 'Phone Skin:' ) ) {
+			return 'skin';
+		}
+		return 'kiss_cut' === (string) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::STICKER_TYPE, true ) ? 'kiss' : 'die';
+	}
+
+	/**
+	 * What every page names: "Order #1234 · Jane Doe · Food Label: Jar ·
+	 * White Glossy", the Scan-to-pack code ("P<order id>:<MATERIAL>", as
+	 * label-print.js packCode()), the material and how many copies.
+	 *
+	 * @return array{line:string, short:string, code:string, material:string, copies:int, order_id:int}
+	 */
+	public static function job( int $custom_order_id ): array {
+		$wc       = (int) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::WC_ORDER_ID, true );
+		$order    = $wc && function_exists( 'wc_get_order' ) ? wc_get_order( $wc ) : null;
+		$order    = $order instanceof \WC_Order ? $order : null;
+		$material = (int) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::MATERIAL_ID, true );
+		$material = $material ? trim( html_entity_decode( wp_strip_all_tags( get_the_title( $material ) ), ENT_QUOTES, 'UTF-8' ) ) : '';
+		$title    = trim( preg_replace( '/\s+—\s+.*$/u', '', html_entity_decode( (string) get_post_field( 'post_title', $custom_order_id ), ENT_QUOTES, 'UTF-8' ) ) );
+		$name     = $order ? ( trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ) ) : '';
+		$parts    = array_filter( [
+			$order ? 'Order #' . $order->get_order_number() : 'Request ' . $custom_order_id,
+			$name,
+			$title,
+			$material,
+		], 'strlen' );
+		$tag = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', remove_accents( $material ) ) );
+		return [
+			'line'     => implode( ' · ', $parts ),
+			// Panel headers share their width with the barcode: "#1234 · Jane Doe".
+			'short'    => implode( ' · ', array_filter( [ $order ? '#' . $order->get_order_number() : $parts[0], $name ], 'strlen' ) ),
+			'code'     => $order ? 'P' . $order->get_id() . ( '' !== $tag ? ':' . substr( $tag, 0, 6 ) : '' ) : '',
+			'material' => $material,
+			'copies'   => max( 1, min( self::MAX_COPIES, (int) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::QUANTITY, true ) ) ),
+			'order_id' => $order ? $order->get_id() : 0,
+		];
+	}
+
+	/** Page width the layouts fill: Jeff keeps prints to about 17.75" of his 20" roll (2026-12-16). */
+	public static function print_width(): float {
+		return max( 4.0, (float) apply_filters( 'yeffoprint_cut_pdf_print_width', 17.75 ) );
 	}
 
 	/**
@@ -449,64 +554,192 @@ class YeffoPrint_Cut_Pdf {
 	}
 
 	/**
-	 * Vinyl lettering, print and cut on one page: each color's letters
-	 * filled in that color (nonzero winding, like the font), then every
-	 * letter outline plus one weeding box in CutContour.
+	 * Vinyl lettering, print and cut: each color's letters filled in that
+	 * color (nonzero winding, like the font), then every letter outline
+	 * plus one weeding box in CutContour. Copies stack down the roll, each
+	 * with its own weeding box; past 200" they go on to a new page.
 	 *
 	 * @param array $layers [ [ 'hex' => '#RRGGBB', 'paths' => subpaths ], ... ];
 	 *                      each layer's last subpath is the weeding box.
 	 */
-	public static function lettering_pdf( float $page_w, float $page_h, array $layers ): string {
-		$pt   = static function ( float $v ): string {
-			return rtrim( rtrim( number_format( $v, 3, '.', '' ), '0' ), '.' ) ?: '0';
-		};
-		$box  = '0 0 ' . $pt( $page_w * 72 ) . ' ' . $pt( $page_h * 72 );
-		$fill = '';
-		$cut  = '';
-		$weed = [];
+	public static function lettering_pdf( float $page_w, float $page_h, array $layers, int $copies = 1, string $line = '' ): string {
+		$fill_parts = [];
+		$letters    = [];
+		$weed       = [];
 		foreach ( $layers as $layer ) {
-			$paths   = array_values( $layer['paths'] );
-			$weed    = $weed ?: array_slice( $paths, -1 );
-			$letters = array_slice( $paths, 0, -1 );
-			if ( ! $letters ) {
+			$paths = array_values( $layer['paths'] );
+			$weed  = $weed ?: array_slice( $paths, -1 );
+			$shape = array_slice( $paths, 0, -1 );
+			if ( ! $shape ) {
 				continue;
 			}
 			$hex = ltrim( (string) ( $layer['hex'] ?? '' ), '#' );
-			$hex = preg_match( '/^[0-9a-fA-F]{6}$/', $hex ) ? $hex : '000000';
-			$rgb = array_map( static function ( $c ) use ( $pt ) { return $pt( hexdec( $c ) / 255 ); }, str_split( $hex, 2 ) );
-			$ops = self::cut_ops( $letters, $page_h );
+			$hex = preg_match( '/^[0-9a-fA-F]{6}$/', $hex ) ? strtolower( $hex ) : '000000';
 			// White letters are bare white vinyl: nothing to print.
-			if ( 'ffffff' !== strtolower( $hex ) ) {
-				$fill .= implode( ' ', $rgb ) . " rg\n" . $ops . "f\n";
+			if ( 'ffffff' !== $hex ) {
+				$fill_parts[] = [ implode( ' ', array_map( static function ( $c ) { return self::num( hexdec( $c ) / 255 ); }, str_split( $hex, 2 ) ) ), $shape ];
 			}
-			$cut .= $ops;
+			$letters = array_merge( $letters, $shape );
 		}
-		$cut    .= self::cut_ops( $weed, $page_h );
-		$content = "q\n" . $fill . "Q\nq /GS0 gs /CS0 CS 1 SCN " . self::STROKE_PT . " w 1 J 1 j\n" . $cut . "S Q\n";
 
-		$objects = [
-			'<< /Type /Catalog /Pages 2 0 R >>',
-			'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-			'<< /Type /Page /Parent 2 0 R /MediaBox [' . $box . '] /TrimBox [' . $box . '] /Resources << /ColorSpace << /CS0 5 0 R >> /ExtGState << /GS0 6 0 R >> >> /Contents 4 0 R >>',
-			'<< /Length ' . strlen( $content ) . " >>\nstream\n" . $content . 'endstream',
-			'[/Separation /CutContour /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>]',
-			'<< /Type /ExtGState /OP true /op true /OPM 1 >>',
-		];
+		$copies   = max( 1, $copies );
+		$per_page = max( 1, (int) floor( ( self::MAX_PAGE_IN + 1e-6 ) / $page_h ) );
+		$pages    = [];
+		for ( $done = 0; $done < $copies; $done += $per_page ) {
+			$n      = min( $per_page, $copies - $done );
+			$ph     = $n * $page_h;
+			$fill   = '';
+			$cuts   = [];
+			for ( $i = 0; $i < $n; $i++ ) {
+				foreach ( $fill_parts as $part ) {
+					$fill .= $part[0] . " rg\n" . self::cut_ops( self::translate_paths( $part[1], 0, $i * $page_h ), $ph ) . "f\n";
+				}
+				$cuts = array_merge( $cuts, self::translate_paths( array_merge( $letters, $weed ), 0, $i * $page_h ) );
+			}
+			$content = "q\n" . $fill . "Q\n" . self::stroke( $cuts, $ph, false );
+			if ( '' !== $line ) {
+				$content .= self::text( 0.25, 0.2, self::page_line( $line, $pages, $copies, $per_page ), $ph, $page_w - 0.5 );
+			}
+			$pages[] = [ 'w' => $page_w, 'h' => $ph, 'trim' => null, 'content' => $content ];
+		}
+		return self::write_pdf( $pages, null );
+	}
 
-		$pdf     = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
-		$offsets = [];
-		foreach ( $objects as $i => $body ) {
-			$offsets[] = strlen( $pdf );
-			$pdf      .= ( $i + 1 ) . " 0 obj\n" . $body . "\nendobj\n";
+	/** "line · page 2 of 3" when the copies need more than one page. */
+	private static function page_line( string $line, array $pages_so_far, int $copies, int $per_page ): string {
+		$total = (int) ceil( $copies / max( 1, $per_page ) );
+		return $line . ( $total > 1 ? ' · page ' . ( count( $pages_so_far ) + 1 ) . ' of ' . $total : '' );
+	}
+
+	/* ---------------------------------------------------------------
+	 * Content stream pieces (inches from the page's top-left).
+	 * ------------------------------------------------------------- */
+
+	private static function num( float $v ): string {
+		return rtrim( rtrim( number_format( $v, 3, '.', '' ), '0' ), '.' ) ?: '0';
+	}
+
+	/** Cut lines: CutContour (round joins) or PerfCutContour (square, as label-print.js). */
+	private static function stroke( array $paths, float $page_h, bool $perf ): string {
+		if ( ! $paths ) {
+			return '';
 		}
-		$xref  = strlen( $pdf );
-		$count = count( $objects ) + 1;
-		$pdf  .= "xref\n0 {$count}\n0000000000 65535 f \n";
-		foreach ( $offsets as $offset ) {
-			$pdf .= sprintf( "%010d 00000 n \n", $offset );
+		return 'q /GS0 gs /' . ( $perf ? 'CS1' : 'CS0' ) . ' CS 1 SCN ' . self::STROKE_PT . ( $perf ? ' w 0 J 0 j' : ' w 1 J 1 j' ) . "\n" .
+			self::cut_ops( $paths, $page_h ) . "S Q\n";
+	}
+
+	/** The embedded image at (x, y) w x h, clipped to a box [x, y, w, h] if given. */
+	private static function image_op( float $x, float $y, float $w, float $h, float $page_h, ?array $clip = null ): string {
+		$out = 'q ';
+		if ( $clip ) {
+			$out .= self::num( $clip[0] * 72 ) . ' ' . self::num( ( $page_h - $clip[1] - $clip[3] ) * 72 ) . ' ' . self::num( $clip[2] * 72 ) . ' ' . self::num( $clip[3] * 72 ) . " re W n\n";
 		}
-		$pdf .= "trailer\n<< /Size {$count} /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF";
-		return $pdf;
+		return $out . self::num( $w * 72 ) . ' 0 0 ' . self::num( $h * 72 ) . ' ' . self::num( $x * 72 ) . ' ' . self::num( ( $page_h - $y - $h ) * 72 ) . " cm /Im0 Do Q\n";
+	}
+
+	/** One line of 7 pt black Helvetica, baseline at y, cut to fit max_w inches. */
+	private static function text( float $x, float $y, string $text, float $page_h, float $max_w ): string {
+		$max = max( 8, (int) floor( $max_w / ( self::JOB_PT / 72 * 0.56 ) ) );
+		if ( function_exists( 'mb_strlen' ) && mb_strlen( $text ) > $max ) {
+			$text = mb_substr( $text, 0, $max - 3 ) . '...';
+		}
+		$enc = function_exists( 'iconv' ) ? @iconv( 'UTF-8', 'Windows-1252//TRANSLIT', $text ) : false; // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- unconvertible text falls back below.
+		$enc = false === $enc ? preg_replace( '/[^\x20-\x7E]/', '?', $text ) : $enc;
+		$enc = str_replace( [ '\\', '(', ')' ], [ '\\\\', '\\(', '\\)' ], $enc );
+		return 'q 0 g BT /F1 ' . self::JOB_PT . ' Tf ' . self::num( $x * 72 ) . ' ' . self::num( ( $page_h - $y ) * 72 ) . ' Td (' . $enc . ") Tj ET Q\n";
+	}
+
+	/** A Code 128 barcode, right edge at x, top at y. Returns [ ops, width in inches ]. */
+	private static function barcode( string $code, float $right, float $y, float $page_h ): array {
+		$bc  = self::code128( $code );
+		$w   = ( $bc['width'] + 10 ) * self::BAR_MODULE_IN;
+		$x0  = $right - $w + 5 * self::BAR_MODULE_IN;
+		$ops = 'q 0 g ';
+		foreach ( $bc['bars'] as $bar ) {
+			$ops .= self::num( ( $x0 + $bar[0] * self::BAR_MODULE_IN ) * 72 ) . ' ' . self::num( ( $page_h - $y - self::BAR_H_IN ) * 72 ) . ' ' .
+				self::num( $bar[1] * self::BAR_MODULE_IN * 72 ) . ' ' . self::num( self::BAR_H_IN * 72 ) . ' re ';
+		}
+		return [ $ops . "f Q\n", $w ];
+	}
+
+	/** Code 128 set B bars as [ x, w ] modules and the total width (as label-print.js code128()). */
+	public static function code128( string $text ): array {
+		static $table = null;
+		if ( null === $table ) {
+			$table = explode( ' ', '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112' );
+		}
+		$codes = [ 104 ];
+		$len   = strlen( $text );
+		for ( $i = 0; $i < $len; $i++ ) {
+			$c       = ord( $text[ $i ] ) - 32;
+			$codes[] = $c >= 0 && $c < 95 ? $c : 0;
+		}
+		$sum = 104;
+		for ( $j = 1, $n = count( $codes ); $j < $n; $j++ ) {
+			$sum += $codes[ $j ] * $j;
+		}
+		$codes[] = $sum % 103;
+		$codes[] = 106;
+		$bars    = [];
+		$x       = 0;
+		foreach ( $codes as $code ) {
+			$widths = $table[ $code ];
+			for ( $k = 0, $m = strlen( $widths ); $k < $m; $k++ ) {
+				$w = (int) $widths[ $k ];
+				if ( 0 === $k % 2 ) {
+					$bars[] = [ $x, $w ];
+				}
+				$x += $w;
+			}
+		}
+		return [ 'bars' => $bars, 'width' => $x ];
+	}
+
+	/**
+	 * Perf lines for a grid of pieces, each line one stroke from edge to
+	 * edge so nothing is cut twice (the Print runs rule). Rows can differ
+	 * in height and the last ones can be short; pieces fill each row from
+	 * the left.
+	 *
+	 * @param float $x0     Left edge.
+	 * @param float $y0     Top edge.
+	 * @param float $cell_w Piece width.
+	 * @param array $rows   [ [ 'h' => height, 'n' => pieces in the row ], ... ].
+	 */
+	public static function grid_perfs( float $x0, float $y0, float $cell_w, array $rows ): array {
+		$perfs = [];
+		$tops  = [];
+		$y     = $y0;
+		foreach ( $rows as $row ) {
+			$tops[] = $y;
+			$y     += $row['h'];
+		}
+		$tops[] = $y;
+		$count  = count( $rows );
+		// Across: above row r, as wide as the wider of the rows it separates.
+		for ( $r = 0; $r <= $count; $r++ ) {
+			$n = max( $r > 0 ? $rows[ $r - 1 ]['n'] : 0, $r < $count ? $rows[ $r ]['n'] : 0 );
+			if ( $n > 0 ) {
+				$perfs[] = [ [ 'M', $x0, $tops[ $r ] ], [ 'L', $x0 + $n * $cell_w, $tops[ $r ] ] ];
+			}
+		}
+		// Down: column edge c runs through every row that has a piece beside it.
+		$most = 0;
+		foreach ( $rows as $row ) {
+			$most = max( $most, $row['n'] );
+		}
+		for ( $c = 0; $c <= $most; $c++ ) {
+			$last = -1;
+			foreach ( $rows as $r => $row ) {
+				if ( $row['n'] >= max( 1, $c ) ) {
+					$last = $r;
+				}
+			}
+			if ( $last >= 0 ) {
+				$perfs[] = [ [ 'M', $x0 + $c * $cell_w, $y0 ], [ 'L', $x0 + $c * $cell_w, $tops[ $last + 1 ] ] ];
+			}
+		}
+		return $perfs;
 	}
 
 	/** Subpaths moved by (dx, dy) inches. */
@@ -578,14 +811,12 @@ class YeffoPrint_Cut_Pdf {
 	 * line between each pair of sheets, so no edge is perf cut twice
 	 * (same rule as Print runs' ship panels). Print one copy: the file
 	 * already holds every sheet. Past 200" the stack goes on to a new page.
+	 * The job line sits in the top margin, outside the perf box.
 	 *
 	 * @param array $s     source(): file, page_w, page_h, paths, sheet_w, sheet_h, copies.
 	 * @param array $image The designer's sheet JPEG (page_w x page_h).
 	 */
-	public static function sheets_pdf( array $s, array $image ): string {
-		$pt = static function ( float $v ): string {
-			return rtrim( rtrim( number_format( $v, 3, '.', '' ), '0' ), '.' ) ?: '0';
-		};
+	public static function sheets_pdf( array $s, array $image, string $line = '' ): string {
 		$W      = (float) $s['sheet_w'];
 		$H      = (float) $s['sheet_h'];
 		$m      = self::SHEET_MARGIN_IN;
@@ -602,7 +833,6 @@ class YeffoPrint_Cut_Pdf {
 			$n      = min( $per_page, $copies - $done );
 			$page_w = $W + 2 * $m;
 			$page_h = $n * $H + 2 * $m;
-			$y      = static function ( float $in ) use ( $pt, $page_h ) { return $pt( ( $page_h - $in ) * 72 ); };
 
 			$art  = '';
 			$cuts = [];
@@ -610,119 +840,253 @@ class YeffoPrint_Cut_Pdf {
 				$ox = $m;
 				$oy = $m + $i * $H;
 				// Art clipped to its sheet, so nothing prints past the perf.
-				$art .= 'q ' . $pt( $ox * 72 ) . ' ' . $y( $oy + $H ) . ' ' . $pt( $W * 72 ) . ' ' . $pt( $H * 72 ) . " re W n\n" .
-					$pt( $s['page_w'] * 72 ) . ' 0 0 ' . $pt( $s['page_h'] * 72 ) . ' ' . $pt( ( $ox + $dx ) * 72 ) . ' ' . $y( $oy + $dy + $s['page_h'] ) . " cm /Im0 Do Q\n";
+				$art .= self::image_op( $ox + $dx, $oy + $dy, $s['page_w'], $s['page_h'], $page_h, [ $ox, $oy, $W, $H ] );
 				$cuts = array_merge( $cuts, self::translate_paths( $s['paths'], $ox + $dx, $oy + $dy ) );
 			}
 
-			// The box, then one line per edge between two sheets.
-			$top    = $m;
-			$bottom = $m + $n * $H;
-			$perfs  = [ [ [ 'M', $m, $top ], [ 'L', $m + $W, $top ], [ 'L', $m + $W, $bottom ], [ 'L', $m, $bottom ], [ 'Z' ] ] ];
-			for ( $i = 1; $i < $n; $i++ ) {
-				$perfs[] = [ [ 'M', $m, $m + $i * $H ], [ 'L', $m + $W, $m + $i * $H ] ];
+			$content = $art . self::stroke( $cuts, $page_h, false ) .
+				self::stroke( self::grid_perfs( $m, $m, $W, array_fill( 0, $n, [ 'h' => $H, 'n' => 1 ] ) ), $page_h, true );
+			if ( '' !== $line ) {
+				$content .= self::text( $m, 0.17, self::page_line( $line, $pages, $copies, $per_page ), $page_h, $W );
 			}
+			$pages[] = [ 'w' => $page_w, 'h' => $page_h, 'trim' => [ $m, $m, $m + $W, $page_h - $m ], 'content' => $content ];
+		}
+		return self::write_pdf( $pages, $image );
+	}
 
-			$content = $art .
-				'q /GS0 gs /CS0 CS 1 SCN ' . self::STROKE_PT . " w 1 J 1 j\n" . self::cut_ops( $cuts, $page_h ) . "S Q\n" .
-				'q /GS0 gs /CS1 CS 1 SCN ' . self::STROKE_PT . " w 0 J 0 j\n" . self::cut_ops( $perfs, $page_h ) . "S Q\n";
+	/**
+	 * Designer stickers, phone skins and printed decals, one cell per
+	 * copy (the browser's print page: the sticker plus its bleed, or its
+	 * kiss-cut backing), filled into rows across the roll.
+	 *
+	 * Die-cut ($die): cells a gap apart and each sticker's own outline in
+	 * PerfCutContour, so it pops out ("perfcut around each sticker rather
+	 * than a contour cut"); nothing else is cut.
+	 * Kiss-cut ('kiss'): cells touching, the sticker's outline in
+	 * CutContour and the backings a PerfCutContour grid, each edge cut once.
+	 * 'skin' and 'plain' (labels too big for a ship panel): cells a gap
+	 * apart, CutContour only.
+	 */
+	public static function cells_pdf( array $s, array $image, array $job, string $mode ): string {
+		$die    = 'die' === $mode;
+		$perf   = 'kiss' === $mode; // A backing grid; 'plain' and 'skin' get CutContour only.
+		$m      = self::SHEET_MARGIN_IN;
+		$top    = $m + self::JOB_STRIP_IN;
+		$cw     = (float) $s['page_w'];
+		$ch     = (float) $s['page_h'];
+		$gap    = $perf ? 0.0 : self::GAP_IN;
+		$usable = self::print_width() - 2 * $m;
+		$cols   = max( 1, (int) floor( ( $usable + $gap + 1e-6 ) / ( $cw + $gap ) ) );
+		$copies = max( 1, (int) $job['copies'] );
+		$cols   = min( $cols, $copies );
+		$rows_per_page = max( 1, (int) floor( ( self::MAX_PAGE_IN - $top - $m + $gap + 1e-6 ) / ( $ch + $gap ) ) );
+		$per_page      = $cols * $rows_per_page;
+		$page_w        = $cols * $cw + ( $cols - 1 ) * $gap + 2 * $m;
 
-			$pages[] = [
-				'box'     => '0 0 ' . $pt( $page_w * 72 ) . ' ' . $pt( $page_h * 72 ),
-				'trim'    => $pt( $m * 72 ) . ' ' . $pt( $m * 72 ) . ' ' . $pt( ( $m + $W ) * 72 ) . ' ' . $pt( ( $page_h - $m ) * 72 ),
-				'content' => $content,
+		$pages = [];
+		for ( $done = 0; $done < $copies; $done += $per_page ) {
+			$n      = min( $per_page, $copies - $done );
+			$nrows  = (int) ceil( $n / $cols );
+			$page_h = $top + $nrows * $ch + ( $nrows - 1 ) * $gap + $m;
+			$art    = '';
+			$cuts   = [];
+			$rows   = [];
+			for ( $i = 0; $i < $n; $i++ ) {
+				$x = $m + ( $i % $cols ) * ( $cw + $gap );
+				$y = $top + intdiv( $i, $cols ) * ( $ch + $gap );
+				$art .= self::image_op( $x, $y, $cw, $ch, $page_h, [ $x, $y, $cw, $ch ] );
+				$cuts = array_merge( $cuts, self::translate_paths( $s['paths'], $x, $y ) );
+			}
+			for ( $r = 0; $r < $nrows; $r++ ) {
+				$rows[] = [ 'h' => $ch, 'n' => min( $cols, $n - $r * $cols ) ];
+			}
+			$content = $art . self::stroke( $cuts, $page_h, $die ) . ( $perf ? self::stroke( self::grid_perfs( $m, $top, $cw, $rows ), $page_h, true ) : '' );
+			$what     = [ 'die' => ' · die-cut (perf)', 'kiss' => ' · kiss-cut', 'skin' => ' · kiss-cut, no perf', 'plain' => ' · too big for ship panels: no perf' ];
+			$content .= self::text( $m, $m + 0.12, self::page_line( $job['line'] . ' · qty ' . $copies . ( $what[ $mode ] ?? '' ), $pages, $copies, $per_page ), $page_h, $page_w - 2 * $m );
+			$pages[]  = [ 'w' => $page_w, 'h' => $page_h, 'trim' => null, 'content' => $content ];
+		}
+		return self::write_pdf( $pages, $image );
+	}
+
+	/**
+	 * Food labels, statement stickers, sticker packs and cap stickers on
+	 * ship-size panels (direct request 2026-12-16, after Print runs'
+	 * panels): each panel holds the order line, "1 of 3" when the order
+	 * needs more, the Scan-to-pack barcode, and labels in rows below
+	 * (CutContour around each). Panels sit in a grid whose lines are
+	 * PerfCutContour, each drawn once, so the run tears apart into
+	 * pieces that fit the 6x10 mailers. Of the panel widths that fit
+	 * (3.5-5.5", one per file), the one using the least roll wins. A
+	 * label too big for a panel prints at its own size with no perf
+	 * (direct request 2026-12-16: "don't shrink things down to fit that
+	 * packing size ... print normal size without perf").
+	 *
+	 * @param array $s     source(): w, h, shape, corner_in.
+	 * @param array $image The label with its bleed (w + 2 bleed wide).
+	 */
+	public static function panels_pdf( array $s, array $image, array $job ): string {
+		$m      = self::SHEET_MARGIN_IN;
+		$b      = self::BLEED_IN;
+		$in     = self::PANEL_INNER_IN;
+		$gap    = self::GAP_IN;
+		$w      = (float) $s['w'];
+		$h      = (float) $s['h'];
+		$usable = self::print_width() - 2 * $m;
+		$copies = max( 1, (int) $job['copies'] );
+		$head   = $in + self::JOB_STRIP_IN;
+
+		// Too big for a ship panel: real size, plain rows, no perf (never shrunk).
+		if ( $w > self::PANEL_MAX_W_IN - 2 * $in + 1e-6 || $h > self::PANEL_H_IN - $head - $in + 1e-6 ) {
+			$cell = [
+				'page_w' => $w + 2 * $b,
+				'page_h' => $h + 2 * $b,
+				'paths'  => [ self::shape_path( $s['shape'], $b, $b, $w, $h, $s['corner_in'] ) ],
 			];
+			return self::cells_pdf( $cell, $image, $job, 'plain' );
 		}
 
-		// 1 catalog, 2 pages, 3 image, 4 CutContour, 5 PerfCutContour, 6 overprint, then page + contents pairs.
-		$kids    = [];
+		// Every count across that fits; keep the one using the least roll.
+		$best = null;
+		for ( $n = max( 1, (int) floor( ( $usable + 1e-6 ) / self::PANEL_MIN_W_IN ) ); $n >= 1; $n-- ) {
+			$pw = min( self::PANEL_MAX_W_IN, $usable / $n );
+			$ph = self::PANEL_H_IN;
+			if ( $w > $pw - 2 * $in + 1e-6 || $h > $ph - $head - $in + 1e-6 ) {
+				continue;
+			}
+			$across = max( 1, (int) floor( ( $pw - 2 * $in + $gap + 1e-6 ) / ( $w + $gap ) ) );
+			$down   = max( 1, (int) floor( ( $ph - $head - $in + $gap + 1e-6 ) / ( $h + $gap ) ) );
+			$fits   = $across * $down;
+			$count  = (int) ceil( $copies / $fits );
+			$cols   = min( $n, $count );
+			$len    = 0.0;
+			for ( $p = 0; $p < $count; $p += $cols ) {
+				$len += self::panel_used( min( $fits, $copies - $p * $fits ), $across, $h, $head, $in, $gap );
+				// Rows are as tall as their fullest panel: the first in the row.
+			}
+			if ( ! $best || $len < $best['len'] - 1e-6 ) {
+				$best = compact( 'pw', 'ph', 'across', 'fits', 'count', 'cols', 'len' );
+			}
+		}
+
+		$pw     = $best['pw'];
+		$cols   = $best['cols'];
+		$count  = $best['count'];
+		$fits   = $best['fits'];
+		$across = $best['across'];
+		$page_w = $cols * $pw + 2 * $m;
+
+		$pages = [];
+		$page  = null;
+		$y     = 0.0;
+		$rows  = [];
+		$top   = $m + self::JOB_STRIP_IN;
+		$close = static function () use ( &$page, &$pages, &$rows, &$y, $m, $top, $pw ) {
+			if ( ! $page ) {
+				return;
+			}
+			$page['perfs'] = self::grid_perfs( $m, $top, $pw, $rows );
+			$page['h']     = $y + $m;
+			$pages[]       = $page;
+			$page          = null;
+		};
+		for ( $p = 0; $p < $count; $p += $cols ) {
+			$in_row = min( $cols, $count - $p );
+			$row_h  = self::panel_used( min( $fits, $copies - $p * $fits ), $across, $h, $head, $in, $gap );
+			if ( $page && $y + $row_h > self::MAX_PAGE_IN - $m + 1e-6 ) {
+				$close();
+			}
+			if ( ! $page ) {
+				$page = [ 'items' => [], 'heads' => [] ];
+				$y    = $top;
+				$rows = [];
+			}
+			for ( $c = 0; $c < $in_row; $c++ ) {
+				$k  = $p + $c;
+				$px = $m + $c * $pw;
+				$page['heads'][] = [ $px, $y, $k + 1 ];
+				$left = min( $fits, $copies - $k * $fits );
+				// Centered across the panel.
+				$lx = $px + max( $in, ( $pw - ( $across * $w + ( $across - 1 ) * $gap ) ) / 2 );
+				for ( $i = 0; $i < $left; $i++ ) {
+					$page['items'][] = [ $lx + ( $i % $across ) * ( $w + $gap ), $y + $head + intdiv( $i, $across ) * ( $h + $gap ) ];
+				}
+			}
+			$rows[] = [ 'h' => $row_h, 'n' => $in_row ];
+			$y     += $row_h;
+		}
+		$close();
+
+		$out = [];
+		foreach ( $pages as $pg ) {
+			$ph      = $pg['h'];
+			$content = '';
+			$cuts    = [];
+			foreach ( $pg['items'] as $it ) {
+				$content .= self::image_op( $it[0] - $b, $it[1] - $b, $w + 2 * $b, $h + 2 * $b, $ph );
+				$cuts[]   = self::shape_path( $s['shape'], $it[0], $it[1], $w, $h, $s['corner_in'] );
+			}
+			$content .= self::stroke( $cuts, $ph, false ) . self::stroke( $pg['perfs'], $ph, true );
+			foreach ( $pg['heads'] as $hd ) {
+				$room = $pw - 2 * $in;
+				if ( '' !== $job['code'] ) {
+					$bar      = self::barcode( $job['code'], $hd[0] + $pw - $in, $hd[1] + $in + 0.02, $ph );
+					$content .= $bar[0];
+					$room    -= $bar[1] + 0.05;
+				}
+				$label    = $job['short'] . ( $count > 1 ? ' · ' . $hd[2] . ' of ' . $count : '' );
+				$content .= self::text( $hd[0] + $in, $hd[1] + $in + 0.1, $label, $ph, $room );
+			}
+			$total    = count( $pages );
+			$content .= self::text( $m, $m + 0.12, $job['line'] . ' · qty ' . $copies . ( $total > 1 ? ' · page ' . ( count( $out ) + 1 ) . ' of ' . $total : '' ), $ph, $page_w - 2 * $m );
+			$out[] = [ 'w' => $page_w, 'h' => $ph, 'trim' => null, 'content' => $content ];
+		}
+		return self::write_pdf( $out, $image );
+	}
+
+	/** How tall a panel holding $n labels is: header, its rows, the inner margin. */
+	private static function panel_used( int $n, int $across, float $h, float $head, float $inner, float $gap ): float {
+		$rows = max( 1, (int) ceil( $n / max( 1, $across ) ) );
+		return $head + $rows * $h + ( $rows - 1 ) * $gap + $inner;
+	}
+
+	/**
+	 * The file: 1 catalog, 2 pages, 3 CutContour, 4 PerfCutContour,
+	 * 5 overprint, 6 Helvetica, 7 the image (if any), then a page and its
+	 * contents per page. The image is embedded once and placed as often
+	 * as needed, so a 1,000-sticker file stays small.
+	 *
+	 * @param array      $pages [ [ 'w', 'h' (inches), 'trim' => [x0, y0, x1, y1] from the top-left or null, 'content' ], ... ].
+	 * @param array|null $image JPEG data, w, h.
+	 */
+	private static function write_pdf( array $pages, ?array $image ): string {
 		$objects = [
 			'',
 			'',
-			'<< /Type /XObject /Subtype /Image /Width ' . $image['w'] . ' /Height ' . $image['h'] . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' . strlen( $image['data'] ) . " >>\nstream\n" . $image['data'] . "\nendstream",
 			'[/Separation /CutContour /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>]',
 			// VersaWorks perf cuts paths in Roland's "PerfCutContour" spot color (as label-print.js).
 			'[/Separation /PerfCutContour /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [1 0 0 0] /N 1 >>]',
 			'<< /Type /ExtGState /OP true /op true /OPM 1 >>',
+			'<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica /Encoding /WinAnsiEncoding >>',
 		];
+		$xobject = '';
+		if ( $image ) {
+			$objects[] = '<< /Type /XObject /Subtype /Image /Width ' . $image['w'] . ' /Height ' . $image['h'] . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' . strlen( $image['data'] ) . " >>\nstream\n" . $image['data'] . "\nendstream";
+			$xobject   = ' /XObject << /Im0 7 0 R >>';
+		}
+		$kids = [];
 		foreach ( $pages as $page ) {
-			$num       = count( $objects ) + 1;
-			$kids[]    = $num . ' 0 R';
-			$objects[] = '<< /Type /Page /Parent 2 0 R /MediaBox [' . $page['box'] . '] /BleedBox [' . $page['box'] . '] /TrimBox [' . $page['trim'] . ']' .
-				' /Resources << /XObject << /Im0 3 0 R >> /ColorSpace << /CS0 4 0 R /CS1 5 0 R >> /ExtGState << /GS0 6 0 R >> >> /Contents ' . ( $num + 1 ) . ' 0 R >>';
+			$num    = count( $objects ) + 1;
+			$kids[] = $num . ' 0 R';
+			$box    = '0 0 ' . self::num( $page['w'] * 72 ) . ' ' . self::num( $page['h'] * 72 );
+			$trim   = $page['trim']
+				? self::num( $page['trim'][0] * 72 ) . ' ' . self::num( ( $page['h'] - $page['trim'][3] ) * 72 ) . ' ' . self::num( $page['trim'][2] * 72 ) . ' ' . self::num( ( $page['h'] - $page['trim'][1] ) * 72 )
+				: $box;
+			$objects[] = '<< /Type /Page /Parent 2 0 R /MediaBox [' . $box . '] /BleedBox [' . $box . '] /TrimBox [' . $trim . ']' .
+				' /Resources <<' . $xobject . ' /ColorSpace << /CS0 3 0 R /CS1 4 0 R >> /ExtGState << /GS0 5 0 R >> /Font << /F1 6 0 R >> >> /Contents ' . ( $num + 1 ) . ' 0 R >>';
 			$objects[] = '<< /Length ' . strlen( $page['content'] ) . " >>\nstream\n" . $page['content'] . 'endstream';
 		}
 		$objects[0] = '<< /Type /Catalog /Pages 2 0 R >>';
 		$objects[1] = '<< /Type /Pages /Kids [' . implode( ' ', $kids ) . '] /Count ' . count( $kids ) . ' >>';
-
-		$pdf     = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
-		$offsets = [];
-		foreach ( $objects as $i => $body ) {
-			$offsets[] = strlen( $pdf );
-			$pdf      .= ( $i + 1 ) . " 0 obj\n" . $body . "\nendobj\n";
-		}
-		$xref  = strlen( $pdf );
-		$count = count( $objects ) + 1;
-		$pdf  .= "xref\n0 {$count}\n0000000000 65535 f \n";
-		foreach ( $offsets as $offset ) {
-			$pdf .= sprintf( "%010d 00000 n \n", $offset );
-		}
-		$pdf .= "trailer\n<< /Size {$count} /Root 1 0 R >>\nstartxref\n{$xref}\n%%EOF";
-		return $pdf;
-	}
-
-	/**
-	 * @param float $page_w Page width, inches.
-	 * @param float $page_h Page height, inches.
-	 * @param array $trim   [x, y, w, h] inches from the top-left.
-	 * @param array $image  JPEG covering the whole page.
-	 * @param array $paths  Cut subpaths (see shape_path()).
-	 */
-	public static function pdf( float $page_w, float $page_h, array $trim, array $image, array $paths ): string {
-		$pt  = static function ( float $v ): string {
-			return rtrim( rtrim( number_format( $v, 3, '.', '' ), '0' ), '.' ) ?: '0';
-		};
-		$W   = $page_w * 72;
-		$H   = $page_h * 72;
-		$x   = static function ( float $in ) use ( $pt ) { return $pt( $in * 72 ); };
-		$y   = static function ( float $in ) use ( $pt, $page_h ) { return $pt( ( $page_h - $in ) * 72 ); };
-
-		$cut = '';
-		foreach ( $paths as $path ) {
-			foreach ( $path as $op ) {
-				switch ( $op[0] ) {
-					case 'M':
-						$cut .= $x( $op[1] ) . ' ' . $y( $op[2] ) . " m\n";
-						break;
-					case 'L':
-						$cut .= $x( $op[1] ) . ' ' . $y( $op[2] ) . " l\n";
-						break;
-					case 'C':
-						$cut .= $x( $op[1] ) . ' ' . $y( $op[2] ) . ' ' . $x( $op[3] ) . ' ' . $y( $op[4] ) . ' ' . $x( $op[5] ) . ' ' . $y( $op[6] ) . " c\n";
-						break;
-					case 'Z':
-						$cut .= "h\n";
-						break;
-				}
-			}
-		}
-
-		$content = 'q ' . $pt( $W ) . ' 0 0 ' . $pt( $H ) . " 0 0 cm /Im0 Do Q\n" .
-			"q /GS0 gs /CS0 CS 1 SCN " . self::STROKE_PT . " w 1 J 1 j\n" . $cut . "S Q\n";
-
-		$trim_box  = $x( $trim[0] ) . ' ' . $y( $trim[1] + $trim[3] ) . ' ' . $x( $trim[0] + $trim[2] ) . ' ' . $y( $trim[1] );
-		$media_box = '0 0 ' . $pt( $W ) . ' ' . $pt( $H );
-
-		$objects = [
-			'<< /Type /Catalog /Pages 2 0 R >>',
-			'<< /Type /Pages /Kids [3 0 R] /Count 1 >>',
-			'<< /Type /Page /Parent 2 0 R /MediaBox [' . $media_box . '] /BleedBox [' . $media_box . '] /TrimBox [' . $trim_box . ']' .
-				' /Resources << /XObject << /Im0 4 0 R >> /ColorSpace << /CS0 6 0 R >> /ExtGState << /GS0 7 0 R >> >> /Contents 5 0 R >>',
-			'<< /Type /XObject /Subtype /Image /Width ' . $image['w'] . ' /Height ' . $image['h'] . ' /ColorSpace /DeviceRGB /BitsPerComponent 8 /Filter /DCTDecode /Length ' . strlen( $image['data'] ) . " >>\nstream\n" . $image['data'] . "\nendstream",
-			'<< /Length ' . strlen( $content ) . " >>\nstream\n" . $content . 'endstream',
-			'[/Separation /CutContour /DeviceCMYK << /FunctionType 2 /Domain [0 1] /C0 [0 0 0 0] /C1 [0 1 0 0] /N 1 >>]',
-			'<< /Type /ExtGState /OP true /op true /OPM 1 >>',
-		];
 
 		$pdf     = "%PDF-1.4\n%\xE2\xE3\xCF\xD3\n";
 		$offsets = [];

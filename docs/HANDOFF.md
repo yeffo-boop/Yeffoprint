@@ -1,9 +1,10 @@
 # Current handoff
 
-**Remake flow: print → pack → ship (plugin 0.9.50, station app 2.2.0) · claude/project-thread-6kjjyb from Prod · PR open**
+**Sticker/label print files laid out + Send to VersaWorks (plugin 0.9.51) · claude/project-thread-w0rgw0 from Prod 2a20cf80 · PR open**
 
-Goal (owner 2026-12-17, "How should I create a shipping label for a remake? How can we get them to the pack screen first?"; approved plan with "Build"): remakes print in Print runs with their own barcode, become ready to pack automatically, get packed on their own Pack box, ship on their own label with a replacement email; "next order" remakes ride in the customer's next box.
+Goal (owner 2026-12-16): "perf cuts into shipping size pieces for everything practical, all of the food labels ... Die cut stickers ... onto a sheet but with perfcut around each sticker rather than a contour cut ... Everything that generates print ready with cutlines needs a send to versaworks button, stickers should send the proper number of stickers".
 
-Done: class-order-remakes.php (ship_open $only/carrier, record_sent, save_pack, riding_with, email_shipped), class-admin-print-queue-controller.php (sent_remakes), class-admin-pack-controller.php ({id}-R1 routes, remake_box, riding lines), class-station-auto-ship.php (remake quote/buy), class-admin-shippo-controller.php (remake param, emails), class-admin-next-controller.php (packed), next.js (Ship screen remake mode, Today steps), pack.js, print-runs.js, remakes.js, station-app/Pack.cs + MainForm.cs (2.2.0, APP_VERSION 2.2.0).
-Checks: php -l, node --check, git diff --check, site-check; station app built with dotnet 8 on Linux (net48 ref assemblies, WinForms referenced directly); PHP stub test of record_sent/ship_open. Not tested on a real WordPress install or Windows.
-Next step: after merge, confirm /version shows 0.9.50, the station-v2.2.0 release exists, and walk a remake through Print runs → Pack → Ship.
+Done: includes/woocommerce/class-cut-pdf.php build() -> layout() panels / die / kiss / sheet / lettering (see class comment); job(); write_pdf() shared writer with Helvetica job line + Code 128. Print queue POST admin/next/print-queue/sticker (server-built PDF, pending sheet job). Print progress counts "sticker:<item id>". UI: design-sheet.js stickerSendHtml/onStickerSend (document click listener), order page sticker card (next.js), Production view other items.
+Jeff 2026-12-16: phone skins kiss cut with bleed, no perf; never shrink to fit panels, too-big labels print full size without perf. Still to confirm: sticker packs + cap stickers on panels (not perf each).
+Checks: php -l, node --check, site-check (0 failures); synthetic PDFs rendered with pdftoppm. Not tested on real WordPress, the station or VersaWorks.
+Next step: after merge, check /version shows 0.9.51, then Send one food label and one die-cut order to VersaWorks.

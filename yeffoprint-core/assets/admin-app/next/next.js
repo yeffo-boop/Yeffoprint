@@ -1165,11 +1165,15 @@
 		if ( ! files.length ) {
 			return '';
 		}
-		return '<div class="ypn-files"><div class="ypn-files__list">' +
+		// Every copy ordered, laid out with cut/perf lines, to VersaWorks (design-sheet.js).
+		var send = c.sticker && c.sticker.print_pdf_url && YP.sheetTools && YP.sheetTools.stickerSendHtml
+			? YP.sheetTools.stickerSendHtml( c.id, c.sticker.print_layout, c.sticker.print_sent_at )
+			: '';
+		return send + '<div class="ypn-files"><div class="ypn-files__list">' +
 			files.map( function ( f ) {
 				var isImage = /\.(png|jpe?g|gif|webp)$/i.test( f.name );
 				if ( f.pdf ) {
-					return '<a class="ypn-files__item ypn-files__item--pdf" href="' + escAttr( f.url ) + '" download title="Art at its printed size with 1/16″ bleed and a CutContour cut line for VersaWorks">' +
+					return '<a class="ypn-files__item ypn-files__item--pdf" href="' + escAttr( f.url ) + '" download title="Every copy ordered at its printed size with 1/16″ bleed, CutContour and PerfCutContour lines for VersaWorks (print 1 copy)">' +
 						'<b>PDF</b><span>' + esc( f.name ) + '</span></a>';
 				}
 				return '<a class="ypn-files__item" href="' + escAttr( f.url ) + '" target="_blank" rel="noopener noreferrer">' +
