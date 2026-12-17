@@ -1,9 +1,10 @@
 # Current handoff
 
-**Remakes close when their label is bought (plugin 0.9.48) · claude/project-thread-6kjjyb from Prod 75ff1a1c · PR open**
+**Sticker sheet perf cut at sheet size (plugin 0.9.49) · claude/project-thread-guerry from Prod 75ff1a1c · PR open**
 
-Goal (owner 2026-12-17: "The remake orders don't disappear off the today screen even after I mark them shipped by printing a label"): buying a shipping label should mark the order's open remakes Shipped so they leave Today.
+Goal (owner 2026-12-17): "when they select 8.5x11 ... create the perfcut around the stickers to make the sheet 8.5x11. Make sure stickers are centered ... any sheet".
 
-Done: class-order-remakes.php ship_open() + last_label_time(); class-admin-shippo-controller.php buy_label() calls ship_open() before saving (covers the Ship screen and station auto-ship); class-admin-next-controller.php open_remakes() backfills remakes that already had a live label bought after they were created.
-Checks: php -l, git diff --check, site-check (see PR). Not tested on a real WordPress install.
-Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows 0.9.48 and that Today no longer lists remakes whose label was bought (YP-1140-R1 had one).
+Done: includes/woocommerce/class-cut-pdf.php: sheet designs (design['sheet']) build via sheets_pdf(): order quantity sheets stacked, each sheet size from the order, stickers centered by their cut-line bounds, art clipped per sheet, PerfCutContour outer box + one line between sheets. yeffoprint/assets/js/custom-sticker-form.js packSheet() centers the layout for new orders.
+Stickers are not in Production view / Print runs / station sheet jobs (they use this download), so those were unchanged.
+Checks: php -l, node --check, git diff --check, site-check; synthetic 3- and 40-sheet PDFs rendered with pdftoppm. Not tested on a real WordPress install or VersaWorks.
+Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows 0.9.49 and download a sheet order's Print PDF.
