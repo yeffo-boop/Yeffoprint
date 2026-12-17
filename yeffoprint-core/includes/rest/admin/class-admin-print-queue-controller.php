@@ -160,6 +160,13 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 		] );
 
+		// Before the /{id} route below, which would match "sticker" too.
+		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/sticker', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'add_sticker' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+
 		register_rest_route( self::NAMESPACE, '/admin/next/print-queue/sheet/(?P<id>[a-z0-9]+)/chunk', [
 			'methods'             => \WP_REST_Server::CREATABLE,
 			'callback'            => [ $this, 'sheet_chunk' ],
@@ -595,6 +602,76 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			$this->record_sent( $job );
 		}
 		return rest_ensure_response( [ 'job' => $this->public_job( $job ), 'chunk' => self::CHUNK_MAX_BYTES ] );
+	}
+
+	/**
+	 * `{ custom_order_id }`: a sticker, food label, pack, decal or skin's
+	 * print file (YeffoPrint_Cut_Pdf: every copy ordered, laid out with
+	 * its cut and perf lines) built here and queued straight for the
+	 * station, which drops it in that material's VersaWorks hot folder
+	 * (direct request 2026-12-16: "Everything that generates print ready
+	 * with cutlines needs a send to versaworks button"). The order then
+	 * counts that line as sent (class-order-print-progress.php).
+	 */
+	public function add_sticker( \WP_REST_Request $request ) {
+		$params = $request->get_json_params() ?: [];
+		$id     = absint( $params['custom_order_id'] ?? 0 );
+		if ( ! $id || ! class_exists( 'YeffoPrint_Cut_Pdf' ) || ! YeffoPrint_Cut_Pdf::available( $id ) ) {
+			return new \WP_Error( 'yeffoprint_sticker_pdf', __( 'This item has no print file to send.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+		$info  = YeffoPrint_Cut_Pdf::job( $id );
+		$order = $info['order_id'] ? wc_get_order( $info['order_id'] ) : null;
+		if ( ! $order instanceof \WC_Order ) {
+			return new \WP_Error( 'yeffoprint_order_not_found', __( 'That order could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+		if ( function_exists( 'set_time_limit' ) ) {
+			@set_time_limit( 120 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- best effort on big orders.
+		}
+		$pdf = YeffoPrint_Cut_Pdf::build( $id );
+		if ( is_wp_error( $pdf ) ) {
+			return $pdf;
+		}
+		if ( strlen( $pdf ) > self::SHEET_MAX_BYTES ) {
+			return new \WP_Error( 'yeffoprint_sheet_size', __( 'That print file is too big to send.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+
+		$keys = [];
+		foreach ( $order->get_items() as $item ) {
+			if ( (int) $item->get_meta( '_yp_custom_order_id' ) === $id ) {
+				$keys[] = 'sticker:' . $item->get_id();
+			}
+		}
+		$pages = preg_match_all( '#/Type /Page /Parent#', $pdf );
+		$job   = [
+			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
+			'order_id'        => $order->get_id(),
+			'number'          => (string) $order->get_order_number(),
+			'customer'        => trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ),
+			'tracking_number' => '',
+			'kind'            => 'sheet',
+			'material'        => substr( $info['material'], 0, 80 ),
+			'filename'        => YeffoPrint_Cut_Pdf::filename( $id ),
+			'size'            => strlen( $pdf ),
+			'received'        => strlen( $pdf ),
+			'pages'           => (int) $pages,
+			'length_in'       => 0,
+			'file'            => strtolower( wp_generate_password( 24, false, false ) ),
+			'status'          => 'pending',
+			'note'            => '',
+			'created'         => gmdate( 'c' ),
+			'updated'         => gmdate( 'c' ),
+			'sent_keys'       => [ (string) $order->get_id() => YeffoPrint_Order_Print_Progress::clean_keys( $keys ) ],
+		];
+		if ( false === file_put_contents( $this->sheet_path( $job ), $pdf ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+			return new \WP_Error( 'yeffoprint_sheet_copy', __( 'The print file couldn’t be saved for the station.', 'yeffoprint-core' ), [ 'status' => 500 ] );
+		}
+		$jobs   = $this->jobs();
+		$jobs[] = $job;
+		$this->save_jobs( $jobs );
+		if ( $keys ) {
+			$this->record_sent( $job );
+		}
+		return rest_ensure_response( array_merge( [ 'job' => $this->public_job( $job ), 'copies' => $info['copies'] ], $this->station_payload() ) );
 	}
 
 	/**

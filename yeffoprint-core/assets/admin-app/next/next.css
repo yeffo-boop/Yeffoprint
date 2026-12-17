@@ -4982,3 +4982,16 @@ body.yp-next button.ypn-more:hover {
 .ypn-pa__acts { display: flex; flex-wrap: wrap; gap: 8px; align-items: center; margin-top: 10px; }
 .ypn-pa__status { margin: 8px 0 0; min-height: 1em; }
 .ypn-pa__status:empty { display: none; }
+
+/* Send to VersaWorks on a sticker / food label / pack / decal / skin (order page, Production view). */
+.ypn-sticker-send {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 6px 10px;
+	margin: 8px 0;
+}
+.ypn-sticker-send__when {
+	font-size: 12px;
+	opacity: .7;
+}

@@ -17,8 +17,11 @@
  * - In Production → Preparing for Shipment when every label on the
  *   order's sheet has been sent. A holographic order that needs its
  *   24-hour cure goes to Curing instead, which starts its timer.
- *   Stickers, 3D prints and other items that never go through these
- *   sheets can't be tracked here, so an order with any of them stays In
+ *   Stickers, food labels, packs, decals and skins with a site-made
+ *   print file count once their file is sent ("sticker:<item id>", Send
+ *   to VersaWorks on the order page or Production view, added
+ *   2026-12-16). 3D prints and other items that never go through the
+ *   station can't be tracked here, so an order with any of them stays In
  *   Production until staff move it (Jeff's call, ONLY_WHEN_NOTHING_ELSE).
  * - Shipped still comes from buying the label (class-order-shipment-status.php).
  *
@@ -42,12 +45,12 @@ class YeffoPrint_Order_Print_Progress {
 		return is_array( $sent ) ? array_map( 'intval', $sent ) : [];
 	}
 
-	/** Keys the sheet accepts: "123:0" or "art:a1". */
+	/** Keys the sheet accepts: "123:0", "art:a1", or "sticker:456" (an order line's whole print file). */
 	public static function clean_keys( $keys ): array {
 		$out = [];
 		foreach ( (array) $keys as $key ) {
 			$key = (string) $key;
-			if ( preg_match( '/^(\d+:\d+|art:[a-z0-9]{1,12})$/', $key ) ) {
+			if ( preg_match( '/^(\d+:\d+|art:[a-z0-9]{1,12}|sticker:\d+)$/', $key ) ) {
 				$out[ $key ] = true;
 			}
 		}
@@ -93,6 +96,26 @@ class YeffoPrint_Order_Print_Progress {
 		return $left;
 	}
 
+	/**
+	 * Order lines whose print file the site builds (YeffoPrint_Cut_Pdf):
+	 * "sticker:<item id>" => custom order id.
+	 *
+	 * @return array<string,int>
+	 */
+	public static function sticker_lines( \WC_Order $order ): array {
+		$out = [];
+		if ( ! class_exists( 'YeffoPrint_Cut_Pdf' ) ) {
+			return $out;
+		}
+		foreach ( $order->get_items() as $item ) {
+			$custom = (int) $item->get_meta( '_yp_custom_order_id' );
+			if ( $custom && YeffoPrint_Cut_Pdf::available( $custom ) ) {
+				$out[ 'sticker:' . $item->get_id() ] = $custom;
+			}
+		}
+		return $out;
+	}
+
 	private static function advance( \WC_Order $order, string $material, array $labels, array $sent ): void {
 		$status = $order->get_status();
 		if ( ! in_array( $status, [ 'processing', YeffoPrint_Order_Production_Status::STATUS ], true ) ) {
@@ -113,16 +136,20 @@ class YeffoPrint_Order_Print_Progress {
 			$order->save();
 		}
 
-		if ( ! $labels ) {
+		$required = array_merge( array_map( static function ( $label ) { return (string) $label['key']; }, $labels ), array_keys( self::sticker_lines( $order ) ) );
+		if ( ! $required ) {
 			return;
 		}
-		foreach ( $labels as $label ) {
-			if ( ! isset( $sent[ $label['key'] ] ) ) {
+		foreach ( $required as $key ) {
+			if ( ! isset( $sent[ $key ] ) ) {
 				return;
 			}
 		}
-		if ( self::ONLY_WHEN_NOTHING_ELSE && YeffoPrint_Order_Design_Sheet::sheet( $order )['other_items'] ) {
-			$order->add_order_note( __( 'Every label is at VersaWorks. The order also has stickers, 3D prints or other items, so it stays In Production until you move it.', 'yeffoprint-core' ) );
+		$untracked = array_filter( YeffoPrint_Order_Design_Sheet::sheet( $order )['other_items'], static function ( $item ) {
+			return empty( $item['print_file'] );
+		} );
+		if ( self::ONLY_WHEN_NOTHING_ELSE && $untracked ) {
+			$order->add_order_note( __( 'Every label and sticker file is at VersaWorks. The order also has 3D prints or other items, so it stays In Production until you move it.', 'yeffoprint-core' ) );
 			return;
 		}
 

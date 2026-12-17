@@ -605,6 +605,7 @@
 					( files.length ? '<div class="ypn-ds__ofiles">' + files.map( function ( f ) {
 						return '<a href="' + escAttr( f.url ) + '" target="_blank" rel="noopener noreferrer" download>' + esc( f.name ) + '</a>';
 					} ).join( '' ) + '</div>' : '' ) +
+					stickerSendHtml( item.custom_order_id, item.print_layout, item.sent_at ) +
 					( item.details.length ? '<dl>' + item.details.map( function ( d ) {
 						return '<dt>' + esc( d.label ) + '</dt><dd>' + copyable( d.value ) + '</dd>';
 					} ).join( '' ) + '</dl>' : '' ) +
@@ -683,6 +684,74 @@
 		} );
 	}
 
+	/**
+	 * A sticker, food label, pack, decal or skin's print file (built on
+	 * the site with every copy ordered, cut and perf lines) straight to
+	 * the station's VersaWorks hot folder for its material. Resolves the
+	 * server's answer ({ job, copies, station_online }).
+	 */
+	function sendStickerJob( customOrderId ) {
+		return YP.request( api( 'admin/next/print-queue/sticker' ), {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify( { custom_order_id: customOrderId } )
+		} );
+	}
+
+	/* What the file holds, for the button's tooltip. */
+	var STICKER_LAYOUTS = {
+		panels: 'Every label ordered on ship-size panels: cut line around each label, perf between panels',
+		die: 'Every sticker ordered on one sheet, each with a perf cut around it to pop out',
+		kiss: 'Every sticker ordered: kiss cut around each, its backing perf cut apart',
+		sheet: 'Every sheet ordered, perf cut at the sheet size',
+		lettering: 'Every copy ordered, cut lines and weeding boxes'
+	};
+
+	/** "Send to VersaWorks" for one item, or '' when it has no site-made print file. */
+	function stickerSendHtml( customOrderId, layout, sentAt ) {
+		if ( ! customOrderId ) {
+			return '';
+		}
+		var when = sentAt ? new Date( sentAt ) : null;
+		return '<div class="ypn-sticker-send">' +
+			'<button type="button" class="ypn-btn' + ( sentAt ? '' : ' ypn-btn--primary' ) + '" data-ypn-sticker-send="' + Number( customOrderId ) + '" title="' + escAttr( ( STICKER_LAYOUTS[ layout ] || 'Every copy ordered with its cut lines' ) + ', to this material’s VersaWorks hot folder' ) + '">' +
+				( sentAt ? 'Send to VersaWorks again' : 'Send to VersaWorks' ) + '</button>' +
+			( when && ! isNaN( when ) ? '<span class="ypn-sticker-send__when">Sent ' + esc( when.toLocaleString( [], { month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit' } ) ) + '</span>' : '' ) +
+		'</div>';
+	}
+
+	/** Click handler for any [data-ypn-sticker-send] button. */
+	function onStickerSend( button, done ) {
+		if ( button.disabled ) {
+			return;
+		}
+		var label = button.textContent;
+		button.disabled = true;
+		button.textContent = 'Sending…';
+		sendStickerJob( parseInt( button.getAttribute( 'data-ypn-sticker-send' ), 10 ) ).then( function ( r ) {
+			var copies = Number( r.copies || 0 ).toLocaleString();
+			button.textContent = r.station_online ? 'Sent ' + copies + ' to VersaWorks ✓' : 'Queued ' + copies + ', sends when the station is open';
+			if ( done ) {
+				done( r );
+			}
+		} ).catch( function ( e ) {
+			button.textContent = ( e && e.message ) || 'Couldn’t send it. Try again.';
+			setTimeout( function () {
+				button.disabled = false;
+				button.textContent = label;
+			}, 4000 );
+		} );
+	}
+
+	// One listener for the order page and the Production view.
+	document.addEventListener( 'click', function ( e ) {
+		var button = e.target && e.target.closest ? e.target.closest( '[data-ypn-sticker-send]' ) : null;
+		if ( button ) {
+			e.preventDefault();
+			onStickerSend( button );
+		}
+	} );
+
 	// Shared with the Print runs tab (print-runs.js), so a run's sheets are
 	// laid out exactly like one order's.
 	YP.sheetTools = {
@@ -693,7 +762,9 @@
 		slug: slug,
 		fileOf: fileOf,
 		copiesFor: copiesFor,
-		upload: uploadSheetJob
+		upload: uploadSheetJob,
+		stickerSendHtml: stickerSendHtml,
+		onStickerSend: onStickerSend
 	};
 
 	YP.views[ 'design-sheet' ] = function ( viewEl, subId ) {
