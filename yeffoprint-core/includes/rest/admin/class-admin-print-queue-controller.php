@@ -99,7 +99,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	 * <Version>; site-check compares them). The release workflow publishes
 	 * it as tag station-v<version>.
 	 */
-	public const APP_VERSION = '2.1.0';
+	public const APP_VERSION = '2.2.0';
 
 	private const APP_RELEASE_URL = 'https://github.com/yeffo-boop/Yeffoprint/releases/download/station-v%s/YeffoPrintStation.exe';
 
@@ -327,7 +327,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	public function public_job( array $job ): array {
 		if ( 'sheet' === ( $job['kind'] ?? '' ) ) {
 			$job['has_file'] = ! empty( $job['file'] );
-			unset( $job['file'], $job['sent_keys'] );
+			unset( $job['file'], $job['sent_keys'], $job['sent_remakes'] );
 		}
 		return $job;
 	}
@@ -579,6 +579,8 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			// Labels on the sheet by order, so finishing the upload can move
 			// each order along (class-order-print-progress.php).
 			'sent_keys'       => $this->sent_keys( $params, $order, $run_ids ),
+			// Remake rows on a print run: { order_id: { R1: [keys] } }.
+			'sent_remakes'    => self::sent_remakes( $params ),
 		];
 		if ( '' !== $source ) {
 			if ( ! copy( $source, $this->sheet_path( $job ) ) ) {
@@ -603,16 +605,45 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	private function sent_keys( array $params, ?\WC_Order $order, array $run_ids ): array {
 		$ids = $run_ids ?: ( $order ? [ $order->get_id() ] : [] );
 		$out = [];
-		$map = is_array( $params['sent_keys'] ?? null ) ? $params['sent_keys'] : [];
+		$map     = is_array( $params['sent_keys'] ?? null ) ? $params['sent_keys'] : [];
+		$remakes = self::sent_remakes( $params );
 		foreach ( array_slice( $ids, 0, 40 ) as $id ) {
+			// An order that's only on the sheet for its remake: its own
+			// labels weren't sent.
+			if ( isset( $remakes[ (string) $id ] ) && ! isset( $map[ $id ] ) && ! isset( $map[ (string) $id ] ) ) {
+				continue;
+			}
 			$keys = $map[ $id ] ?? $map[ (string) $id ] ?? ( 1 === count( $ids ) ? ( $params['keys'] ?? [] ) : [] );
 			$out[ (string) $id ] = YeffoPrint_Order_Print_Progress::clean_keys( $keys );
 		}
 		return $out;
 	}
 
+	/** @return array<string,array<string,string[]>> { order id: { R1: [label keys] } } */
+	private static function sent_remakes( array $params ): array {
+		$out = [];
+		$map = is_array( $params['sent_remakes'] ?? null ) ? $params['sent_remakes'] : [];
+		foreach ( array_slice( $map, 0, 40, true ) as $id => $rows ) {
+			foreach ( (array) $rows as $remake => $keys ) {
+				$remake = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', (string) $remake ) );
+				if ( absint( $id ) && preg_match( '/^R\d{1,3}$/', $remake ) ) {
+					$out[ (string) absint( $id ) ][ $remake ] = YeffoPrint_Order_Print_Progress::clean_keys( $keys );
+				}
+			}
+		}
+		return $out;
+	}
+
 	/** A sheet finished uploading: each of its orders moves along (In Production, Preparing for Shipment). */
 	private function record_sent( array $job ): void {
+		foreach ( (array) ( $job['sent_remakes'] ?? [] ) as $id => $rows ) {
+			$order = wc_get_order( (int) $id );
+			if ( $order instanceof \WC_Order && class_exists( 'YeffoPrint_Order_Remakes' ) ) {
+				foreach ( (array) $rows as $remake => $keys ) {
+					YeffoPrint_Order_Remakes::record_sent( $order, (string) $remake, (array) $keys );
+				}
+			}
+		}
 		foreach ( (array) ( $job['sent_keys'] ?? [] ) as $id => $keys ) {
 			$order = wc_get_order( (int) $id );
 			if ( $order instanceof \WC_Order ) {

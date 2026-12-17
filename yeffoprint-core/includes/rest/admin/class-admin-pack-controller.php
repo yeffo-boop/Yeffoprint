@@ -60,6 +60,31 @@ class YeffoPrint_Admin_Pack_Controller {
 				'permission_callback' => $admin,
 			],
 		] );
+		// A remake's own box: /admin/next/pack/1188-R1 (and /ship).
+		register_rest_route( self::NAMESPACE, '/admin/next/pack/(?P<id>\d+)-(?P<remake>[Rr]\d{1,3})', [
+			[
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => [ $this, 'get_box' ],
+				'permission_callback' => $admin,
+			],
+			[
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => [ $this, 'save_box' ],
+				'permission_callback' => $admin,
+			],
+		] );
+		register_rest_route( self::NAMESPACE, '/admin/next/pack/(?P<id>\d+)-(?P<remake>[Rr]\d{1,3})/ship', [
+			[
+				'methods'             => \WP_REST_Server::READABLE,
+				'callback'            => [ $this, 'ship_quote' ],
+				'permission_callback' => $admin,
+			],
+			[
+				'methods'             => \WP_REST_Server::CREATABLE,
+				'callback'            => [ $this, 'ship_buy' ],
+				'permission_callback' => $admin,
+			],
+		] );
 		register_rest_route( self::NAMESPACE, '/admin/next/pack/(?P<id>\d+)/ship', [
 			[
 				'methods'             => \WP_REST_Server::READABLE,
@@ -89,8 +114,33 @@ class YeffoPrint_Admin_Pack_Controller {
 		return is_array( $saved ) ? $saved : [];
 	}
 
+	/**
+	 * The remake a /pack/1188-R1 route names.
+	 *
+	 * @return array{0:\WC_Order,1:array}|\WP_Error|null null when the route names none.
+	 */
+	private static function remake_for( \WP_REST_Request $request ) {
+		$id = strtoupper( (string) ( $request['remake'] ?? '' ) );
+		if ( '' === $id ) {
+			return null;
+		}
+		$order  = function_exists( 'wc_get_order' ) ? wc_get_order( (int) $request['id'] ) : null;
+		$remake = $order instanceof \WC_Order ? YeffoPrint_Order_Remakes::find( $order, $id ) : null;
+		if ( ! $remake ) {
+			return new \WP_Error( 'yeffoprint_remake_missing', __( 'That remake could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+		return [ $order, $remake ];
+	}
+
 	/** @return \WP_REST_Response|\WP_Error */
 	public function ship_quote( \WP_REST_Request $request ) {
+		$rm = self::remake_for( $request );
+		if ( is_wp_error( $rm ) ) {
+			return $rm;
+		}
+		if ( $rm ) {
+			return rest_ensure_response( array_merge( [ 'id' => $rm[0]->get_id(), 'remake' => $rm[1]['id'] ], YeffoPrint_Station_Auto_Ship::quote( $rm[0], (array) ( $rm[1]['pack'] ?? [] ), $rm[1] ) ) );
+		}
 		$root = self::root_for( (int) $request['id'] );
 		if ( is_wp_error( $root ) ) {
 			return $root;
@@ -100,6 +150,36 @@ class YeffoPrint_Admin_Pack_Controller {
 
 	/** @return \WP_REST_Response|\WP_Error */
 	public function ship_buy( \WP_REST_Request $request ) {
+		$rm = self::remake_for( $request );
+		if ( is_wp_error( $rm ) ) {
+			return $rm;
+		}
+		if ( $rm ) {
+			[ $order, $remake ] = $rm;
+			if ( $request->get_param( 'reprint' ) ) {
+				$tracking = (string) ( $remake['tracking'] ?? '' );
+				$queue    = YeffoPrint_Admin_Print_Queue_Controller::instance();
+				if ( '' === $tracking || ! $queue ) {
+					return new \WP_Error( 'yeffoprint_label_not_found', __( 'This remake has no shipping label to print.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+				}
+				$job = $queue->queue_label( $order, $tracking );
+				if ( is_wp_error( $job ) ) {
+					return $job;
+				}
+				return rest_ensure_response( [ 'id' => $order->get_id(), 'remake' => $remake['id'], 'job' => $job, 'label' => [ 'tracking_number' => $tracking ] ] );
+			}
+			$result = YeffoPrint_Station_Auto_Ship::buy(
+				$order,
+				(array) ( $remake['pack'] ?? [] ),
+				sanitize_text_field( (string) $request->get_param( 'rate_id' ) ),
+				(bool) $request->get_param( 'confirm' ),
+				$remake
+			);
+			if ( is_wp_error( $result ) ) {
+				return $result;
+			}
+			return rest_ensure_response( array_merge( [ 'id' => $order->get_id(), 'remake' => $remake['id'] ], $result ) );
+		}
 		$root = self::root_for( (int) $request['id'] );
 		if ( is_wp_error( $root ) ) {
 			return $root;
@@ -151,6 +231,13 @@ class YeffoPrint_Admin_Pack_Controller {
 
 	/** @return \WP_REST_Response|\WP_Error */
 	public function get_box( \WP_REST_Request $request ) {
+		$rm = self::remake_for( $request );
+		if ( is_wp_error( $rm ) ) {
+			return $rm;
+		}
+		if ( $rm ) {
+			return rest_ensure_response( self::remake_box( $rm[0], $rm[1] ) );
+		}
 		$order = function_exists( 'wc_get_order' ) ? wc_get_order( (int) $request['id'] ) : null;
 		if ( ! $order instanceof \WC_Order ) {
 			return new \WP_Error( 'yeffoprint_order_not_found', __( 'No order with that number.', 'yeffoprint-core' ), [ 'status' => 404 ] );
@@ -197,6 +284,23 @@ class YeffoPrint_Admin_Pack_Controller {
 				];
 			}
 		}
+		// Remakes from the customer's other orders set to "With their next
+		// order" go in this box (buy_label() ships them with it).
+		foreach ( YeffoPrint_Order_Remakes::riding_with( $root ) as $ride ) {
+			$number   = YeffoPrint_Order_Remakes::number( $ride['order'], $ride['remake'] );
+			$orders[] = [
+				'id'       => $ride['order']->get_id(),
+				'remake'   => (string) $ride['remake']['id'],
+				'number'   => $number,
+				'customer' => self::customer( $ride['order'] ),
+				'status'   => (string) $ride['remake']['status'],
+				'addon'    => true,
+			];
+			foreach ( self::remake_lines( $ride['order'], $ride['remake'] ) as $line ) {
+				$line['detail'] = trim( 'Remake ' . $number . ' · ' . $line['detail'], ' ·' );
+				$lines[]        = $line;
+			}
+		}
 		$lines[] = [
 			'id'       => 'S:' . $root->get_id(),
 			'order_id' => $root->get_id(),
@@ -212,6 +316,8 @@ class YeffoPrint_Admin_Pack_Controller {
 		$saved = is_array( $saved ) ? $saved : [];
 		return rest_ensure_response( [
 			'id'              => $root->get_id(),
+			'path'            => (string) $root->get_id(),
+			'remake'          => '',
 			'asked'           => $order->get_id(),
 			'number'          => (string) $root->get_order_number(),
 			'customer'        => self::customer( $root ),
@@ -229,14 +335,23 @@ class YeffoPrint_Admin_Pack_Controller {
 
 	/** @return \WP_REST_Response|\WP_Error */
 	public function save_box( \WP_REST_Request $request ) {
+		$rm = self::remake_for( $request );
+		if ( is_wp_error( $rm ) ) {
+			return $rm;
+		}
 		$order = function_exists( 'wc_get_order' ) ? wc_get_order( (int) $request['id'] ) : null;
 		if ( ! $order instanceof \WC_Order ) {
 			return new \WP_Error( 'yeffoprint_order_not_found', __( 'No order with that number.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 		}
-		$ids  = self::box_ids( $order );
-		$root = wc_get_order( $ids[0] ) ?: $order;
-		$prev = $root->get_meta( self::META, true );
-		$prev = is_array( $prev ) ? $prev : [];
+		if ( $rm ) {
+			$root = $rm[0];
+			$prev = (array) ( $rm[1]['pack'] ?? [] );
+		} else {
+			$ids  = self::box_ids( $order );
+			$root = wc_get_order( $ids[0] ) ?: $order;
+			$prev = $root->get_meta( self::META, true );
+			$prev = is_array( $prev ) ? $prev : [];
+		}
 
 		$checked = array_values( array_unique( array_filter( array_map( static fn( $v ): string => preg_replace( '/[^A-Za-z0-9:]/', '', (string) $v ), (array) $request->get_param( 'checked' ) ) ) ) );
 		$done    = (bool) $request->get_param( 'done' );
@@ -247,17 +362,95 @@ class YeffoPrint_Admin_Pack_Controller {
 			'done'    => $done,
 			'short'   => $short,
 		];
-		$root->update_meta_data( self::META, $row );
+		$what = '';
+		if ( $rm ) {
+			YeffoPrint_Order_Remakes::save_pack( $root, (string) $rm[1]['id'], $row );
+			$what = 'Remake ' . YeffoPrint_Order_Remakes::number( $root, $rm[1] ) . ' ';
+		} else {
+			$root->update_meta_data( self::META, $row );
+		}
 		if ( $done && empty( $prev['done'] ) ) {
-			$root->add_order_note( '' !== $short
+			$root->add_order_note( $what . ( '' !== $short
 				/* translators: %s: what's missing */
 				? sprintf( __( 'Packed short (scan-to-pack): %s', 'yeffoprint-core' ), $short )
-				: __( 'Packed: every item checked (scan-to-pack).', 'yeffoprint-core' ) );
+				: __( 'Packed: every item checked (scan-to-pack).', 'yeffoprint-core' ) ) );
 		}
 		$root->save();
 		$again = new \WP_REST_Request( 'GET' );
-		$again->set_url_params( [ 'id' => $root->get_id() ] );
+		$again->set_url_params( $rm ? [ 'id' => $root->get_id(), 'remake' => (string) $rm[1]['id'] ] : [ 'id' => $root->get_id() ] );
 		return $this->get_box( $again );
+	}
+
+	/** A remake's labels as box lines (the order's frozen designs, the remake's quantities). */
+	private static function remake_lines( \WC_Order $order, array $remake ): array {
+		$by = [];
+		foreach ( YeffoPrint_Order_Design_Sheet::sheet( $order )['labels'] as $label ) {
+			$by[ $label['key'] ] = $label;
+		}
+		$lines = [];
+		foreach ( (array) $remake['items'] as $item ) {
+			$label    = $by[ $item['key'] ] ?? null;
+			$material = (string) ( $item['material'] ?? ( $label['material'] ?? '' ) );
+			$lines[]  = [
+				'id'       => 'R:' . $order->get_id() . ':' . $remake['id'] . ':' . $item['key'],
+				'order_id' => $order->get_id(),
+				'remake'   => (string) $remake['id'],
+				'kind'     => 'label',
+				'title'    => (string) ( $item['title'] ?? '' ),
+				'detail'   => $label ? trim( implode( ' · ', array_filter( [ $label['name'], $label['size'], $material ] ) ) ) : $material,
+				'material' => $material,
+				'tag'      => self::material_tag( $material ),
+				'quantity' => (int) $item['qty'],
+			];
+		}
+		if ( '' !== trim( (string) ( $remake['note'] ?? '' ) ) ) {
+			$lines[] = [
+				'id'       => 'N:' . $order->get_id() . ':' . $remake['id'],
+				'order_id' => $order->get_id(),
+				'remake'   => (string) $remake['id'],
+				'kind'     => 'note',
+				'title'    => __( 'Remake note', 'yeffoprint-core' ),
+				'detail'   => (string) $remake['note'],
+				'material' => '',
+				'tag'      => '',
+				'quantity' => 1,
+			];
+		}
+		return $lines;
+	}
+
+	/** A remake's own box: just its labels (and its note), shipped on its own label. */
+	private static function remake_box( \WC_Order $order, array $remake ): array {
+		$number = YeffoPrint_Order_Remakes::number( $order, $remake );
+		$lines  = self::remake_lines( $order, $remake );
+		$saved  = (array) ( $remake['pack'] ?? [] );
+		$status = (string) $remake['status'];
+		return [
+			'id'              => $order->get_id(),
+			'path'            => $order->get_id() . '-' . $remake['id'],
+			'remake'          => (string) $remake['id'],
+			'remake_ship'     => (string) ( $remake['ship'] ?? 'new' ),
+			'asked'           => $order->get_id(),
+			'number'          => $number,
+			'customer'        => self::customer( $order ),
+			'status'          => $status,
+			'status_label'    => YeffoPrint_Order_Remakes::STATUSES[ $status ] ?? $status,
+			'shipping_method' => YeffoPrint_Order_Remakes::SHIPS[ $remake['ship'] ?? 'new' ] ?? '',
+			'orders'          => [ [
+				'id'       => $order->get_id(),
+				'remake'   => (string) $remake['id'],
+				'number'   => $number,
+				'customer' => self::customer( $order ),
+				'status'   => $status,
+				'addon'    => false,
+			] ],
+			'lines'           => $lines,
+			'checked'         => array_values( array_intersect( (array) ( $saved['checked'] ?? [] ), array_column( $lines, 'id' ) ) ),
+			'done'            => ! empty( $saved['done'] ),
+			'short'           => (string) ( $saved['short'] ?? '' ),
+			'shippable'       => 'new' === ( $remake['ship'] ?? 'new' ) && in_array( $status, [ 'print', 'ready' ], true ),
+			'tracking'        => (string) ( $remake['tracking'] ?? '' ),
+		];
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */

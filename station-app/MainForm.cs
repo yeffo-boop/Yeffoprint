@@ -303,7 +303,7 @@ namespace YeffoPrintStation
                 var note = Prompt("Pack short", "What's missing? It's saved as a note on the order and no label is bought.");
                 if (note != null) await pack.PackShort(note);
             };
-            dashButton.Click += (s, e) => { if (pack.Box != null) ShowDashboard((pack.Ship == ShipState.Held ? "ship/" : "order/") + pack.Box.Int("id")); };
+            dashButton.Click += (s, e) => { if (pack.Box != null) ShowDashboard(pack.Ship == ShipState.Held ? "ship/" + pack.BoxPath : "order/" + pack.Box.Int("id")); };
             closeButton.Click += (s, e) => pack.Close();
             buttons.Controls.Add(mainButton);
             buttons.Controls.Add(Spacer());

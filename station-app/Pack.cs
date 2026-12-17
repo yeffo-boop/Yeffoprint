@@ -92,18 +92,23 @@ namespace YeffoPrintStation
 
         public bool InProgress => Box != null && !Box.Bool("done") && Checked.Count > 0;
 
-        /// <summary>"P1188:WHITEG" (sheet header), "P1188" (packing slip), "YP-1188" or "1188".</summary>
-        public static (int id, string tag)? Parse(string raw)
+        /// <summary>"P1188:WHITEG" (sheet header), "P1188R1:WHITEG" (a remake's header), "P1188" (packing slip), "YP-1188", "1188" or "1188-R1".</summary>
+        public static (int id, string remake, string tag)? Parse(string raw)
         {
             var text = (raw ?? "").Trim().ToUpperInvariant();
-            var m = Regex.Match(text, @"^P(\d+)(?::([A-Z0-9]+))?$");
-            if (m.Success) return (int.Parse(m.Groups[1].Value), m.Groups[2].Value);
-            m = Regex.Match(text, @"^(?:YP-?)?#?(\d+)$");
-            if (m.Success) return (int.Parse(m.Groups[1].Value), "");
+            var m = Regex.Match(text, @"^P(\d+)(R\d+)?(?::([A-Z0-9]+))?$");
+            if (m.Success) return (int.Parse(m.Groups[1].Value), m.Groups[2].Value, m.Groups[3].Value);
+            m = Regex.Match(text, @"^(?:YP-?)?#?(\d+)(?:-?(R\d+))?$");
+            if (m.Success) return (int.Parse(m.Groups[1].Value), m.Groups[2].Value, "");
             return null;
         }
 
-        private bool InBox(int id) => Box != null && Box.List("orders").Any(o => o.Int("id") == id);
+        /// <summary>The box's address on the site: "1188", or "1188-R1" for a remake's own box.</summary>
+        public string BoxPath => Box == null ? "" : (Box.Str("path") != "" ? Box.Str("path") : Box.Int("id").ToString());
+
+        private static string PathOf(int id, string remake) => remake == "" ? id.ToString() : id + "-" + remake;
+
+        private bool InBox(int id, string remake) => Box != null && Box.List("orders").Any(o => o.Int("id") == id && o.Str("remake") == remake);
 
         private string OrderName(int id)
         {
@@ -133,9 +138,9 @@ namespace YeffoPrintStation
                 Changed?.Invoke();
                 return;
             }
-            var (id, tag) = p.Value;
+            var (id, remake, tag) = p.Value;
 
-            if (!InBox(id))
+            if (!InBox(id, remake))
             {
                 if (tag != "" && InProgress)
                 {
@@ -143,7 +148,7 @@ namespace YeffoPrintStation
                     string who = "#" + id;
                     try
                     {
-                        var other = await site.Get("admin/next/pack/" + id);
+                        var other = await site.Get("admin/next/pack/" + PathOf(id, remake));
                         who = $"#{other.Str("number")} ({other.Str("customer")})";
                     }
                     catch { }
@@ -153,10 +158,14 @@ namespace YeffoPrintStation
                     Changed?.Invoke();
                     return;
                 }
-                if (!await Open(id)) return;
+                if (!await Open(id, remake)) return;
             }
 
-            if (tag == "")
+            if (tag == "" && remake != "")
+            {
+                LastScanNote = "Remake box. Scan each panel header or tap the lines.";
+            }
+            else if (tag == "")
             {
                 // The packing slip itself.
                 var slip = Lines.FirstOrDefault(l => l.Str("kind") == "slip");
@@ -165,7 +174,7 @@ namespace YeffoPrintStation
             }
             else
             {
-                var hits = Lines.Where(l => l.Str("kind") == "label" && l.Int("order_id") == id && l.Str("tag") == tag).ToList();
+                var hits = Lines.Where(l => l.Str("kind") == "label" && l.Int("order_id") == id && l.Str("remake") == remake && l.Str("tag") == tag).ToList();
                 if (hits.Count == 0)
                 {
                     LastScanNote = "No labels on that material.";
@@ -197,13 +206,13 @@ namespace YeffoPrintStation
             await Save();
         }
 
-        /// <summary>Opens a box (the order and its paid add-ons).</summary>
-        public async Task<bool> Open(int id)
+        /// <summary>Opens a box (the order and its paid add-ons), or a remake's own box.</summary>
+        public async Task<bool> Open(int id, string remake = "")
         {
             StopCountdown(null);
             try
             {
-                var box = await site.Get("admin/next/pack/" + id);
+                var box = await site.Get("admin/next/pack/" + PathOf(id, remake));
                 Box = box;
                 Checked.Clear();
                 How.Clear();
@@ -253,13 +262,13 @@ namespace YeffoPrintStation
             saving = true;
             try
             {
-                var res = await site.Post("admin/next/pack/" + Box.Int("id"), new Dictionary<string, object>
+                var res = await site.Post("admin/next/pack/" + BoxPath, new Dictionary<string, object>
                 {
                     ["checked"] = Checked.ToList(),
                     ["done"] = finished,
                     ["short"] = shortNote,
                 });
-                if (res.Int("id") == Box.Int("id")) Box = res;
+                if (res.Int("id") == Box.Int("id") && res.Str("remake") == Box.Str("remake")) Box = res;
             }
             catch (Exception e)
             {
@@ -303,7 +312,7 @@ namespace YeffoPrintStation
             Changed?.Invoke();
             try
             {
-                var q = await site.Get("admin/next/pack/" + Box.Int("id") + "/ship", timeoutSeconds: 90);
+                var q = await site.Get("admin/next/pack/" + BoxPath + "/ship", timeoutSeconds: 90);
                 Rate = q.Get("rate") as Dictionary<string, object>;
                 ShipReason = q.Str("reason");
                 Tracking = q.Str("tracking");
@@ -372,7 +381,7 @@ namespace YeffoPrintStation
             Changed?.Invoke();
             try
             {
-                var res = await site.Post("admin/next/pack/" + Box.Int("id") + "/ship", new Dictionary<string, object>
+                var res = await site.Post("admin/next/pack/" + BoxPath + "/ship", new Dictionary<string, object>
                 {
                     ["rate_id"] = Rate.Str("id"),
                     ["confirm"] = confirm,
@@ -405,7 +414,7 @@ namespace YeffoPrintStation
             if (Box == null) return;
             try
             {
-                await site.Post("admin/next/pack/" + Box.Int("id") + "/ship", new Dictionary<string, object> { ["reprint"] = true });
+                await site.Post("admin/next/pack/" + BoxPath + "/ship", new Dictionary<string, object> { ["reprint"] = true });
                 Ship = ShipState.Printing;
                 ShipMessage = "Printing the label again…";
                 Changed?.Invoke();

@@ -341,7 +341,8 @@
 					key: String( row.order.id ),
 					label: ( row.order.remake ? 'Remake #' : 'Order #' ) + row.order.number + ' · ' + ( row.order.customer || 'Guest' ) + ( row.card.express ? ' · EXPRESS' : '' ) + ' · ' + plural( pieces, 'label' ),
 					// Scan-to-pack reads this barcode off the header (next/pack.js).
-					code: row.order.remake || ! printer.packCode ? '' : printer.packCode( row.order.id, material )
+					// A remake's reads "P1188R1:MATERI", which opens its own box.
+					code: ! printer.packCode ? '' : ( row.order.remake ? printer.packCode( row.order.order_id + row.order.remake, material ) : printer.packCode( row.order.id, material ) )
 				};
 				ok.forEach( function ( l ) {
 					if ( tools.notesOf( l ).length ) {
@@ -366,10 +367,19 @@
 			// A remake row prints for its original order.
 			var orderIds = rows.map( function ( r ) { return r.order.order_id || r.order.id; } ).filter( function ( id, i, all ) { return all.indexOf( id ) === i; } );
 			// Which labels each order has on this sheet, so its status can follow.
+			// A remake row's labels count toward the remake (it becomes
+			// ready to pack once they're all sent), not its shipped order.
 			var sentKeys = {};
+			var sentRemakes = {};
 			rows.forEach( function ( r ) {
 				var id = r.order.order_id || r.order.id;
-				sentKeys[ id ] = ( sentKeys[ id ] || [] ).concat( r.labels.filter( printable ).map( function ( l ) { return l.key; } ) );
+				var keys = r.labels.filter( printable ).map( function ( l ) { return l.key; } );
+				if ( r.order.remake ) {
+					sentRemakes[ id ] = sentRemakes[ id ] || {};
+					sentRemakes[ id ][ r.order.remake ] = ( sentRemakes[ id ][ r.order.remake ] || [] ).concat( keys );
+				} else {
+					sentKeys[ id ] = ( sentKeys[ id ] || [] ).concat( keys );
+				}
 			} );
 			var filename = 'run-' + rows.map( function ( r ) { return tools.slug( r.order.number ); } ).slice( 0, 6 ).join( '-' ) + ( rows.length > 6 ? '-and-more' : '' ) + '-' + tools.slug( material ) + '-sheet.pdf';
 			var pieces = items.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
@@ -396,7 +406,7 @@
 					saveBlob( result.blob, filename );
 					return line + '.' + left;
 				}
-				return tools.upload( { order_ids: orderIds, sent_keys: sentKeys, material: material, filename: filename }, result.blob, result, function ( sent, size ) {
+				return tools.upload( { order_ids: orderIds, sent_keys: sentKeys, sent_remakes: sentRemakes, material: material, filename: filename }, result.blob, result, function ( sent, size ) {
 					toast( 'Sending to the print station… ' + Math.round( sent / size * 100 ) + '%', 600000 );
 				} ).then( function ( res ) {
 					return line + ' sent to VersaWorks.' + ( res && res.script_online ? ' The print station is dropping it in the hot folder now.' : ' <b>The print station on the print computer isn’t on</b>, so it’ll go in when it starts.' ) + left;

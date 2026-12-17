@@ -37,7 +37,7 @@ class YeffoPrint_Station_Auto_Ship {
 	/**
 	 * @return array{ok:bool, reason:string, message:string, rate:?array, tracking:string}
 	 */
-	public static function quote( \WC_Order $root, array $pack ): array {
+	public static function quote( \WC_Order $root, array $pack, ?array $remake = null ): array {
 		$hold = static function ( string $reason, string $message, string $tracking = '' ): array {
 			return [ 'ok' => false, 'reason' => $reason, 'message' => $message, 'rate' => null, 'tracking' => $tracking ];
 		};
@@ -48,11 +48,26 @@ class YeffoPrint_Station_Auto_Ship {
 		if ( '' !== (string) ( $pack['short'] ?? '' ) ) {
 			return $hold( 'short', __( 'Packed short: buy the label on the Ship screen once it’s sorted.', 'yeffoprint-core' ) );
 		}
-		$active = self::active_label( $root );
-		if ( '' !== $active ) {
-			return $hold( 'has_label', __( 'This order already has a shipping label.', 'yeffoprint-core' ), $active );
+		if ( $remake ) {
+			// A remake ships on its own label from its (shipped) order.
+			if ( '' !== (string) ( $remake['tracking'] ?? '' ) ) {
+				return $hold( 'has_label', __( 'This remake already has a shipping label.', 'yeffoprint-core' ), (string) $remake['tracking'] );
+			}
+			if ( 'new' !== ( $remake['ship'] ?? 'new' ) ) {
+				return $hold( 'remake_ship', 'next' === $remake['ship']
+					? __( 'This remake goes in the box with their next order.', 'yeffoprint-core' )
+					: __( 'Pickup remake: no label needed.', 'yeffoprint-core' ) );
+			}
+			if ( ! in_array( (string) $remake['status'], [ 'print', 'ready' ], true ) ) {
+				return $hold( 'status', __( 'This remake is already shipped or cancelled.', 'yeffoprint-core' ) );
+			}
+		} else {
+			$active = self::active_label( $root );
+			if ( '' !== $active ) {
+				return $hold( 'has_label', __( 'This order already has a shipping label.', 'yeffoprint-core' ), $active );
+			}
 		}
-		if ( ! in_array( $root->get_status(), [ 'processing', 'in-production', 'curing', 'preparing', 'on-hold' ], true ) ) {
+		if ( ! $remake && ! in_array( $root->get_status(), [ 'processing', 'in-production', 'curing', 'preparing', 'on-hold' ], true ) ) {
 			return $hold( 'status', sprintf(
 				/* translators: %s: order status */
 				__( 'The order is %s, so no label is bought.', 'yeffoprint-core' ),
@@ -97,7 +112,8 @@ class YeffoPrint_Station_Auto_Ship {
 		}
 
 		$value   = YeffoPrint_Order_Value::package_value( $root );
-		$insured = class_exists( 'YeffoPrint_Shipping_Insurance' ) && YeffoPrint_Shipping_Insurance::should_insure( $root ) ? round( (float) $value['value'], 2 ) : 0.0;
+		// A remake box isn't the order's value: no automatic insurance.
+		$insured = ! $remake && class_exists( 'YeffoPrint_Shipping_Insurance' ) && YeffoPrint_Shipping_Insurance::should_insure( $root ) ? round( (float) $value['value'], 2 ) : 0.0;
 		$insured = min( 10000.0, max( 0.0, $insured ) );
 		$result  = $client->get_rates( $address, YeffoPrint_Shippo_Settings::get_default_package(), null, [
 			'insurance_amount' => $insured,
@@ -106,7 +122,7 @@ class YeffoPrint_Station_Auto_Ship {
 			'metadata'         => sprintf(
 				/* translators: %s: order number */
 				__( 'Order #%s · packed at the station', 'yeffoprint-core' ),
-				$root->get_order_number()
+				$remake ? YeffoPrint_Order_Remakes::number( $root, $remake ) : $root->get_order_number()
 			),
 		] );
 		if ( is_wp_error( $result ) ) {
@@ -119,7 +135,7 @@ class YeffoPrint_Station_Auto_Ship {
 		}
 		$rate['insured'] = $insured;
 
-		set_transient( self::QUOTE_TRANSIENT . $root->get_id(), $rate, self::QUOTE_SECONDS );
+		set_transient( self::box_key( $root, $remake ), $rate, self::QUOTE_SECONDS );
 
 		$max = (float) ( $setup['auto_ship_max'] ?? YeffoPrint_Admin_Print_Queue_Controller::AUTO_SHIP_MAX_DEFAULT );
 		if ( (float) $rate['amount'] > $max ) {
@@ -146,8 +162,8 @@ class YeffoPrint_Station_Auto_Ship {
 	 *
 	 * @return array|\WP_Error { label, job }
 	 */
-	public static function buy( \WC_Order $root, array $pack, string $rate_id, bool $confirm_over_max = false ) {
-		$quote = get_transient( self::QUOTE_TRANSIENT . $root->get_id() );
+	public static function buy( \WC_Order $root, array $pack, string $rate_id, bool $confirm_over_max = false, ?array $remake = null ) {
+		$quote = get_transient( self::box_key( $root, $remake ) );
 		if ( ! is_array( $quote ) || '' === $rate_id || ! hash_equals( (string) $quote['id'], $rate_id ) ) {
 			return new \WP_Error( 'yeffoprint_autoship_quote', __( 'That price expired. Check it again.', 'yeffoprint-core' ), [ 'status' => 409 ] );
 		}
@@ -165,7 +181,7 @@ class YeffoPrint_Station_Auto_Ship {
 
 		// One purchase per box, even if two requests race: add_option()
 		// is a single INSERT, so only one of them gets the lock.
-		$lock = self::LOCK_OPTION . $root->get_id();
+		$lock = self::LOCK_OPTION . $root->get_id() . ( $remake ? '_' . strtolower( (string) $remake['id'] ) : '' );
 		if ( ! add_option( $lock, time(), '', false ) ) {
 			if ( time() - (int) get_option( $lock, 0 ) < 2 * MINUTE_IN_SECONDS ) {
 				return new \WP_Error( 'yeffoprint_autoship_busy', __( 'A label is already being bought for this order.', 'yeffoprint-core' ), [ 'status' => 409 ] );
@@ -179,7 +195,12 @@ class YeffoPrint_Station_Auto_Ship {
 			if ( ! $fresh instanceof \WC_Order ) {
 				return new \WP_Error( 'yeffoprint_order_not_found', __( 'No order with that number.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 			}
-			if ( '' !== self::active_label( $fresh ) ) {
+			if ( $remake ) {
+				$now = YeffoPrint_Order_Remakes::find( $fresh, (string) $remake['id'] );
+				if ( ! $now || '' !== (string) ( $now['tracking'] ?? '' ) || ! in_array( (string) $now['status'], [ 'print', 'ready' ], true ) ) {
+					return new \WP_Error( 'yeffoprint_autoship_has_label', __( 'This remake already has a shipping label.', 'yeffoprint-core' ), [ 'status' => 409 ] );
+				}
+			} elseif ( '' !== self::active_label( $fresh ) ) {
 				return new \WP_Error( 'yeffoprint_autoship_has_label', __( 'This order already has a shipping label.', 'yeffoprint-core' ), [ 'status' => 409 ] );
 			}
 			$client = YeffoPrint_Admin_Shippo_Controller::client();
@@ -187,12 +208,12 @@ class YeffoPrint_Station_Auto_Ship {
 				return $client;
 			}
 
-			$label = YeffoPrint_Admin_Shippo_Controller::buy_label( $fresh, $client, (string) $quote['id'], (string) $quote['carrier_id'], (string) $quote['carrier_label'], (float) $quote['amount'], (float) $quote['insured'] );
+			$label = YeffoPrint_Admin_Shippo_Controller::buy_label( $fresh, $client, (string) $quote['id'], (string) $quote['carrier_id'], (string) $quote['carrier_label'], (float) $quote['amount'], (float) $quote['insured'], $remake ? (string) $remake['id'] : '' );
 			if ( is_wp_error( $label ) ) {
 				return $label;
 			}
-			delete_transient( self::QUOTE_TRANSIENT . $root->get_id() );
-			$fresh->add_order_note( sprintf(
+			delete_transient( self::box_key( $root, $remake ) );
+			$fresh->add_order_note( ( $remake ? 'Remake ' . YeffoPrint_Order_Remakes::number( $fresh, $remake ) . ': ' : '' ) . sprintf(
 				/* translators: 1: carrier and service, 2: price, 3: tracking number */
 				__( 'Label bought automatically at the print station after scan-to-pack: %1$s, %2$s (tracking %3$s).', 'yeffoprint-core' ),
 				trim( $quote['carrier_label'] . ' ' . $quote['service'] ),
@@ -218,6 +239,11 @@ class YeffoPrint_Station_Auto_Ship {
 		} finally {
 			delete_option( $lock );
 		}
+	}
+
+	/** Where a box's quote is kept: the order, or one of its remakes. */
+	private static function box_key( \WC_Order $root, ?array $remake ): string {
+		return self::QUOTE_TRANSIENT . $root->get_id() . ( $remake ? '_' . strtolower( (string) $remake['id'] ) : '' );
 	}
 
 	/** Tracking number of the order's newest label that isn't voided, or ''. */

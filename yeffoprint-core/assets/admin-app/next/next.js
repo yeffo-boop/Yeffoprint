@@ -487,14 +487,24 @@
 		// Remakes live on already-shipped orders, so they never show up as board cards.
 		todayRemakes.forEach( function ( r ) {
 			var label = ( /^\d/.test( String( r.number ) ) ? '#' : '' ) + r.number;
-			var printing = 'print' === r.status;
+			var box = r.order_id + '-' + r.id;
+			// Print → Pack → Ship (its own label), or into the next order's box, or pickup.
+			var step = 'print' === r.status
+				? { href: '#/print-runs', title: 'Print remake ' + label, action: 'Print runs' }
+				: 'next' === r.ship
+					? { href: '#/order/' + r.order_id, title: 'Remake ' + label + ' goes in their next order’s box', action: 'Open' }
+					: 'pickup' === r.ship
+						? { href: '#/order/' + r.order_id, title: 'Hand over remake ' + label, action: 'Open' }
+						: r.packed
+							? { href: '#/ship/' + box, title: 'Ship remake ' + label, action: 'Label' }
+							: { href: '#/pack/' + box, title: 'Pack remake ' + label, action: 'Pack' };
 			items.push( {
 				kind: 'remake',
 				id: r.order_id,
-				href: printing ? '#/print-runs' : '#/order/' + r.order_id,
-				title: printing ? 'Print remake ' + label : 'Ship remake ' + label,
+				href: step.href,
+				title: step.title,
 				meta: ( r.customer || 'Customer' ) + ' · ' + r.pieces + ( 1 === r.pieces ? ' label' : ' labels' ) + ( r.note ? ' · ' + r.note : '' ) + ' · ' + ago( r.created ),
-				action: printing ? 'Print runs' : 'Open',
+				action: step.action,
 				date: r.created
 			} );
 		} );
@@ -2028,6 +2038,10 @@
 
 	YP.views.ship = function ( viewEl, subId ) {
 		var id = parseInt( subId, 10 );
+		// "#/ship/1188-R1": a remake's own package (direct request
+		// 2026-12-17: print, then Pack, then its own label).
+		var remakeId = ( ( /-(R\d+)$/i.exec( String( subId || '' ) ) || [] )[ 1 ] || '' ).toUpperCase();
+		var remake = null;
 		var titleEl = document.querySelector( '[data-yp-title]' );
 		if ( ! id ) {
 			window.location.hash = '#/production';
@@ -2049,11 +2063,20 @@
 		viewEl.innerHTML = '<p class="yp-field__hint">Loading&hellip;</p>';
 
 		function load() {
-			return Promise.all( [ YP.request( api( 'admin/order/' + id ) ), stationStatus() ] ).then( function ( results ) {
+			return Promise.all( [
+				YP.request( api( 'admin/order/' + id ) ),
+				stationStatus(),
+				remakeId ? YP.request( api( 'admin/order/' + id + '/remakes' ) ) : Promise.resolve( null )
+			] ).then( function ( results ) {
 				order = results[ 0 ];
 				station = results[ 1 ];
+				remake = results[ 2 ] ? ( results[ 2 ].remakes || [] ).filter( function ( r ) { return r.id === remakeId; } )[ 0 ] || null : null;
+				if ( remakeId && ! remake ) {
+					throw new Error( 'Remake ' + remakeId + ' wasn’t found on this order.' );
+				}
 				if ( ! insure ) {
-					insure = { on: !! order.shippo_auto_insure, amount: ( order.shippo_package_value || {} ).value || '' };
+					// A remake box isn't worth the order's value: insurance starts off.
+					insure = { on: ! remake && !! order.shippo_auto_insure, amount: ( order.shippo_package_value || {} ).value || '' };
 				}
 				draw();
 			} ).catch( function ( error ) {
@@ -2092,8 +2115,17 @@
 				return;
 			}
 			if ( titleEl ) {
-				titleEl.textContent = 'Ship ' + ( /^\d+$/.test( String( order.number ) ) ? '#' : '' ) + order.number;
+				titleEl.textContent = 'Ship ' + ( remake ? 'remake ' : '' ) + ( /^\d+$/.test( String( order.number ) ) ? '#' : '' ) + order.number + ( remake ? '-' + remake.id : '' );
 			}
+			var remakeCard = remake
+				? '<section class="ypn-card"><h3 class="ypn-card__title">Remake ' + esc( remake.number ) + ' <span>' + esc( remake.status_label ) + '</span></h3>' +
+					'<p>' + esc( ( remake.items || [] ).map( function ( i ) { return i.qty + ' × ' + ( i.title || 'label' ); } ).join( ', ' ) ) + '</p>' +
+					( remake.note ? '<p class="ypn-muted">' + esc( remake.note ) + '</p>' : '' ) +
+					( 'shipped' === remake.status
+						? '<p class="ypn-good">Shipped' + ( remake.tracking ? ' · tracking ' + esc( remake.tracking ) : '' ) + '. The customer got the replacement email.</p>'
+						: '<p class="ypn-muted">Buying a label ships just this remake in its own package and emails the customer tracking. ' + ( remake.pack && remake.pack.done ? 'Packed ✓' : '<a href="#/pack/' + id + '-' + esc( remake.id ) + '">Pack it first</a>' ) + '</p>' ) +
+				'</section>'
+				: '';
 
 			var labels = order.shippo_labels || [];
 			var active = labels.filter( function ( l ) { return ! l.voided; } );
@@ -2138,10 +2170,11 @@
 					linkedOrdersHtml( order, 'ship' ) +
 					'<div class="ypn-op__grid">' +
 						'<div class="ypn-op__main">' +
+							remakeCard +
 							( labels.length
 								? '<section class="ypn-card"><h3 class="ypn-card__title">Labels on this order <span>' + active.length + ' active</span></h3>' + stationLine() + labels.map( labelRowHtml ).join( '' ) + '</section>'
 								: '' ) +
-							'<section class="ypn-card"><h3 class="ypn-card__title">' + ( active.length ? 'Buy another label' : 'Buy a label' ) + '</h3>' + buy + '</section>' +
+							( remake && 'shipped' === remake.status ? '' : '<section class="ypn-card"><h3 class="ypn-card__title">' + ( remake ? 'Buy the remake’s label' : ( active.length ? 'Buy another label' : 'Buy a label' ) ) + '</h3>' + buy + '</section>' ) +
 						'</div>' +
 						'<aside class="ypn-op__side">' +
 							'<section class="ypn-card"><h3 class="ypn-card__title">Ship to</h3>' + kv( [
@@ -2310,7 +2343,7 @@
 					YP.request( api( 'admin/order/' + id + '/shippo/purchase' ), {
 						method: 'POST',
 						headers: { 'Content-Type': 'application/json' },
-						body: JSON.stringify( { rate_id: rate.id, carrier_id: rate.carrier_id, carrier_label: rate.carrier_label, insured_amount: ratedInsured, amount: rate.amount } )
+						body: JSON.stringify( { rate_id: rate.id, carrier_id: rate.carrier_id, carrier_label: rate.carrier_label, insured_amount: ratedInsured, amount: rate.amount, remake: remakeId } )
 					} ).then( function ( response ) {
 						var label = response.label || {};
 						rates = [];
