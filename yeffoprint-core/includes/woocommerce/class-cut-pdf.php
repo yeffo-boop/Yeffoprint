@@ -216,9 +216,9 @@ class YeffoPrint_Cut_Pdf {
 		];
 	}
 
-	/** Page width the layouts fill (Jeff's 20" roll prints 18.9" wide). */
+	/** Page width the layouts fill: Jeff keeps prints to about 17.75" of his 20" roll (2026-12-16). */
 	public static function print_width(): float {
-		return max( 4.0, (float) apply_filters( 'yeffoprint_cut_pdf_print_width', 18.5 ) );
+		return max( 4.0, (float) apply_filters( 'yeffoprint_cut_pdf_print_width', 17.75 ) );
 	}
 
 	/**
