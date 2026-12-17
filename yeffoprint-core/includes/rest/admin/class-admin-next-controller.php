@@ -155,6 +155,12 @@ class YeffoPrint_Admin_Next_Controller {
 		] );
 		$out = [];
 		foreach ( $orders as $order ) {
+			// Labels bought before buy_label() marked remakes shipped
+			// (0.9.48): a live label newer than the remake shipped it.
+			$last_label = YeffoPrint_Order_Remakes::last_label_time( $order );
+			if ( $last_label > 0 && YeffoPrint_Order_Remakes::ship_open( $order, '', $last_label ) ) {
+				$order->save();
+			}
 			foreach ( YeffoPrint_Order_Remakes::remakes( $order ) as $remake ) {
 				$status = (string) ( $remake['status'] ?? '' );
 				if ( ! in_array( $status, [ 'print', 'ready' ], true ) ) {

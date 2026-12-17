@@ -298,6 +298,68 @@ class YeffoPrint_Order_Remakes {
 		return $found;
 	}
 
+	/**
+	 * Direct report (2026-12-17): "The remake orders don't disappear off
+	 * the today screen even after I mark them shipped by printing a
+	 * label". A shipping label bought on an order sends whatever remakes
+	 * are still open on it, so those become Shipped. $before limits it to
+	 * remakes created before that time (used for labels bought before
+	 * this existed). Adds an order note; the caller saves the order.
+	 *
+	 * @return string[] numbers of the remakes marked shipped
+	 */
+	public static function ship_open( \WC_Order $order, string $tracking = '', ?int $before = null ): array {
+		$rows    = self::remakes( $order );
+		$shipped = [];
+		$now     = time();
+		foreach ( $rows as $i => $row ) {
+			if ( ! in_array( (string) ( $row['status'] ?? '' ), [ 'print', 'ready' ], true ) ) {
+				continue;
+			}
+			if ( null !== $before && (int) ( $row['created'] ?? 0 ) >= $before ) {
+				continue;
+			}
+			$rows[ $i ]['status']     = 'shipped';
+			$rows[ $i ]['shipped_at'] = $before ?? $now;
+			if ( '' !== $tracking ) {
+				$rows[ $i ]['tracking'] = $tracking;
+			}
+			$shipped[] = self::number( $order, $rows[ $i ] );
+		}
+		if ( $shipped ) {
+			$order->update_meta_data( self::META_REMAKES, $rows );
+			$order->add_order_note( sprintf(
+				/* translators: 1: remake numbers, 2: tracking number */
+				__( 'Remake %1$s marked shipped (shipping label %2$s).', 'yeffoprint-core' ),
+				implode( ', ', $shipped ),
+				'' !== $tracking ? $tracking : __( 'bought', 'yeffoprint-core' )
+			) );
+		}
+		return $shipped;
+	}
+
+	/**
+	 * Newest time a live (not voided) shipping label was bought on the
+	 * order, from the postage Profitability records at purchase, or 0.
+	 */
+	public static function last_label_time( \WC_Order $order ): int {
+		$labels = class_exists( 'YeffoPrint_Order_Tracking' ) ? YeffoPrint_Order_Tracking::get_shippo_labels( $order ) : [];
+		$live   = [];
+		foreach ( (array) $labels as $label ) {
+			if ( empty( $label['voided'] ) ) {
+				$live[ (string) ( $label['tracking_number'] ?? '' ) ] = true;
+			}
+		}
+		$postage = class_exists( 'YeffoPrint_Order_Costs' ) ? $order->get_meta( YeffoPrint_Order_Costs::META_POSTAGE, true ) : [];
+		$last    = 0;
+		foreach ( is_array( $postage ) ? $postage : [] as $tracking => $row ) {
+			if ( isset( $live[ (string) $tracking ] ) ) {
+				$last = max( $last, (int) ( $row['at'] ?? 0 ) );
+			}
+		}
+		return $last;
+	}
+
 	/** Customer: "Something wrong with your labels?". @return array|\WP_Error */
 	public static function add_request( \WC_Order $order, array $items, string $reason, string $note, array $photos ) {
 		$keys  = [];
