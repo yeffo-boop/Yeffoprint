@@ -922,6 +922,13 @@
 				rowH = Math.max( rowH, h );
 			}
 		} );
+		// Center the stickers on the sheet (the shop perf cuts the sheet edge at this size).
+		if ( places.length ) {
+			var x1 = 0, y1 = 0;
+			places.forEach( function ( p ) { x1 = Math.max( x1, p.x + p.e.b.inW ); y1 = Math.max( y1, p.y + p.e.b.inH ); } );
+			var sx = ( W - ( x1 - M ) ) / 2 - M, sy = ( H - ( y1 - M ) ) / 2 - M;
+			places.forEach( function ( p ) { p.x += sx; p.y += sy; } );
+		}
 		return { places: places, over: over, tooBig: tooBig, ok: ! over && ! tooBig, free: Math.max( 0, 1 - used / ( W * H ) ) };
 	}
 	/** Raise each design's count in turn until nothing else fits. */

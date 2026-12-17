@@ -1,9 +1,10 @@
 # Current handoff
 
-**Remakes in Today's queue (plugin 0.9.47) · claude/project-thread-6kjjyb from Prod 917005ed · PR open**
+**Sticker sheet perf cut at sheet size (plugin 0.9.48) · claude/project-thread-guerry from Prod 75ff1a1c · PR open**
 
-Goal (owner 2026-12-16: "They need to show up in the queue on the today screen"): waiting remakes (created for YP-1140, YP-950, YP-1054) weren't in Today's "Your queue" because they live on shipped orders.
+Goal (owner 2026-12-17): "when they select 8.5x11 ... create the perfcut around the stickers to make the sheet 8.5x11. Make sure stickers are centered ... any sheet".
 
-Done: class-admin-next-controller.php get_board adds `remakes` (open_remakes(): status print/ready). next.js queueItems() adds kind 'remake' items: print → "Print remake #N" linking #/print-runs; ready → "Ship remake #N" linking the order page.
-Checks: php -l, node --check, git diff --check, site-check (see PR). Not tested on a real WordPress install.
-Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows 0.9.47 and that Today lists the three remakes.
+Done: includes/woocommerce/class-cut-pdf.php: sheet designs (design['sheet']) build via sheets_pdf(): order quantity sheets stacked, each sheet size from the order, stickers centered by their cut-line bounds, art clipped per sheet, PerfCutContour outer box + one line between sheets. yeffoprint/assets/js/custom-sticker-form.js packSheet() centers the layout for new orders.
+Stickers are not in Production view / Print runs / station sheet jobs (they use this download), so those were unchanged.
+Checks: php -l, node --check, git diff --check, site-check; synthetic 3- and 40-sheet PDFs rendered with pdftoppm. Not tested on a real WordPress install or VersaWorks.
+Next step: after merge, check /wp-json/yeffoprint-core/v1/version shows 0.9.48 and download a sheet order's Print PDF.
