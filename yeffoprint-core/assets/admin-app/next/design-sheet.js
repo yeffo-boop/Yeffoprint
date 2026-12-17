@@ -700,9 +700,10 @@
 
 	/* What the file holds, for the button's tooltip. */
 	var STICKER_LAYOUTS = {
-		panels: 'Every label ordered on ship-size panels: cut line around each label, perf between panels',
+		panels: 'Every label ordered on ship-size panels: cut line around each label, perf between panels (labels too big for a panel print full size, no perf)',
 		die: 'Every sticker ordered on one sheet, each with a perf cut around it to pop out',
 		kiss: 'Every sticker ordered: kiss cut around each, its backing perf cut apart',
+		skin: 'Every skin ordered, kiss cut with its bleed, no perf',
 		sheet: 'Every sheet ordered, perf cut at the sheet size',
 		lettering: 'Every copy ordered, cut lines and weeding boxes'
 	};

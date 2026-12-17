@@ -22,14 +22,17 @@
  *    stickers (preset rounded rectangles or circles): CutContour around
  *    each label, labels filled into ship-size panels (up to 5.5 x 8.5",
  *    like Print runs: order line and Scan-to-pack barcode on each) with
- *    a PerfCutContour grid between panels, each line drawn once.
+ *    a PerfCutContour grid between panels, each line drawn once. A label
+ *    too big for a panel prints at its real size in plain rows with no
+ *    perf (Jeff: never shrink to fit, he packs those differently).
  *  - 'die' — Sticker Designer die-cut stickers (and printed car decals
  *    ordered die-cut): every sticker in rows with a PerfCutContour line
  *    on its own outline instead of a CutContour, so each pops out of
  *    the roll. No perf between them.
- *  - 'kiss' — kiss-cut stickers and phone skins: CutContour around the
- *    sticker (or skin, with its camera holes), and its square backing is
- *    a cell of a PerfCutContour grid.
+ *  - 'kiss' — kiss-cut stickers: CutContour around the sticker, and its
+ *    square backing is a cell of a PerfCutContour grid.
+ *  - 'skin' — phone skins: CutContour on the skin (and its camera holes)
+ *    with its bleed, in rows, no perf (Jeff peels the backing off).
  *  - 'sheet' — sticker sheets: every sheet bought stacked at its picked
  *    size, PerfCutContour box and one line between sheets (sheets_pdf()).
  *  - 'lettering' — car decal vinyl lettering: vector letters plus their
@@ -144,12 +147,12 @@ class YeffoPrint_Cut_Pdf {
 			return self::sheets_pdf( $source, $image, $job['line'] );
 		}
 
-		if ( 'die' === $layout || 'kiss' === $layout ) {
+		if ( in_array( $layout, [ 'die', 'kiss', 'skin' ], true ) ) {
 			$image = self::jpeg_from_file( $source['file'] );
 			if ( is_wp_error( $image ) ) {
 				return $image;
 			}
-			return self::cells_pdf( $source, $image, $job, 'die' === $layout );
+			return self::cells_pdf( $source, $image, $job, $layout );
 		}
 
 		// Exact shape: smear a bleed around the trim-size print PNG.
@@ -161,8 +164,8 @@ class YeffoPrint_Cut_Pdf {
 	}
 
 	/**
-	 * Which layout a request prints in: 'panels', 'die', 'kiss', 'sheet'
-	 * or 'lettering' (see the class comment).
+	 * Which layout a request prints in: 'panels', 'die', 'kiss', 'skin',
+	 * 'sheet' or 'lettering' (see the class comment).
 	 */
 	public static function layout( int $custom_order_id, ?array $source = null ): string {
 		$source = $source ?? self::source( $custom_order_id );
@@ -175,10 +178,10 @@ class YeffoPrint_Cut_Pdf {
 		if ( 'shape' === $source['kind'] ) {
 			return 'panels';
 		}
-		// Phone skins: a full kiss cut (the skin's edge and camera holes) on a perf backing,
-		// so nothing on the skin's own edge is perforated.
+		// Phone skins: kiss cut with their bleed, no perf (Jeff peels the
+		// backing off before sending, 2026-12-16).
 		if ( 0 === strpos( (string) get_post_field( 'post_title', $custom_order_id ), 'Phone Skin:' ) ) {
-			return 'kiss';
+			return 'skin';
 		}
 		return 'kiss_cut' === (string) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::STICKER_TYPE, true ) ? 'kiss' : 'die';
 	}
@@ -859,15 +862,19 @@ class YeffoPrint_Cut_Pdf {
 	 * Die-cut ($die): cells a gap apart and each sticker's own outline in
 	 * PerfCutContour, so it pops out ("perfcut around each sticker rather
 	 * than a contour cut"); nothing else is cut.
-	 * Kiss-cut: cells touching, the sticker's outline in CutContour and
-	 * the backings a PerfCutContour grid, each edge cut once.
+	 * Kiss-cut ('kiss'): cells touching, the sticker's outline in
+	 * CutContour and the backings a PerfCutContour grid, each edge cut once.
+	 * 'skin' and 'plain' (labels too big for a ship panel): cells a gap
+	 * apart, CutContour only.
 	 */
-	public static function cells_pdf( array $s, array $image, array $job, bool $die ): string {
+	public static function cells_pdf( array $s, array $image, array $job, string $mode ): string {
+		$die    = 'die' === $mode;
+		$perf   = 'kiss' === $mode; // A backing grid; 'plain' and 'skin' get CutContour only.
 		$m      = self::SHEET_MARGIN_IN;
 		$top    = $m + self::JOB_STRIP_IN;
 		$cw     = (float) $s['page_w'];
 		$ch     = (float) $s['page_h'];
-		$gap    = $die ? self::GAP_IN : 0.0;
+		$gap    = $perf ? 0.0 : self::GAP_IN;
 		$usable = self::print_width() - 2 * $m;
 		$cols   = max( 1, (int) floor( ( $usable + $gap + 1e-6 ) / ( $cw + $gap ) ) );
 		$copies = max( 1, (int) $job['copies'] );
@@ -893,10 +900,9 @@ class YeffoPrint_Cut_Pdf {
 			for ( $r = 0; $r < $nrows; $r++ ) {
 				$rows[] = [ 'h' => $ch, 'n' => min( $cols, $n - $r * $cols ) ];
 			}
-			$content = $art . ( $die
-				? self::stroke( $cuts, $page_h, true )
-				: self::stroke( $cuts, $page_h, false ) . self::stroke( self::grid_perfs( $m, $top, $cw, $rows ), $page_h, true ) );
-			$content .= self::text( $m, $m + 0.12, self::page_line( $job['line'] . ' · qty ' . $copies . ( $die ? ' · die-cut (perf)' : ' · kiss-cut' ), $pages, $copies, $per_page ), $page_h, $page_w - 2 * $m );
+			$content = $art . self::stroke( $cuts, $page_h, $die ) . ( $perf ? self::stroke( self::grid_perfs( $m, $top, $cw, $rows ), $page_h, true ) : '' );
+			$what     = [ 'die' => ' · die-cut (perf)', 'kiss' => ' · kiss-cut', 'skin' => ' · kiss-cut, no perf', 'plain' => ' · too big for ship panels: no perf' ];
+			$content .= self::text( $m, $m + 0.12, self::page_line( $job['line'] . ' · qty ' . $copies . ( $what[ $mode ] ?? '' ), $pages, $copies, $per_page ), $page_h, $page_w - 2 * $m );
 			$pages[]  = [ 'w' => $page_w, 'h' => $page_h, 'trim' => null, 'content' => $content ];
 		}
 		return self::write_pdf( $pages, $image );
@@ -911,7 +917,9 @@ class YeffoPrint_Cut_Pdf {
 	 * PerfCutContour, each drawn once, so the run tears apart into
 	 * pieces that fit the 6x10 mailers. Of the panel widths that fit
 	 * (3.5-5.5", one per file), the one using the least roll wins. A
-	 * label too big for a panel gets a panel its own size.
+	 * label too big for a panel prints at its own size with no perf
+	 * (direct request 2026-12-16: "don't shrink things down to fit that
+	 * packing size ... print normal size without perf").
 	 *
 	 * @param array $s     source(): w, h, shape, corner_in.
 	 * @param array $image The label with its bleed (w + 2 bleed wide).
@@ -927,18 +935,23 @@ class YeffoPrint_Cut_Pdf {
 		$copies = max( 1, (int) $job['copies'] );
 		$head   = $in + self::JOB_STRIP_IN;
 
+		// Too big for a ship panel: real size, plain rows, no perf (never shrunk).
+		if ( $w > self::PANEL_MAX_W_IN - 2 * $in + 1e-6 || $h > self::PANEL_H_IN - $head - $in + 1e-6 ) {
+			$cell = [
+				'page_w' => $w + 2 * $b,
+				'page_h' => $h + 2 * $b,
+				'paths'  => [ self::shape_path( $s['shape'], $b, $b, $w, $h, $s['corner_in'] ) ],
+			];
+			return self::cells_pdf( $cell, $image, $job, 'plain' );
+		}
+
 		// Every count across that fits; keep the one using the least roll.
 		$best = null;
 		for ( $n = max( 1, (int) floor( ( $usable + 1e-6 ) / self::PANEL_MIN_W_IN ) ); $n >= 1; $n-- ) {
 			$pw = min( self::PANEL_MAX_W_IN, $usable / $n );
 			$ph = self::PANEL_H_IN;
 			if ( $w > $pw - 2 * $in + 1e-6 || $h > $ph - $head - $in + 1e-6 ) {
-				if ( 1 !== $n ) {
-					continue;
-				}
-				// Too big for any ship panel: a panel its own size.
-				$pw = min( $usable, max( $pw, $w + 2 * $in ) );
-				$ph = max( $ph, $h + $head + $in );
+				continue;
 			}
 			$across = max( 1, (int) floor( ( $pw - 2 * $in + $gap + 1e-6 ) / ( $w + $gap ) ) );
 			$down   = max( 1, (int) floor( ( $ph - $head - $in + $gap + 1e-6 ) / ( $h + $gap ) ) );
