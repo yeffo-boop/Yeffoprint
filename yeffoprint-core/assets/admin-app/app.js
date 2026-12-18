@@ -461,7 +461,7 @@
 	// gets its own rebuilt screen. On phones: Home, Orders, +, Print floor, More.
 	var NEXT_TABS = [
 		{ id: 'dashboard', label: 'Home', icon: 'sun', sections: [ 'dashboard' ] },
-		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'order-history', 'orders', 'email-orders', 'remakes', 'web-design-orders', 'abandoned-carts', 'disputes', 'manual-order' ] },
+		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'order-history', 'shipped', 'orders', 'email-orders', 'remakes', 'web-design-orders', 'abandoned-carts', 'disputes', 'manual-order' ] },
 		{ id: 'print-runs', label: 'Print floor', icon: 'printer', sections: [ 'print-runs', 'pack', 'print-station' ] },
 		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'retention', 'reviews', 'rewards', 'coupons', 'tracker-feedback' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
@@ -473,6 +473,7 @@
 	var NEXT_SUB_LABELS = {
 		production: 'Board',
 		'order-history': 'All orders',
+		shipped: 'Shipped',
 		'print-runs': 'Print runs',
 		pack: 'Pack',
 		'print-station': 'Station setup',
@@ -500,6 +501,7 @@
 		labelsById.ship       = 'Shipping label';
 		labelsById[ 'print-station' ] = 'Print station';
 		labelsById[ 'dose-tracker' ] = 'Dose Tracker';
+		labelsById.shipped = 'Shipped';
 		// `#/design-sheet/{id}`: that order's labels to keep open beside the design app (next/design-sheet.js).
 		labelsById[ 'design-sheet' ] = 'Production view';
 		// `#/print-runs`: ready orders batched by vinyl, one sheet per material (next/print-runs.js).
@@ -832,6 +834,135 @@
 		} );
 	};
 
+	/**
+	 * Orders › Shipped (`#/shipped`, admin rebuild step 3, owner 2026-12-18:
+	 * "I don't see tracking on packages that have been shipped anywhere").
+	 * Every package on a Shipped order (delivered ones move the order to
+	 * Completed and leave): carrier, tracking link, Shippo status, ETA and
+	 * when it was last checked, with filters and search. Same rows as
+	 * Home's On the way card (admin/dashboard-summary shipped_packages).
+	 */
+	var SHIPPED_FILTERS = [
+		[ 'all', 'All' ],
+		[ 'moving', 'In transit' ],
+		[ 'label', 'Label created' ],
+		[ 'late', 'Past due' ],
+		[ 'problem', 'Problems' ]
+	];
+
+	function shippedMatches( pkg, filter ) {
+		var st = pkg.tracking_status;
+		if ( 'moving' === filter ) {
+			return 'TRANSIT' === st;
+		}
+		if ( 'label' === filter ) {
+			return 'PRE_TRANSIT' === st || ! st || 'UNKNOWN' === st;
+		}
+		if ( 'late' === filter ) {
+			return 0 === estimatedDeliveryLabel( pkg ).indexOf( 'Was due' );
+		}
+		if ( 'problem' === filter ) {
+			return 'FAILURE' === st || 'RETURNED' === st;
+		}
+		return true;
+	}
+
+	YP.views.shipped = function ( el ) {
+		var filter = 'all';
+		var query = '';
+		var summary = null;
+
+		el.innerHTML = '<p class="yp-field__hint">Loading&hellip;</p>';
+
+		function draw() {
+			if ( ! document.body.contains( el ) ) {
+				return;
+			}
+			var all = summary.shipped_packages || [];
+			var q = query.trim().toLowerCase();
+			var rows = all.filter( function ( pkg ) {
+				return shippedMatches( pkg, filter ) && ( ! q || [ pkg.order_label, pkg.customer, pkg.tracking_number, pkg.carrier_label ].join( ' ' ).toLowerCase().indexOf( q ) !== -1 );
+			} );
+			var list = el.querySelector( '[data-yp-shipped-list]' );
+			el.querySelectorAll( '[data-yp-shipped-filter]' ).forEach( function ( chip ) {
+				var id = chip.getAttribute( 'data-yp-shipped-filter' );
+				chip.classList.toggle( 'is-on', id === filter );
+				chip.setAttribute( 'aria-selected', id === filter ? 'true' : 'false' );
+				chip.querySelector( 'span' ).textContent = String( all.filter( function ( pkg ) { return shippedMatches( pkg, id ); } ).length );
+			} );
+			list.innerHTML = rows.length
+				? '<table class="ypn-table ypn-shipped"><thead><tr><th>Order</th><th class="ypn-hide-phone">Carrier</th><th>Tracking</th><th>Status</th><th class="ypn-hide-phone">Last checked</th></tr></thead><tbody>' +
+					rows.map( function ( pkg ) {
+						var eta = estimatedDeliveryLabel( pkg );
+						var tracking = pkg.tracking_url
+							? '<a class="ypn-mono" href="' + YP.escapeAttr( pkg.tracking_url ) + '" target="_blank" rel="noopener noreferrer">' + YP.escapeHtml( pkg.tracking_number ) + '</a>'
+							: '<span class="ypn-mono">' + YP.escapeHtml( pkg.tracking_number ) + '</span>';
+						return '<tr>' +
+							'<td><a href="#/order/' + parseInt( pkg.id, 10 ) + '"><b>' + YP.escapeHtml( pkg.order_label ) + '</b></a><br><span class="ypn-muted">' + YP.escapeHtml( pkg.customer || '—' ) + '</span></td>' +
+							'<td class="ypn-hide-phone">' + YP.escapeHtml( pkg.carrier_label || '—' ) + '</td>' +
+							'<td>' + tracking + '</td>' +
+							'<td>' + trackingStatusPillHtml( pkg.tracking_status ) + ( eta ? '<br><span class="ypn-muted">' + YP.escapeHtml( eta ) + '</span>' : '' ) +
+								( pkg.tracking_status_description ? '<br><span class="ypn-muted">' + YP.escapeHtml( pkg.tracking_status_description ) + '</span>' : '' ) + '</td>' +
+							'<td class="ypn-hide-phone ypn-muted">' + YP.escapeHtml( timeAgoLabel( pkg.tracking_checked_at ) || 'Not checked yet' ) + '</td>' +
+						'</tr>';
+					} ).join( '' ) + '</tbody></table>'
+				: '<div class="ypn-empty"><span>' + ( all.length ? 'No packages match.' : 'Nothing on the way right now. Delivered packages move the order to Completed and leave this list.' ) + '</span></div>';
+			var more = el.querySelector( '[data-yp-shipped-more]' );
+			more.hidden = ! ( summary.shipped_orders_total > summary.shipped_orders_loaded );
+			more.textContent = 'Showing the newest ' + summary.shipped_orders_loaded + ' of ' + summary.shipped_orders_total + ' shipped orders.';
+		}
+
+		function frame() {
+			el.innerHTML =
+				'<div class="ypn-sales__ranges" role="tablist">' + SHIPPED_FILTERS.map( function ( f ) {
+					return '<button type="button" class="ypn-chip" role="tab" data-yp-shipped-filter="' + f[ 0 ] + '">' + YP.escapeHtml( f[ 1 ] ) + ' <span></span></button>';
+				} ).join( '' ) + '</div>' +
+				'<div class="yp-list-toolbar">' +
+					'<input type="text" class="yp-list-toolbar__search" data-yp-shipped-search placeholder="Search order, customer or tracking #&hellip;">' +
+					'<button type="button" class="ypn-btn" data-yp-shipped-refresh>Check tracking now</button>' +
+				'</div>' +
+				'<section class="ypn-card" data-yp-shipped-list></section>' +
+				'<p class="yp-field__hint" data-yp-shipped-more hidden></p>';
+			el.querySelectorAll( '[data-yp-shipped-filter]' ).forEach( function ( chip ) {
+				chip.addEventListener( 'click', function () {
+					filter = chip.getAttribute( 'data-yp-shipped-filter' );
+					draw();
+				} );
+			} );
+			el.querySelector( '[data-yp-shipped-search]' ).addEventListener( 'input', function ( event ) {
+				query = event.target.value;
+				draw();
+			} );
+			var refresh = el.querySelector( '[data-yp-shipped-refresh]' );
+			refresh.addEventListener( 'click', function () {
+				refresh.disabled = true;
+				refresh.textContent = 'Checking…';
+				YP.request( yeffoprintAdminApp.restUrl + 'admin/dashboard/refresh-tracking', { method: 'POST' } ).then( function ( data ) {
+					summary = data;
+					refresh.disabled = false;
+					refresh.textContent = 'Check tracking now';
+					draw();
+				} ).catch( function ( error ) {
+					refresh.disabled = false;
+					refresh.textContent = 'Check tracking now';
+					window.alert( 'Couldn’t refresh tracking: ' + error.message );
+				} );
+			} );
+		}
+
+		YP.request( yeffoprintAdminApp.restUrl + 'admin/dashboard-summary' ).then( function ( data ) {
+			summary = data;
+			if ( document.body.contains( el ) ) {
+				frame();
+				draw();
+			}
+		} ).catch( function ( error ) {
+			if ( document.body.contains( el ) ) {
+				el.innerHTML = '<p class="yp-form__error">Couldn’t load shipped packages: ' + YP.escapeHtml( error.message ) + '</p>';
+			}
+		} );
+	};
+
 	function loadDashboard() {
 		var el = viewEl.querySelector( '[data-yp-dashboard]' );
 		if ( ! el ) {
@@ -1042,7 +1173,7 @@
 		// dashboard (owner cleanup 2026-12-14).
 		el.innerHTML =
 			'<div class="yp-panel">' +
-				'<div class="yp-panel__head"><h2>' + ( NEXT ? 'On the way' : 'Shipped Packages' ) + '</h2><button type="button" class="yp-row-action" data-yp-refresh-tracking>Check tracking now</button></div>' +
+				'<div class="yp-panel__head"><h2>' + ( NEXT ? 'On the way' : 'Shipped Packages' ) + '</h2>' + ( NEXT ? '<a href="#/shipped">Tracking for every package &rarr;</a>' : '' ) + '<button type="button" class="yp-row-action" data-yp-refresh-tracking>Check tracking now</button></div>' +
 				'<p class="yp-panel__hint">On the way to the customer. Delivered packages move the order to Completed and drop off this list.</p>' +
 				shippedBody +
 			'</div>' +
