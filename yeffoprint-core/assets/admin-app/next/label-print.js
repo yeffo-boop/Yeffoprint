@@ -923,6 +923,8 @@
 	/* ---------- Ship-size perf panels (print runs) ---------- */
 
 	var PANEL_DEFAULTS = { heightIn: 8.5, minWidthIn: 3.5, maxWidthIn: 5.5, innerIn: 0.125 };
+	var HEIGHT_STEP_IN = 0.25;
+	var PANEL_COST_IN = 0.5;
 
 	/**
 	 * Fill one order's labels into panels pw wide and up to ph tall: header
@@ -1006,28 +1008,49 @@
 			list.sort( function ( p, q ) {
 				return ( groupOrder.indexOf( p.group ) - groupOrder.indexOf( q.group ) ) || ( q.h - p.h ) || ( q.w - p.w ) || ( p.order - q.order );
 			} );
-			// Try every count across; keep the one that uses the least roll.
+			// Try every count across and every panel height up to the
+			// mailer's; keep the layout that uses the least roll. A shorter
+			// height spreads an order over more panels side by side, so a
+			// small run or a lone order uses the roll's width instead of its
+			// length (direct request 2026-12-17: less vinyl waste, panels
+			// still fit the envelope). Each extra panel counts as PANEL_COST
+			// inches, so an order isn't split for a sliver of vinyl (each
+			// split is more perf to cut and more pieces to pack).
 			var best = null;
+			// Panels can also turn sideways (direct request 2026-12-17): up to
+			// 8.5" wide and 5.5" tall still fits the mailer, so a small order
+			// can sit across the roll instead of down it.
+			var shapes = [];
 			for ( var n = Math.max( 1, Math.floor( ( usable + 1e-6 ) / P.minWidthIn ) ); n >= 1; n-- ) {
-				var pw = Math.min( P.maxWidthIn, usable / n );
-				if ( n > 1 && pw < P.minWidthIn - 1e-6 ) {
+				var each = usable / n;
+				if ( n > 1 && each < P.minWidthIn - 1e-6 ) {
 					continue;
 				}
-				var panels = fillPanels( list, pw, P.heightIn, P.innerIn, gap );
-				if ( ! panels ) {
-					continue;
-				}
-				// Never lay out more columns than there are panels: one
-				// order on one panel gets a box around that panel only.
-				var cols = Math.min( n, panels.length );
-				var len = 0;
-				for ( var r = 0; r < panels.length; r += cols ) {
-					len += Math.max.apply( null, panels.slice( r, r + cols ).map( function ( p ) { return p.used; } ) );
-				}
-				if ( ! best || len < best.len - 1e-6 ) {
-					best = { n: cols, pw: pw, panels: panels, len: len };
+				shapes.push( { n: n, pw: Math.min( P.maxWidthIn, each ), cap: P.heightIn } );
+				if ( each > P.maxWidthIn + 1e-6 ) {
+					shapes.push( { n: n, pw: Math.min( P.heightIn, each ), cap: P.maxWidthIn } );
 				}
 			}
+			shapes.forEach( function ( shape ) {
+				var n = shape.n, pw = shape.pw;
+				for ( var ph = shape.cap; ph > 0.75; ph -= HEIGHT_STEP_IN ) {
+					var panels = fillPanels( list, pw, ph, P.innerIn, gap );
+					if ( ! panels ) {
+						break; // A label no longer fits; shorter won't either.
+					}
+					// Never lay out more columns than there are panels: one
+					// order on one panel gets a box around that panel only.
+					var cols = Math.min( n, panels.length );
+					var len = 0;
+					for ( var r = 0; r < panels.length; r += cols ) {
+						len += Math.max.apply( null, panels.slice( r, r + cols ).map( function ( p ) { return p.used; } ) );
+					}
+					var score = len + PANEL_COST_IN * panels.length;
+					if ( ! best || score < best.score - 1e-6 ) {
+						best = { n: cols, pw: pw, panels: panels, len: len, score: score, sideways: pw > P.maxWidthIn + 1e-6 };
+					}
+				}
+			} );
 			if ( ! best ) {
 				miss = 'A label is too big for a ' + P.maxWidthIn + ' x ' + P.heightIn + '" ship panel.';
 				return;
@@ -1114,7 +1137,7 @@
 				length += pages[ k2 ].h;
 			}
 			sections.push( { name: name, first: first, last: last, length: length } );
-			summary = summary || { across: n2, width: Math.round( pw2 * 100 ) / 100, height: P.heightIn, count: 0 };
+			summary = summary || { across: n2, width: Math.round( pw2 * 100 ) / 100, height: best.sideways ? P.maxWidthIn : P.heightIn, sideways: best.sideways, count: 0 };
 			summary.count += best.panels.length;
 			if ( ctx.jobName ) {
 				var maxLine = Math.max( 10, Math.floor( usable / ( JOB_PT / 72 * 0.56 ) ) );
@@ -1135,7 +1158,76 @@
 		};
 	}
 
+	/**
+	 * Split a sheet's items into files of about max labels each (direct
+	 * request 2026-12-17: big orders made very long sheets; "separate files
+	 * sent to versaworks every 200 labels or so"). An order (item.group)
+	 * stays in one file when it fits; one bigger than max is split into even
+	 * parts in files of its own. A split item's last piece has lastPart
+	 * true and the others false, so a caller can mark a label sent only
+	 * with the file that finishes it. max 0 = one file.
+	 */
+	function splitItems( items, max ) {
+		max = Math.floor( Number( max ) || 0 );
+		if ( max <= 0 ) {
+			return [ items ];
+		}
+		var groups = [];
+		items.forEach( function ( it ) {
+			var k = it.group ? String( it.group.key ) : '';
+			var g = groups[ groups.length - 1 ];
+			if ( g && k && g.key === k ) {
+				g.items.push( it );
+			} else {
+				groups.push( { key: k, items: [ it ] } );
+			}
+		} );
+		var chunks = [], cur = [], n = 0;
+		function flush() {
+			if ( cur.length ) {
+				chunks.push( cur );
+			}
+			cur = [];
+			n = 0;
+		}
+		groups.forEach( function ( g ) {
+			var size = g.items.reduce( function ( a, it ) { return a + ( it.quantity || 0 ); }, 0 );
+			if ( size <= max ) {
+				if ( n && n + size > max ) {
+					flush();
+				}
+				cur = cur.concat( g.items );
+				n += size;
+				return;
+			}
+			// Bigger than a file: even parts (450 = 150 x 3, not 200 + 200 + 50).
+			var cap = Math.ceil( size / Math.ceil( size / max ) );
+			flush();
+			g.items.forEach( function ( it ) {
+				var left = it.quantity, from = 0;
+				while ( left > 0 ) {
+					if ( n >= cap ) {
+						flush();
+					}
+					var take = Math.min( left, cap - n );
+					cur.push( Object.assign( {}, it, {
+						quantity: take,
+						copies: it.copies ? it.copies.slice( from, from + take ) : it.copies,
+						lastPart: take === left
+					} ) );
+					n += take;
+					left -= take;
+					from += take;
+				}
+			} );
+			flush();
+		} );
+		flush();
+		return chunks;
+	}
+
 	window.YPLabelPrint = {
+		splitItems: splitItems,
 		BLEED_IN: BLEED_IN,
 		image: image,
 		holoBorder: holoBorder,

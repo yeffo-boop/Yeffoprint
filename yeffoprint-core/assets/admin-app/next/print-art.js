@@ -955,56 +955,64 @@
 					if ( ! list.length ) {
 						return;
 					}
-					chain = chain.then( function () {
-						var pieces = list.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
-						var group = {
-							key: String( o.id ),
-							label: 'Order ' + number + ' · ' + ( o.customer || 'Guest' ) + ' · ' + plural( pieces, 'label' ),
-							code: printer.packCode ? printer.packCode( o.id, m ) : ''
+					var pieces = list.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
+					var group = {
+						key: String( o.id ),
+						label: 'Order ' + number + ' · ' + ( o.customer || 'Guest' ) + ' · ' + plural( pieces, 'label' ),
+						code: printer.packCode ? printer.packCode( o.id, m ) : ''
+					};
+					var items = list.map( function ( l ) {
+						return {
+							svgData: null,
+							file: { url: l.url, mime: 'image/svg+xml', exact: true },
+							values: {},
+							width_in: l.width_in,
+							height_in: l.height_in,
+							shape: l.shape,
+							corner: '',
+							cornerIn: l.corner_in,
+							quantity: l.quantity,
+							copies: null,
+							note: '',
+							holoBorderIn: 0,
+							group: group,
+							labelKey: 'art:' + l.id
 						};
-						var items = list.map( function ( l ) {
-							return {
-								svgData: null,
-								file: { url: l.url, mime: 'image/svg+xml', exact: true },
-								values: {},
-								width_in: l.width_in,
-								height_in: l.height_in,
-								shape: l.shape,
-								corner: '',
-								cornerIn: l.corner_in,
-								quantity: l.quantity,
-								copies: null,
-								note: '',
-								holoBorderIn: 0,
-								group: group
-							};
-						} );
-						var filename = 'order-' + slug( o.number ) + ( m ? '-' + slug( m ) : '' ) + '-sheet.pdf';
-						return printer.sheetPdf( items, {
-							sheetWidthIn: s.width,
-							marginIn: s.margin,
-							gapIn: s.gapMm / 25.4,
-							maxLengthIn: s.length,
-							cornerIn: tools.cornerIn( s ),
-							qrSvgs: {},
-							panels: panelsOn(),
-							jobName: 'Order ' + number + ' · ' + ( o.customer || 'Guest' ) + ( m ? ' · ' + m : '' ),
-							onProgress: function ( done, total ) {
-								setStatus( 'Drawing ' + esc( m ) + ( materials.length > 1 ? ' (file ' + ( i + 1 ) + ' of ' + materials.length + ')' : '' ) + '… ' + done + ' of ' + total );
-							}
-						} ).then( function ( result ) {
-							var line = pieces.toLocaleString() + ' on ' + esc( m ) + ', ' + result.length.toFixed( 1 ) + '"' + ( result.pages > 1 ? ' (' + result.pages + ' pages)' : '' ) +
-								( result.panelMiss ? ' as a plain sheet (' + esc( result.panelMiss ) + ')' : '' );
-							if ( ! send ) {
-								saveBlob( result.blob, filename );
-								made.push( line );
-								return new Promise( function ( r ) { setTimeout( r, 400 ); } );
-							}
-							return tools.upload( { order_id: o.id, material: m, filename: filename, keys: list.map( function ( l ) { return 'art:' + l.id; } ) }, result.blob, result, function ( sent, size ) {
-								setStatus( 'Sending ' + esc( m ) + ' to the print station… ' + Math.round( sent / size * 100 ) + '%' );
-							} ).then( function ( res ) {
-								stationUp = !! ( res && res.script_online );
-								made.push( line );
+					} );
+					// About 200 labels a file (Sheet setup "Labels per file").
+					var parts = printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
+					parts.forEach( function ( part, j ) {
+						var partName = parts.length > 1 ? ' · file ' + ( j + 1 ) + ' of ' + parts.length : '';
+						var n = part.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
+						chain = chain.then( function () {
+							var filename = 'order-' + slug( o.number ) + ( m ? '-' + slug( m ) : '' ) + ( parts.length > 1 ? '-part-' + ( j + 1 ) + '-of-' + parts.length : '' ) + '-sheet.pdf';
+							return printer.sheetPdf( part, {
+								sheetWidthIn: s.width,
+								marginIn: s.margin,
+								gapIn: s.gapMm / 25.4,
+								maxLengthIn: s.length,
+								cornerIn: tools.cornerIn( s ),
+								qrSvgs: {},
+								panels: panelsOn(),
+								jobName: 'Order ' + number + ' · ' + ( o.customer || 'Guest' ) + ( m ? ' · ' + m : '' ) + partName,
+								onProgress: function ( done, total ) {
+									setStatus( 'Drawing ' + esc( m ) + esc( partName ) + ( materials.length > 1 ? ' (material ' + ( i + 1 ) + ' of ' + materials.length + ')' : '' ) + '… ' + done + ' of ' + total );
+								}
+							} ).then( function ( result ) {
+								var line = n.toLocaleString() + ' on ' + esc( m ) + esc( partName ) + ', ' + result.length.toFixed( 1 ) + '"' + ( result.pages > 1 ? ' (' + result.pages + ' pages)' : '' ) +
+									( result.panelMiss ? ' as a plain sheet (' + esc( result.panelMiss ) + ')' : '' );
+								if ( ! send ) {
+									saveBlob( result.blob, filename );
+									made.push( line );
+									return new Promise( function ( r ) { setTimeout( r, 400 ); } );
+								}
+								var keys = part.filter( function ( it ) { return false !== it.lastPart; } ).map( function ( it ) { return it.labelKey; } );
+								return tools.upload( { order_id: o.id, material: m, filename: filename, keys: keys }, result.blob, result, function ( sent, size ) {
+									setStatus( 'Sending ' + esc( m ) + esc( partName ) + ' to the print station… ' + Math.round( sent / size * 100 ) + '%' );
+								} ).then( function ( res ) {
+									stationUp = !! ( res && res.script_online );
+									made.push( line );
+								} );
 							} );
 						} );
 					} );
