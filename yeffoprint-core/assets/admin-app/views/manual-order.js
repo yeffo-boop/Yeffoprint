@@ -57,7 +57,7 @@
  * Shipping panels are left out (the order already has both) and submit
  * posts to /admin/manual-orders/{id}/items instead of creating an order.
  *
- * Layout (0.9.53, Jeff 2026-12-17 "very clunky"): the Item types
+ * Layout (0.9.54, Jeff 2026-12-17 "very clunky"): the Item types
  * buttons are gone. Items are added with "+" chips under the Items card,
  * a summary column holds shipping, the switches, the total and Create,
  * and a paste box fills the form from a customer's message. See render().

@@ -33,6 +33,54 @@ class YeffoPrint_Cart_Pricing {
 		add_filter( 'woocommerce_get_item_data', [ $this, 'display_item_data' ], 10, 2 );
 		add_filter( 'woocommerce_store_api_cart_item_images', [ $this, 'label_item_images' ], 10, 2 );
 		add_filter( 'woocommerce_add_to_cart_validation', [ $this, 'require_batch_data' ], 10, 3 );
+		// Cart and Checkout pages: a template batch links back to its
+		// designer, not the bare hidden WooCommerce product page.
+		add_filter( 'woocommerce_cart_item_permalink', [ $this, 'edit_permalink' ], 10, 3 );
+		add_filter( 'woocommerce_get_item_data', [ $this, 'edit_link_row' ], 99, 2 );
+	}
+
+	/**
+	 * The template page with ?edit=<cart item key>, which reopens that
+	 * batch (every label in it) in the designer; Add to Cart there
+	 * replaces the line. '' for lines that aren't a template batch.
+	 *
+	 * Direct report (2026-12-17): a customer couldn't get back to his
+	 * grouped design from the cart page. The Cart/Checkout blocks linked
+	 * the line to the template's hidden product page, and only the header
+	 * cart drawer had "Edit customization".
+	 */
+	public static function edit_url( string $cart_item_key, array $cart_item ): string {
+		$template_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::TEMPLATE_ID ] ?? 0 );
+		if ( ! $template_id || '' === $cart_item_key
+			|| empty( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] )
+			|| ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_TYPE ] )
+			|| 'yp_template' !== get_post_type( $template_id ) ) {
+			return '';
+		}
+		$permalink = get_permalink( $template_id );
+		return $permalink ? add_query_arg( 'edit', rawurlencode( $cart_item_key ), $permalink ) : '';
+	}
+
+	/** @param mixed $permalink */
+	public function edit_permalink( $permalink, $cart_item = [], $cart_item_key = '' ) {
+		$url = is_array( $cart_item ) ? self::edit_url( (string) $cart_item_key, $cart_item ) : '';
+		return '' !== $url ? $url : $permalink;
+	}
+
+	/** An "Edit customization" link as the line's last row (Cart and Checkout blocks render links in item data). */
+	public function edit_link_row( array $item_data, array $cart_item ): array {
+		$url = self::edit_url( (string) ( $cart_item['key'] ?? '' ), $cart_item );
+		if ( '' === $url ) {
+			return $item_data;
+		}
+		// No key: the blocks show the link alone ('name' keeps WooCommerce's
+		// classic formatter from reading a missing index).
+		$item_data[] = [
+			'key'   => '',
+			'name'  => '',
+			'value' => '<a class="yp-cart-edit-link" href="' . esc_url( $url ) . '">' . esc_html__( 'Edit customization', 'yeffoprint-core' ) . '</a>',
+		];
+		return $item_data;
 	}
 
 	public function apply_price( \WC_Cart $cart ): void {

@@ -516,7 +516,7 @@ class YeffoPrint_Cart_Controller {
 		if ( $skin && class_exists( 'YeffoPrint_Phone_Skins' ) ) {
 			$title = YeffoPrint_Phone_Skins::title( $skin );
 		}
-		$edit_url = $template_id ? add_query_arg( 'edit', $cart_item_key, get_permalink( $template_id ) ) : '';
+		$edit_url = YeffoPrint_Cart_Pricing::edit_url( $cart_item_key, $cart_item );
 		?>
 		<div class="yp-cart-drawer__item">
 			<?php if ( $thumbnail ) : ?>
