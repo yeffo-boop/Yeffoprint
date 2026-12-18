@@ -1,9 +1,8 @@
 # Current handoff
 
-**Edit a grouped design from the cart (plugin 0.9.53) · claude/project-thread-pb06ir from Prod 27bdcf2a · PR open**
+**Create Order rework, A + paste box (plugin 0.9.54) · claude/project-thread-sl4xbb from Prod 27bdcf2a · PR open, waiting on Jeff**
 
-Goal (owner 2026-12-18): a customer (customer design + a premade template in one cart) couldn't get back to his 7-label batch to fix the count.
-Cause: Cart/Checkout blocks linked lines to the hidden product page; and configurator.js fetched cart/item/{key} without the nonce, so for a signed-in shopper REST ran signed out, WooCommerce destroyed the session and Edit opened a blank designer.
-Done: woocommerce_cart_item_permalink + "Edit customization" item-data link (class-cart-pricing.php edit_url), drawer uses the same helper, nonce on configurator cart item / pricing fetches and custom-order-form pricing preview.
-Checks: php -l, node --check, git diff --check, site-check. Not run on a test WordPress.
-Next step: after merge, check /version shows 0.9.53, then open the live cart signed in and click Edit customization on a template line.
+Goal (owner 2026-12-17): Create Order was clunky. Jeff picked mockup A + C's paste box (project files mockups/create-order/), and asked to keep every item type and the design fee waiver.
+Done: views/manual-order.js two-column layout (render(), bindLayout(), addItem(), renderSummary(), fillFromPaste()); shipping panel as a ship-to summary that opens the fields; size/material chips; batches as cards; applyEmailOrder() puts other template designs/sizes into batches and adds to what's typed; new POST admin/manual-orders/read-text (class-admin-manual-order-controller.php); reader items carry size_name/material_name. CSS at the end of records.css (.yp-mo--v2).
+Checks: php -l, node --check, git diff --check, site-check (0 failures). Static harness (mocked REST, real CSS) drove: customer pick, their design, two template batches, custom design + waive fee, sticker, shipping, submit payload; paste fill; add-to-order with web design; phone width. Not run on a real WordPress, and the paste box's Claude call wasn't run live.
+Next step: after merge, check /version shows 0.9.54 and try one paste on the live dashboard.
