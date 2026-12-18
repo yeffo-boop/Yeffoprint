@@ -17,7 +17,7 @@
     <Nullable>disable</Nullable>
     <AssemblyName>YeffoPrintStation</AssemblyName>
     <RootNamespace>YeffoPrintStation</RootNamespace>
-    <Version>3.0.0</Version>
+    <Version>3.1.0</Version>
     <Product>YeffoPrint Station</Product>
     <Company>YeffoDesign</Company>
     <ApplicationManifest>app.manifest</ApplicationManifest>
