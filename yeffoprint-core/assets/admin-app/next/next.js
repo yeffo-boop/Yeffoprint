@@ -89,8 +89,14 @@
 
 		el.insertAdjacentHTML( 'beforeend',
 			'<div class="ypn-today">' +
-				'<section class="ypn-card ypn-queue"><h3 class="ypn-card__title">Your queue <span data-ypn-queue-count></span></h3><div data-ypn-queue><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
-				'<section class="ypn-card ypn-ship"><h3 class="ypn-card__title">Ship today <span data-ypn-ship-count></span></h3><div data-ypn-ship><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
+				'<section class="ypn-card ypn-queue"><h3 class="ypn-card__title">Up next <span data-ypn-queue-count></span></h3><div data-ypn-queue><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
+				'<div class="ypn-today__side">' +
+					'<section class="ypn-card ypn-ship"><h3 class="ypn-card__title">Ship today <span data-ypn-ship-count></span></h3><div data-ypn-ship><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
+					// Admin rebuild step 2 (owner 2026-12-18): things people sent
+					// (disputes, label changes, emailed orders, messages) sit in
+					// their own Inbox instead of mixed into the work list.
+					'<section class="ypn-card ypn-inbox"><h3 class="ypn-card__title">Inbox <span data-ypn-inbox-count></span></h3><div data-ypn-inbox><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
+				'</div>' +
 			'</div>' +
 			'<section class="ypn-card ypn-payouts" data-ypn-payouts><h3 class="ypn-card__title">Payouts</h3><p class="yp-field__hint">Loading&hellip;</p></section>'
 		);
@@ -250,6 +256,9 @@
 		change: { rank: 1, color: 'var(--ypn-mag)' },
 		message: { rank: 5, color: 'var(--ypn-cy, #00AEEF)' }
 	};
+
+	// Queue kinds that show in the Inbox card instead of Up next.
+	var INBOX_KINDS = [ 'dispute', 'change', 'emailorder', 'message' ];
 
 	var todayDisputes = [];
 	var todayMessages = 0;
@@ -544,32 +553,43 @@
 		}
 	} );
 
+	/** One Up next / Inbox row: colored bar, title + details, one action. */
+	function queueRowHtml( item ) {
+		var href = item.href || '#/order/' + item.id;
+		return (
+			'<div class="ypn-q' + ( item.express || 'problem' === item.kind || 'dispute' === item.kind ? ' is-hot' : '' ) + '">' +
+				'<i style="background:' + QUEUE_KINDS[ item.kind ].color + '"></i>' +
+				'<a class="ypn-q__text" href="' + escAttr( href ) + '"><b>' + esc( item.title ) + ( item.express ? ' <span class="ypn-tag-express">EXPRESS</span>' : '' ) + ( item.late ? ' <span class="ypn-pill ypn-pill--red">Late</span>' : ( item.atRisk ? ' <span class="ypn-pill ypn-pill--yel">At risk</span>' : '' ) ) + '</b><span>' + esc( item.meta ) + '</span></a>' +
+				( item.ack
+					? '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-q-ack="' + item.id + '">' + esc( item.action ) + '</button>'
+					: ( item.print
+						? '<button type="button" class="ypn-btn" data-ypn-q-print="' + item.id + '">' + esc( item.action ) + '</button>'
+						: '<a class="ypn-btn" href="' + escAttr( href ) + '">' + esc( item.action ) + '</a>' ) ) +
+			'</div>'
+		);
+	}
+
 	function drawToday() {
 		if ( ! todayEl || ! document.body.contains( todayEl ) || ! todayBoard ) {
 			return;
 		}
 
-		var items = queueItems();
+		var all = queueItems();
+		var inbox = all.filter( function ( item ) { return INBOX_KINDS.indexOf( item.kind ) !== -1; } );
+		var items = all.filter( function ( item ) { return INBOX_KINDS.indexOf( item.kind ) === -1; } );
 		var shown = items.slice( 0, 7 );
 		var queueEl = todayEl.querySelector( '[data-ypn-queue]' );
 		todayEl.querySelector( '[data-ypn-queue-count]' ).textContent = items.length ? String( items.length ) : '';
 
 		queueEl.innerHTML = items.length
-			? shown.map( function ( item ) {
-				var href = item.href || '#/order/' + item.id;
-				return (
-					'<div class="ypn-q' + ( item.express || 'problem' === item.kind || 'dispute' === item.kind ? ' is-hot' : '' ) + '">' +
-						'<i style="background:' + QUEUE_KINDS[ item.kind ].color + '"></i>' +
-						'<a class="ypn-q__text" href="' + escAttr( href ) + '"><b>' + esc( item.title ) + ( item.express ? ' <span class="ypn-tag-express">EXPRESS</span>' : '' ) + ( item.late ? ' <span class="ypn-pill ypn-pill--red">Late</span>' : ( item.atRisk ? ' <span class="ypn-pill ypn-pill--yel">At risk</span>' : '' ) ) + '</b><span>' + esc( item.meta ) + '</span></a>' +
-						( item.ack
-							? '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-q-ack="' + item.id + '">' + esc( item.action ) + '</button>'
-							: ( item.print
-								? '<button type="button" class="ypn-btn" data-ypn-q-print="' + item.id + '">' + esc( item.action ) + '</button>'
-								: '<a class="ypn-btn" href="' + escAttr( href ) + '">' + esc( item.action ) + '</a>' ) ) +
-					'</div>'
-				);
-			} ).join( '' ) + ( items.length > shown.length ? '<a class="ypn-more" href="#/production">' + ( items.length - shown.length ) + ' more on the board &rarr;</a>' : '' )
+			? shown.map( queueRowHtml ).join( '' ) + ( items.length > shown.length ? '<a class="ypn-more" href="#/production">' + ( items.length - shown.length ) + ' more on the board &rarr;</a>' : '' )
 			: '<div class="ypn-empty"><b>All caught up</b><span>No proofs to make, nothing waiting to print.</span></div>';
+
+		var inboxEl = todayEl.querySelector( '[data-ypn-inbox]' );
+		todayEl.querySelector( '[data-ypn-inbox-count]' ).textContent = inbox.length ? String( inbox.length ) : '';
+		inboxEl.innerHTML = inbox.length
+			? inbox.map( queueRowHtml ).join( '' )
+			: '<div class="ypn-empty"><span>Nothing new. Disputes, label changes, emailed orders and website messages land here.</span></div>';
 
 		// Curing holographic orders join once their 24 hours are up.
 		var ship = todayBoard.filter( function ( o ) { return 'printing' === o.column || 'preparing' === o.column || ( 'curing' === o.column && curingDone( o ) ); } );
