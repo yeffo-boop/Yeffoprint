@@ -56,6 +56,11 @@
  * items button. Same item pickers and pricing, but the Customer and
  * Shipping panels are left out (the order already has both) and submit
  * posts to /admin/manual-orders/{id}/items instead of creating an order.
+ *
+ * Layout (0.9.53, Jeff 2026-12-17 "very clunky"): the Item types
+ * buttons are gone. Items are added with "+" chips under the Items card,
+ * a summary column holds shipping, the switches, the total and Create,
+ * and a paste box fills the form from a customer's message. See render().
  */
 
 ( function () {
@@ -199,7 +204,10 @@
 		};
 
 		var state = {
-			activeTypes: { custom_design: true, sticker: false, template: false, web_design: false },
+			// Nothing to start with: the "+" chips (or a pasted message) add items.
+			activeTypes: { custom_design: false, sticker: false, template: false, web_design: false },
+			// Latest price of each item type, from its own preview, for the summary.
+			totals: { custom_design: null, sticker: null, template: null },
 			options: null, // custom-orders/options — Custom Design's own sizes/materials.
 			stickerOptions: null, // custom-stickers/options — Custom Stickers' own sizes/materials/types/shapes.
 			webDesignPackages: null, // /wp/v2/yp_web_design_pkg — every published package, priced or not (see webDesignFieldsHtml()).
@@ -241,6 +249,7 @@
 				billingAddress: emptyAddress(),
 				verifying: false,
 				verifyResult: null, // { is_valid, messages } from the last /verify-address call.
+				editing: false, // The address fields are open (the summary shows one line otherwise).
 				selectedOptionIndex: '' // Index into yeffoprintAdminApp.shippo.manualOrderShippingOptions, as a string (matches a <select>'s own value type) — '' means the customer picks on their payment page, 'none' means no shipping charge.
 			}
 		};
@@ -280,102 +289,133 @@
 				viewEl.innerHTML = '<p class="yp-form__error">Couldn’t load this screen: ' + YP.escapeHtml( error.message ) + '</p>';
 			} );
 
-		function render() {
-			var typeButtonsHtml = Object.keys( ORDER_TYPE_LABELS ).map( function ( type ) {
-				return '<button type="button" class="wp-block-button__link ' + ( state.activeTypes[ type ] ? 'is-style-accent' : 'is-style-outline' ) + '" data-yp-order-type="' + type + '">' + ORDER_TYPE_LABELS[ type ] + '</button>';
-			} ).join( '' );
+		/* ---------- Layout (Jeff 2026-12-17: "very clunky, not user friendly") ----------
+		 * Mockup A + C's paste box (mockups/create-order/): one page, the
+		 * customer and items on the left (each item type is a card, added
+		 * with the "+" chips under them), and a summary on the right with
+		 * the ship-to address, shipping, the proof / design fee / email
+		 * switches, the running total and Create. Every field keeps its id,
+		 * so saveDraft(), the price previews and submit() read it as before. */
 
+		var ITEM_TITLES = {
+			custom_design: 'Custom design',
+			sticker: 'Stickers',
+			template: 'Template labels',
+			web_design: 'Web design package'
+		};
+
+		function itemOpen( type ) {
+			return '<div class="yp-mo-item" data-yp-item="' + type + '">' +
+				'<div class="yp-mo-item__head"><h3>' + ITEM_TITLES[ type ] + '</h3>' +
+				'<span class="yp-mo-item__price" data-yp-item-price="' + type + '"></span>' +
+				'<button type="button" class="yp-row-action" data-yp-remove-type="' + type + '" aria-label="Remove ' + ITEM_TITLES[ type ] + '">&times;</button></div>';
+		}
+
+		function addChipsHtml() {
+			var designs = state.customerDesigns && state.customerDesigns.length ? state.customerDesigns.length : 0;
+			return '<div class="yp-mo-add"><span class="yp-mo-add__label">Add</span>' +
+				( designs ? '<button type="button" class="yp-mo-chip" data-yp-add-type="template">+ Their design' + ( designs > 1 ? 's' : '' ) + '</button>' : '' ) +
+				'<button type="button" class="yp-mo-chip" data-yp-add-type="template">+ Template label</button>' +
+				'<button type="button" class="yp-mo-chip" data-yp-add-type="custom_design">+ Custom design</button>' +
+				'<button type="button" class="yp-mo-chip" data-yp-add-type="sticker">+ Sticker</button>' +
+				'<button type="button" class="yp-mo-chip" data-yp-add-type="web_design">+ Web design</button>' +
+			'</div>';
+		}
+
+		function anyItemActive() {
+			return Object.keys( state.activeTypes ).some( function ( type ) { return state.activeTypes[ type ]; } );
+		}
+
+		function pastePanelHtml() {
+			if ( state.emailOrder && 'paste' !== state.emailOrder.source ) {
+				return ''; // Already filled in from Email Orders.
+			}
+			return (
+				'<div class="yp-panel yp-mo-paste">' +
+					'<div class="yp-mo-paste__intro"><strong>Paste their message</strong>' +
+					'<span class="yp-field__hint">An email, Telegram chat or list. Claude fills in the customer, address and labels below.</span></div>' +
+					'<textarea id="yp-mo-paste" rows="2" placeholder="e.g. need 75 each BPC 10mg and TB 10mg on our 10mL labels, white gloss, ship to…"></textarea>' +
+					'<button type="button" class="wp-block-button__link is-style-accent" data-yp-paste-fill>Fill in</button>' +
+					'<div class="yp-mo-paste__status" data-yp-paste-status></div>' +
+				'</div>'
+			);
+		}
+
+		function render() {
 			// A Web Design Package is a virtual, one-time service — nothing
-			// ships. Only pull in the Shipping & billing panel when at least
-			// one *other*, physical item type is active alongside it (or
-			// instead of it).
+			// ships, so the ship-to part of the summary only shows with a
+			// physical item on the order.
 			var hasPhysicalItem = state.activeTypes.custom_design || state.activeTypes.sticker || state.activeTypes.template;
 			var adding          = state.addToOrder;
 
 			viewEl.innerHTML =
-				'<div class="yp-mo">' +
+				'<div class="yp-mo yp-mo--v2">' +
 				( adding
 					? '<p class="yp-app__intro">Adding items to <strong>Order #' + YP.escapeHtml( String( adding.number ) ) + '</strong>' + ( adding.customer_name ? ' for ' + YP.escapeHtml( adding.customer_name ) : '' ) +
 						( adding.editable
 							? ' (currently $' + adding.total.toFixed( 2 ) + '). Its payment link stays the same and charges the new total.'
 							: '. It’s already paid, so these items go on a linked add-on order with its own payment link and no shipping charge. Both orders ship together in one box.' ) +
 						' <a href="#/manual-order">Start a new order instead</a></p>'
-					: '<p class="yp-app__intro">Key in an order for a customer over the phone or by email — same pricing and options as the storefront. Toggle on more than one item type below to combine them on the same order.</p>' ) +
+					: '' ) +
 				emailOrderPanelHtml() +
-
-				'<div class="yp-panel">' +
-					'<div class="yp-panel__head"><h2>Item types</h2></div>' +
-					'<div class="yp-form__actions">' + typeButtonsHtml + '</div>' +
-				'</div>' +
-
-				( adding ? '' :
-					'<div class="yp-panel">' +
-						'<div class="yp-panel__head"><h2>Customer</h2></div>' +
-						'<div data-yp-customer-picker></div>' +
-					'</div>' ) +
-
-				( hasPhysicalItem && ! adding ? shippingPanelHtml() : '' ) +
-
-				( state.activeTypes.custom_design ? customDesignFieldsHtml() : '' ) +
-				( state.activeTypes.sticker ? stickerFieldsHtml() : '' ) +
-				( state.activeTypes.template ? templateFieldsHtml() : '' ) +
-				( state.activeTypes.web_design ? webDesignFieldsHtml() : '' ) +
-
-				'<div class="yp-panel">' +
-					'<div class="yp-field yp-field--checkbox">' +
-						'<input type="checkbox" id="yp-mo-requires-proof" checked />' +
-						'<label for="yp-mo-requires-proof">Requires proof approval before printing</label>' +
-					'</div>' +
-					'<p class="yp-panel__hint">When checked, the customer gets a proof-approval link once staff upload a proof from the Custom Orders screen — same flow as an order placed on the storefront. Each item type above (and each sticker) gets its own proof to approve.</p>' +
-					( state.activeTypes.custom_design ?
-						'<div class="yp-field yp-field--checkbox">' +
-							'<input type="checkbox" id="yp-mo-waive-fee" />' +
-							'<label for="yp-mo-waive-fee">Waive the ' + ( state.options && state.options.design_fee ? state.options.design_fee : 'design' ) + ' fee</label>' +
+				'<div class="yp-mo__grid">' +
+					'<div class="yp-mo__main">' +
+						( adding ? '' :
+							'<div class="yp-panel yp-mo-customer">' +
+								'<div class="yp-panel__head"><h2>Customer</h2></div>' +
+								'<div data-yp-customer-picker></div>' +
+							'</div>' ) +
+						pastePanelHtml() +
+						'<div class="yp-panel yp-mo-items">' +
+							'<div class="yp-panel__head"><h2>Items</h2></div>' +
+							( anyItemActive() ? '' : '<p class="yp-field__hint yp-mo-items__empty">Nothing on this order yet. Add an item, or paste the customer’s message above.</p>' ) +
+							( state.activeTypes.template ? templateFieldsHtml() : '' ) +
+							( state.activeTypes.custom_design ? customDesignFieldsHtml() : '' ) +
+							( state.activeTypes.sticker ? stickerFieldsHtml() : '' ) +
+							( state.activeTypes.web_design ? webDesignFieldsHtml() : '' ) +
+							'<div data-yp-add-chips>' + addChipsHtml() + '</div>' +
 						'</div>' +
-						'<p class="yp-panel__hint">No design-fee line item gets added to the order — for a VIP customer or as goodwill. The customer still pays for the print run itself.</p>'
-						: '' ) +
-					'<div class="yp-field yp-field--checkbox">' +
-						'<input type="checkbox" id="yp-mo-send-invoice"' + ( adding ? '' : ' checked' ) + ' />' +
-						'<label for="yp-mo-send-invoice">' + ( adding ? ( adding.editable ? 'Email the customer the updated order and payment link' : 'Email the customer the add-on order and its payment link' ) : 'Email the customer their order details and a payment link' ) + '</label>' +
 					'</div>' +
-					'<p class="yp-panel__hint">Sent right away via WooCommerce’s own Order details email, with the order’s real payment link — skip this if you’re taking payment another way (over the phone, in person) instead.</p>' +
+					'<aside class="yp-mo__side">' +
+						'<div class="yp-panel yp-mo-summary">' +
+							'<div class="yp-panel__head"><h2>Order summary</h2></div>' +
+							'<div data-yp-summary-lines></div>' +
+							( hasPhysicalItem && ! adding ? shippingPanelHtml() : '' ) +
+							'<div class="yp-mo-summary__total"><span data-yp-summary-total-label>Total</span><strong data-yp-summary-total>$0.00</strong></div>' +
+							'<p class="yp-field__hint" data-yp-summary-note></p>' +
+							'<div class="yp-mo-switches">' +
+								'<div class="yp-field yp-field--checkbox yp-mo-switch">' +
+									'<input type="checkbox" id="yp-mo-requires-proof" checked />' +
+									'<label for="yp-mo-requires-proof">Send a proof first<small>They approve each item before it prints.</small></label>' +
+								'</div>' +
+								( state.activeTypes.custom_design ?
+									'<div class="yp-field yp-field--checkbox yp-mo-switch">' +
+										'<input type="checkbox" id="yp-mo-waive-fee" />' +
+										'<label for="yp-mo-waive-fee">Waive the ' + ( state.options && state.options.design_fee ? '$' + YP.escapeHtml( String( state.options.design_fee ).replace( /^\$/, '' ) ) + ' ' : '' ) + 'design fee<small>For a VIP or a reorder. They still pay for the labels.</small></label>' +
+									'</div>'
+									: '' ) +
+								'<div class="yp-field yp-field--checkbox yp-mo-switch">' +
+									'<input type="checkbox" id="yp-mo-send-invoice"' + ( adding ? '' : ' checked' ) + ' />' +
+									'<label for="yp-mo-send-invoice">' + ( adding ? ( adding.editable ? 'Email the updated order + pay link' : 'Email the add-on order + pay link' ) : 'Email order + pay link' ) + '<small>Turn off if they’re paying another way.</small></label>' +
+								'</div>' +
+							'</div>' +
+							'<div data-yp-submit-status></div>' +
+							// Wrapped so phones can keep it pinned to the bottom of the screen (records.css .yp-mo__submit).
+							'<div class="yp-mo__submit"><button type="button" class="wp-block-button__link is-style-accent" data-yp-submit>' + submitLabel() + '</button></div>' +
+						'</div>' +
+					'</aside>' +
 				'</div>' +
-
-				'<div data-yp-submit-status></div>' +
-				// Wrapped so phones can keep it pinned to the bottom of the screen (records.css .yp-mo__submit).
-				'<div class="yp-mo__submit"><button type="button" class="wp-block-button__link is-style-accent" data-yp-submit>' + submitLabel() + '</button></div>' +
 				'</div>';
 
 			if ( ! adding ) {
 				renderCustomerPicker();
 			}
 			// Both are no-ops (via their own null-guards) when
-			// hasPhysicalItem left the shipping panel out of the markup
-			// above. render() rebuilds the panel's HTML from scratch (e.g.
-			// on every item-type toggle) with an empty verify-result
-			// container — state.shipping itself survives that rebuild (see
-			// its own docblock above; the shipping-method <select> reads its
-			// own selected option straight from that state when the markup
-			// is built, so only the verify result needs playing back here).
+			// hasPhysicalItem left the shipping part out of the markup
+			// above. state.shipping itself survives every rebuild.
 			bindShippingPanel();
 			renderVerifyResult();
-
-			viewEl.querySelectorAll( '[data-yp-order-type]' ).forEach( function ( button ) {
-				button.addEventListener( 'click', function () {
-					var type = button.getAttribute( 'data-yp-order-type' );
-					var activeCount = Object.keys( state.activeTypes ).filter( function ( t ) { return state.activeTypes[ t ]; } ).length;
-					// Always leave at least one type active — an empty
-					// order has nothing for pricing/submit to work with,
-					// same "never remove the last one" rule batch/variant
-					// rows already enforce (wireRemoveButtons() above).
-					if ( state.activeTypes[ type ] && activeCount <= 1 ) {
-						return;
-					}
-					state.activeTypes[ type ] = ! state.activeTypes[ type ];
-					saveDraft();
-					render();
-				} );
-			} );
+			bindLayout();
 
 			if ( state.activeTypes.custom_design ) {
 				var batchBody = viewEl.querySelector( '[data-yp-batch]' );
@@ -417,8 +457,243 @@
 			}
 
 			restoreDraftFields();
+			syncTemplateChips();
+			renderSummary();
 
 			viewEl.querySelector( '[data-yp-submit]' ).addEventListener( 'click', submit );
+		}
+
+		/** The "+" chips, each card's remove button, the paste box and the web design package. */
+		function bindLayout() {
+			viewEl.querySelectorAll( '[data-yp-add-type]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					addItem( button.getAttribute( 'data-yp-add-type' ) );
+				} );
+			} );
+			viewEl.querySelectorAll( '[data-yp-remove-type]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					saveDraft();
+					state.activeTypes[ button.getAttribute( 'data-yp-remove-type' ) ] = false;
+					render();
+				} );
+			} );
+			var pasteButton = viewEl.querySelector( '[data-yp-paste-fill]' );
+			if ( pasteButton ) {
+				pasteButton.addEventListener( 'click', fillFromPaste );
+			}
+			var hidePaste = viewEl.querySelector( '[data-yp-paste-done]' );
+			if ( hidePaste ) {
+				hidePaste.addEventListener( 'click', function () {
+					saveDraft();
+					state.emailOrder = null;
+					state.emailChecks = [];
+					render();
+				} );
+			}
+			var packageSelect = viewEl.querySelector( '#yp-mo-web-design-package' );
+			if ( packageSelect ) {
+				packageSelect.addEventListener( 'change', renderSummary );
+			}
+		}
+
+		/**
+		 * "+" chip: turns the item type on, or when it's already on adds
+		 * another of it (a new template batch, another sticker), then
+		 * scrolls to it.
+		 */
+		function addItem( type ) {
+			if ( ! state.activeTypes[ type ] ) {
+				saveDraft();
+				state.activeTypes[ type ] = true;
+				render();
+			} else if ( 'sticker' === type ) {
+				var addSticker = viewEl.querySelector( '[data-yp-add-sticker]' );
+				if ( addSticker ) {
+					addSticker.click();
+					return;
+				}
+			} else if ( 'template' === type ) {
+				startNewTemplateBatch();
+			}
+			var section = viewEl.querySelector( '[data-yp-item="' + type + '"]' );
+			if ( section && section.scrollIntoView ) {
+				section.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+			}
+		}
+
+		/** Keeps a finished batch in the editor and opens the design picker for the next one. */
+		function startNewTemplateBatch() {
+			if ( ! state.selectedTemplate ) {
+				return; // The picker is already showing.
+			}
+			var current = readEditorBatch();
+			if ( ! current && ! editorIsUnusedNextBatch() ) {
+				return; // Half-filled: finish it first.
+			}
+			if ( current ) {
+				state.templateBatches.push( current );
+			}
+			state.selectedTemplate = null;
+			state.templateData = null;
+			state.draft.templateVariants = null;
+			delete state.draft.fields[ 'yp-mo-template-size' ];
+			delete state.draft.fields[ 'yp-mo-template-material' ];
+			renderTemplatePanel();
+			refreshTemplatePricePreview();
+		}
+
+		/** A design picked from the customer card's "Start from" chips. */
+		function startFromDesign( design ) {
+			if ( ! state.activeTypes.template ) {
+				saveDraft();
+				state.activeTypes.template = true;
+				render();
+			} else {
+				startNewTemplateBatch();
+				if ( state.selectedTemplate ) {
+					return; // The editor has a half-filled batch.
+				}
+			}
+			pickTemplate( design.id, design.title );
+			var section = viewEl.querySelector( '[data-yp-item="template"]' );
+			if ( section && section.scrollIntoView ) {
+				section.scrollIntoView( { behavior: 'smooth', block: 'start' } );
+			}
+		}
+
+		/* ---------- Summary: lines, total ---------- */
+
+		var money = function ( amount ) { return '$' + amount.toFixed( 2 ); };
+
+		function stickerQuantity() {
+			return ( state.stickers || [] ).reduce( function ( sum, sticker ) { return sum + ( parseInt( sticker.quantity, 10 ) || 0 ); }, 0 );
+		}
+
+		function webDesignPrice() {
+			var select = viewEl.querySelector( '#yp-mo-web-design-package' );
+			var id     = select ? parseInt( select.value, 10 ) || 0 : 0;
+			var pkg    = ( state.webDesignPackages || [] ).filter( function ( p ) { return p.id === id; } )[ 0 ];
+			return pkg ? { title: pkg.title.raw || pkg.title.rendered, price: parseFloat( pkg.meta._yp_checkout_price ) || 0 } : null;
+		}
+
+		function renderSummary() {
+			var linesEl = viewEl.querySelector( '[data-yp-summary-lines]' );
+			if ( ! linesEl ) {
+				return;
+			}
+			var lines   = [];
+			var missing = false;
+			var add     = function ( type, label, total ) {
+				lines.push( '<div class="yp-mo-summary__line"><span>' + label + '</span><span>' + ( null === total || undefined === total ? '&mdash;' : money( total ) ) + '</span></div>' );
+				var priceEl = viewEl.querySelector( '[data-yp-item-price="' + type + '"]' );
+				if ( priceEl ) {
+					priceEl.textContent = null === total || undefined === total ? '' : money( total );
+				}
+				if ( null === total || undefined === total ) {
+					missing = true;
+				}
+			};
+			var plural = function ( n, one, many ) { return n + ' ' + ( 1 === n ? one : many ); };
+
+			if ( state.activeTypes.template ) {
+				add( 'template', 'Template labels · ' + plural( templateLabelQuantity(), 'label', 'labels' ), state.totals.template );
+			}
+			if ( state.activeTypes.custom_design ) {
+				add( 'custom_design', 'Custom design · ' + plural( customLabelQuantity(), 'label', 'labels' ), state.totals.custom_design );
+			}
+			if ( state.activeTypes.sticker ) {
+				add( 'sticker', plural( stickerQuantity(), 'sticker', 'stickers' ), state.totals.sticker );
+			}
+			if ( state.activeTypes.web_design ) {
+				var pkg = webDesignPrice();
+				add( 'web_design', pkg ? YP.escapeHtml( pkg.title ) : 'Web design package', pkg ? pkg.price : null );
+			}
+
+			var labels = ( state.activeTypes.template ? templateLabelQuantity() : 0 ) + ( state.activeTypes.custom_design ? customLabelQuantity() : 0 );
+			if ( state.activeTypes.template && state.activeTypes.custom_design && labels ) {
+				lines.push( '<p class="yp-field__hint">' + labels + ' labels share one bulk tier.</p>' );
+			}
+
+			linesEl.innerHTML = lines.length ? lines.join( '' ) : '<p class="yp-field__hint">Items you add show up here with their prices.</p>';
+
+			var total = 0;
+			[ 'template', 'custom_design', 'sticker' ].forEach( function ( type ) {
+				if ( state.activeTypes[ type ] && state.totals[ type ] ) {
+					total += state.totals[ type ];
+				}
+			} );
+			if ( state.activeTypes.web_design && webDesignPrice() ) {
+				total += webDesignPrice().price;
+			}
+
+			var hasPhysicalItem = state.activeTypes.custom_design || state.activeTypes.sticker || state.activeTypes.template;
+			var shipping        = hasPhysicalItem && ! state.addToOrder ? selectedShippingPayload() : null;
+			var note            = '';
+			if ( shipping ) {
+				total += shipping.amount;
+				note = 'Includes ' + YP.escapeHtml( shipping.service ) + ' shipping (' + money( shipping.amount ) + ').';
+			} else if ( hasPhysicalItem && ! state.addToOrder && '' === state.shipping.selectedOptionIndex ) {
+				note = 'Plus shipping, which they pick when they pay.';
+			}
+			if ( missing && lines.length ) {
+				note = ( note ? note + ' ' : '' ) + 'Lines with a dash aren’t priced yet.';
+			}
+
+			viewEl.querySelector( '[data-yp-summary-total]' ).textContent = money( total );
+			viewEl.querySelector( '[data-yp-summary-total-label]' ).textContent = missing && lines.length ? 'Total so far' : 'Total';
+			viewEl.querySelector( '[data-yp-summary-note]' ).innerHTML = note;
+		}
+
+		/* ---------- Paste box ---------- */
+
+		function fillFromPaste() {
+			var textarea = viewEl.querySelector( '#yp-mo-paste' );
+			var statusEl = viewEl.querySelector( '[data-yp-paste-status]' );
+			var button   = viewEl.querySelector( '[data-yp-paste-fill]' );
+			var text     = textarea ? textarea.value.trim() : '';
+			if ( ! text ) {
+				statusEl.innerHTML = '<p class="yp-form__error">Paste the customer’s message first.</p>';
+				return;
+			}
+			button.disabled = true;
+			button.textContent = 'Reading…';
+			statusEl.innerHTML = '<p class="yp-field__hint">Claude is reading it. This takes about 20 seconds.</p>';
+
+			YP.request( coreEndpoint( 'admin/manual-orders/read-text' ), {
+				method: 'POST',
+				headers: { 'Content-Type': 'application/json' },
+				body: JSON.stringify( { text: text, customer_id: designCustomerId() } )
+			} )
+				.then( function ( record ) {
+					saveDraft();
+					delete state.draft.fields[ 'yp-mo-paste' ];
+					// A finished batch in the editor stays as a batch.
+					var current = readEditorBatch();
+					if ( current ) {
+						state.templateBatches.push( current );
+					}
+					state.emailChecks = [];
+					var hadTemplate = state.selectedTemplate;
+					applyEmailOrder( record );
+					var newTemplate = state.selectedTemplate !== hadTemplate ? state.emailTemplate : null;
+					if ( newTemplate ) {
+						state.templateData = null;
+					}
+					render();
+					loadCustomerDesigns();
+					if ( newTemplate ) {
+						pickTemplate( newTemplate.id, newTemplate.title );
+					}
+					state.emailTemplate = null;
+					if ( state.selectedCustomer && ! state.emailHasAddress && ! state.shipping.address.address_1 ) {
+						prefillAddressFromCustomer( state.selectedCustomer.id );
+					}
+				} )
+				.catch( function ( error ) {
+					button.disabled = false;
+					button.textContent = 'Fill in';
+					statusEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+				} );
 		}
 
 		// Every plain field with an id (brand name, notes, checkboxes, the
@@ -506,30 +781,51 @@
 
 			var custom    = result.items.filter( function ( item ) { return 'custom_design' === item.kind; } );
 			var templated = result.items.filter( function ( item ) { return 'template' === item.kind; } );
-			var first     = templated[ 0 ];
-			var sameDesign = first ? templated.filter( function ( item ) { return item.template_id === first.template_id; } ) : [];
+
+			// Template lines grouped by design + size + material: one batch
+			// each. The editor gets the group still missing a size or
+			// material (or the first one); the rest become saved batches.
+			var groups = [];
+			templated.forEach( function ( item ) {
+				var key   = item.template_id + '|' + item.size_id + '|' + item.material_id;
+				var group = groups.filter( function ( g ) { return g.key === key; } )[ 0 ];
+				if ( ! group ) {
+					group = { key: key, first: item, items: [] };
+					groups.push( group );
+				}
+				group.items.push( item );
+			} );
+			var incomplete  = groups.filter( function ( g ) { return ! g.first.size_id || ! g.first.material_id; } );
+			var editorGroup = incomplete[ 0 ] || groups[ 0 ];
 
 			result.items.forEach( function ( item ) {
 				var label = 'template' === item.kind
 					? item.template_title + ( Object.keys( item.fields ).length ? ' (' + Object.keys( item.fields ).map( function ( key ) { return item.fields[ key ]; } ).join( ', ' ) + ')' : '' )
 					: item.compound_strength || item.source_text;
+				var group = 'template' === item.kind ? groups.filter( function ( g ) { return g.items.indexOf( item ) !== -1; } )[ 0 ] : null;
 				if ( 'unclear' === item.kind ) {
 					checks.push( 'Not added: “' + item.source_text + '”' + ( item.note ? '. ' + item.note : '' ) );
-				} else if ( 'template' === item.kind && item.template_id !== first.template_id ) {
-					checks.push( 'Not added (a second design, so add it with Add items once this order is created): ' + label + ', ' + ( item.quantity || '?' ) + ' labels' );
+				} else if ( group && group !== editorGroup && incomplete.indexOf( group ) !== -1 ) {
+					checks.push( 'Not added (no size or material, so add it as another batch): ' + label + ', ' + ( item.quantity || '?' ) + ' labels' );
 				} else if ( item.flags.length || item.note || ( item.from_previous || [] ).length ) {
 					checks.push( label + ': ' + item.flags.concat( item.note ? [ item.note ] : [], ( item.from_previous || [] ).length ? [ 'used their last order’s ' + item.from_previous.join( ', ' ) ] : [] ).join( '. ' ) );
 				}
 			} );
 
-			if ( custom.length || sameDesign.length ) {
-				state.activeTypes.custom_design = custom.length > 0;
-				state.activeTypes.template      = sameDesign.length > 0;
+			// Adds to what's already on the form (a paste can come after typing).
+			if ( custom.length ) {
+				state.activeTypes.custom_design = true;
+			}
+			if ( groups.length ) {
+				state.activeTypes.template = true;
 			}
 
 			if ( custom.length ) {
-				state.draft.fields[ 'yp-mo-brand' ] = { value: result.brand_name || '' };
-				state.draft.batch = custom.map( function ( item ) {
+				if ( result.brand_name || ! state.draft.fields[ 'yp-mo-brand' ] ) {
+					state.draft.fields[ 'yp-mo-brand' ] = { value: result.brand_name || '' };
+				}
+				var typed = ( state.draft.batch || [] ).filter( function ( row ) { return row && String( row.compound_strength || '' ).trim(); } );
+				state.draft.batch = typed.concat( custom.map( function ( item ) {
 					return {
 						size_id: item.size_id || '',
 						material_id: item.material_id || '',
@@ -537,40 +833,55 @@
 						compound_strength: item.compound_strength,
 						brand_name: item.brand_name && item.brand_name !== result.brand_name ? item.brand_name : ''
 					};
-				} );
+				} ) );
 			}
 
-			if ( sameDesign.length ) {
+			groups.forEach( function ( group ) {
+				if ( group === editorGroup || incomplete.indexOf( group ) !== -1 ) {
+					return;
+				}
+				state.templateBatches.push( {
+					template_id: group.first.template_id,
+					template_title: group.first.template_title,
+					size_id: group.first.size_id,
+					size_name: group.first.size_name || '',
+					material_id: group.first.material_id,
+					material_name: group.first.material_name || '',
+					variants: group.items.map( function ( item ) { return { quantity: item.quantity || 0, values: item.fields }; } ),
+					instructions: ''
+				} );
+			} );
+
+			if ( editorGroup ) {
+				var first = editorGroup.first;
 				state.emailTemplate = { id: first.template_id, title: first.template_title };
 				state.selectedTemplate = state.emailTemplate;
-				state.draft.templateVariants = sameDesign.map( function ( item ) {
+				state.draft.templateVariants = editorGroup.items.map( function ( item ) {
 					return { quantity: item.quantity || '', values: item.fields };
 				} );
-				var sized = sameDesign.filter( function ( item ) { return item.size_id; } )[ 0 ];
-				var made  = sameDesign.filter( function ( item ) { return item.material_id; } )[ 0 ];
-				if ( sized ) {
-					state.draft.fields[ 'yp-mo-template-size' ] = { value: String( sized.size_id ) };
+				delete state.draft.fields[ 'yp-mo-template-size' ];
+				delete state.draft.fields[ 'yp-mo-template-material' ];
+				if ( first.size_id ) {
+					state.draft.fields[ 'yp-mo-template-size' ] = { value: String( first.size_id ) };
 				}
-				if ( made ) {
-					state.draft.fields[ 'yp-mo-template-material' ] = { value: String( made.material_id ) };
-				}
-				var mixed = sameDesign.some( function ( item ) {
-					return ( item.size_id && sized && item.size_id !== sized.size_id ) || ( item.material_id && made && item.material_id !== made.material_id );
-				} );
-				if ( mixed ) {
-					checks.push( first.template_title + ': the email asks for more than one size or material. Keep one size and material in the table, then use “+ Add another batch” for the rest.' );
+				if ( first.material_id ) {
+					state.draft.fields[ 'yp-mo-template-material' ] = { value: String( first.material_id ) };
 				}
 			}
 
 			var customer = result.customer || {};
-			if ( record.customer_user ) {
+			// A customer already picked on the form stays picked.
+			var hasCustomer = state.selectedCustomer || state.addToOrder;
+			if ( hasCustomer ) {
+				// Nothing to do.
+			} else if ( record.customer_user ) {
 				state.selectedCustomer = record.customer_user;
 			} else if ( customer.name || customer.email ) {
 				state.newCustomerMode = true;
 				state.draft.fields[ 'yp-mo-new-name' ] = { value: customer.name || '' };
 				state.draft.fields[ 'yp-mo-new-email' ] = { value: customer.email || '' };
 			}
-			if ( ! customer.email ) {
+			if ( ! hasCustomer && ! customer.email && ! record.customer_user ) {
 				checks.push( 'No customer email found. Add one so the payment link can be sent.' );
 			}
 
@@ -601,8 +912,11 @@
 				return '<div class="yp-panel"><p class="yp-form__error">This email hasn’t been read yet, so nothing was filled in. <a href="#/email-orders">Back to Email Orders</a></p></div>';
 			}
 			return (
-				'<div class="yp-panel">' +
-					( 'telegram' === record.source
+				'<div class="yp-panel yp-mo-filled">' +
+					( 'paste' === record.source
+						? '<div class="yp-panel__head"><h2>Filled in from your pasted message</h2><button type="button" class="yp-row-action" data-yp-paste-done>Hide</button></div>' +
+							'<p class="yp-panel__hint">Check every line against the message before you create the order.</p>'
+						: 'telegram' === record.source
 						? '<div class="yp-panel__head"><h2>Filled in from a Telegram chat</h2></div>' +
 							'<p class="yp-panel__hint">' + YP.escapeHtml( record.subject ) + '. Check every field against the chat. Creating the order sends its pay link to the customer in that chat. <a href="#/email-orders">Back to Email Orders</a></p>'
 						: '<div class="yp-panel__head"><h2>Filled in from an email</h2></div>' +
@@ -611,7 +925,7 @@
 					( state.emailChecks.length
 						? '<p class="yp-panel__hint"><strong>To check:</strong></p><ul>' + state.emailChecks.map( function ( line ) { return '<li>' + YP.escapeHtml( line ) + '</li>'; } ).join( '' ) + '</ul>'
 						: '' ) +
-					'<details><summary class="yp-field__hint">' + ( 'telegram' === record.source ? 'Show the chat' : 'Show the email' ) + '</summary><p style="white-space:pre-line">' + YP.escapeHtml( record.text ) + '</p></details>' +
+					'<details><summary class="yp-field__hint">' + ( 'telegram' === record.source ? 'Show the chat' : ( 'paste' === record.source ? 'Show the message' : 'Show the email' ) ) + '</summary><p style="white-space:pre-line">' + YP.escapeHtml( record.text ) + '</p></details>' +
 				'</div>'
 			);
 		}
@@ -620,13 +934,12 @@
 
 		function customDesignFieldsHtml() {
 			return (
-				'<div class="yp-panel">' +
-					'<div class="yp-panel__head"><h2>Custom Design details</h2></div>' +
+				itemOpen( 'custom_design' ) +
 					'<div class="yp-field"><label for="yp-mo-brand">Brand name</label><input type="text" id="yp-mo-brand" /></div>' +
 					'<table class="yp-tier-table yp-tier-table--items yp-stack-rows"><thead><tr><th>Size</th><th>Material</th><th>Quantity</th><th>Compound/Strength</th><th>Brand</th><th></th></tr></thead>' +
 						'<tbody data-yp-batch>' + ( state.draft.batch || [ null ] ).map( function ( row ) { return batchRowHtml( row, state.options ); } ).join( '' ) + '</tbody>' +
 					'</table>' +
-					'<button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-add-row>+ Add another label</button>' +
+					'<button type="button" class="yp-row-action yp-mo-more" data-yp-add-row>+ Another label</button>' +
 					'<div class="yp-form__row">' +
 						'<div class="yp-field"><label for="yp-mo-style-notes">Style notes</label><textarea id="yp-mo-style-notes" rows="2"></textarea></div>' +
 						'<div class="yp-field"><label for="yp-mo-instructions">Instructions</label><textarea id="yp-mo-instructions" rows="2"></textarea></div>' +
@@ -709,6 +1022,7 @@
 
 			if ( ! batch.length ) {
 				previewEl.innerHTML = '<p class="yp-field__hint">Add a label to see pricing.</p>';
+				setTotal( 'custom_design', null );
 				return;
 			}
 
@@ -730,11 +1044,12 @@
 			} )
 				.then( function ( pricing ) {
 					previewEl.innerHTML =
-						'<p>Labels: $' + pricing.labels_subtotal.toFixed( 2 ) + ' + Design fee: $' + pricing.design_fee.toFixed( 2 ) + '</p>' +
-						'<p><strong>Total: $' + pricing.total.toFixed( 2 ) + '</strong></p>';
+						'<p class="yp-field__hint">Labels $' + pricing.labels_subtotal.toFixed( 2 ) + ( pricing.design_fee ? ' + design fee $' + pricing.design_fee.toFixed( 2 ) : ' · no design fee' ) + '</p>';
+					setTotal( 'custom_design', pricing.total );
 				} )
 				.catch( function ( error ) {
 					previewEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+					setTotal( 'custom_design', null );
 				} );
 		}
 
@@ -766,10 +1081,9 @@
 
 		function stickerFieldsHtml() {
 			return (
-				'<div class="yp-panel">' +
-					'<div class="yp-panel__head"><h2>Custom Sticker details</h2></div>' +
+				itemOpen( 'sticker' ) +
 					'<div data-yp-sticker-list></div>' +
-					'<button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-add-sticker>+ Add another sticker</button>' +
+					'<button type="button" class="yp-row-action yp-mo-more" data-yp-add-sticker>+ Another sticker</button>' +
 					'<div data-yp-price-preview="sticker"><p class="yp-field__hint">Choose a size, material, type, and shape to see pricing.</p></div>' +
 				'</div>'
 			);
@@ -922,6 +1236,7 @@
 			var ready    = stickers.filter( stickerIsComplete );
 			if ( ! ready.length ) {
 				previewEl.innerHTML = '<p class="yp-field__hint">Choose a size, material, type, and shape to see pricing.</p>';
+				setTotal( 'sticker', null );
 				return;
 			}
 
@@ -949,11 +1264,13 @@
 					var waiting = stickers.length - ready.length;
 					previewEl.innerHTML =
 						errors.map( function ( message ) { return '<p class="yp-form__error">' + YP.escapeHtml( message ) + '</p>'; } ).join( '' ) +
-						'<p><strong>' + ( stickers.length > 1 ? 'Stickers total: $' : 'Total: $' ) + pricing.total.toFixed( 2 ) + '</strong></p>' +
+						( stickers.length > 1 ? '<p class="yp-field__hint">Stickers total $' + pricing.total.toFixed( 2 ) + '</p>' : '' ) +
 						( waiting ? '<p class="yp-field__hint">' + waiting + ' sticker' + ( waiting > 1 ? 's' : '' ) + ' not priced yet. Choose a size, material, type, and shape.</p>' : '' );
+					setTotal( 'sticker', waiting ? null : pricing.total );
 				} )
 				.catch( function ( error ) {
 					previewEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+					setTotal( 'sticker', null );
 				} );
 		}
 
@@ -1048,8 +1365,7 @@
 
 		function templateFieldsHtml() {
 			return (
-				'<div class="yp-panel">' +
-					'<div class="yp-panel__head"><h2>Template Label details</h2></div>' +
+				itemOpen( 'template' ) +
 					'<div data-yp-template-batches></div>' +
 					'<div data-yp-template-panel></div>' +
 					'<div data-yp-price-preview="template"><p class="yp-field__hint">Choose a design to see pricing.</p></div>' +
@@ -1128,6 +1444,40 @@
 				}
 				field._wired = true;
 				field.addEventListener( 'change', refreshTemplatePricePreview );
+				field.addEventListener( 'change', syncTemplateChips );
+			} );
+			wireTemplateChips();
+			syncTemplateChips();
+		}
+
+		// Size and material chips: each sets its hidden <select>, which
+		// stays the one source the rest of this file reads.
+		function wireTemplateChips() {
+			viewEl.querySelectorAll( '[data-yp-chips-for]' ).forEach( function ( group ) {
+				if ( group._wired ) {
+					return;
+				}
+				group._wired = true;
+				group.addEventListener( 'click', function ( event ) {
+					var chip   = event.target.closest( '.yp-mo-chip' );
+					var select = document.getElementById( group.getAttribute( 'data-yp-chips-for' ) );
+					if ( ! chip || chip.disabled || ! select ) {
+						return;
+					}
+					select.value = chip.getAttribute( 'data-value' );
+					select.dispatchEvent( new Event( 'change' ) );
+				} );
+			} );
+		}
+
+		function syncTemplateChips() {
+			viewEl.querySelectorAll( '[data-yp-chips-for]' ).forEach( function ( group ) {
+				var select = document.getElementById( group.getAttribute( 'data-yp-chips-for' ) );
+				group.querySelectorAll( '.yp-mo-chip' ).forEach( function ( chip ) {
+					var on = !! select && chip.getAttribute( 'data-value' ) === select.value;
+					chip.classList.toggle( 'is-on', on );
+					chip.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
+				} );
 			} );
 		}
 
@@ -1164,6 +1514,7 @@
 					field.value = saved.value;
 				}
 			} );
+			syncTemplateChips();
 			var instructions = document.getElementById( 'yp-mo-template-instructions' );
 			if ( instructions && state.draft.templateInstructions ) {
 				instructions.value = state.draft.templateInstructions;
@@ -1234,15 +1585,20 @@
 			el.innerHTML =
 				'<ul class="yp-mo-batches">' +
 				state.templateBatches.map( function ( batch, index ) {
-					var qty = batchQuantity( batch );
-					return '<li class="yp-panel__hint"><strong>Batch ' + ( index + 1 ) + ':</strong> ' + YP.escapeHtml( batch.template_title ) +
-						' · ' + YP.escapeHtml( batch.size_name || 'Size' ) + ' · ' + YP.escapeHtml( batch.material_name || 'Material' ) +
-						' · ' + batch.variants.length + ( 1 === batch.variants.length ? ' label' : ' labels' ) + ', ' + qty + ' printed' +
-						' <span data-yp-batch-price="' + index + '"></span> ' +
-						'<button type="button" class="yp-row-action" data-yp-edit-batch="' + index + '">Edit</button> ' +
-						'<button type="button" class="yp-row-action" data-yp-remove-batch="' + index + '">Remove</button></li>';
+					var qty   = batchQuantity( batch );
+					var texts = batch.variants.map( function ( v ) {
+						return Object.keys( v.values || {} ).map( function ( key ) { return v.values[ key ]; } ).filter( function ( value ) {
+							return value && ! /^(yes|no|#[0-9a-f]{6})$/i.test( String( value ) );
+						} ).slice( 0, 2 ).join( ' ' );
+					} ).filter( Boolean );
+					return '<li class="yp-mo-line">' +
+						'<div class="yp-mo-line__text"><strong>' + YP.escapeHtml( batch.template_title ) + ' · ' + YP.escapeHtml( batch.size_name || 'Size?' ) + ' · ' + YP.escapeHtml( batch.material_name || 'Material?' ) + '</strong>' +
+						'<span>' + batch.variants.length + ( 1 === batch.variants.length ? ' label' : ' labels' ) + ' · ' + qty + ' printed' + ( texts.length ? ' · ' + YP.escapeHtml( texts.slice( 0, 4 ).join( ', ' ) ) + ( texts.length > 4 ? '…' : '' ) : '' ) + '</span></div>' +
+						'<span class="yp-mo-line__price" data-yp-batch-price="' + index + '"></span>' +
+						'<button type="button" class="yp-row-action" data-yp-edit-batch="' + index + '">Edit</button>' +
+						'<button type="button" class="yp-row-action" data-yp-remove-batch="' + index + '" aria-label="Remove batch">&times;</button></li>';
 				} ).join( '' ) +
-				'</ul><p class="yp-field__hint">Batch ' + ( state.templateBatches.length + 1 ) + ' is below. Leave it blank if you’re done.</p>';
+				'</ul><p class="yp-field__hint">Next batch below. Leave it blank if you’re done.</p>';
 
 			el.querySelectorAll( '[data-yp-remove-batch]' ).forEach( function ( button ) {
 				button.addEventListener( 'click', function () {
@@ -1354,9 +1710,17 @@
 			var data = state.templateData;
 
 			el.innerHTML =
-				'<p><span class="yp-chip">' + YP.escapeHtml( data.title ) + '</span> ' +
-				'<button type="button" class="yp-row-action" data-yp-change-template>Change</button></p>' +
-				'<div class="yp-form__row">' +
+				'<p class="yp-mo-picked"><span class="yp-chip">' + YP.escapeHtml( data.title ) + '</span> ' +
+				'<button type="button" class="yp-row-action" data-yp-change-template>Change design</button></p>' +
+				'<div class="yp-mo-pick"><span class="yp-mo-pick__label">Size</span><div class="yp-mo-chips" data-yp-chips-for="yp-mo-template-size">' +
+					data.sizes.map( function ( size ) {
+						return '<button type="button" class="yp-mo-chip" data-value="' + size.id + '">' + YP.escapeHtml( size.name ) + '</button>';
+					} ).join( '' ) + '</div></div>' +
+				'<div class="yp-mo-pick"><span class="yp-mo-pick__label">Material</span><div class="yp-mo-chips" data-yp-chips-for="yp-mo-template-material">' +
+					data.materials.map( function ( material ) {
+						return '<button type="button" class="yp-mo-chip"' + ( material.in_stock ? '' : ' disabled title="Out of stock"' ) + ' data-value="' + material.id + '">' + YP.escapeHtml( material.name ) + '</button>';
+					} ).join( '' ) + '</div></div>' +
+				'<div class="yp-form__row" style="display:none;">' +
 					'<div class="yp-field"><label for="yp-mo-template-size">Size</label><select id="yp-mo-template-size">' +
 						'<option value="">Choose a size…</option>' +
 						data.sizes.map( function ( size ) {
@@ -1375,11 +1739,10 @@
 					'<th></th></tr></thead>' +
 					'<tbody data-yp-template-variants>' + ( state.draft.templateVariants || [ null ] ).map( function ( variant ) { return templateVariantRowHtml( variant, data.field_schema ); } ).join( '' ) + '</tbody>' +
 				'</table>' +
-				'<button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-add-template-row>+ Add another label</button>' +
-				( window.YPPasteList ? ' <button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-paste-template-rows>Paste a list</button>' : '' ) +
+				'<p class="yp-mo-rowacts"><button type="button" class="yp-row-action yp-mo-more" data-yp-add-template-row>+ Another label</button>' +
+				( window.YPPasteList ? ' <button type="button" class="yp-row-action yp-mo-more" data-yp-paste-template-rows>Paste a list</button>' : '' ) + '</p>' +
 				'<div class="yp-field"><label for="yp-mo-template-instructions">Instructions</label><textarea id="yp-mo-template-instructions" rows="2"></textarea></div>' +
-				'<p><button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-add-template-batch>+ Add another batch</button> ' +
-				'<span class="yp-field__hint">Same or another design in a different size or material, on this same order.</span></p>' +
+				'<p class="yp-mo-rowacts"><button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-add-template-batch>+ Same design, another size or material</button></p>' +
 				'<div data-yp-template-batch-error></div>';
 
 			el.querySelector( '[data-yp-add-template-batch]' ).addEventListener( 'click', function () {
@@ -1467,6 +1830,11 @@
 			refreshPricePreview(); // Shared tier: refreshes both label previews.
 		}
 
+		function setTotal( type, total ) {
+			state.totals[ type ] = total;
+			renderSummary();
+		}
+
 		function doRefreshTemplatePricePreview() {
 			var previewEl = viewEl.querySelector( '[data-yp-price-preview="template"]' );
 			if ( ! previewEl ) {
@@ -1498,9 +1866,11 @@
 			var savedTotal = function ( editorLine ) {
 				Promise.all( savedPrices ).then( function ( totals ) {
 					var sum = totals.reduce( function ( a, b ) { return a + b; }, 0 );
-					previewEl.innerHTML = editorLine + '<p><strong>Total, all ' + ( totals.length + ( editorLine ? 1 : 0 ) ) + ' template batches: $' + ( sum + ( previewEl._editorTotal || 0 ) ).toFixed( 2 ) + '</strong></p>';
+					previewEl.innerHTML = editorLine;
+					setTotal( 'template', sum + ( previewEl._editorTotal || 0 ) );
 				} ).catch( function ( error ) {
 					previewEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+					setTotal( 'template', null );
 				} );
 			};
 			previewEl._editorTotal = 0;
@@ -1510,7 +1880,8 @@
 					savedTotal( '' );
 					return;
 				}
-				previewEl.innerHTML = '<p class="yp-field__hint">Choose a design to see pricing.</p>';
+				previewEl.innerHTML = '';
+				setTotal( 'template', null );
 				return;
 			}
 
@@ -1525,21 +1896,24 @@
 			}
 
 			if ( ! sizeId || ! materialId || editorQty < 1 ) {
-				previewEl.innerHTML = '<p class="yp-field__hint">Choose a size, material, and quantity to see pricing.</p>';
+				previewEl.innerHTML = '<p class="yp-field__hint">Pick a size and material and fill in a label to see the price.</p>';
+				setTotal( 'template', null );
 				return;
 			}
 
 			priceBatch( sizeId, materialId, editorQty )
 				.then( function ( total ) {
 					if ( ! state.templateBatches.length ) {
-						previewEl.innerHTML = '<p><strong>Total: $' + total.toFixed( 2 ) + '</strong></p>';
+						previewEl.innerHTML = '';
+						setTotal( 'template', total );
 						return;
 					}
 					previewEl._editorTotal = total;
-					savedTotal( '<p>This batch: $' + total.toFixed( 2 ) + '</p>' );
+					savedTotal( '<p class="yp-field__hint">This batch $' + total.toFixed( 2 ) + '</p>' );
 				} )
 				.catch( function ( error ) {
 					previewEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+					setTotal( 'template', null );
 				} );
 		}
 
@@ -1557,16 +1931,14 @@
 
 			if ( ! pricedPackages.length ) {
 				return (
-					'<div class="yp-panel">' +
-						'<div class="yp-panel__head"><h2>Web Design Package details</h2></div>' +
+					itemOpen( 'web_design' ) +
 						'<p class="yp-form__error">No packages have a Checkout Price set yet — set one on a package record (Web Design Packages) before charging for it.</p>' +
 					'</div>'
 				);
 			}
 
 			return (
-				'<div class="yp-panel">' +
-					'<div class="yp-panel__head"><h2>Web Design Package details</h2></div>' +
+				itemOpen( 'web_design' ) +
 					'<div class="yp-field"><label for="yp-mo-web-design-package">Package</label><select id="yp-mo-web-design-package">' +
 						'<option value="">Choose a package…</option>' +
 						pricedPackages.map( function ( pkg ) {
@@ -1574,7 +1946,7 @@
 							return '<option value="' + pkg.id + '">' + YP.escapeHtml( pkg.title.raw || pkg.title.rendered ) + ' — $' + price.toFixed( 2 ) + '</option>';
 						} ).join( '' ) +
 					'</select></div>' +
-					'<p class="yp-panel__hint">No proof approval and no shipping — a package purchase is a virtual service, not a physical print job.</p>' +
+					'<p class="yp-field__hint">No proof and no shipping for a package.</p>' +
 				'</div>'
 			);
 		}
@@ -1586,26 +1958,30 @@
 
 			if ( state.selectedCustomer ) {
 				var designCount = state.customerDesigns ? state.customerDesigns.length : 0;
+				var who = state.selectedCustomer.display_name || state.selectedCustomer.email || '';
 				el.innerHTML =
-					'<p><span class="yp-chip">' + YP.escapeHtml( state.selectedCustomer.display_name || state.selectedCustomer.email ) + ' (' + YP.escapeHtml( state.selectedCustomer.email ) + ')</span> ' +
-					'<button type="button" class="yp-row-action" data-yp-change-customer>Change</button></p>' +
-					( designCount && ! state.activeTypes.template
-						? '<p class="yp-field__hint">Has ' + designCount + ' saved design' + ( 1 === designCount ? '' : 's' ) + '. <button type="button" class="yp-row-action" data-yp-use-own-designs>Order from their designs</button></p>'
+					'<div class="yp-mo-who"><span class="yp-mo-who__av">' + YP.escapeHtml( who.charAt( 0 ).toUpperCase() ) + '</span>' +
+					'<div class="yp-mo-who__text"><strong>' + YP.escapeHtml( who ) + '</strong><span>' + YP.escapeHtml( state.selectedCustomer.email || '' ) + '</span></div>' +
+					'<button type="button" class="yp-row-action" data-yp-change-customer>Change</button></div>' +
+					( designCount
+						? '<div class="yp-mo-start"><span class="yp-mo-add__label">Their designs</span>' + state.customerDesigns.map( function ( d ) {
+							return '<button type="button" class="yp-mo-chip" data-yp-start-design="' + d.id + '">★ ' + YP.escapeHtml( d.title ) + '</button>';
+						} ).join( '' ) + '</div>'
 						: '' );
 				el.querySelector( '[data-yp-change-customer]' ).addEventListener( 'click', function () {
 					state.selectedCustomer = null;
 					renderCustomerPicker();
 					loadCustomerDesigns();
 				} );
-				var useDesigns = el.querySelector( '[data-yp-use-own-designs]' );
-				if ( useDesigns ) {
-					useDesigns.addEventListener( 'click', function () {
-						var typeButton = viewEl.querySelector( '[data-yp-order-type="template"]' );
-						if ( typeButton ) {
-							typeButton.click();
+				el.querySelectorAll( '[data-yp-start-design]' ).forEach( function ( button ) {
+					button.addEventListener( 'click', function () {
+						var id     = parseInt( button.getAttribute( 'data-yp-start-design' ), 10 );
+						var design = state.customerDesigns.filter( function ( d ) { return d.id === id; } )[ 0 ];
+						if ( design ) {
+							startFromDesign( design );
 						}
 					} );
-				}
+				} );
 				return;
 			}
 
@@ -1694,6 +2070,15 @@
 				}
 				if ( state.selectedCustomer && viewEl.querySelector( '[data-yp-customer-picker]' ) ) {
 					renderCustomerPicker();
+				}
+				var chipsEl = viewEl.querySelector( '[data-yp-add-chips]' );
+				if ( chipsEl ) {
+					chipsEl.innerHTML = addChipsHtml();
+					chipsEl.querySelectorAll( '[data-yp-add-type]' ).forEach( function ( button ) {
+						button.addEventListener( 'click', function () {
+							addItem( button.getAttribute( 'data-yp-add-type' ) );
+						} );
+					} );
 				}
 			};
 			if ( ! id ) {
@@ -1791,41 +2176,48 @@
 		function shippingPanelHtml() {
 			var s       = state.shipping;
 			var options = ( yeffoprintAdminApp.shippo && yeffoprintAdminApp.shippo.manualOrderShippingOptions ) || [];
+			var a       = s.address;
+			var hasAddress = !! ( a.address_1 || a.city || a.postcode );
+			var verified   = s.verifyResult && s.verifyResult.is_valid;
+			var summary;
+			if ( s.customerProvidesAddress ) {
+				summary = 'They add it on the payment page.';
+			} else if ( hasAddress ) {
+				summary = YP.escapeHtml( [ ( a.first_name + ' ' + a.last_name ).trim(), a.address_1, a.address_2 ].filter( Boolean ).join( ', ' ) ) + '<br>' +
+					YP.escapeHtml( [ a.city, [ a.state, a.postcode ].filter( Boolean ).join( ' ' ), 'US' === a.country ? '' : a.country ].filter( Boolean ).join( ', ' ) ) +
+					( verified ? ' <span class="yp-pill yp-pill--good">Verified</span>' : '' );
+			} else {
+				summary = '<span class="yp-field__hint">No address yet. You can add it later on the order.</span>';
+			}
 
 			return (
-				'<div class="yp-panel" data-yp-shipping-panel>' +
-					'<div class="yp-panel__head"><h2>Shipping &amp; billing address</h2></div>' +
-					'<p class="yp-panel__hint">Optional at this step — leave blank to add an address later from the order screen instead.</p>' +
-
-					'<div class="yp-field yp-field--checkbox">' +
-						'<input type="checkbox" id="yp-mo-customer-provides-address"' + ( s.customerProvidesAddress ? ' checked' : '' ) + ' />' +
-						'<label for="yp-mo-customer-provides-address">Customer will provide their address when they pay</label>' +
+				'<div class="yp-mo-ship" data-yp-shipping-panel>' +
+					'<div class="yp-mo-ship__head"><span>Ship to</span>' +
+						'<button type="button" class="yp-row-action" data-yp-ship-toggle>' + ( s.editing ? 'Done' : ( hasAddress || s.customerProvidesAddress ? 'Change' : 'Add address' ) ) + '</button></div>' +
+					( s.editing ? '' : '<div class="yp-mo-ship__summary">' + summary + '</div>' ) +
+					'<div class="yp-mo-ship__edit"' + ( s.editing ? '' : ' hidden' ) + '>' +
+						'<div class="yp-field yp-field--checkbox">' +
+							'<input type="checkbox" id="yp-mo-customer-provides-address"' + ( s.customerProvidesAddress ? ' checked' : '' ) + ' />' +
+							'<label for="yp-mo-customer-provides-address">Customer adds their address when they pay</label>' +
+						'</div>' +
+						'<div data-yp-ship-address-fields' + ( s.customerProvidesAddress ? ' style="display:none;"' : '' ) + '>' +
+							addressFieldsHtml( 'ship', s.address ) +
+							'<button type="button" class="wp-block-button__link is-style-outline yp-mo__verify" data-yp-verify-address>Verify address</button>' +
+							'<div data-yp-verify-result></div>' +
+						'</div>' +
+						'<div class="yp-field yp-field--checkbox">' +
+							'<input type="checkbox" id="yp-mo-billing-differs"' + ( s.billingDiffers ? ' checked' : '' ) + ' />' +
+							'<label for="yp-mo-billing-differs">Billing address is different</label>' +
+						'</div>' +
+						'<div data-yp-billing-fields' + ( s.billingDiffers ? '' : ' style="display:none;"' ) + '>' +
+							addressFieldsHtml( 'bill', s.billingAddress ) +
+						'</div>' +
 					'</div>' +
-					( s.customerProvidesAddress
-						? '<p class="yp-panel__hint">They’ll be asked for it right on the payment page their emailed link takes them to — it saves straight onto this order once they submit it.</p>'
-						: '' ) +
-
-					'<div data-yp-ship-address-fields' + ( s.customerProvidesAddress ? ' style="display:none;"' : '' ) + '>' +
-						addressFieldsHtml( 'ship', s.address ) +
-						'<button type="button" class="wp-block-button__link is-style-outline yp-mo__verify" data-yp-verify-address>Verify address</button>' +
-						'<div data-yp-verify-result></div>' +
-					'</div>' +
-
-					'<div class="yp-field yp-field--checkbox">' +
-						'<input type="checkbox" id="yp-mo-billing-differs"' + ( s.billingDiffers ? ' checked' : '' ) + ' />' +
-						'<label for="yp-mo-billing-differs">Billing address is different</label>' +
-					'</div>' +
-					'<div data-yp-billing-fields' + ( s.billingDiffers ? '' : ' style="display:none;"' ) + '>' +
-						addressFieldsHtml( 'bill', s.billingAddress ) +
-					'</div>' +
-
-					'<div class="yp-panel__head"><h2>Shipping method</h2></div>' +
 					( options.length ?
-						'<div class="yp-field"><label for="yp-mo-shipping-method">Method</label><select id="yp-mo-shipping-method">' +
+						'<div class="yp-field"><label for="yp-mo-shipping-method">Shipping</label><select id="yp-mo-shipping-method">' +
 							shippingMethodOptionsHtml() +
-						'</select></div>' +
-						'<p class="yp-panel__hint">“Customer picks” lets them choose on their payment link, from the options that ship to their address. Picking one here adds it to the invoice as a shipping line. Edit these options under Settings &rarr; Shipping.</p>'
-						: '<p class="yp-panel__hint">No shipping options set up yet — add some under Settings &rarr; Shipping.</p>' ) +
+						'</select></div>'
+						: '<p class="yp-field__hint">No shipping options set up yet. Add some under Settings &rarr; Shipping.</p>' ) +
 				'</div>'
 			);
 		}
@@ -1948,10 +2340,24 @@
 				return; // Shippo not configured and no fields rendered — shouldn't happen, defensive only.
 			}
 
+			panel.querySelector( '[data-yp-ship-toggle]' ).addEventListener( 'click', function () {
+				readAddressState( 'ship' );
+				if ( state.shipping.billingDiffers ) {
+					readAddressState( 'bill' );
+				}
+				state.shipping.editing = ! state.shipping.editing;
+				refreshShippingPanel();
+				renderSummary();
+			} );
+
 			[ 'ship', 'bill' ].forEach( function ( prefix ) {
 				panel.querySelectorAll( '[id^="yp-mo-' + prefix + '-"]' ).forEach( function ( field ) {
 					field.addEventListener( 'input', function () {
 						readAddressState( prefix );
+						if ( 'ship' === prefix && state.shipping.verifyResult ) {
+							state.shipping.verifyResult = null; // The address changed since it was checked.
+							renderVerifyResult();
+						}
 						if ( 'ship' === prefix && 'country' === field.getAttribute( 'data-yp-address-field' ) ) {
 							refreshShippingMethodSelect();
 						}
@@ -1978,6 +2384,7 @@
 			if ( methodSelect ) {
 				methodSelect.addEventListener( 'change', function () {
 					state.shipping.selectedOptionIndex = methodSelect.value;
+					renderSummary();
 				} );
 			}
 		}
@@ -2065,6 +2472,11 @@
 		function submit() {
 			var statusEl     = viewEl.querySelector( '[data-yp-submit-status]' );
 			var submitButton = viewEl.querySelector( '[data-yp-submit]' );
+
+			if ( ! anyItemActive() ) {
+				statusEl.innerHTML = '<p class="yp-form__error">Add at least one item first.</p>';
+				return;
+			}
 
 			// Direct request: "customers order custom design items mixed
 			// with template items... order them at the same time." Every
@@ -2176,7 +2588,7 @@
 					submitButton.disabled = true;
 					submitButton.textContent = 'Order created';
 
-					if ( state.emailOrder ) {
+					if ( state.emailOrder && state.emailOrder.id ) {
 						YP.request( coreEndpoint( 'admin/email-orders/' + state.emailOrder.id + '/created' ), {
 							method: 'POST',
 							headers: { 'Content-Type': 'application/json' },

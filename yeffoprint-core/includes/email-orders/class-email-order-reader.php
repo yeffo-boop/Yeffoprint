@@ -548,6 +548,8 @@ PROMPT;
 			$templates[ $template['id'] ] = $template;
 		}
 		$field_ids = array_column( $catalog['template_label_fields'], 'id' );
+		$size_names     = array_column( $catalog['sizes'], 'name', 'id' );
+		$material_names = array_column( $catalog['materials'], 'name', 'id' );
 		// The customer's own designs order like templates, with their own fields.
 		$design_fields = [];
 		foreach ( (array) ( $catalog['customer_designs'] ?? [] ) as $design_row ) {
@@ -668,8 +670,11 @@ PROMPT;
 				}
 			}
 
-			$out['flags'] = $flags;
-			$items[]      = $out;
+			// Names for Create Order's batch cards (views/manual-order.js).
+			$out['size_name']     = $size_names[ $out['size_id'] ] ?? '';
+			$out['material_name'] = $material_names[ $out['material_id'] ] ?? '';
+			$out['flags']         = $flags;
+			$items[]              = $out;
 		}
 
 		$customer = (array) ( $parsed['customer'] ?? [] );

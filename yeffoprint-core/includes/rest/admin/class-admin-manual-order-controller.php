@@ -99,6 +99,67 @@ class YeffoPrint_Admin_Manual_Order_Controller {
 			'callback'            => [ $this, 'customer_address' ],
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 		] );
+
+		// Create Order's paste box (Jeff 2026-12-17): a customer's message
+		// pasted in is read like a forwarded order email, and the form is
+		// filled from the result. Nothing is stored.
+		register_rest_route( self::NAMESPACE, '/admin/manual-orders/read-text', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'read_text' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+			'args'                => [
+				'text'        => [ 'type' => 'string', 'required' => true ],
+				'customer_id' => [ 'type' => 'integer', 'default' => 0 ],
+			],
+		] );
+	}
+
+	/**
+	 * Reads a pasted customer message with the Email Orders reader
+	 * (YeffoPrint_Email_Order_Reader::read()). The picked customer's email
+	 * stands in as the sender, so their own designs and last custom design
+	 * are used. Returns the same shape as an Email Orders record
+	 * (YeffoPrint_Email_Orders::format()), with id 0 and source "paste".
+	 *
+	 * @return \WP_REST_Response|\WP_Error
+	 */
+	public function read_text( \WP_REST_Request $request ) {
+		$text = trim( sanitize_textarea_field( (string) $request->get_param( 'text' ) ) );
+		if ( '' === $text ) {
+			return new \WP_Error( 'yeffoprint_empty_text', 'Paste the customer’s message first.', [ 'status' => 400 ] );
+		}
+		if ( mb_strlen( $text ) > 20000 ) {
+			return new \WP_Error( 'yeffoprint_text_too_long', 'That message is too long. Paste just the order part.', [ 'status' => 400 ] );
+		}
+
+		$customer = get_userdata( (int) $request->get_param( 'customer_id' ) );
+
+		try {
+			$result = YeffoPrint_Email_Order_Reader::read( [
+				'from_email' => $customer ? (string) $customer->user_email : '',
+				'from_name'  => $customer ? (string) $customer->display_name : '',
+				'subject'    => 'Pasted into Create Order',
+				'date'       => current_time( 'mysql' ),
+				'text'       => $text,
+				'earlier'    => '',
+			] );
+		} catch ( \RuntimeException $e ) {
+			return new \WP_Error( 'yeffoprint_read_failed', str_replace( 'this email', 'this message', $e->getMessage() ), [ 'status' => 400 ] );
+		}
+
+		$email = (string) ( $result['customer']['email'] ?? '' );
+		$user  = '' !== $email ? get_user_by( 'email', $email ) : false;
+
+		return rest_ensure_response( [
+			'id'            => 0,
+			'source'        => 'paste',
+			'subject'       => 'Your pasted message',
+			'forwarded_by'  => '',
+			'state'         => 'ready',
+			'text'          => $text,
+			'result'        => $result,
+			'customer_user' => $user ? [ 'id' => $user->ID, 'display_name' => $user->display_name, 'email' => $user->user_email ] : null,
+		] );
 	}
 
 	/** @return \WP_REST_Response */

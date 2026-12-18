@@ -3160,3 +3160,362 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 .yp-mo-own-design { font: inherit; text-align: left; cursor: pointer; background: var(--ypn-card); }
 .yp-mo-own-design:hover, .yp-mo-own-design:focus-visible { border-color: var(--wp--preset--color--charcoal); }
 .yp-mo-own-design .yp-customer-designs__art { display: block; }
+
+/* ---------- Create Order, mockup A + paste box (Jeff 2026-12-17) ----------
+   views/manual-order.js render(): customer and item cards on the left,
+   a sticky summary (ship to, shipping, switches, total, Create) on the
+   right. Stacks into one column on phones, summary last. */
+
+.yp-mo--v2 .yp-mo__grid {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) 360px;
+	gap: 18px;
+	align-items: start;
+}
+
+.yp-mo--v2 .yp-mo__main > .yp-panel,
+.yp-mo--v2 > .yp-panel {
+	margin-bottom: 16px;
+}
+
+.yp-mo--v2 .yp-mo__side {
+	position: sticky;
+	top: 16px;
+}
+
+.yp-mo--v2 .yp-panel__head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+.yp-mo--v2 .yp-panel__head .yp-row-action {
+	margin-left: auto;
+}
+
+/* Customer */
+.yp-mo-who {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+}
+
+.yp-mo-who__av {
+	display: grid;
+	place-items: center;
+	flex: none;
+	width: 40px;
+	height: 40px;
+	border-radius: 50%;
+	background: linear-gradient(135deg, var(--ypn-cy, #00aeef), var(--ypn-mag, #ec008c));
+	color: #fff;
+	font-weight: 700;
+}
+
+.yp-mo-who__text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+}
+
+.yp-mo-who__text span {
+	color: var(--ypn-mute, #666);
+	font-size: 0.85rem;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.yp-mo-who .yp-row-action {
+	margin-left: auto;
+}
+
+/* Chips: add items, their designs, template size and material */
+.yp-mo-add,
+.yp-mo-start,
+.yp-mo-chips {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.yp-mo-start {
+	margin-top: 12px;
+}
+
+.yp-mo-add {
+	margin-top: 14px;
+	padding: 12px;
+	border: 1px dashed var(--ypn-line, #ccc);
+	border-radius: 12px;
+}
+
+.yp-mo-add__label,
+.yp-mo-pick__label {
+	color: var(--ypn-mute, #666);
+	font-size: 0.82rem;
+	margin-right: 4px;
+}
+
+.yp-mo-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	padding: 6px 13px;
+	border: 1px solid var(--ypn-line, #ccc);
+	border-radius: 999px;
+	background: transparent;
+	color: inherit;
+	font: 500 0.85rem/1.3 inherit;
+	font-family: inherit;
+	cursor: pointer;
+}
+
+.yp-mo-chip:hover,
+.yp-mo-chip:focus-visible {
+	border-color: var(--ypn-mag, #ec008c);
+}
+
+.yp-mo-chip.is-on {
+	border-color: var(--ypn-mag, #ec008c);
+	background: rgba(236, 0, 140, 0.16);
+	font-weight: 700;
+}
+
+.yp-mo-chip:disabled {
+	opacity: 0.35;
+	text-decoration: line-through;
+	cursor: not-allowed;
+}
+
+.yp-mo-pick {
+	display: grid;
+	grid-template-columns: 70px minmax(0, 1fr);
+	align-items: center;
+	gap: 10px;
+	margin: 10px 0;
+}
+
+.yp-mo-picked {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+}
+
+/* Item cards */
+.yp-mo-item {
+	margin-top: 12px;
+	padding: 14px 16px;
+	border: 1px solid var(--ypn-line, #ddd);
+	border-radius: 14px;
+	background: var(--ypn-soft, #fafafa);
+}
+
+.yp-mo-item__head {
+	display: flex;
+	align-items: center;
+	gap: 10px;
+	margin-bottom: 10px;
+}
+
+.yp-mo-item__head h3 {
+	margin: 0;
+	font-size: 0.8rem;
+	font-weight: 700;
+	letter-spacing: 0.1em;
+	text-transform: uppercase;
+}
+
+.yp-mo-item__price {
+	margin-left: auto;
+	font-weight: 700;
+}
+
+.yp-mo-item__head .yp-row-action {
+	font-size: 1.1rem;
+	line-height: 1;
+}
+
+.yp-mo-items__empty {
+	margin: 4px 0 0;
+}
+
+.yp-mo-rowacts {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 12px;
+	margin: 10px 0;
+}
+
+.yp-mo-more {
+	font-weight: 600;
+}
+
+/* Saved template batches */
+.yp-mo-batches {
+	margin: 0 0 6px;
+	padding: 0;
+	list-style: none;
+}
+
+.yp-mo-line {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-bottom: 8px;
+	padding: 10px 12px;
+	border: 1px solid var(--ypn-line, #ddd);
+	border-radius: 10px;
+	background: var(--ypn-card, #fff);
+}
+
+.yp-mo-line__text {
+	display: flex;
+	flex-direction: column;
+	min-width: 0;
+	flex: 1;
+}
+
+.yp-mo-line__text span {
+	color: var(--ypn-mute, #666);
+	font-size: 0.82rem;
+}
+
+.yp-mo-line__price {
+	font-weight: 700;
+	white-space: nowrap;
+}
+
+/* Paste box */
+.yp-mo-paste {
+	display: grid;
+	grid-template-columns: 210px minmax(0, 1fr) auto;
+	gap: 12px 14px;
+	align-items: center;
+	border: 1px dashed var(--ypn-cy, #00aeef) !important;
+	background: rgba(0, 174, 239, 0.06) !important;
+}
+
+.yp-mo-paste__intro {
+	display: flex;
+	flex-direction: column;
+	gap: 2px;
+}
+
+.yp-mo-paste textarea {
+	min-height: 46px;
+	resize: vertical;
+}
+
+.yp-mo-paste__status {
+	grid-column: 1 / -1;
+}
+
+.yp-mo-paste__status:empty {
+	display: none;
+}
+
+.yp-mo-filled .yp-panel__head h2 {
+	margin: 0;
+}
+
+/* Summary */
+.yp-mo-summary__line {
+	display: flex;
+	justify-content: space-between;
+	gap: 12px;
+	padding: 4px 0;
+}
+
+.yp-mo-summary__line span:first-child {
+	color: var(--ypn-mute, #666);
+}
+
+.yp-mo-summary__total {
+	display: flex;
+	align-items: baseline;
+	justify-content: space-between;
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid var(--ypn-line, #ddd);
+}
+
+.yp-mo-summary__total strong {
+	font-size: 1.7rem;
+}
+
+.yp-mo-ship {
+	margin-top: 12px;
+	padding-top: 12px;
+	border-top: 1px solid var(--ypn-line, #ddd);
+}
+
+.yp-mo-ship__head {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	color: var(--ypn-mute, #666);
+	font-size: 0.85rem;
+}
+
+.yp-mo-ship__summary {
+	margin: 4px 0 10px;
+	line-height: 1.45;
+}
+
+.yp-mo-ship .yp-address-fields .yp-form__row,
+.yp-mo-ship .yp-address-fields .yp-form__row--three {
+	grid-template-columns: 1fr 1fr;
+}
+
+.yp-mo-ship .yp-address-fields .yp-form__row--three > :first-child {
+	grid-column: 1 / -1;
+}
+
+.yp-mo-switches {
+	margin: 12px 0;
+}
+
+.yp-mo-switch {
+	align-items: flex-start;
+	padding: 6px 0;
+}
+
+.yp-mo-switch label small {
+	display: block;
+	color: var(--ypn-mute, #666);
+	font-size: 0.78rem;
+	font-weight: 400;
+}
+
+.yp-mo--v2 .yp-mo__submit .wp-block-button__link {
+	width: 100%;
+	padding: 14px;
+	font-size: 15px;
+}
+
+@media (max-width: 1100px) {
+	.yp-mo--v2 .yp-mo__grid {
+		grid-template-columns: minmax(0, 1fr);
+	}
+
+	.yp-mo--v2 .yp-mo__side {
+		position: static;
+	}
+
+	.yp-mo-paste {
+		grid-template-columns: minmax(0, 1fr);
+	}
+}
+
+@media (max-width: 620px) {
+	.yp-mo-pick {
+		grid-template-columns: minmax(0, 1fr);
+		gap: 6px;
+	}
+
+	.yp-mo-item {
+		padding: 12px;
+	}
+}
