@@ -1242,7 +1242,7 @@
 						'<button type="button" class="yp-row-action" data-yp-edit-batch="' + index + '">Edit</button> ' +
 						'<button type="button" class="yp-row-action" data-yp-remove-batch="' + index + '">Remove</button></li>';
 				} ).join( '' ) +
-				'</ul><p class="yp-field__hint">' + ( state.templateBatches.length + 1 ) + '. Next batch (leave it blank if you’re done):</p>';
+				'</ul><p class="yp-field__hint">Batch ' + ( state.templateBatches.length + 1 ) + ' is below. Leave it blank if you’re done.</p>';
 
 			el.querySelectorAll( '[data-yp-remove-batch]' ).forEach( function ( button ) {
 				button.addEventListener( 'click', function () {
