@@ -1006,9 +1006,24 @@ class YeffoPrint_Manual_Order_Creator {
 			$groups[]                 = [ 'sticker', $sticker ];
 		}
 
+		// Template batches: `templates` is a list (Create Order's "+ Add
+		// another batch": one design in two sizes, two materials, or two
+		// designs on one order; Jeff 2026-12-17). `template` is the older
+		// single batch, still sent by Telegram chat orders and drafts.
+		$raw_templates = [];
+		if ( ! empty( $payload['templates'] ) && is_array( $payload['templates'] ) ) {
+			$raw_templates = array_values( array_filter( $payload['templates'], 'is_array' ) );
+		}
 		if ( ! empty( $payload['template'] ) && is_array( $payload['template'] ) ) {
-			$template = self::validate_template_fields( $payload['template'] );
+			$raw_templates[] = $payload['template'];
+		}
+		foreach ( $raw_templates as $i => $raw_template ) {
+			$template = self::validate_template_fields( $raw_template );
 			if ( is_wp_error( $template ) ) {
+				if ( count( $raw_templates ) > 1 ) {
+					/* translators: 1: template batch number, 2: the validation message */
+					return new \WP_Error( $template->get_error_code(), sprintf( __( 'Template batch %1$d: %2$s', 'yeffoprint-core' ), $i + 1, $template->get_error_message() ), $template->get_error_data() );
+				}
 				return $template;
 			}
 			$groups[] = [ 'template', $template ];

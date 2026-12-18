@@ -221,6 +221,12 @@
 			customerDesignsFor: 0,
 			selectedTemplate: null, // { id, title } — picked from search, before its configurator data has loaded.
 			templateData: null, // GET /templates/{id}/configurator response — { field_schema, sizes, materials } — null until selectedTemplate's data has loaded.
+			// Finished Template batches set aside with "+ Add another batch"
+			// (Jeff 2026-12-17: one design in 10mL and 10mL Shorty on one
+			// order). Each is { template_id, template_title, size_id,
+			// size_name, material_id, material_name, variants, instructions };
+			// the editor below them is the batch being filled in now.
+			templateBatches: [],
 			// Shared by every order type (like the Customer picker above), so
 			// this lives in its own top-level state slice rather than reset
 			// by render()'s order-type switch the way batch/sticker/template
@@ -552,7 +558,7 @@
 					return ( item.size_id && sized && item.size_id !== sized.size_id ) || ( item.material_id && made && item.material_id !== made.material_id );
 				} );
 				if ( mixed ) {
-					checks.push( first.template_title + ': the email asks for more than one size or material. This form uses one per design, so split the rest into another order.' );
+					checks.push( first.template_title + ': the email asks for more than one size or material. Keep one size and material in the table, then use “+ Add another batch” for the rest.' );
 				}
 			}
 
@@ -661,11 +667,27 @@
 		}
 
 		function templateLabelQuantity() {
-			var tbody = state.activeTypes.template && state.templateData ? viewEl.querySelector( '[data-yp-template-variants]' ) : null;
-			if ( ! tbody ) {
+			if ( ! state.activeTypes.template ) {
+				return 0;
+			}
+			return savedTemplateQuantity() + editorTemplateQuantity();
+		}
+
+		/** Labels in the Template batch being filled in now (not the saved ones). */
+		function editorTemplateQuantity() {
+			var tbody = state.templateData ? viewEl.querySelector( '[data-yp-template-variants]' ) : null;
+			if ( ! tbody || editorIsUnusedNextBatch() ) {
 				return 0;
 			}
 			return readTemplateVariants( tbody, state.templateData.field_schema ).reduce( function ( sum, v ) { return sum + v.quantity; }, 0 );
+		}
+
+		function savedTemplateQuantity() {
+			return state.templateBatches.reduce( function ( sum, batch ) { return sum + batchQuantity( batch ); }, 0 );
+		}
+
+		function batchQuantity( batch ) {
+			return batch.variants.reduce( function ( sum, v ) { return sum + ( parseInt( v.quantity, 10 ) || 0 ); }, 0 );
 		}
 
 		// Adding items to an unpaid order: the server also counts what's
@@ -1028,6 +1050,7 @@
 			return (
 				'<div class="yp-panel">' +
 					'<div class="yp-panel__head"><h2>Template Label details</h2></div>' +
+					'<div data-yp-template-batches></div>' +
 					'<div data-yp-template-panel></div>' +
 					'<div data-yp-price-preview="template"><p class="yp-field__hint">Choose a design to see pricing.</p></div>' +
 				'</div>'
@@ -1120,14 +1143,7 @@
 					data.field_schema = ( data.field_schema || [] ).filter( function ( field ) { return 'logo' !== field.type; } );
 					state.templateData = data;
 					renderTemplatePanel();
-					// A size/material filled in ahead of time (from an email) only has options to match now.
-					[ 'yp-mo-template-size', 'yp-mo-template-material' ].forEach( function ( fieldId ) {
-						var field = document.getElementById( fieldId );
-						var saved = state.draft.fields[ fieldId ];
-						if ( field && saved && field.querySelector( 'option[value="' + CSS.escape( saved.value ) + '"]:not([disabled])' ) ) {
-							field.value = saved.value;
-						}
-					} );
+					applyTemplateSelects();
 					bindTemplateVariantListeners();
 					refreshTemplatePricePreview();
 				} )
@@ -1139,7 +1155,128 @@
 				} );
 		}
 
+		/** A size/material filled in ahead of time (an email, the next batch, Edit) only has options to match once the design has loaded. */
+		function applyTemplateSelects() {
+			[ 'yp-mo-template-size', 'yp-mo-template-material' ].forEach( function ( fieldId ) {
+				var field = document.getElementById( fieldId );
+				var saved = state.draft.fields[ fieldId ];
+				if ( field && saved && field.querySelector( 'option[value="' + CSS.escape( saved.value ) + '"]:not([disabled])' ) ) {
+					field.value = saved.value;
+				}
+			} );
+			var instructions = document.getElementById( 'yp-mo-template-instructions' );
+			if ( instructions && state.draft.templateInstructions ) {
+				instructions.value = state.draft.templateInstructions;
+			}
+			delete state.draft.templateInstructions;
+		}
+
+		/** The Template batch being filled in now, or null when it has no design, size, material or labels yet. */
+		function readEditorBatch() {
+			if ( ! state.templateData || ! state.selectedTemplate ) {
+				return null;
+			}
+			var sizeSelect     = viewEl.querySelector( '#yp-mo-template-size' );
+			var materialSelect = viewEl.querySelector( '#yp-mo-template-material' );
+			var tbody          = viewEl.querySelector( '[data-yp-template-variants]' );
+			var sizeId         = sizeSelect ? parseInt( sizeSelect.value, 10 ) || 0 : 0;
+			var materialId     = materialSelect ? parseInt( materialSelect.value, 10 ) || 0 : 0;
+			var variants       = tbody ? readTemplateVariants( tbody, state.templateData.field_schema ).filter( function ( v ) { return v.quantity > 0 && variantFilledIn( v ); } ) : [];
+			if ( ! sizeId || ! materialId || ! variants.length ) {
+				return null;
+			}
+			var nameOf = function ( list, id ) {
+				var match = ( list || [] ).filter( function ( item ) { return item.id === id; } )[ 0 ];
+				return match ? match.name : '';
+			};
+			return {
+				template_id: state.selectedTemplate.id,
+				template_title: state.templateData.title || state.selectedTemplate.title,
+				size_id: sizeId,
+				size_name: nameOf( state.templateData.sizes, sizeId ),
+				material_id: materialId,
+				material_name: nameOf( state.templateData.materials, materialId ),
+				variants: variants,
+				instructions: ( viewEl.querySelector( '#yp-mo-template-instructions' ) || {} ).value || ''
+			};
+		}
+
+		/** A row with something typed in it, not just its quantity and the fields' defaults. */
+		function variantFilledIn( variant ) {
+			return state.templateData.field_schema.some( function ( field ) {
+				var value = String( variant.values[ field.id ] || '' ).trim();
+				return '' !== value && value !== String( field.default || '' );
+			} );
+		}
+
+		/** After "+ Add another batch", a blank editor is the unused next batch: it isn't priced or sent. */
+		function editorIsUnusedNextBatch() {
+			if ( ! state.templateBatches.length ) {
+				return false;
+			}
+			var tbody = state.templateData ? viewEl.querySelector( '[data-yp-template-variants]' ) : null;
+			return ! tbody || ! readTemplateVariants( tbody, state.templateData.field_schema ).some( variantFilledIn );
+		}
+
+		function batchPayload( batch ) {
+			return { template_id: batch.template_id, size_id: batch.size_id, material_id: batch.material_id, variants: batch.variants, instructions: batch.instructions };
+		}
+
+		function renderTemplateBatches() {
+			var el = viewEl.querySelector( '[data-yp-template-batches]' );
+			if ( ! el ) {
+				return;
+			}
+			if ( ! state.templateBatches.length ) {
+				el.innerHTML = '';
+				return;
+			}
+			el.innerHTML =
+				'<ul class="yp-mo-batches">' +
+				state.templateBatches.map( function ( batch, index ) {
+					var qty = batchQuantity( batch );
+					return '<li class="yp-panel__hint"><strong>Batch ' + ( index + 1 ) + ':</strong> ' + YP.escapeHtml( batch.template_title ) +
+						' · ' + YP.escapeHtml( batch.size_name || 'Size' ) + ' · ' + YP.escapeHtml( batch.material_name || 'Material' ) +
+						' · ' + batch.variants.length + ( 1 === batch.variants.length ? ' label' : ' labels' ) + ', ' + qty + ' printed' +
+						' <span data-yp-batch-price="' + index + '"></span> ' +
+						'<button type="button" class="yp-row-action" data-yp-edit-batch="' + index + '">Edit</button> ' +
+						'<button type="button" class="yp-row-action" data-yp-remove-batch="' + index + '">Remove</button></li>';
+				} ).join( '' ) +
+				'</ul><p class="yp-field__hint">Batch ' + ( state.templateBatches.length + 1 ) + ' is below. Leave it blank if you’re done.</p>';
+
+			el.querySelectorAll( '[data-yp-remove-batch]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					state.templateBatches.splice( parseInt( button.getAttribute( 'data-yp-remove-batch' ), 10 ), 1 );
+					renderTemplateBatches();
+					refreshTemplatePricePreview();
+				} );
+			} );
+			el.querySelectorAll( '[data-yp-edit-batch]' ).forEach( function ( button ) {
+				button.addEventListener( 'click', function () {
+					var index = parseInt( button.getAttribute( 'data-yp-edit-batch' ), 10 );
+					var batch = state.templateBatches.splice( index, 1 )[ 0 ];
+					// Whatever is in the editor now is kept as a batch, not lost.
+					var current = readEditorBatch();
+					if ( current ) {
+						state.templateBatches.splice( index, 0, current );
+					}
+					state.draft.templateVariants = batch.variants;
+					state.draft.templateInstructions = batch.instructions;
+					state.draft.fields[ 'yp-mo-template-size' ] = { value: String( batch.size_id ) };
+					state.draft.fields[ 'yp-mo-template-material' ] = { value: String( batch.material_id ) };
+					if ( state.templateData && state.selectedTemplate && state.selectedTemplate.id === batch.template_id ) {
+						renderTemplatePanel();
+						applyTemplateSelects();
+						refreshTemplatePricePreview();
+					} else {
+						pickTemplate( batch.template_id, batch.template_title );
+					}
+				} );
+			} );
+		}
+
 		function renderTemplatePanel() {
+			renderTemplateBatches();
 			var el = viewEl.querySelector( '[data-yp-template-panel]' );
 			if ( ! el ) {
 				return; // Navigated away.
@@ -1240,7 +1377,27 @@
 				'</table>' +
 				'<button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-add-template-row>+ Add another label</button>' +
 				( window.YPPasteList ? ' <button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-paste-template-rows>Paste a list</button>' : '' ) +
-				'<div class="yp-field"><label for="yp-mo-template-instructions">Instructions</label><textarea id="yp-mo-template-instructions" rows="2"></textarea></div>';
+				'<div class="yp-field"><label for="yp-mo-template-instructions">Instructions</label><textarea id="yp-mo-template-instructions" rows="2"></textarea></div>' +
+				'<p><button type="button" class="wp-block-button__link is-style-outline yp-add-row-button" data-yp-add-template-batch>+ Add another batch</button> ' +
+				'<span class="yp-field__hint">Same or another design in a different size or material, on this same order.</span></p>' +
+				'<div data-yp-template-batch-error></div>';
+
+			el.querySelector( '[data-yp-add-template-batch]' ).addEventListener( 'click', function () {
+				var errorEl = el.querySelector( '[data-yp-template-batch-error]' );
+				var batch   = readEditorBatch();
+				if ( ! batch ) {
+					errorEl.innerHTML = '<p class="yp-form__error">Choose a size and a material and fill in at least one label for this batch first.</p>';
+					return;
+				}
+				state.templateBatches.push( batch );
+				// Next batch: same design and material, a new size and fresh rows.
+				state.draft.templateVariants = null;
+				state.draft.fields[ 'yp-mo-template-material' ] = { value: String( batch.material_id ) };
+				delete state.draft.fields[ 'yp-mo-template-size' ];
+				renderTemplatePanel();
+				applyTemplateSelects();
+				refreshTemplatePricePreview();
+			} );
 
 			el.querySelector( '[data-yp-change-template]' ).addEventListener( 'click', function () {
 				state.selectedTemplate = null;
@@ -1316,31 +1473,70 @@
 				return; // Navigated away.
 			}
 
+			// Every batch shares one label tier with the rest of the order
+			// (Custom Design labels, labels already on it), so each is priced
+			// with all the others as other_labels.
+			var customQty  = customLabelQuantity();
+			var editorQty  = editorTemplateQuantity();
+			var savedQty   = savedTemplateQuantity();
+			var priceBatch = function ( sizeId, materialId, quantity ) {
+				return YP.request( coreEndpoint( 'admin/manual-orders/template-pricing-preview' ), {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify( { size_id: sizeId, material_id: materialId, quantity: quantity, other_labels: customQty + savedQty + editorQty - quantity, order_id: previewOrderId() } )
+				} ).then( function ( pricing ) { return pricing.total; } );
+			};
+			var savedPrices = state.templateBatches.map( function ( batch, index ) {
+				return priceBatch( batch.size_id, batch.material_id, batchQuantity( batch ) ).then( function ( total ) {
+					var priceEl = viewEl.querySelector( '[data-yp-batch-price="' + index + '"]' );
+					if ( priceEl ) {
+						priceEl.textContent = '$' + total.toFixed( 2 );
+					}
+					return total;
+				} );
+			} );
+			var savedTotal = function ( editorLine ) {
+				Promise.all( savedPrices ).then( function ( totals ) {
+					var sum = totals.reduce( function ( a, b ) { return a + b; }, 0 );
+					previewEl.innerHTML = editorLine + '<p><strong>Total, all ' + ( totals.length + ( editorLine ? 1 : 0 ) ) + ' template batches: $' + ( sum + ( previewEl._editorTotal || 0 ) ).toFixed( 2 ) + '</strong></p>';
+				} ).catch( function ( error ) {
+					previewEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+				} );
+			};
+			previewEl._editorTotal = 0;
+
 			if ( ! state.templateData ) {
+				if ( state.templateBatches.length ) {
+					savedTotal( '' );
+					return;
+				}
 				previewEl.innerHTML = '<p class="yp-field__hint">Choose a design to see pricing.</p>';
 				return;
 			}
 
 			var sizeSelect     = viewEl.querySelector( '#yp-mo-template-size' );
 			var materialSelect = viewEl.querySelector( '#yp-mo-template-material' );
-			var tbody          = viewEl.querySelector( '[data-yp-template-variants]' );
-			var variants       = tbody ? readTemplateVariants( tbody, state.templateData.field_schema ) : [];
-			var quantity       = variants.reduce( function ( sum, v ) { return sum + v.quantity; }, 0 );
 			var sizeId         = sizeSelect ? parseInt( sizeSelect.value, 10 ) || 0 : 0;
 			var materialId     = materialSelect ? parseInt( materialSelect.value, 10 ) || 0 : 0;
 
-			if ( ! sizeId || ! materialId || quantity < 1 ) {
+			if ( state.templateBatches.length && ( editorIsUnusedNextBatch() || ! sizeId || ! materialId || editorQty < 1 ) ) {
+				savedTotal( '' );
+				return;
+			}
+
+			if ( ! sizeId || ! materialId || editorQty < 1 ) {
 				previewEl.innerHTML = '<p class="yp-field__hint">Choose a size, material, and quantity to see pricing.</p>';
 				return;
 			}
 
-			YP.request( coreEndpoint( 'admin/manual-orders/template-pricing-preview' ), {
-				method: 'POST',
-				headers: { 'Content-Type': 'application/json' },
-				body: JSON.stringify( { size_id: sizeId, material_id: materialId, quantity: quantity, other_labels: customLabelQuantity(), order_id: previewOrderId() } )
-			} )
-				.then( function ( pricing ) {
-					previewEl.innerHTML = '<p><strong>Total: $' + pricing.total.toFixed( 2 ) + '</strong></p>';
+			priceBatch( sizeId, materialId, editorQty )
+				.then( function ( total ) {
+					if ( ! state.templateBatches.length ) {
+						previewEl.innerHTML = '<p><strong>Total: $' + total.toFixed( 2 ) + '</strong></p>';
+						return;
+					}
+					previewEl._editorTotal = total;
+					savedTotal( '<p>This batch: $' + total.toFixed( 2 ) + '</p>' );
 				} )
 				.catch( function ( error ) {
 					previewEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
@@ -1901,14 +2097,19 @@
 			}
 
 			if ( state.activeTypes.template ) {
-				var templateVariantsBody = viewEl.querySelector( '[data-yp-template-variants]' );
-				body.template = {
-					template_id: state.selectedTemplate ? state.selectedTemplate.id : 0,
-					size_id: parseInt( ( viewEl.querySelector( '#yp-mo-template-size' ) || {} ).value, 10 ) || 0,
-					material_id: parseInt( ( viewEl.querySelector( '#yp-mo-template-material' ) || {} ).value, 10 ) || 0,
-					variants: templateVariantsBody && state.templateData ? readTemplateVariants( templateVariantsBody, state.templateData.field_schema ) : [],
-					instructions: ( viewEl.querySelector( '#yp-mo-template-instructions' ) || {} ).value || ''
-				};
+				// Saved batches first, then the one in the editor (unless it's
+				// the blank "next batch" left after + Add another batch).
+				body.templates = state.templateBatches.map( batchPayload );
+				if ( ! editorIsUnusedNextBatch() ) {
+					var templateVariantsBody = viewEl.querySelector( '[data-yp-template-variants]' );
+					body.templates.push( {
+						template_id: state.selectedTemplate ? state.selectedTemplate.id : 0,
+						size_id: parseInt( ( viewEl.querySelector( '#yp-mo-template-size' ) || {} ).value, 10 ) || 0,
+						material_id: parseInt( ( viewEl.querySelector( '#yp-mo-template-material' ) || {} ).value, 10 ) || 0,
+						variants: templateVariantsBody && state.templateData ? readTemplateVariants( templateVariantsBody, state.templateData.field_schema ) : [],
+						instructions: ( viewEl.querySelector( '#yp-mo-template-instructions' ) || {} ).value || ''
+					} );
+				}
 			}
 
 			if ( state.activeTypes.web_design ) {
