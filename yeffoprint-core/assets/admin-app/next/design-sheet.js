@@ -85,7 +85,7 @@
 	// inch 'gap'/'corner' keys are ignored so these defaults take over.
 	// holoBorderMm: bare holographic strip left inside the cut on every
 	// side when a holographic label's customer picked the border.
-	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gapMm: 3.2, length: 0, cornerMm: 2, holoBorderMm: 1.5 };
+	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gapMm: 3.2, length: 0, cornerMm: 2, holoBorderMm: 1.5, perFile: 200 };
 	var MIN_GAP_MM = 3;
 
 	function printSettings() {
@@ -1053,6 +1053,11 @@
 			return 'Order ' + ( /^\d+$/.test( String( o.number ) ) ? '#' : '' ) + o.number + ' · ' + who + ( material ? ' · ' + material : '' );
 		}
 
+		/** The Print runs "Ship-size perf panels" switch (localStorage, on by default). */
+		function panelsOn() {
+			try { return '0' !== window.localStorage.getItem( 'ypPrintRunPanels' ); } catch ( e ) { return true; }
+		}
+
 		function fileBase() {
 			return 'order-' + slug( state.order.number );
 		}
@@ -1149,34 +1154,55 @@
 				var made = [];
 				var chain = Promise.resolve();
 				order.forEach( function ( m, i ) {
-					chain = chain.then( function () {
-						var group = byMaterial[ m ];
-						return printer.sheetPdf( group.map( printItem ), {
-							sheetWidthIn: s.width,
-							marginIn: s.margin,
-							gapIn: s.gapMm / 25.4,
-							maxLengthIn: s.length,
-							cornerIn: cornerIn( s ),
-							qrSvgs: state.svgs,
-							jobName: jobName( 'labels' === m ? '' : m ),
-							onProgress: function ( done, total ) {
-								toast( 'Drawing ' + esc( m ) + ( order.length > 1 ? ' (file ' + ( i + 1 ) + ' of ' + order.length + ')' : '' ) + '… ' + done + ' of ' + total, 600000 );
-							}
-						} ).then( function ( result ) {
-							var filename = fileBase() + materialPart( group ) + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + '-sheet.pdf';
-							var line = esc( m ) + ' ' + result.length.toFixed( 1 ) + '"' + ( result.pages > 1 ? ' on ' + result.pages + ' pages' : '' );
-							if ( send ) {
-								return uploadSheet( result.blob, 'labels' === m ? '' : m, filename, result, function ( sent, size ) {
-									toast( 'Sending ' + esc( m ) + ' to the print station… ' + Math.round( sent / size * 100 ) + '%', 600000 );
-								}, group.map( function ( l ) { return l.key; } ) ).then( function ( res ) {
-									made.push( line );
-									stationUp = !! ( res && res.script_online );
-								} );
-							}
-							saveBlob( result.blob, filename );
-							made.push( line );
-							// A moment between downloads so the browser keeps them all.
-							return new Promise( function ( r ) { setTimeout( r, 400 ); } );
+					var group = byMaterial[ m ];
+					// Ship-size perf panels like Print runs (same switch,
+					// on by default): Jeff sent a single order to VersaWorks
+					// from here and got no perf (2026-12-17).
+					var count = group.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
+					var orderGroup = {
+						key: String( state.order.id ),
+						label: jobName( '' ) + ' · ' + count.toLocaleString() + ( 1 === count ? ' label' : ' labels' ),
+						code: printer.packCode ? printer.packCode( state.order.id, 'labels' === m ? '' : m ) : ''
+					};
+					var items = group.map( function ( l ) { return Object.assign( printItem( l ), { group: orderGroup, labelKey: l.key } ); } );
+					// About 200 labels a file (Sheet setup), so big orders don't make one huge sheet.
+					var parts = printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
+					parts.forEach( function ( part, j ) {
+						var partName = parts.length > 1 ? ' · file ' + ( j + 1 ) + ' of ' + parts.length : '';
+						chain = chain.then( function () {
+							return printer.sheetPdf( part, {
+								sheetWidthIn: s.width,
+								marginIn: s.margin,
+								gapIn: s.gapMm / 25.4,
+								maxLengthIn: s.length,
+								cornerIn: cornerIn( s ),
+								qrSvgs: state.svgs,
+								jobName: jobName( 'labels' === m ? '' : m ) + partName,
+								panels: panelsOn(),
+								onProgress: function ( done, total ) {
+									toast( 'Drawing ' + esc( m ) + esc( partName ) + ( order.length > 1 ? ' (material ' + ( i + 1 ) + ' of ' + order.length + ')' : '' ) + '… ' + done + ' of ' + total, 600000 );
+								}
+							} ).then( function ( result ) {
+								var filename = fileBase() + materialPart( group ) + ( nameExtra ? '-' + slug( nameExtra ) : '' ) + ( parts.length > 1 ? '-part-' + ( j + 1 ) + '-of-' + parts.length : '' ) + '-sheet.pdf';
+								var n = part.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
+								var line = esc( m ) + esc( partName ) + ' ' + ( parts.length > 1 ? '(' + n.toLocaleString() + ' labels) ' : '' ) + result.length.toFixed( 1 ) + '"' + ( result.pages > 1 ? ' on ' + result.pages + ' pages' : '' ) +
+									( result.panels ? ' on ' + result.panels.count + ( 1 === result.panels.count ? ' perf panel' : ' perf panels' ) : '' ) +
+									( result.panelMiss ? ' as a plain sheet, no perf (' + esc( result.panelMiss ) + ')' : '' );
+								if ( send ) {
+									// A label split across files counts as sent with the file that finishes it.
+									var keys = part.filter( function ( it ) { return false !== it.lastPart; } ).map( function ( it ) { return it.labelKey; } );
+									return uploadSheet( result.blob, 'labels' === m ? '' : m, filename, result, function ( sent, size ) {
+										toast( 'Sending ' + esc( m ) + esc( partName ) + ' to the print station… ' + Math.round( sent / size * 100 ) + '%', 600000 );
+									}, keys ).then( function ( res ) {
+										made.push( line );
+										stationUp = !! ( res && res.script_online );
+									} );
+								}
+								saveBlob( result.blob, filename );
+								made.push( line );
+								// A moment between downloads so the browser keeps them all.
+								return new Promise( function ( r ) { setTimeout( r, 400 ); } );
+							} );
 						} );
 					} );
 				} );
@@ -1208,6 +1234,7 @@
 					input( 'length', 'Max length', '1', 'in, 0 = one long page' ) +
 					input( 'cornerMm', 'Rounded corners', '0.5', 'mm radius, when the customer picked Rounded' ) +
 					input( 'holoBorderMm', 'Holo border', '0.25', 'mm of bare holographic edge, when the customer picked the border' ) +
+					input( 'perFile', 'Labels per file', '10', 'about this many per VersaWorks file, 0 = one file' ) +
 				'</div>' +
 				'<p class="yp-field__hint">Saved on this computer. Cut lines are a CutContour spot color for VersaWorks.</p>' +
 			'</details>';

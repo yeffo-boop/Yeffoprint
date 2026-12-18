@@ -348,7 +348,7 @@
 					if ( tools.notesOf( l ).length ) {
 						noted.push( { row: row, label: l } );
 					}
-					items.push( printItem( row.order, l, group ) );
+					items.push( Object.assign( printItem( row.order, l, group ), { labelKey: l.key, sentOrder: row.order.order_id || row.order.id, sentRemake: row.order.remake || '' } ) );
 				} );
 			} );
 			if ( ! items.length ) {
@@ -364,53 +364,85 @@
 				return;
 			}
 			var s = tools.printSettings();
-			// A remake row prints for its original order.
-			var orderIds = rows.map( function ( r ) { return r.order.order_id || r.order.id; } ).filter( function ( id, i, all ) { return all.indexOf( id ) === i; } );
-			// Which labels each order has on this sheet, so its status can follow.
-			// A remake row's labels count toward the remake (it becomes
-			// ready to pack once they're all sent), not its shipped order.
-			var sentKeys = {};
-			var sentRemakes = {};
-			rows.forEach( function ( r ) {
-				var id = r.order.order_id || r.order.id;
-				var keys = r.labels.filter( printable ).map( function ( l ) { return l.key; } );
-				if ( r.order.remake ) {
-					sentRemakes[ id ] = sentRemakes[ id ] || {};
-					sentRemakes[ id ][ r.order.remake ] = ( sentRemakes[ id ][ r.order.remake ] || [] ).concat( keys );
-				} else {
-					sentKeys[ id ] = ( sentKeys[ id ] || [] ).concat( keys );
-				}
-			} );
-			var filename = 'run-' + rows.map( function ( r ) { return tools.slug( r.order.number ); } ).slice( 0, 6 ).join( '-' ) + ( rows.length > 6 ? '-and-more' : '' ) + '-' + tools.slug( material ) + '-sheet.pdf';
+			var baseName = 'run-' + rows.map( function ( r ) { return tools.slug( r.order.number ); } ).slice( 0, 6 ).join( '-' ) + ( rows.length > 6 ? '-and-more' : '' ) + '-' + tools.slug( material );
 			var pieces = items.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
+			// About 200 labels a file (direct request 2026-12-17; Sheet setup
+			// "Labels per file"); an order stays in one file when it fits.
+			var parts = printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
 			state.busy = true;
 			toast( 'Making the ' + esc( material ) + ' run…', 600000 );
-			printer.sheetPdf( items, {
-				sheetWidthIn: s.width,
-				marginIn: s.margin,
-				gapIn: s.gapMm / 25.4,
-				maxLengthIn: s.length,
-				cornerIn: tools.cornerIn( s ),
-				qrSvgs: state.qrSvgs,
-				panels: panelsOn(),
-				jobName: 'Print run · ' + plural( rows.length, 'order' ) + ' · ' + material,
-				onProgress: function ( done, total ) {
-					toast( 'Drawing ' + esc( material ) + '… ' + done + ' of ' + total, 600000 );
-				}
-			} ).then( function ( result ) {
-				var line = pieces.toLocaleString() + ' labels from ' + plural( rows.length, 'order' ) + ' on ' + result.length.toFixed( 1 ) + '" of ' + esc( material ) + ( result.pages > 1 ? ' (' + result.pages + ' pages)' : '' ) +
-					( result.panels ? ', ' + plural( result.panels.count, 'perf panel' ) + ' ' + result.panels.width + '" wide, ' + result.panels.across + ' across' : '' ) +
-					( result.panelMiss ? ' as a plain sheet (' + esc( result.panelMiss ) + ')' : '' );
-				var left = skipped ? ' ' + plural( skipped, 'design' ) + ' left off (no SVG file or no size); print ' + ( 1 === skipped ? 'it' : 'them' ) + ' from the order’s Production view.' : '';
-				if ( ! send ) {
-					saveBlob( result.blob, filename );
-					return line + '.' + left;
-				}
-				return tools.upload( { order_ids: orderIds, sent_keys: sentKeys, sent_remakes: sentRemakes, material: material, filename: filename }, result.blob, result, function ( sent, size ) {
-					toast( 'Sending to the print station… ' + Math.round( sent / size * 100 ) + '%', 600000 );
-				} ).then( function ( res ) {
-					return line + ' sent to VersaWorks.' + ( res && res.script_online ? ' The print station is dropping it in the hot folder now.' : ' <b>The print station on the print computer isn’t on</b>, so it’ll go in when it starts.' ) + left;
+			var lines = [];
+			var stationUp = false;
+			var chain = Promise.resolve();
+			parts.forEach( function ( part, j ) {
+				var partName = parts.length > 1 ? ' · file ' + ( j + 1 ) + ' of ' + parts.length : '';
+				// The orders on this file, and which of their labels it finishes,
+				// so each order's status can follow. A remake row prints for its
+				// original order, and its labels count toward the remake (it
+				// becomes ready to pack once they're all sent).
+				var orderIds = [];
+				var sentKeys = {};
+				var sentRemakes = {};
+				var groups = [];
+				part.forEach( function ( it ) {
+					var id = it.sentOrder;
+					if ( orderIds.indexOf( id ) < 0 ) {
+						orderIds.push( id );
+					}
+					if ( groups.indexOf( it.group.key + it.sentRemake ) < 0 ) {
+						groups.push( it.group.key + it.sentRemake );
+					}
+					if ( false === it.lastPart ) {
+						return;
+					}
+					if ( it.sentRemake ) {
+						sentRemakes[ id ] = sentRemakes[ id ] || {};
+						sentRemakes[ id ][ it.sentRemake ] = ( sentRemakes[ id ][ it.sentRemake ] || [] ).concat( [ it.labelKey ] );
+					} else {
+						sentKeys[ id ] = ( sentKeys[ id ] || [] ).concat( [ it.labelKey ] );
+					}
 				} );
+				var filename = baseName + ( parts.length > 1 ? '-part-' + ( j + 1 ) + '-of-' + parts.length : '' ) + '-sheet.pdf';
+				var n = part.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
+				chain = chain.then( function () {
+					return printer.sheetPdf( part, {
+						sheetWidthIn: s.width,
+						marginIn: s.margin,
+						gapIn: s.gapMm / 25.4,
+						maxLengthIn: s.length,
+						cornerIn: tools.cornerIn( s ),
+						qrSvgs: state.qrSvgs,
+						panels: panelsOn(),
+						jobName: 'Print run · ' + plural( groups.length, 'order' ) + ' · ' + material + partName,
+						onProgress: function ( done, total ) {
+							toast( 'Drawing ' + esc( material ) + esc( partName ) + '… ' + done + ' of ' + total, 600000 );
+						}
+					} ).then( function ( result ) {
+						var line = n.toLocaleString() + ' labels from ' + plural( groups.length, 'order' ) + ' on ' + result.length.toFixed( 1 ) + '" of ' + esc( material ) + ( result.pages > 1 ? ' (' + result.pages + ' pages)' : '' ) +
+							( result.panels ? ', ' + plural( result.panels.count, 'perf panel' ) + ' ' + result.panels.width + '" wide, ' + result.panels.across + ' across' : '' ) +
+							( result.panelMiss ? ' as a plain sheet (' + esc( result.panelMiss ) + ')' : '' );
+						if ( ! send ) {
+							saveBlob( result.blob, filename );
+							lines.push( line );
+							// A moment between downloads so the browser keeps them all.
+							return new Promise( function ( r ) { setTimeout( r, 400 ); } );
+						}
+						return tools.upload( { order_ids: orderIds, sent_keys: sentKeys, sent_remakes: sentRemakes, material: material, filename: filename }, result.blob, result, function ( sent, size ) {
+							toast( 'Sending' + esc( partName ) + ' to the print station… ' + Math.round( sent / size * 100 ) + '%', 600000 );
+						} ).then( function ( res ) {
+							lines.push( line );
+							stationUp = !! ( res && res.script_online );
+						} );
+					} );
+				} );
+			} );
+			chain.then( function () {
+				var left = skipped ? ' ' + plural( skipped, 'design' ) + ' left off (no SVG file or no size); print ' + ( 1 === skipped ? 'it' : 'them' ) + ' from the order’s Production view.' : '';
+				var what = parts.length > 1 ? pieces.toLocaleString() + ' labels in ' + parts.length + ' files: ' + lines.join( '; ' ) : lines[ 0 ];
+				if ( ! send ) {
+					return what + '.' + left;
+				}
+				return what + ( parts.length > 1 ? '. Sent to VersaWorks.' : ' sent to VersaWorks.' ) + ( stationUp ? ' The print station is dropping ' + ( parts.length > 1 ? 'them' : 'it' ) + ' in the hot folder now.' : ' <b>The print station on the print computer isn’t on</b>, so ' + ( parts.length > 1 ? 'they’ll' : 'it’ll' ) + ' go in when it starts.' ) + left;
 			} ).then( function ( msg ) {
 				if ( ! send ) {
 					toast( msg, 10000 );
