@@ -7,7 +7,7 @@
  * - Today's revenue/order tiles above the existing dashboard panels.
  * - Orders → Production board (`#/production`, `#/production/{id}`
  *   opens that order): every open order in a column by stage. Dragging
- *   a paid card onto In production (or its Send to printer button)
+ *   a paid card onto In production (or its Mark in production button, for orders with no labels)
  *   uses the same send-to-printer endpoint as the dashboard.
  * - Catalog, Customers and Settings overview hubs, with the Settings
  *   hub's quick switches and this phone's install + alerts setup.
@@ -476,7 +476,12 @@
 			} else if ( 'proof' === o.column ) {
 				items.push( Object.assign( base, { kind: 'proof', title: 'Make the proof for ' + orderLabel( o ), action: 'Open' } ) );
 			} else if ( 'ready' === o.column ) {
-				items.push( Object.assign( base, { kind: 'ready', title: 'Print ' + orderLabel( o ), action: 'Send to printer', print: true } ) );
+				// Labels go out from Print runs, which moves the order on by
+				// itself once the sheet reaches VersaWorks (0.9.45). Orders
+				// with no labels (3D prints, web design) are marked by hand.
+				items.push( Object.assign( base, hasLabels( o )
+					? { kind: 'ready', title: 'Print ' + orderLabel( o ), action: 'Print runs', href: '#/print-runs' }
+					: { kind: 'ready', title: 'Make ' + orderLabel( o ), action: 'Mark in production', print: true } ) );
 			} else if ( 'approval' === o.column && ( o.express || age > 2 * day ) ) {
 				items.push( Object.assign( base, { kind: 'approval', title: 'Nudge ' + ( o.customer || 'the customer' ) + ' about their proof', action: 'Open' } ) );
 			} else if ( 'unpaid' === o.column && ( o.express || age > 2 * day ) ) {
@@ -600,8 +605,8 @@
 					print.textContent = 'Sending…';
 					sendOrderToPrinter( print.getAttribute( 'data-ypn-q-print' ) ).then( loadToday ).catch( function ( error ) {
 						print.disabled = false;
-						print.textContent = 'Send to printer';
-						window.alert( 'Couldn’t send to printer: ' + error.message );
+						print.textContent = 'Mark in production';
+						window.alert( 'Couldn’t move it to In production: ' + error.message );
 					} );
 					return;
 				}
@@ -678,7 +683,11 @@
 					( o.promise && 'shipped' !== o.column ? '<div class="ypn-order__items">' + promiseHtml( o.promise, false ) + '</div>' : '' ) +
 					( 'curing' === o.column && o.curing_ready_at ? '<div class="ypn-order__cure' + ( curingDone( o ) ? ' is-done' : '' ) + '">' + esc( curingText( o ) ) + '</div>' : '' ) +
 					'<div class="ypn-order__row"><span class="ypn-order__meta">' + esc( o.payment_method || o.status_label ) + '</span><b>' + esc( money( o.total ) ) + '</b></div>' +
-					( 'ready' === o.column ? '<button type="button" class="ypn-order__action" data-ypn-print="' + o.id + '">Send to printer</button>' : '' ) +
+					( 'ready' === o.column
+						? ( hasLabels( o )
+							? '<a class="ypn-order__action" href="#/print-runs" data-ypn-runs-link>Print runs</a>'
+							: '<button type="button" class="ypn-order__action" data-ypn-print="' + o.id + '">Mark in production</button>' )
+						: '' ) +
 				'</div>'
 			);
 		}
@@ -715,7 +724,7 @@
 			return YP.request( api( 'admin/order/' + id + '/send-to-printer' ), { method: 'POST' } )
 				.then( load )
 				.catch( function ( error ) {
-					window.alert( 'Couldn’t send to printer: ' + error.message );
+					window.alert( 'Couldn’t move it to In production: ' + error.message );
 					load();
 				} );
 		}
@@ -743,6 +752,9 @@
 				load();
 				return;
 			}
+			if ( event.target.closest( '[data-ypn-runs-link]' ) ) {
+				return;
+			}
 			var card = event.target.closest( '[data-ypn-order]' );
 			if ( card ) {
 				window.location.hash = '#/order/' + card.getAttribute( 'data-ypn-order' );
@@ -762,7 +774,7 @@
 			draw();
 		} );
 
-		// Drag a paid card onto In production = Send to printer. Other
+		// Drag a paid card onto In production = Mark in production. Other
 		// moves happen in the order window (payment, proof, shipping).
 		viewEl.addEventListener( 'dragstart', function ( event ) {
 			var card = event.target.closest( '[data-ypn-order]' );
@@ -917,6 +929,13 @@
 		}
 	}
 
+	// Orders with labels on them print from Print runs (board and order payloads carry label_totals).
+	function hasLabels( order ) {
+		return !! ( order && order.label_totals && order.label_totals.labels > 0 );
+	}
+
+	// Moves a paid order to In production by hand (3D prints, web design:
+	// nothing goes to VersaWorks, so it never moves on by itself).
 	function sendOrderToPrinter( id ) {
 		return YP.request( api( 'admin/order/' + id + '/send-to-printer' ), { method: 'POST' } );
 	}
@@ -1043,7 +1062,9 @@
 			actions.push( '<a class="ypn-btn" href="#/order/' + order.id + '" data-ypn-full-page>Open full page</a>' );
 		}
 		if ( 'processing' === order.status && ! order.web_design ) {
-			actions.push( '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-detail-print>Send to printer</button>' );
+			actions.push( hasLabels( order )
+				? '<a class="ypn-btn ypn-btn--primary" href="#/print-runs" data-ypn-full-page>Print runs</a>'
+				: '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-detail-print>Mark in production</button>' );
 		}
 		if ( order.payment_url ) {
 			actions.push( '<button type="button" class="ypn-btn" data-ypn-copy-pay>Copy pay link</button>' );
@@ -1078,8 +1099,8 @@
 					} )
 					.catch( function ( error ) {
 						printButton.disabled = false;
-						printButton.textContent = 'Send to printer';
-						window.alert( 'Couldn’t send to printer: ' + error.message );
+						printButton.textContent = 'Mark in production';
+						window.alert( 'Couldn’t move it to In production: ' + error.message );
 					} );
 			} );
 		}
@@ -1488,7 +1509,9 @@
 			if ( needsProofFor ) {
 				actions.push( '<button type="button" class="ypn-act ypn-act--primary" data-ypn-act="proof">Upload proof <span>↑</span></button>' );
 			} else if ( printable ) {
-				actions.push( '<button type="button" class="ypn-act ypn-act--primary" data-ypn-act="print">Send to printer <span>›</span></button>' );
+				actions.push( hasLabels( order )
+					? '<a class="ypn-act ypn-act--primary" href="#/print-runs">Print it in Print runs <span>›</span></a>'
+					: '<button type="button" class="ypn-act ypn-act--primary" data-ypn-act="print">Mark in production <span>›</span></button>' );
 			} else if ( canCure ) {
 				actions.push( '<button type="button" class="ypn-act ypn-act--primary" data-ypn-act="cure">Printed, move to Curing <span>›</span></button>' );
 			}
@@ -1625,7 +1648,7 @@
 						( needsProofFor
 							? '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-act="proof">Upload proof</button>'
 							: ( printable
-								? '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-act="print">Send to printer</button>'
+								? ( hasLabels( order ) ? '<a class="ypn-btn ypn-btn--primary" href="#/print-runs">Print runs</a>' : '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-act="print">Mark in production</button>' )
 								: '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-act="details">All details</button>' ) ) +
 					'</div>' +
 				'</div>';
@@ -1700,8 +1723,8 @@
 						button.textContent = 'Sending…';
 						sendOrderToPrinter( order.id ).then( load ).catch( function ( error ) {
 							button.disabled = false;
-							button.textContent = 'Send to printer';
-							window.alert( 'Couldn’t send to printer: ' + error.message );
+							button.textContent = 'Mark in production';
+							window.alert( 'Couldn’t move it to In production: ' + error.message );
 						} );
 					} else if ( 'cure' === act ) {
 						button.disabled = true;

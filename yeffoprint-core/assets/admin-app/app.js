@@ -456,20 +456,30 @@
 	 * are the new screens next/next.js adds to YP.views.
 	 */
 	var NEXT = 'next' === yeffoprintAdminApp.shell;
+	// Side menu (2026-12-18 rebuild, step 1): seven places instead of five
+	// top tabs. Each place lists its screens as sub-tabs until that place
+	// gets its own rebuilt screen. On phones: Home, Orders, +, Print floor, More.
 	var NEXT_TABS = [
-		{ id: 'dashboard', label: 'Today', icon: 'sun', sections: [ 'dashboard', 'sales', 'profit' ] },
-		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'print-runs', 'pack', 'remakes', 'order-history', 'manual-order', 'email-orders', 'orders', 'abandoned-carts', 'web-design-orders', 'disputes' ] },
+		{ id: 'dashboard', label: 'Home', icon: 'sun', sections: [ 'dashboard' ] },
+		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'order-history', 'orders', 'email-orders', 'remakes', 'web-design-orders', 'abandoned-carts', 'disputes', 'manual-order' ] },
+		{ id: 'print-runs', label: 'Print floor', icon: 'printer', sections: [ 'print-runs', 'pack', 'print-station' ] },
+		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'retention', 'reviews', 'rewards', 'coupons', 'tracker-feedback' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
-		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'retention', 'messages', 'reviews', 'tracker-feedback', 'rewards', 'coupons' ] },
-		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'print-station', 'costs', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
+		{ id: 'sales', label: 'Money', icon: 'coin', sections: [ 'sales', 'profit', 'costs' ] },
+		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
 	];
+	// Places reached from the phone's More tab.
+	var NEXT_MORE = [ 'people', 'catalog', 'sales', 'store' ];
 	var NEXT_SUB_LABELS = {
-		dashboard: 'Today',
-		production: 'Production board',
-		'print-runs': 'Print runs',
-		remakes: 'Remakes',
-		pack: 'Pack',
+		production: 'Board',
 		'order-history': 'All orders',
+		'print-runs': 'Print runs',
+		pack: 'Pack',
+		'print-station': 'Station setup',
+		remakes: 'Remakes',
+		sales: 'Sales',
+		profit: 'Profitability',
+		costs: 'Costs',
 		catalog: 'Overview',
 		people: 'Overview',
 		store: 'Overview',
@@ -477,8 +487,8 @@
 	};
 
 	if ( NEXT ) {
-		labelsById.dashboard  = 'Today';
-		labelsById.production = 'Production';
+		labelsById.dashboard  = 'Home';
+		labelsById.production = 'Orders';
 		labelsById.catalog    = 'Catalog';
 		labelsById.people     = 'Customers';
 		labelsById.store      = 'Settings';
@@ -499,11 +509,16 @@
 		labelsById.remakes = 'Remakes';
 		// `#/pack` (Orders): scan-to-pack, next/pack.js.
 		labelsById.pack = 'Pack';
+		// `#/more`: the phone's More tab, the places that don't fit the tab bar.
+		labelsById.more = 'More';
 	}
 
 	function nextTabFor( id ) {
-		if ( 'order' === id || 'ship' === id || 'design-sheet' === id ) {
+		if ( 'order' === id ) {
 			id = 'production';
+		}
+		if ( 'ship' === id || 'design-sheet' === id ) {
+			id = 'print-runs';
 		}
 		for ( var i = 0; i < NEXT_TABS.length; i++ ) {
 			if ( NEXT_TABS[ i ].sections.indexOf( id ) !== -1 ) {
@@ -519,7 +534,10 @@
 		box: '<path d="M4 7l8-4 8 4-8 4z"/><path d="M4 7v10l8 4 8-4V7"/><path d="M12 11v10"/>',
 		people: '<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.5 3.5-5 6.5-5s5.7 1.5 6.5 5"/><circle cx="17" cy="9" r="2.5"/><path d="M17 14c2.2 0 4 1.3 4.5 4"/>',
 		gear: '<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>',
-		plus: '<path d="M12 5v14M5 12h14"/>'
+		plus: '<path d="M12 5v14M5 12h14"/>',
+		printer: '<path d="M7 9V3h10v6"/><rect x="3" y="9" width="18" height="8" rx="2"/><path d="M7 14h10v7H7z"/>',
+		coin: '<circle cx="12" cy="12" r="9"/><path d="M15 8.5c-.6-.9-1.7-1.5-3-1.5-1.9 0-3 1-3 2.3 0 3.2 6 1.7 6 4.9 0 1.3-1.2 2.3-3 2.3-1.4 0-2.6-.6-3.2-1.6M12 5v2M12 17v2"/>',
+		more: '<circle cx="5" cy="12" r="1.6"/><circle cx="12" cy="12" r="1.6"/><circle cx="19" cy="12" r="1.6"/>'
 	};
 
 	function nextIcon( name ) {
@@ -598,14 +616,17 @@
 
 	if ( NEXT ) {
 		navEl.innerHTML = NEXT_TABS.map( function ( tab ) {
-			return '<button type="button" class="ypn-tab" data-yp-nav-item="' + tab.id + '">' + YP.escapeHtml( tab.label ) + '</button>';
+			return '<button type="button" class="ypn-tab" data-yp-nav-item="' + tab.id + '">' + nextIcon( tab.icon ) + '<span>' + YP.escapeHtml( tab.label ) + '</span></button>';
 		} ).join( '' );
 
-		root.querySelector( '[data-ypn-bottom]' ).innerHTML = [ NEXT_TABS[ 0 ], NEXT_TABS[ 1 ], null, NEXT_TABS[ 2 ], NEXT_TABS[ 4 ] ].map( function ( tab ) {
+		root.querySelector( '[data-ypn-bottom]' ).innerHTML = [ NEXT_TABS[ 0 ], NEXT_TABS[ 1 ], null, NEXT_TABS[ 2 ], 'more' ].map( function ( tab ) {
 			if ( ! tab ) {
 				return '<a class="ypn-bottom__add" href="#/manual-order" aria-label="New order">' + nextIcon( 'plus' ) + '</a>';
 			}
-			return '<button type="button" class="ypn-bottom__item" data-yp-nav-item="' + tab.id + '">' + nextIcon( tab.icon ) + '<span>' + YP.escapeHtml( 'store' === tab.id ? 'More' : tab.label ) + '</span></button>';
+			if ( 'more' === tab ) {
+				return '<button type="button" class="ypn-bottom__item" data-yp-nav-item="more">' + nextIcon( 'more' ) + '<span>More</span></button>';
+			}
+			return '<button type="button" class="ypn-bottom__item" data-yp-nav-item="' + tab.id + '">' + nextIcon( tab.icon ) + '<span>' + YP.escapeHtml( 'print-runs' === tab.id ? 'Floor' : tab.label ) + '</span></button>';
 		} ).join( '' );
 
 		var jumpEl = root.querySelector( '[data-ypn-jump]' );
@@ -653,9 +674,12 @@
 	function renderView( id, subId ) {
 		titleEl.textContent = labelsById[ id ] || 'Dashboard';
 
-		var activeNavId = NEXT ? nextTabFor( id ).id : id;
+		var activeNavId = NEXT ? ( 'more' === id ? 'more' : nextTabFor( id ).id ) : id;
 		root.querySelectorAll( '[data-yp-nav-item]' ).forEach( function ( button ) {
-			button.classList.toggle( 'is-active', button.getAttribute( 'data-yp-nav-item' ) === activeNavId );
+			var item = button.getAttribute( 'data-yp-nav-item' );
+			// The phone's More tab stays lit on every place it leads to.
+			var on = item === activeNavId || ( 'more' === item && NEXT_MORE.indexOf( activeNavId ) !== -1 );
+			button.classList.toggle( 'is-active', on );
 		} );
 
 		if ( NEXT ) {
@@ -678,6 +702,11 @@
 			return;
 		}
 
+		if ( 'more' === id ) {
+			renderMore();
+			return;
+		}
+
 		if ( YP.views[ id ] ) {
 			YP.views[ id ]( viewEl, subId );
 			return;
@@ -690,13 +719,23 @@
 			'</div>';
 	}
 
+	/** `#/more` (phone): the places that don't fit in the tab bar. */
+	function renderMore() {
+		viewEl.innerHTML = '<nav class="ypn-more-list" aria-label="More places">' +
+			NEXT_TABS.filter( function ( tab ) { return NEXT_MORE.indexOf( tab.id ) !== -1; } ).map( function ( tab ) {
+				return '<a class="ypn-more-list__item" href="#/' + tab.id + '">' + nextIcon( tab.icon ) + '<span>' + YP.escapeHtml( tab.label ) + '</span></a>';
+			} ).join( '' ) +
+			'<a class="ypn-more-list__item ypn-more-list__item--exit" href="' + YP.escapeAttr( yeffoprintAdminApp.exitUrl ) + '"><span>Exit to WordPress</span></a>' +
+		'</nav>';
+	}
+
 	/** Breadcrumb and the sub-tab strip for the tab `id` belongs to (new app only). */
 	function renderNextChrome( id ) {
 		var tab      = nextTabFor( id );
 		var crumbEl  = root.querySelector( '[data-ypn-crumb]' );
 		var subnavEl = root.querySelector( '[data-ypn-subnav]' );
 
-		crumbEl.innerHTML = tab.id !== id
+		crumbEl.innerHTML = tab.id !== id && 'more' !== id
 			? '<a href="#/' + tab.id + '">' + YP.escapeHtml( tab.label ) + '</a>'
 			: '';
 

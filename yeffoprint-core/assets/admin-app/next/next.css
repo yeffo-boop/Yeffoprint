@@ -675,6 +675,14 @@ body.yp-next .ypn-search {
 	cursor: pointer;
 }
 
+/* "Print runs" link on ready cards: looks like the button it replaced. */
+a.ypn-order__action {
+	display: block;
+	box-sizing: border-box;
+	text-align: center;
+	text-decoration: none;
+}
+
 .ypn-tag-holo {
 	background: linear-gradient(115deg, var(--ypn-soft), rgba(34, 197, 94, 0.2) 25%, rgba(0, 174, 239, 0.22) 50%, rgba(139, 92, 246, 0.18) 75%, rgba(236, 0, 140, 0.22));
 	color: #b9a6ff;
@@ -4994,4 +5002,159 @@ body.yp-next button.ypn-more:hover {
 .ypn-sticker-send__when {
 	font-size: 12px;
 	opacity: .7;
+}
+
+/* ---------- Side menu (2026-12-18 rebuild, step 1) ----------
+   Above phone width the header becomes a fixed left column: logo,
+   search, New order, the seven places, Exit. Phones keep the slim top
+   bar and the bottom tab bar (Home, Orders, +, Floor, More). */
+
+.ypn-tab svg,
+.ypn-more-list__item svg {
+	width: 18px;
+	height: 18px;
+	flex-shrink: 0;
+	fill: none;
+	stroke: currentColor;
+	stroke-width: 1.8;
+	stroke-linecap: round;
+	stroke-linejoin: round;
+}
+
+@media (min-width: 861px) {
+	body.yp-next .yp-app--next {
+		padding-left: 232px;
+	}
+
+	.ypn-header {
+		position: fixed;
+		top: 0;
+		left: 0;
+		bottom: 0;
+		width: 232px;
+		box-sizing: border-box;
+		flex-direction: column;
+		align-items: stretch;
+		gap: 8px;
+		padding: 20px 14px 18px;
+		background: #080a14;
+		border-bottom: 0;
+		border-right: 1px solid var(--ypn-line);
+		overflow-y: auto;
+	}
+
+	.ypn-header__end {
+		display: contents;
+	}
+
+	.ypn-brand {
+		order: 1;
+		padding: 0 8px 10px;
+	}
+
+	.ypn-jump {
+		order: 2;
+	}
+
+	.ypn-jump input {
+		width: 100%;
+		box-sizing: border-box;
+	}
+
+	.ypn-header__end .ypn-btn--primary {
+		order: 3;
+		justify-content: center;
+		padding: 11px 14px;
+		font-size: 14px;
+		background: var(--ypn-mag);
+		border-color: var(--ypn-mag);
+		color: #fff;
+		box-shadow: 0 6px 20px rgba(236, 0, 140, 0.28);
+	}
+
+	.ypn-tabs {
+		order: 4;
+		flex-direction: column;
+		gap: 2px;
+		margin-top: 10px;
+		padding: 0;
+		background: none;
+		border: 0;
+		border-radius: 0;
+	}
+
+	.ypn-tab {
+		display: flex;
+		align-items: center;
+		gap: 11px;
+		width: 100%;
+		text-align: left;
+		padding: 11px 12px;
+		border-radius: 10px;
+		font-size: 14px;
+		color: rgba(255, 255, 255, 0.78);
+	}
+
+	.ypn-tab:hover {
+		background: var(--ypn-soft);
+	}
+
+	.ypn-tab.is-active {
+		background: #1d2140;
+		box-shadow: none;
+	}
+
+	.ypn-exit-link {
+		order: 6;
+		margin-top: auto;
+		padding: 12px 8px 0;
+	}
+
+	#yp-admin-app.ypn-bare .yp-app--next {
+		padding-left: 0;
+	}
+}
+
+@media (max-width: 1100px) and (min-width: 861px) {
+	.ypn-jump input {
+		width: 100%;
+	}
+}
+
+/* `#/more` on phones: the places that don't fit in the tab bar. */
+.ypn-more-list {
+	display: flex;
+	flex-direction: column;
+	background: var(--ypn-card);
+	border: 1px solid var(--ypn-line);
+	border-radius: var(--ypn-radius);
+	overflow: hidden;
+}
+
+.ypn-more-list__item {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	min-height: 54px;
+	padding: 0 18px;
+	color: var(--ypn-ink);
+	font-size: 16px;
+	font-weight: 600;
+	text-decoration: none;
+	border-top: 1px solid var(--ypn-line);
+}
+
+.ypn-more-list__item:first-child {
+	border-top: 0;
+}
+
+.ypn-more-list__item:hover,
+.ypn-more-list__item:focus {
+	color: var(--ypn-ink);
+	background: var(--ypn-soft);
+}
+
+.ypn-more-list__item--exit {
+	color: var(--ypn-mute);
+	font-weight: 500;
 }
