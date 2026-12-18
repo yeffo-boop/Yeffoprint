@@ -2583,7 +2583,9 @@
 		viewEl.innerHTML =
 			'<div class="ypn-op__main ypn-station-page">' +
 				'<section class="ypn-card ypn-script-card" data-ypn-script><h3 class="ypn-card__title">Windows print station</h3><p class="yp-field__hint">Loading&hellip;</p></section>' +
-				'<section class="ypn-card"><h3 class="ypn-card__title">Recent print jobs</h3><div data-ypn-jobs><p class="yp-field__hint">Loading&hellip;</p></div></section>' +
+				// Station app 3.0 shows these in its Print queue tab with Again (rebuild
+				// step 7); kept here folded up for when the station computer is off.
+				'<details class="ypn-card ypn-jobs-fold"><summary class="ypn-card__title">Recent print jobs <span>also in the station app’s Print queue tab</span></summary><div data-ypn-jobs><p class="yp-field__hint">Loading&hellip;</p></div></details>' +
 			'</div>';
 
 		var jobsEl = viewEl.querySelector( '[data-ypn-jobs]' );

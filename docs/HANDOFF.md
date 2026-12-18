@@ -1,13 +1,9 @@
 # Current handoff
 
-**Admin rebuild (0.9.58 step 1 live; step 2 Home = 0.9.59) · claude/project-thread-5zzdyz, restarted from Prod after each merge**
+**Admin rebuild, all 7 steps (plugin 0.9.58 to 0.9.64, station app 3.0.0) · claude/project-thread-5zzdyz, restarted from Prod after each merge · CLOSED once step 7 merges and the station-v3.0.0 release builds**
 
-Goal (owner 2026-12-18): rebuild the clunky admin per the approved mockup (7 places, one PR per step: 1 shell, 2 Home, 3 Orders views + Shipped tracking, 4 Order page, 5 Print floor, 6 Customers/Money/Catalog/Settings, 7 Station app 3.0). No lost functionality.
-Done in step 1: app.js NEXT_TABS / NEXT_MORE / renderMore, phone bar Home/Orders/+/Floor/More, next.css sidebar; next.js hasLabels(): orders with labels link to Print runs, others keep "Mark in production"; board payload label_totals.
-Keep (owner): delay email, Rewards, Email Orders + Telegram + paste. Also keep card surcharge (live pay-later fee) and Print station Recent jobs until step 7 moves reprint into the app.
-Checks: node --check, php -l, site-check (0 failures), static browser harness with mocked REST (desktop + phone). Not tested on real WordPress.
-Step 2 (Home): Up next + Inbox split, On the way title, Dose Tracker under Money. Owner (2026-12-17 9:27 PM PT) authorized merging each remaining step once checks pass.
-Step 3 (0.9.60, live): Orders › Shipped tracking view. Step 4 (0.9.61): order page tabs, Next step + More, Print-ready files tab.
-Step 5 (0.9.62): Print floor steps strip, Production view points to Print runs (single-order send kept for one-offs).
-Step 6 (0.9.63): Settings search + groups, Money › Payouts.
-Next step: after merge check /version, then step 7 (station app 3.0: logo theme, Admin tab, Recent jobs + reprint in the app, then drop the web Recent jobs card). Station app needs a version bump in station-app + /station/app APP_VERSION together.
+Goal (owner 2026-12-18): rebuild the clunky admin per the approved mockup, no lost functionality. Owner authorized merging each step once checks pass (2026-12-17 9:27 PM PT).
+Steps: 1 side menu (#565), 2 Home Up next/Inbox (#566), 3 Orders › Shipped (#567), 4 order page tabs (#568), 5 Print floor strip (#569), 6 Settings search + Money › Payouts (#570), 7 station app 3.0 look + Admin tab + Recent jobs with Again.
+Checks: node --check, php -l, site-check, static browser harness with mocked REST (screens in project files mockups/admin-rebuild/built/), dotnet build of the station app. Not tested on real WordPress or on Windows.
+Kept on purpose: card surcharge, delay email, Rewards, Email Orders, single-order sheet/send in Production view, folded Recent jobs card on the Print station page.
+Next step: owner tries it on the live site and the station computer (app updates itself within the hour).

@@ -99,7 +99,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	 * <Version>; site-check compares them). The release workflow publishes
 	 * it as tag station-v<version>.
 	 */
-	public const APP_VERSION = '2.2.0';
+	public const APP_VERSION = '3.0.0';
 
 	private const APP_RELEASE_URL = 'https://github.com/yeffo-boop/Yeffoprint/releases/download/station-v%s/YeffoPrintStation.exe';
 
@@ -301,6 +301,13 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	public function list_jobs( \WP_REST_Request $request ): \WP_REST_Response {
 		$jobs    = $this->jobs();
 		$station = $this->is_station( $request );
+
+		if ( $station && $request->get_param( 'history' ) ) {
+			// Station app 3.0 Queue tab: recent jobs, newest first, with
+			// "Again" (POST print-queue/{id} status pending). Read only:
+			// doesn't count as a check-in or hand out any job.
+			return rest_ensure_response( [ 'jobs' => array_map( [ $this, 'public_job' ], array_slice( array_reverse( $jobs ), 0, 30 ) ) ] );
+		}
 
 		if ( $station ) {
 			// The Windows script: every waiting job it is set up for, and its settings.
