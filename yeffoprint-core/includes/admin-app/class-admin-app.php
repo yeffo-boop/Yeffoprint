@@ -278,6 +278,11 @@ class YeffoPrint_Admin_App {
 				// token configured (unlike defaultPackage/configured above,
 				// which gate the order-detail Shippo panel's own rate-shop).
 				'manualOrderShippingOptions' => YeffoPrint_Shippo_Settings::get_manual_order_shipping_options(),
+				// Create Order offers free shipping once the items reach this (class-free-shipping-bar.php).
+				'freeShipping'               => class_exists( 'YeffoPrint_Free_Shipping_Bar' ) && YeffoPrint_Free_Shipping_Bar::manual_option() ? [
+					'min'    => YeffoPrint_Free_Shipping_Bar::rule()['min'],
+					'option' => YeffoPrint_Free_Shipping_Bar::manual_option(),
+				] : null,
 				'domesticCountry'            => YeffoPrint_Shippo_Settings::domestic_country(),
 			],
 		] );
