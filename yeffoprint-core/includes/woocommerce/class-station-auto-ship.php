@@ -16,9 +16,18 @@
  *   queues the label for the station's label printer.
  *
  * The station asks staff instead (opens the Ship screen) when auto-buy is
- * off on the Print station page, the order ships abroad (customs form),
- * is local pickup, already has a label, the address doesn't verify, or
- * the rate is over the page's postage limit.
+ * off on the Print station page, the order is local pickup, already has a
+ * label, the address doesn't verify, or the rate is over the page's
+ * postage limit.
+ *
+ * International boxes (direct request 2026-12-18: "My customs forms are
+ * electronic so there's no extra step needed"): the customs form is
+ * filled from the same defaults the Ship screen prefills (Settings ›
+ * Shipping description/HS code/signer, value = what the customer paid for
+ * the goods) and rides on the shipment, so the carrier gets it
+ * electronically. Only a value over $2,500 (needs an AES/ITN filing)
+ * still goes to the Ship screen. Shippo's address check is US only here:
+ * abroad the carrier checks the address when the label is bought.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -89,8 +98,12 @@ class YeffoPrint_Station_Auto_Ship {
 		if ( '' === trim( $address['street1'] ) || '' === trim( $address['zip'] ) ) {
 			return $hold( 'address', __( 'The order has no complete address.', 'yeffoprint-core' ) );
 		}
+		$customs = null;
 		if ( 'international' === YeffoPrint_Shippo_Settings::region_for_country( (string) $address['country'] ) ) {
-			return $hold( 'international', __( 'International: check the customs form on the Ship screen.', 'yeffoprint-core' ) );
+			$customs = self::customs( $root );
+			if ( is_string( $customs ) ) {
+				return $hold( 'customs', $customs );
+			}
 		}
 
 		$client = YeffoPrint_Admin_Shippo_Controller::client();
@@ -98,24 +111,26 @@ class YeffoPrint_Station_Auto_Ship {
 			return $hold( 'shippo', $client->get_error_message() );
 		}
 
-		$check = $client->validate_address( $address );
-		if ( is_wp_error( $check ) ) {
-			return $hold( 'address', sprintf(
-				/* translators: %s: error */
-				__( 'Couldn’t verify the address: %s', 'yeffoprint-core' ),
-				$check->get_error_message()
-			) );
-		}
-		if ( empty( $check['is_valid'] ) ) {
-			$why = implode( ' ', array_slice( (array) $check['messages'], 0, 2 ) );
-			return $hold( 'address', trim( __( 'The address didn’t verify.', 'yeffoprint-core' ) . ' ' . $why ) );
+		if ( ! $customs ) {
+			$check = $client->validate_address( $address );
+			if ( is_wp_error( $check ) ) {
+				return $hold( 'address', sprintf(
+					/* translators: %s: error */
+					__( 'Couldn’t verify the address: %s', 'yeffoprint-core' ),
+					$check->get_error_message()
+				) );
+			}
+			if ( empty( $check['is_valid'] ) ) {
+				$why = implode( ' ', array_slice( (array) $check['messages'], 0, 2 ) );
+				return $hold( 'address', trim( __( 'The address didn’t verify.', 'yeffoprint-core' ) . ' ' . $why ) );
+			}
 		}
 
 		$value   = YeffoPrint_Order_Value::package_value( $root );
 		// A remake box isn't the order's value: no automatic insurance.
 		$insured = ! $remake && class_exists( 'YeffoPrint_Shipping_Insurance' ) && YeffoPrint_Shipping_Insurance::should_insure( $root ) ? round( (float) $value['value'], 2 ) : 0.0;
 		$insured = min( 10000.0, max( 0.0, $insured ) );
-		$result  = $client->get_rates( $address, YeffoPrint_Shippo_Settings::get_default_package(), null, [
+		$result  = $client->get_rates( $address, YeffoPrint_Shippo_Settings::get_default_package(), $customs, [
 			'insurance_amount' => $insured,
 			'currency'         => $value['currency'],
 			'content'          => YeffoPrint_Admin_Shippo_Controller::generic_contents( $root ),
@@ -221,6 +236,18 @@ class YeffoPrint_Station_Auto_Ship {
 				$label['tracking_number']
 			), false, true );
 
+			// International: say on the order if the carrier didn't confirm
+			// the paperless invoice, so it can be printed from the order page.
+			$customs = null;
+			foreach ( YeffoPrint_Order_Tracking::get_shippo_labels( $fresh ) as $saved ) {
+				if ( $saved['tracking_number'] === (string) $label['tracking_number'] ) {
+					$customs = $saved['customs'] ?? null;
+				}
+			}
+			if ( is_array( $customs ) && empty( $customs['sent_electronically'] ) && '' !== (string) ( $customs['commercial_invoice_url'] ?? '' ) ) {
+				$fresh->add_order_note( __( 'Auto-bought international label: the carrier didn’t confirm the paperless customs invoice. Print it from the label on the order page and put it in the box.', 'yeffoprint-core' ), false, true );
+			}
+
 			$job   = null;
 			$queue = YeffoPrint_Admin_Print_Queue_Controller::instance();
 			if ( $queue ) {
@@ -239,6 +266,32 @@ class YeffoPrint_Station_Auto_Ship {
 		} finally {
 			delete_option( $lock );
 		}
+	}
+
+	/**
+	 * The customs form for an international box, as the Ship screen
+	 * prefills it (YeffoPrint_Admin_Shippo_Controller::customs_payload()),
+	 * or why it can't be filled in automatically.
+	 *
+	 * @return array{description:string,value:float,currency:string,tariff_number:string,signer:string}|string
+	 */
+	public static function customs( \WC_Order $order ) {
+		$payload = YeffoPrint_Admin_Shippo_Controller::customs_payload( $order );
+		$value   = (float) $payload['value'];
+		if ( $value <= 0 ) {
+			return __( 'International: the order has no item value for the customs form. Enter it on the Ship screen.', 'yeffoprint-core' );
+		}
+		if ( $value > 2500 ) {
+			return __( 'International over $2,500: it needs an export filing (AES/ITN). Buy this label in the Shippo dashboard.', 'yeffoprint-core' );
+		}
+
+		return [
+			'description'   => (string) $payload['description'],
+			'value'         => $value,
+			'currency'      => (string) $payload['currency'],
+			'tariff_number' => (string) $payload['tariff_number'],
+			'signer'        => (string) YeffoPrint_Shippo_Settings::get_customs_defaults()['signer'],
+		];
 	}
 
 	/** Where a box's quote is kept: the order, or one of its remakes. */

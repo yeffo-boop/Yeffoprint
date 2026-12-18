@@ -2738,7 +2738,7 @@
 					'<h4>Auto-buy labels after packing</h4>' +
 					'<label class="ypn-check"><input type="checkbox" data-ypn-set-autoship' + ( st.auto_ship ? ' checked' : '' ) + '> When every item in a box is checked on the station app, buy the Shippo label and print it</label>' +
 					'<label class="ypn-hf"><span>Ask first above</span><input type="number" min="1" max="500" step="1" value="' + escAttr( String( st.auto_ship_max ) ) + '" data-ypn-set-automax style="max-width:120px"><em class="ypn-hf__state">postage, in dollars</em></label>' +
-					'<p class="yp-field__hint">It buys the service the customer picked at checkout (else the cheapest, like the Ship screen), with the default package and the usual insurance rule, after an 8-second countdown you can stop with Esc or any scan. It always asks instead for international orders, local pickup, an address that doesn’t verify, a box packed short, or an order that already has a label.</p>' +
+					'<p class="yp-field__hint">It buys the service the customer picked at checkout (else the cheapest, like the Ship screen), with the default package and the usual insurance rule, after an 8-second countdown you can stop with Esc or any scan. International orders go too, with the usual customs form sent electronically (over $2,500 still asks). It always asks instead for local pickup, a US address that doesn’t verify, a box packed short, or an order that already has a label.</p>' +
 					'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-savescript>Save</button> <span class="yp-field__hint" data-ypn-scriptmsg></span>' +
 				'</div>';
 		}
