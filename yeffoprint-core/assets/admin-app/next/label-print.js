@@ -1017,12 +1017,23 @@
 			// inches, so an order isn't split for a sliver of vinyl (each
 			// split is more perf to cut and more pieces to pack).
 			var best = null;
+			// Panels can also turn sideways (direct request 2026-12-17): up to
+			// 8.5" wide and 5.5" tall still fits the mailer, so a small order
+			// can sit across the roll instead of down it.
+			var shapes = [];
 			for ( var n = Math.max( 1, Math.floor( ( usable + 1e-6 ) / P.minWidthIn ) ); n >= 1; n-- ) {
-				var pw = Math.min( P.maxWidthIn, usable / n );
-				if ( n > 1 && pw < P.minWidthIn - 1e-6 ) {
+				var each = usable / n;
+				if ( n > 1 && each < P.minWidthIn - 1e-6 ) {
 					continue;
 				}
-				for ( var ph = P.heightIn; ph > 0.75; ph -= HEIGHT_STEP_IN ) {
+				shapes.push( { n: n, pw: Math.min( P.maxWidthIn, each ), cap: P.heightIn } );
+				if ( each > P.maxWidthIn + 1e-6 ) {
+					shapes.push( { n: n, pw: Math.min( P.heightIn, each ), cap: P.maxWidthIn } );
+				}
+			}
+			shapes.forEach( function ( shape ) {
+				var n = shape.n, pw = shape.pw;
+				for ( var ph = shape.cap; ph > 0.75; ph -= HEIGHT_STEP_IN ) {
 					var panels = fillPanels( list, pw, ph, P.innerIn, gap );
 					if ( ! panels ) {
 						break; // A label no longer fits; shorter won't either.
@@ -1036,10 +1047,10 @@
 					}
 					var score = len + PANEL_COST_IN * panels.length;
 					if ( ! best || score < best.score - 1e-6 ) {
-						best = { n: cols, pw: pw, panels: panels, len: len, score: score };
+						best = { n: cols, pw: pw, panels: panels, len: len, score: score, sideways: pw > P.maxWidthIn + 1e-6 };
 					}
 				}
-			}
+			} );
 			if ( ! best ) {
 				miss = 'A label is too big for a ' + P.maxWidthIn + ' x ' + P.heightIn + '" ship panel.';
 				return;
@@ -1126,7 +1137,7 @@
 				length += pages[ k2 ].h;
 			}
 			sections.push( { name: name, first: first, last: last, length: length } );
-			summary = summary || { across: n2, width: Math.round( pw2 * 100 ) / 100, height: P.heightIn, count: 0 };
+			summary = summary || { across: n2, width: Math.round( pw2 * 100 ) / 100, height: best.sideways ? P.maxWidthIn : P.heightIn, sideways: best.sideways, count: 0 };
 			summary.count += best.panels.length;
 			if ( ctx.jobName ) {
 				var maxLine = Math.max( 10, Math.floor( usable / ( JOB_PT / 72 * 0.56 ) ) );
