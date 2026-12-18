@@ -1017,12 +1017,15 @@
 				if ( ! panels ) {
 					continue;
 				}
+				// Never lay out more columns than there are panels: one
+				// order on one panel gets a box around that panel only.
+				var cols = Math.min( n, panels.length );
 				var len = 0;
-				for ( var r = 0; r < panels.length; r += n ) {
-					len += Math.max.apply( null, panels.slice( r, r + n ).map( function ( p ) { return p.used; } ) );
+				for ( var r = 0; r < panels.length; r += cols ) {
+					len += Math.max.apply( null, panels.slice( r, r + cols ).map( function ( p ) { return p.used; } ) );
 				}
 				if ( ! best || len < best.len - 1e-6 ) {
-					best = { n: n, pw: pw, panels: panels, len: len };
+					best = { n: cols, pw: pw, panels: panels, len: len };
 				}
 			}
 			if ( ! best ) {
@@ -1038,13 +1041,22 @@
 					return;
 				}
 				var top = margin + ctx.strip, bottom = y;
-				// The box, then one line per inside edge, box edge to box edge.
-				page.perfs.push( [ [ 'M', x0, top ], [ 'L', x1, top ], [ 'L', x1, bottom ], [ 'L', x0, bottom ], [ 'Z' ] ] );
-				for ( var k = 1; k < n2; k++ ) {
-					page.perfs.push( [ [ 'M', x0 + k * pw2, top ], [ 'L', x0 + k * pw2, bottom ] ] );
+				// The outline hugs the panels actually used: when the last
+				// row is short (say 2 of 3 across) it steps in, so empty
+				// columns get no perf. Then one line per inside edge, each
+				// running only as far as the panels on both sides of it.
+				var last = rowsOnPage[ rowsOnPage.length - 1 ];
+				var xs = x0 + last.count * pw2;
+				if ( last.count < n2 ) {
+					page.perfs.push( [ [ 'M', x0, top ], [ 'L', x1, top ], [ 'L', x1, last.top ], [ 'L', xs, last.top ], [ 'L', xs, bottom ], [ 'L', x0, bottom ], [ 'Z' ] ] );
+				} else {
+					page.perfs.push( [ [ 'M', x0, top ], [ 'L', x1, top ], [ 'L', x1, bottom ], [ 'L', x0, bottom ], [ 'Z' ] ] );
 				}
-				rowsOnPage.slice( 1 ).forEach( function ( rowTop ) {
-					page.perfs.push( [ [ 'M', x0, rowTop ], [ 'L', x1, rowTop ] ] );
+				for ( var k = 1; k < n2; k++ ) {
+					page.perfs.push( [ [ 'M', x0 + k * pw2, top ], [ 'L', x0 + k * pw2, k < last.count ? bottom : last.top ] ] );
+				}
+				rowsOnPage.slice( 1 ).forEach( function ( row ) {
+					page.perfs.push( [ [ 'M', x0, row.top ], [ 'L', x0 + row.count * pw2, row.top ] ] );
 				} );
 				page.h = bottom + margin;
 			}
@@ -1066,7 +1078,7 @@
 				if ( rowsOnPage.length && y + rowH > ctx.maxLen - margin + 1e-6 ) {
 					newPage();
 				}
-				rowsOnPage.push( y );
+				rowsOnPage.push( { top: y, count: row.length } );
 				row.forEach( function ( p, c ) {
 					var px = x0 + c * pw2, py = y;
 					seen[ p.group ] = ( seen[ p.group ] || 0 ) + 1;
