@@ -5320,3 +5320,36 @@ a.ypn-floor__step:focus {
 		padding-bottom: 4px;
 	}
 }
+
+/* ---------- Settings: grouped tiles + search (rebuild step 6) ---------- */
+.ypn-setsearch {
+	margin: 14px 0;
+}
+
+.ypn-setsearch input {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 12px 14px;
+	border-radius: 12px;
+	border: 1px solid var(--ypn-line);
+	background: var(--ypn-card, #12152a);
+	color: var(--ypn-ink);
+	font: 500 14px var(--wp--preset--font-family--body, Inter, sans-serif);
+}
+
+.ypn-setgroup {
+	margin-bottom: 18px;
+}
+
+.ypn-setgroup[hidden],
+.ypn-tile[hidden] {
+	display: none;
+}
+
+.ypn-setgroup__title {
+	margin: 0 0 10px;
+	color: var(--ypn-mute);
+	font: 700 12px var(--wp--preset--font-family--body, Inter, sans-serif);
+	letter-spacing: 0.08em;
+	text-transform: uppercase;
+}

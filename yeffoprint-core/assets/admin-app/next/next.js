@@ -156,6 +156,12 @@
 		'</div>';
 	}
 
+	// Money › Payouts (admin rebuild step 6): the same card as Home, on its own page.
+	YP.views.payouts = function ( viewEl ) {
+		viewEl.innerHTML = '<section class="ypn-card ypn-payouts" data-ypn-payouts><h3 class="ypn-card__title">Payouts</h3><p class="yp-field__hint">Loading&hellip;</p></section>';
+		loadPayouts( viewEl.querySelector( '[data-ypn-payouts]' ), false );
+	};
+
 	function loadPayouts( card, refresh ) {
 		YP.request( api( 'admin/next/payouts' + ( refresh ? '?refresh=1' : '' ) ) ).then( function ( data ) {
 			if ( document.body.contains( card ) ) {
@@ -2817,7 +2823,7 @@
 	function tilesHtml( tiles ) {
 		return '<div class="ypn-tiles">' + tiles.map( function ( t ) {
 			return (
-				'<a class="ypn-tile" href="' + escAttr( '#/' + t[ 0 ] ) + '">' +
+				'<a class="ypn-tile" href="' + escAttr( '#/' + t[ 0 ] ) + '"' + ( t[ 4 ] ? ' data-ypn-words="' + escAttr( t[ 4 ] ) + '"' : '' ) + '>' +
 					'<span class="ypn-tile__icon" style="--tile:' + t[ 3 ] + '">' + esc( t[ 1 ].charAt( 0 ) ) + '</span>' +
 					'<b>' + esc( t[ 1 ] ) + '</b>' +
 					'<span class="ypn-tile__text">' + esc( t[ 2 ] ) + '</span>' +
@@ -2948,8 +2954,35 @@
 		[ 'promo', 'Homepage promo', 'The rotating homepage banner.' ]
 	];
 
+	// Settings tiles by job. The 5th entry is extra search words.
+	var SETTING_GROUPS = [
+		[ 'Store & checkout', [
+			[ 'settings/general', 'General', 'Away mode, express fee, dashboard and contact form.', INK, 'due date days express rush away contact' ],
+			[ 'settings/storefront', 'Storefront', 'Announcement bar, homepage promo, splash and search.', MAG, 'order minimum pause sales banner promo homepage' ]
+		] ],
+		[ 'Shipping', [
+			[ 'settings/shipping', 'Shipping', 'Production time, live rates, Shippo, shipping options and local pickup.', CY, 'shippo label insurance pickup production ship date rates free shipping' ],
+			[ 'shipping-zones', 'Shipping Zones', 'Checkout shipping choices and prices by region.', CY, 'international flat rate zone' ]
+		] ],
+		[ 'Money in', [
+			[ 'payments', 'Payments', 'Turn Venmo, Zelle, crypto and cards on or off.', GRN, 'venmo zelle crypto card woopayments nowpayments' ],
+			[ 'surcharge', 'Card Surcharge', 'Extra fee on card payments.', YEL, 'fee pay later affirm klarna afterpay surcharge' ],
+			[ 'costs', 'Costs', 'Vinyl rolls, ink, labor, packaging and fees for Profitability.', MAG, 'profit vinyl ink labor packaging' ]
+		] ],
+		[ 'Connections', [
+			[ 'settings/integrations', 'Integrations', 'Telegram, social logins and payment keys.', VIO, 'telegram email orders gmail imap claude api key turnstile spam google login food search usda' ],
+			[ 'print-station', 'Print station', 'The Windows station app, printers, VersaWorks hot folders and auto-buy labels.', ORA, 'station versaworks hot folder printer scanner auto ship' ]
+		] ],
+		[ 'Web design', [
+			[ 'web-design-packages', 'Web Design Packages', 'Packages customers can pick.', GRN, 'website' ],
+			[ 'web-design-addons', 'Web Design Add-ons', 'Extras for web design orders.', GRN, 'website extras' ]
+		] ]
+	];
+
 	YP.views.store = function ( viewEl ) {
 		viewEl.innerHTML =
+			// Admin rebuild step 6: search first, then switches, then settings grouped by job.
+			'<div class="ypn-setsearch"><input type="search" data-ypn-setsearch placeholder="Search settings (shipping, Telegram, fee, station&hellip;)" aria-label="Search settings"></div>' +
 			'<div class="ypn-card ypn-switches">' +
 				'<div class="ypn-switches__intro"><b>Quick switches</b><span>The things you flip most. Each one saves right away.</span></div>' +
 				'<div class="ypn-switches__list" data-ypn-switches>' + SWITCHES.map( function ( s ) {
@@ -2957,20 +2990,28 @@
 				} ).join( '' ) + '</div>' +
 			'</div>' +
 			'<div class="ypn-card ypn-phone" data-ypn-phone></div>' +
-			tilesHtml( [
-				[ 'settings/general', 'General', 'Away mode, express fee, dashboard and contact form.', INK ],
-				[ 'settings/storefront', 'Storefront', 'Announcement bar, homepage promo, splash and search.', MAG ],
-				[ 'settings/shipping', 'Shipping', 'Production time, live rates, Shippo, shipping options and local pickup.', CY ],
-				[ 'shipping-zones', 'Shipping Zones', 'Checkout shipping choices and prices by region.', CY ],
-				[ 'settings/integrations', 'Integrations', 'Telegram, social logins and payment keys.', VIO ],
-				[ 'payments', 'Payments', 'Turn Venmo, Zelle, crypto and cards on or off.', GRN ],
-				[ 'surcharge', 'Card Surcharge', 'Extra fee on card payments.', YEL ],
-				[ 'costs', 'Costs', 'Vinyl rolls, ink, labor, packaging and fees for Profitability.', MAG ],
-				[ 'web-design-packages', 'Web Design Packages', 'Packages customers can pick.', GRN ],
-				[ 'web-design-addons', 'Web Design Add-ons', 'Extras for web design orders.', GRN ],
-				// The phone bottom bar has no Customers tab, so this is the way in there.
-				[ 'people', 'Customers', 'Customers, messages, reviews, rewards and coupons.', CY ]
-			] );
+			// Admin rebuild step 6: grouped by job, with a search box.
+			SETTING_GROUPS.map( function ( g ) {
+				return '<section class="ypn-setgroup" data-ypn-setgroup><h3 class="ypn-setgroup__title">' + esc( g[ 0 ] ) + '</h3>' + tilesHtml( g[ 1 ] ) + '</section>';
+			} ).join( '' ) +
+			'<p class="yp-field__hint" data-ypn-setnone hidden>Nothing matches. Try another word, or open <a href="#/settings/general">All settings</a>.</p>';
+
+		var searchInput = viewEl.querySelector( '[data-ypn-setsearch]' );
+		searchInput.addEventListener( 'input', function () {
+			var q = searchInput.value.trim().toLowerCase();
+			var any = false;
+			viewEl.querySelectorAll( '[data-ypn-setgroup]' ).forEach( function ( group ) {
+				var shown = 0;
+				group.querySelectorAll( '.ypn-tile' ).forEach( function ( tile ) {
+					var hit = ! q || ( tile.textContent + ' ' + ( tile.getAttribute( 'data-ypn-words' ) || '' ) ).toLowerCase().indexOf( q ) !== -1;
+					tile.hidden = ! hit;
+					shown += hit ? 1 : 0;
+				} );
+				group.hidden = ! shown;
+				any = any || shown > 0;
+			} );
+			viewEl.querySelector( '[data-ypn-setnone]' ).hidden = any;
+		} );
 
 		YP.request( api( 'admin/next/switches' ) ).then( function ( values ) {
 			viewEl.querySelectorAll( '[data-ypn-switch]' ).forEach( function ( input ) {
