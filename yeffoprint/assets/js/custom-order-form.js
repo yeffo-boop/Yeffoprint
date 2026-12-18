@@ -1303,9 +1303,16 @@
 	}
 
 	function fetchPricing( batch, requestId, retriesLeft ) {
+		var headers = { 'Content-Type': 'application/json' };
+		// Signed in: send the nonce, or REST treats the request as signed
+		// out and WooCommerce drops the shopper's cart session (and the
+		// preview leaves their cart out of the bulk tier).
+		if ( yeffoprintCustomOrder.isLoggedIn && yeffoprintCustomOrder.nonce ) {
+			headers[ 'X-WP-Nonce' ] = yeffoprintCustomOrder.nonce;
+		}
 		fetch( yeffoprintCustomOrder.restUrl + 'custom-orders/pricing-preview', {
 			method: 'POST',
-			headers: { 'Content-Type': 'application/json' },
+			headers: headers,
 			body: JSON.stringify( { mode: state.mode, batch: batch } )
 		} )
 			.then( function ( response ) {

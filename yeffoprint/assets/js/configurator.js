@@ -125,13 +125,26 @@
 
 	/* ---------- Load ---------- */
 
+	/*
+	 * A signed-in shopper's REST calls carry the nonce. Without it REST
+	 * treats the request as signed out, and WooCommerce throws away the
+	 * shopper's cart session (their cookie belongs to a signed-in user),
+	 * so "Edit customization" found no cart item and opened a blank
+	 * designer, and the price preview left the cart out of the bulk tier.
+	 */
+	function signedInFetchOptions() {
+		return ( yeffoprintConfigurator.privateDesign || yeffoprintConfigurator.isLoggedIn ) && yeffoprintConfigurator.nonce
+			? { headers: { 'X-WP-Nonce': yeffoprintConfigurator.nonce } }
+			: undefined;
+	}
+
 	function init() {
 		var url = yeffoprintConfigurator.restUrl + 'templates/' + yeffoprintConfigurator.templateId + '/configurator';
 
 		// Private customer designs are only served to their signed-in owner, and
 		// YeffoWraps designs to shop managers while wraps are Coming soon: a
 		// signed-in visitor sends the nonce so REST knows who they are.
-		fetch( url, ( yeffoprintConfigurator.privateDesign || yeffoprintConfigurator.isLoggedIn ) ? { headers: { 'X-WP-Nonce': yeffoprintConfigurator.nonce } } : undefined )
+		fetch( url, signedInFetchOptions() )
 			.then( function ( response ) {
 				if ( ! response.ok ) {
 					throw new Error( 'not-ok' );
@@ -205,7 +218,7 @@
 			// submitAddToCart) rather than adding a second line item.
 			loadExternalBatch(
 				yeffoprintConfigurator.restUrl + 'cart/item/' + encodeURIComponent( editKey ),
-				{},
+				signedInFetchOptions() || {},
 				function ( item ) {
 					state.editKey = editKey;
 					hydrateFromBatch( item );
@@ -3041,7 +3054,7 @@
 			// against the new quantity being previewed here.
 			( state.editKey ? '&exclude_cart_item_key=' + encodeURIComponent( state.editKey ) : '' );
 
-		fetch( url )
+		fetch( url, signedInFetchOptions() )
 			.then( function ( response ) {
 				return response.ok ? response.json() : Promise.reject( new Error( 'pricing-request-failed' ) );
 			} )
