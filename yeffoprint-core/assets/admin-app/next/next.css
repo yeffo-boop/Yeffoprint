@@ -5200,3 +5200,50 @@ body.yp-next button.ypn-more:hover {
 		min-width: 0;
 	}
 }
+
+/* ---------- Order page: tabs + Next step / More (rebuild step 4) ---------- */
+.ypn-op__tabs {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.ypn-op__tabs .ypn-chip span {
+	opacity: 0.7;
+	margin-left: 2px;
+}
+
+[data-ypn-tab-panel] {
+	display: flex;
+	flex-direction: column;
+	gap: 14px;
+	min-width: 0;
+}
+
+[data-ypn-tab-panel][hidden] {
+	display: none;
+}
+
+.ypn-acts__more > summary {
+	list-style: none;
+}
+
+.ypn-acts__more > summary::-webkit-details-marker {
+	display: none;
+}
+
+.ypn-acts__more > summary span::after {
+	content: " ▾";
+}
+
+.ypn-acts__more[open] > summary span::after {
+	content: " ▴";
+}
+
+.ypn-acts__more[open] > summary {
+	margin-bottom: 8px;
+}
+
+.ypn-acts__more > .ypn-act + .ypn-act {
+	margin-top: 8px;
+}

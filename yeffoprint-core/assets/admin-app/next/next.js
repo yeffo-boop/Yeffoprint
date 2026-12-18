@@ -1001,6 +1001,11 @@
 		}
 		var box = host.closest( 'details' );
 		var body = host.querySelector( '[data-yp-body]' );
+		var panel = host.closest( '[data-ypn-tab-panel]' );
+		var tab = panel && panel.hidden ? document.querySelector( '[data-ypn-tab="' + panel.getAttribute( 'data-ypn-tab-panel' ) + '"]' ) : null;
+		if ( tab ) {
+			tab.click();
+		}
 		if ( box ) {
 			box.open = true;
 		}
@@ -1377,7 +1382,23 @@
 		);
 	}
 
-	function proofCardHtml( c ) {
+	/* The customer's own files as a card (print-ready file, inspiration or
+	   sticker art). On the order page it sits in the Print-ready files tab
+	   with the Print-ready art card (admin rebuild step 4). */
+	function customerFilesCardHtml( c ) {
+		var filesCard = customerFilesHtml( c );
+		if ( ! filesCard ) {
+			return '';
+		}
+		var fileCount = c.sticker ? ( c.sticker.artwork_uploads || [] ).length : c.label.uploads.length;
+		return '<section class="ypn-card">' +
+			'<h3 class="ypn-card__title">' + esc( c.sticker ? 'Sticker artwork' : c.label.uploads_label ) + ' <span>' + fileCount + ( 1 === fileCount ? ' file' : ' files' ) + '</span></h3>' +
+			designChoiceHtml( c.design_choice ) +
+			filesCard +
+		'</section>';
+	}
+
+	function proofCardHtml( c, skipFiles ) {
 		var latest = c.proofs && c.proofs.length ? c.proofs[ 0 ] : null;
 		var needs = 'design_in_progress' === c.status || 'proof_ready' === c.status;
 		// Own print-ready file or a reorder: the customer's design is final, no proof round.
@@ -1391,6 +1412,8 @@
 		// from the proof upload box (direct request).
 		var filesCard = customerFilesHtml( c );
 		var notesCard = customerNotesHtml( c );
+		// Order page: the files card is drawn in the Print-ready files tab instead.
+		var filesShownElsewhere = !! skipFiles && !! filesCard;
 		var dropZone = c.paid
 			? '<label class="ypn-drop' + ( needs && ! noProof ? ' is-wanted' : '' ) + '" data-ypn-drop-proof="' + c.id + '">' +
 				'<input type="file" accept="image/*,application/pdf" hidden data-ypn-proof-file="' + c.id + '">' +
@@ -1400,13 +1423,12 @@
 			: '<p class="yp-field__hint">The proof can be sent once this order is paid.</p>';
 
 		if ( filesCard ) {
-			var fileCount = c.sticker ? ( c.sticker.artwork_uploads || [] ).length : c.label.uploads.length;
-			filesCard =
-				'<section class="ypn-card">' +
-					'<h3 class="ypn-card__title">' + esc( c.sticker ? 'Sticker artwork' : c.label.uploads_label ) + ' <span>' + fileCount + ( 1 === fileCount ? ' file' : ' files' ) + '</span></h3>' +
-					designChoiceHtml( c.design_choice ) +
-					filesCard +
-				'</section>';
+			filesCard = customerFilesCardHtml( c );
+		}
+		// designChoiceHtml shows once: with the files card when it's drawn here, else on the proof card.
+		var choiceOnProof = ! filesCard || filesShownElsewhere;
+		if ( filesShownElsewhere ) {
+			filesCard = '';
 		}
 
 		if ( noProof ) {
@@ -1414,7 +1436,7 @@
 			return notesCard + filesCard +
 				'<section class="ypn-card ypn-proof" data-ypn-proof="' + c.id + '">' +
 					'<h3 class="ypn-card__title">Proof <span><span class="ypn-pill ypn-pill--grn">No proof needed</span></span></h3>' +
-					( filesCard ? '' : designChoiceHtml( c.design_choice ) ) +
+					( choiceOnProof ? designChoiceHtml( c.design_choice ) : '' ) +
 					'<details class="ypn-proof__anyway"><summary>Send a proof anyway</summary>' + dropZone + '</details>' +
 					'<p class="ypn-proof__foot"><a href="#/orders/' + c.id + '">Open in Custom Orders &rsaquo;</a></p>' +
 				'</section>';
@@ -1424,7 +1446,7 @@
 			'<section class="ypn-card ypn-proof" data-ypn-proof="' + c.id + '">' +
 				'<h3 class="ypn-card__title">Proof <span><span class="ypn-pill ypn-pill--' + ( needs ? 'mag' : ( 'awaiting_approval' === c.status ? 'yel' : 'grn' ) ) + '">' + esc( c.status_label || 'Not paid yet' ) + '</span></span></h3>' +
 				'<p class="ypn-proof__title">' + esc( c.title ) + ( c.order_type_label ? ' · ' + esc( c.order_type_label ) : '' ) + '</p>' +
-				( filesCard ? '' : designChoiceHtml( c.design_choice ) ) +
+				( choiceOnProof ? designChoiceHtml( c.design_choice ) : '' ) +
 				( c.sticker && c.proof_requested ? '<p class="ypn-muted">The customer asked to approve a proof before printing.</p>' : '' ) +
 				note +
 				( latest
@@ -1524,8 +1546,11 @@
 					: ( order.date ? esc( ago( order.date ) ) + ' ago' : '' )
 			].filter( Boolean ).join( ' · ' );
 
-			// Actions, most likely next step first.
+			// Actions, most likely next step first. Admin rebuild step 4: the
+			// next step is one big button, everyday ones follow, and the rest
+			// fold under More (`moreActs`), nothing removed.
 			var actions = [];
+			var moreActs = [];
 			if ( needsProofFor ) {
 				actions.push( '<button type="button" class="ypn-act ypn-act--primary" data-ypn-act="proof">Upload proof <span>↑</span></button>' );
 			} else if ( printable ) {
@@ -1545,27 +1570,27 @@
 				actions.push( '<button type="button" class="ypn-act" data-ypn-act="record">Record a payment <span>›</span></button>' );
 			}
 			if ( order.editable ) {
-				actions.push( '<button type="button" class="ypn-act" data-ypn-act="edit">Edit items <span>›</span></button>' );
+				moreActs.push( '<button type="button" class="ypn-act" data-ypn-act="edit">Edit items <span>›</span></button>' );
 			}
 			if ( order.editable || order.can_add_items ) {
-				actions.push( '<a class="ypn-act" href="#/manual-order/' + order.id + '">Add items <span>+</span></a>' );
+				moreActs.push( '<a class="ypn-act" href="#/manual-order/' + order.id + '">Add items <span>+</span></a>' );
 			}
 			if ( order.customer_email ) {
 				actions.push( '<a class="ypn-act" href="mailto:' + escAttr( order.customer_email ) + '?subject=' + encodeURIComponent( 'Your YeffoDesign order #' + order.number ) + '">Message customer <span>›</span></a>' );
 			}
-			actions.push( '<button type="button" class="ypn-act" data-ypn-act="status">Change status <span>' + esc( order.status_label ) + '</span></button>' );
+			moreActs.push( '<button type="button" class="ypn-act" data-ypn-act="status">Change status <span>' + esc( order.status_label ) + '</span></button>' );
 			if ( order.customer_email && 'trash' !== order.status ) {
-				actions.push( '<button type="button" class="ypn-act" data-ypn-act="email">Resend an email <span>✉</span></button>' );
+				moreActs.push( '<button type="button" class="ypn-act" data-ypn-act="email">Resend an email <span>✉</span></button>' );
 				if ( [ 'processing', 'on-hold', 'in-production', 'curing', 'preparing' ].indexOf( order.status ) !== -1 ) {
-					actions.push( '<button type="button" class="ypn-act" data-ypn-act="delay">Send delay email <span>⏳</span></button>' );
+					moreActs.push( '<button type="button" class="ypn-act" data-ypn-act="delay">Send delay email <span>⏳</span></button>' );
 				}
 			}
-			actions.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'slip' ) ) + '" target="_blank" rel="noopener">Print packing slip <span>⎙</span></a>' );
-			actions.push( '<button type="button" class="ypn-act" data-ypn-act="slip">Send slip to print station <span>↗</span></button>' );
-			actions.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'invoice' ) ) + '" target="_blank" rel="noopener">Print invoice <span>⎙</span></a>' );
-			actions.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'value' ) ) + '" target="_blank" rel="noopener" title="Receipt for a UPS or carrier claim. No label details.">Print proof of value <span>⎙</span></a>' );
-			actions.push( '<button type="button" class="ypn-act" data-ypn-act="details">Refunds &amp; all details <span>›</span></button>' );
-			actions.push( 'trash' === order.status
+			moreActs.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'slip' ) ) + '" target="_blank" rel="noopener">Print packing slip <span>⎙</span></a>' );
+			moreActs.push( '<button type="button" class="ypn-act" data-ypn-act="slip">Send slip to print station <span>↗</span></button>' );
+			moreActs.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'invoice' ) ) + '" target="_blank" rel="noopener">Print invoice <span>⎙</span></a>' );
+			moreActs.push( '<a class="ypn-act" href="' + escAttr( YP.printOrdersUrl( [ order.id ], 'value' ) ) + '" target="_blank" rel="noopener" title="Receipt for a UPS or carrier claim. No label details.">Print proof of value <span>⎙</span></a>' );
+			moreActs.push( '<button type="button" class="ypn-act" data-ypn-act="details">Refunds &amp; all details <span>›</span></button>' );
+			moreActs.push( 'trash' === order.status
 				? '<button type="button" class="ypn-act" data-ypn-act="restore">Restore from trash <span>↺</span></button>'
 				: '<button type="button" class="ypn-act ypn-act--quiet" data-ypn-act="trash">Move to trash <span>🗑</span></button>' );
 
@@ -1575,6 +1600,9 @@
 
 			var notes = order.customer_notes || [];
 			var balance = Number( order.balance_due || 0 );
+			var filesCards = customOrders.map( customerFilesCardHtml ).join( '' );
+			var filesCount = customOrders.filter( function ( c ) { return !! customerFilesHtml( c ); } ).length;
+			var notesCount = ( order.order_notes || [] ).length + notes.length + ( order.customer_note ? 1 : 0 );
 
 			viewEl.innerHTML =
 				'<div class="ypn-op">' +
@@ -1597,9 +1625,17 @@
 					'<div class="ypn-card ypn-op__track">' + progressHtml( order, proof, customOrders.length > 0 ) + '</div>' +
 					'<div class="ypn-op__grid">' +
 						'<div class="ypn-op__main">' +
+							// Admin rebuild step 4: the order's parts as tabs (all drawn, only one shown).
+							'<div class="ypn-op__tabs" role="tablist">' +
+								'<button type="button" class="ypn-chip is-on" role="tab" aria-selected="true" data-ypn-tab="labels">' + ( website ? 'Website' : 'Labels &amp; proof' ) + '</button>' +
+								( website ? '' : '<button type="button" class="ypn-chip" role="tab" aria-selected="false" data-ypn-tab="files">Print-ready files' + ( filesCount ? ' <span>' + filesCount + '</span>' : '' ) + '</button>' ) +
+								'<button type="button" class="ypn-chip" role="tab" aria-selected="false" data-ypn-tab="notes">Notes' + ( notesCount ? ' <span>' + notesCount + '</span>' : '' ) + '</button>' +
+								'<button type="button" class="ypn-chip" role="tab" aria-selected="false" data-ypn-tab="details">History &amp; details</button>' +
+							'</div>' +
+							'<div data-ypn-tab-panel="labels">' +
 							// Agreement, milestones, staging, go-live, showcase and progress reports (app.js).
 							( website ? '<div class="ypn-wd" data-ypn-wd></div>' : '' ) +
-							customOrders.map( proofCardHtml ).join( '' ) +
+							customOrders.map( function ( c ) { return proofCardHtml( c, true ); } ).join( '' ) +
 							'<section class="ypn-card">' +
 								'<h3 class="ypn-card__title">' + ( website ? 'Items' : 'Labels &amp; items' ) + ' <span>' + ( order.label_summary ? '<b class="ypn-count">' + esc( order.label_summary ) + '</b> · ' : '' ) + order.items.length + ( 1 === order.items.length ? ' line' : ' lines' ) + ( order.label_summary ? '' : ' · ' + units + ' total' ) + '</span>' +
 									( order.designed ? '<a class="ypn-more ypn-more--sheet" href="#/design-sheet/' + order.id + '" data-ypn-design-sheet title="All labels at a glance, in a window beside your design app">Production view <span class="ypn-pill ypn-pill--' + ( order.designed.done === order.designed.total ? 'grn' : 'ink' ) + '">' + order.designed.done + '/' + order.designed.total + ' designed</span></a>' : '' ) +
@@ -1608,8 +1644,15 @@
 								'<div data-ypn-label-form hidden></div>' +
 								( order.items.length ? '<div class="ypn-labs">' + order.items.map( labelCardHtml ).join( '' ) + '</div>' : '<p class="yp-field__hint">No items on this order.</p>' ) +
 							'</section>' +
-							// Customer's finished labels as one SVG -> print sheets (print-art.js).
-							( ! website && YP.mountPrintArtCard ? '<section class="ypn-card ypn-pa" data-ypn-print-art></section>' : '' ) +
+							'</div>' +
+							// One spot for print-ready files: what the customer uploaded, plus
+							// their finished labels as one SVG -> print sheets (print-art.js).
+							( website ? '' : '<div data-ypn-tab-panel="files" hidden>' +
+								filesCards +
+								( YP.mountPrintArtCard ? '<section class="ypn-card ypn-pa" data-ypn-print-art></section>' : '' ) +
+								( filesCards || YP.mountPrintArtCard ? '' : '<p class="yp-field__hint">No print-ready files on this order.</p>' ) +
+							'</div>' ) +
+							'<div data-ypn-tab-panel="notes" hidden>' +
 							( order.customer_note
 								? '<section class="ypn-card"><h3 class="ypn-card__title">Note from the customer</h3><p class="ypn-op__note">' + esc( order.customer_note ) + '</p></section>'
 								: '' ) +
@@ -1629,14 +1672,19 @@
 								'</div>' +
 								orderNotesHtml( order.order_notes || [] ) +
 							'</section>' +
+							'</div>' +
+							'<div data-ypn-tab-panel="details" hidden>' +
 							// What the old pop-out order window held, opened on demand.
 							'<details class="ypn-card ypn-op__more" data-ypn-more>' +
 								'<summary class="ypn-card__title">Status, payments &amp; editing <span>status, record payment, refunds, Shippo, edit order</span></summary>' +
 								'<div data-ypn-inline-host="' + order.id + '"></div>' +
 							'</details>' +
+							'</div>' +
 						'</div>' +
 						'<aside class="ypn-op__side">' +
-							'<section class="ypn-card ypn-acts"><h3 class="ypn-card__title">Actions</h3>' + actions.join( '' ) + '</section>' +
+							'<section class="ypn-card ypn-acts"><h3 class="ypn-card__title">' + ( /ypn-act--primary/.test( actions[ 0 ] || '' ) ? 'Next step' : 'Actions' ) + '</h3>' + actions.join( '' ) +
+								'<details class="ypn-acts__more"><summary class="ypn-act">More <span>' + moreActs.length + '</span></summary>' + moreActs.join( '' ) + '</details>' +
+							'</section>' +
 							'<section class="ypn-card" data-ypn-shipto><h3 class="ypn-card__title">Ship to <button type="button" class="ypn-more" data-ypn-edit-details>Edit</button></h3>' + kv( [
 								[ 'Name', esc( order.customer_name || '—' ) ],
 								[ 'Address', '<span class="ypn-pre">' + shipTo + '</span>' ],
@@ -1678,6 +1726,23 @@
 
 		function bind( order, needsProofFor ) {
 			bindNotes( order );
+			viewEl.querySelectorAll( '[data-ypn-tab]' ).forEach( function ( tab ) {
+				tab.addEventListener( 'click', function () {
+					var name = tab.getAttribute( 'data-ypn-tab' );
+					viewEl.querySelectorAll( '[data-ypn-tab]' ).forEach( function ( t ) {
+						var on = t === tab;
+						t.classList.toggle( 'is-on', on );
+						t.setAttribute( 'aria-selected', on ? 'true' : 'false' );
+					} );
+					viewEl.querySelectorAll( '[data-ypn-tab-panel]' ).forEach( function ( panel ) {
+						panel.hidden = panel.getAttribute( 'data-ypn-tab-panel' ) !== name;
+					} );
+					var box = 'details' === name ? viewEl.querySelector( '[data-ypn-more]' ) : null;
+					if ( box && ! box.open ) {
+						box.open = true;
+					}
+				} );
+			} );
 			if ( YP.mountRemakesCard ) {
 				YP.mountRemakesCard( viewEl.querySelector( '[data-ypn-remakes]' ), order.id );
 			}
