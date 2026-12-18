@@ -5247,3 +5247,76 @@ body.yp-next button.ypn-more:hover {
 .ypn-acts__more > .ypn-act + .ypn-act {
 	margin-top: 8px;
 }
+
+/* ---------- Print floor steps strip (rebuild step 5) ---------- */
+.ypn-floor {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 8px;
+	margin-bottom: 14px;
+}
+
+.ypn-floor__step {
+	display: grid;
+	grid-template-columns: auto 1fr auto;
+	grid-template-areas: "n name count" "n sub sub";
+	align-items: center;
+	column-gap: 10px;
+	padding: 12px 14px;
+	border: 1px solid var(--ypn-line);
+	border-radius: 12px;
+	background: var(--ypn-card, #12152a);
+	color: var(--ypn-ink);
+	text-decoration: none;
+}
+
+a.ypn-floor__step:hover,
+a.ypn-floor__step:focus {
+	border-color: rgba(0, 174, 239, 0.5);
+}
+
+.ypn-floor__step.is-here {
+	border-color: rgba(236, 0, 140, 0.6);
+	background: rgba(236, 0, 140, 0.1);
+}
+
+.ypn-floor__n {
+	grid-area: n;
+	width: 24px;
+	height: 24px;
+	border-radius: 50%;
+	display: grid;
+	place-items: center;
+	font: 700 12px var(--wp--preset--font-family--body, Inter, sans-serif);
+	background: var(--ypn-soft, #181c36);
+	color: var(--ypn-mute);
+}
+
+.ypn-floor__step.is-here .ypn-floor__n {
+	background: var(--ypn-mag, #EC008C);
+	color: #fff;
+}
+
+.ypn-floor__step b {
+	grid-area: name;
+	font: 700 14px var(--wp--preset--font-family--body, Inter, sans-serif);
+}
+
+.ypn-floor__c {
+	grid-area: count;
+	font: 700 18px var(--wp--preset--font-family--mono, "JetBrains Mono", monospace);
+}
+
+.ypn-floor__s {
+	grid-area: sub;
+	color: var(--ypn-mute);
+	font-size: 12px;
+}
+
+@media (max-width: 860px) {
+	.ypn-floor {
+		grid-template-columns: repeat(5, minmax(120px, 1fr));
+		overflow-x: auto;
+		padding-bottom: 4px;
+	}
+}

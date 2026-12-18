@@ -3,7 +3,7 @@
  * Plugin Name: YeffoPrint Core
  * Plugin URI: https://yeffoprint.com
  * Description: Business logic for YeffoPrint — templates, customization schemas, batches/variants, pricing, materials, sizes, custom orders, and proofs. Presentation lives in the yeffoprint theme; this plugin must work under any theme.
- * Version: 0.9.61
+ * Version: 0.9.62
  * Requires at least: 6.4
  * Requires PHP: 8.0
  * Author: YeffoPrint
