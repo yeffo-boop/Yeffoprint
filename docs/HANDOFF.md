@@ -7,4 +7,5 @@ Done in step 1: app.js NEXT_TABS / NEXT_MORE / renderMore, phone bar Home/Orders
 Keep (owner): delay email, Rewards, Email Orders + Telegram + paste. Also keep card surcharge (live pay-later fee) and Print station Recent jobs until step 7 moves reprint into the app.
 Checks: node --check, php -l, site-check (0 failures), static browser harness with mocked REST (desktop + phone). Not tested on real WordPress.
 Step 2 (Home): Up next + Inbox split, On the way title, Dose Tracker under Money. Owner (2026-12-17 9:27 PM PT) authorized merging each remaining step once checks pass.
-Next step: after step 2 merges, check /version shows 0.9.59, then step 3 (Orders saved views + Shipped tracking view).
+Step 3 (0.9.60): Orders › Shipped tracking view (#/shipped).
+Next step: after merge check /version, then step 4 (Order page: Next step button, tabs, More menu, one Print-ready files spot).

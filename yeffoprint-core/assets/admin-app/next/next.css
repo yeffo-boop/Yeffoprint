@@ -5176,3 +5176,27 @@ body.yp-next button.ypn-more:hover {
 	color: var(--ypn-mute);
 	font-weight: 500;
 }
+
+/* ---------- Orders › Shipped (tracking for every package) ---------- */
+[data-yp-shipped-list] {
+	overflow-x: auto;
+}
+
+.ypn-shipped td {
+	vertical-align: top;
+}
+
+.ypn-shipped .ypn-mono {
+	overflow-wrap: anywhere;
+}
+
+@media (max-width: 860px) {
+	.ypn-shipped .ypn-mono {
+		font-size: 12px;
+	}
+
+	[data-yp-shipped-search] {
+		flex: 1 1 100%;
+		min-width: 0;
+	}
+}
