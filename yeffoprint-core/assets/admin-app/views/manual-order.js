@@ -627,13 +627,21 @@
 			}
 
 			var hasPhysicalItem = state.activeTypes.custom_design || state.activeTypes.sticker || state.activeTypes.template;
+			// The free shipping choice comes and goes with the total.
+			var methodSelect = viewEl.querySelector( '#yp-mo-shipping-method' );
+			if ( methodSelect && document.activeElement !== methodSelect ) {
+				methodSelect.innerHTML = shippingMethodOptionsHtml();
+			}
 			var shipping        = hasPhysicalItem && ! state.addToOrder ? selectedShippingPayload() : null;
+			var freeOffer       = hasPhysicalItem ? freeShippingOption() : null;
 			var note            = '';
-			if ( shipping ) {
+			if ( shipping && 'free' === state.shipping.selectedOptionIndex ) {
+				note = 'Free shipping (over ' + money( yeffoprintAdminApp.shippo.freeShipping.min ) + ').';
+			} else if ( shipping ) {
 				total += shipping.amount;
-				note = 'Includes ' + YP.escapeHtml( shipping.service ) + ' shipping (' + money( shipping.amount ) + ').';
+				note = 'Includes ' + YP.escapeHtml( shipping.service ) + ' shipping (' + money( shipping.amount ) + ').' + ( freeOffer ? ' This order qualifies for free shipping.' : '' );
 			} else if ( hasPhysicalItem && ! state.addToOrder && '' === state.shipping.selectedOptionIndex ) {
-				note = 'Plus shipping, which they pick when they pay.';
+				note = freeOffer ? 'Free shipping is one of their choices when they pay (over ' + money( yeffoprintAdminApp.shippo.freeShipping.min ) + ').' : 'Plus shipping, which they pick when they pay.';
 			}
 			if ( missing && lines.length ) {
 				note = ( note ? note + ' ' : '' ) + 'Lines with a dash aren’t priced yet.';
@@ -2241,17 +2249,44 @@
 			return ( country === home ) === ( 'domestic' === option.region );
 		}
 
+		/**
+		 * Free US shipping over the minimum, like checkout (Jeff 2026-12-17:
+		 * "Is shipping not free over $200?"). Offered once the items reach it
+		 * and the address is domestic or not known yet; the pay link offers
+		 * it too (class-order-pay-address.php shipping_options()).
+		 */
+		function freeShippingOption() {
+			var free = yeffoprintAdminApp.shippo && yeffoprintAdminApp.shippo.freeShipping;
+			if ( ! free || state.addToOrder || itemsTotal() < free.min || ! shippingOptionFits( free.option ) ) {
+				return null;
+			}
+			return free.option;
+		}
+
+		/** Items on the order, before shipping (what free shipping is measured against). */
+		function itemsTotal() {
+			var total = 0;
+			[ 'template', 'custom_design', 'sticker' ].forEach( function ( type ) {
+				if ( state.activeTypes[ type ] && state.totals[ type ] ) {
+					total += state.totals[ type ];
+				}
+			} );
+			return total;
+		}
+
 		function shippingMethodOptionsHtml() {
 			var s       = state.shipping;
 			var options = ( yeffoprintAdminApp.shippo && yeffoprintAdminApp.shippo.manualOrderShippingOptions ) || [];
+			var free    = freeShippingOption();
 
 			var picked = options[ parseInt( s.selectedOptionIndex, 10 ) ];
-			if ( picked && ! shippingOptionFits( picked ) ) {
+			if ( ( picked && ! shippingOptionFits( picked ) ) || ( 'free' === s.selectedOptionIndex && ! free ) ) {
 				s.selectedOptionIndex = '';
 			}
 
 			return (
 				'<option value=""' + ( '' === s.selectedOptionIndex ? ' selected' : '' ) + '>Customer picks when they pay</option>' +
+				( free ? '<option value="free"' + ( 'free' === s.selectedOptionIndex ? ' selected' : '' ) + '>' + YP.escapeHtml( free.label ) + ' — $0.00</option>' : '' ) +
 				'<option value="none"' + ( 'none' === s.selectedOptionIndex ? ' selected' : '' ) + '>No shipping charge</option>' +
 				options.map( function ( option, index ) {
 					if ( ! shippingOptionFits( option ) ) {
@@ -2450,6 +2485,9 @@
 			var options = ( yeffoprintAdminApp.shippo && yeffoprintAdminApp.shippo.manualOrderShippingOptions ) || [];
 			var index   = parseInt( state.shipping.selectedOptionIndex, 10 );
 			var option  = isNaN( index ) ? null : options[ index ];
+			if ( 'free' === state.shipping.selectedOptionIndex && freeShippingOption() ) {
+				option = freeShippingOption();
+			}
 
 			return option ? { carrier_label: '', service: option.label, amount: option.amount } : null;
 		}

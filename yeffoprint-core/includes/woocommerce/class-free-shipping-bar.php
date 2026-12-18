@@ -89,6 +89,38 @@ class YeffoPrint_Free_Shipping_Bar {
 		return null;
 	}
 
+	/**
+	 * Free shipping as a manual order shipping option ({label, amount,
+	 * region}), for pay links and Create Order: shown when the order's
+	 * items reach the free shipping minimum. Null when there's no rule or
+	 * it doesn't cover the home country.
+	 */
+	public static function manual_option(): ?array {
+		$rule = self::rule();
+		$home = class_exists( 'YeffoPrint_Shippo_Settings' ) ? YeffoPrint_Shippo_Settings::domestic_country() : 'US';
+		if ( ! $rule || ! in_array( $home, $rule['countries'], true ) ) {
+			return null;
+		}
+		return [
+			'label'  => sprintf( 'Free shipping (orders over %s)', html_entity_decode( wp_strip_all_tags( wc_price( $rule['min'], [ 'decimals' => 0 ] ) ) ) ),
+			'amount' => 0.0,
+			'region' => 'domestic',
+		];
+	}
+
+	/** Whether an order's items reach the free shipping minimum, measured like the cart (items after coupons, unless the method ignores them). */
+	public static function order_qualifies( \WC_Order $order ): bool {
+		$rule = self::rule();
+		if ( ! $rule ) {
+			return false;
+		}
+		$amount = (float) $order->get_subtotal();
+		if ( ! $rule['ignore_discounts'] ) {
+			$amount -= (float) $order->get_discount_total();
+		}
+		return $amount >= $rule['min'];
+	}
+
 	/** The cart amount measured the way WC_Shipping_Free_Shipping::is_available() measures it. */
 	public static function cart_amount( \WC_Cart $cart, bool $ignore_discounts ): float {
 		$total = (float) $cart->get_displayed_subtotal();

@@ -352,10 +352,12 @@ class YeffoPrint_Order_Pay_Address {
 	 */
 	private static function shipping_options( \WC_Order $order ): array {
 		$options = YeffoPrint_Shippo_Settings::get_manual_order_shipping_options();
-		if ( ! class_exists( 'YeffoPrint_Print_Shipping' ) ) {
-			return $options;
+		// Free US shipping over the minimum, same as checkout (Jeff 2026-12-17).
+		$free = class_exists( 'YeffoPrint_Free_Shipping_Bar' ) && YeffoPrint_Free_Shipping_Bar::order_qualifies( $order ) ? YeffoPrint_Free_Shipping_Bar::manual_option() : null;
+		$prices = class_exists( 'YeffoPrint_Print_Shipping' ) ? YeffoPrint_Print_Shipping::order_shipping( $order ) : [];
+		if ( $free && ( ! $prices || YeffoPrint_Print_Shipping::floor_for_option( $prices, $free ) <= 0 ) ) {
+			array_unshift( $options, $free );
 		}
-		$prices = YeffoPrint_Print_Shipping::order_shipping( $order );
 		if ( ! $prices ) {
 			return $options;
 		}
