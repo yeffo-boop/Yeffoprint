@@ -465,7 +465,7 @@
 		{ id: 'print-runs', label: 'Print floor', icon: 'printer', sections: [ 'print-runs', 'pack', 'print-station' ] },
 		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'retention', 'reviews', 'rewards', 'coupons', 'tracker-feedback' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
-		{ id: 'sales', label: 'Money', icon: 'coin', sections: [ 'sales', 'profit', 'costs' ] },
+		{ id: 'sales', label: 'Money', icon: 'coin', sections: [ 'sales', 'profit', 'costs', 'dose-tracker' ] },
 		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
 	];
 	// Places reached from the phone's More tab.
@@ -480,6 +480,7 @@
 		sales: 'Sales',
 		profit: 'Profitability',
 		costs: 'Costs',
+		'dose-tracker': 'Dose Tracker',
 		catalog: 'Overview',
 		people: 'Overview',
 		store: 'Overview',
@@ -498,6 +499,7 @@
 		// `#/ship/{id}`: buy and print that order's shipping label (next/next.js).
 		labelsById.ship       = 'Shipping label';
 		labelsById[ 'print-station' ] = 'Print station';
+		labelsById[ 'dose-tracker' ] = 'Dose Tracker';
 		// `#/design-sheet/{id}`: that order's labels to keep open beside the design app (next/design-sheet.js).
 		labelsById[ 'design-sheet' ] = 'Production view';
 		// `#/print-runs`: ready orders batched by vinyl, one sheet per material (next/print-runs.js).
@@ -812,6 +814,24 @@
 		loadDashboard();
 	}
 
+	/**
+	 * Money › Dose Tracker (`#/dose-tracker`, admin rebuild step 2, owner
+	 * 2026-12-18): the usage counts that used to sit at the bottom of Today.
+	 * Same numbers, from the dashboard summary.
+	 */
+	YP.views[ 'dose-tracker' ] = function ( el ) {
+		el.innerHTML = '<p class="yp-field__hint">Loading&hellip;</p>';
+		YP.request( yeffoprintAdminApp.restUrl + 'admin/dashboard-summary' ).then( function ( summary ) {
+			if ( document.body.contains( el ) ) {
+				el.innerHTML = trackerUsageHtml( summary.tracker_usage ) || '<p class="yp-field__hint">No Dose Tracker numbers yet.</p>';
+			}
+		} ).catch( function ( error ) {
+			if ( document.body.contains( el ) ) {
+				el.innerHTML = '<p class="yp-form__error">Couldn’t load Dose Tracker usage: ' + YP.escapeHtml( error.message ) + '</p>';
+			}
+		} );
+	};
+
 	function loadDashboard() {
 		var el = viewEl.querySelector( '[data-yp-dashboard]' );
 		if ( ! el ) {
@@ -1022,7 +1042,7 @@
 		// dashboard (owner cleanup 2026-12-14).
 		el.innerHTML =
 			'<div class="yp-panel">' +
-				'<div class="yp-panel__head"><h2>Shipped Packages</h2><button type="button" class="yp-row-action" data-yp-refresh-tracking>Check tracking now</button></div>' +
+				'<div class="yp-panel__head"><h2>' + ( NEXT ? 'On the way' : 'Shipped Packages' ) + '</h2><button type="button" class="yp-row-action" data-yp-refresh-tracking>Check tracking now</button></div>' +
 				'<p class="yp-panel__hint">On the way to the customer. Delivered packages move the order to Completed and drop off this list.</p>' +
 				shippedBody +
 			'</div>' +
@@ -1033,7 +1053,8 @@
 					milestonesBody +
 				'</div>'
 				: '' ) +
-			trackerUsageHtml( summary.tracker_usage );
+			// New app: Dose Tracker usage moved under Money (#/dose-tracker, rebuild step 2).
+			( NEXT ? '' : trackerUsageHtml( summary.tracker_usage ) );
 
 		el.querySelectorAll( '[data-yp-wc-order]' ).forEach( function ( button ) {
 			button.addEventListener( 'click', function () {

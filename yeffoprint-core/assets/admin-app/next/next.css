@@ -1486,6 +1486,19 @@ body.yp-next .ypn-payouts__h {
 	align-items: start;
 }
 
+/* Ship today and Inbox stacked beside Up next. */
+.ypn-today__side {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr);
+	gap: 14px;
+	min-width: 0;
+}
+
+.ypn-today__side .ypn-q__text {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
 .ypn-q {
 	display: flex;
 	align-items: center;
@@ -2667,6 +2680,11 @@ body.yp-next .ypn-dims input {
 
 	.ypn-ship {
 		padding-bottom: 64px;
+	}
+
+	/* That room is for the Ship screen's sticky Buy bar, not Today's card. */
+	.ypn-today .ypn-ship {
+		padding-bottom: 18px;
 	}
 }
 
