@@ -16,6 +16,7 @@ namespace YeffoPrintStation
     internal sealed class Station
     {
         private readonly Site site;
+        private readonly Config config;
         private readonly SemaphoreSlim busy = new SemaphoreSlim(1, 1);
         private Timer timer;
         private DateTime lastReport = DateTime.MinValue;
@@ -35,7 +36,34 @@ namespace YeffoPrintStation
         public event Action<string, bool> Note;     // text, isWarning
         public event Action<UpdateInfo> UpdateReady;
 
-        public Station(Site site) { this.site = site; }
+        public Station(Site site, Config config) { this.site = site; this.config = config; }
+
+        /* ---------- Vinyl swap prompt (owner 2026-12-18) ----------
+           A sheet for a vinyl other than the one loaded waits here (still
+           pending on the site) and the window shows "Load Holographic". Once
+           "Loaded" is pressed the app remembers that vinyl and sends it.
+           Labels and packing slips never wait. */
+
+        /// <summary>The vinyl a waiting sheet needs, or "" when nothing waits.</summary>
+        public string NeedsVinyl { get; private set; } = "";
+        /// <summary>Order numbers of the sheets waiting for it.</summary>
+        public List<string> WaitingOrders { get; private set; } = new List<string>();
+        public event Action SwapNeeded;
+        public string Vinyl => config.Vinyl;
+
+        /// <summary>"Loaded": that vinyl is on the printer now; send what waits for it.</summary>
+        public Task Loaded(string material)
+        {
+            config.Vinyl = material;
+            try { config.Save(); } catch (Exception e) { Log.Warn("Couldn't save the loaded vinyl: " + e.Message); }
+            Log.Info("Vinyl loaded: " + material + ".");
+            NeedsVinyl = "";
+            WaitingOrders = new List<string>();
+            Changed?.Invoke();
+            return CheckNow();
+        }
+
+        private static string Mat(Dictionary<string, object> job) => job.Str("material") != "" ? job.Str("material") : "Other";
 
         public void Start()
         {
@@ -98,8 +126,28 @@ namespace YeffoPrintStation
                 catch (Exception e) { lastReport = DateTime.Now; Log.Warn("Report failed: " + e.Message); }
             }
 
-            foreach (var job in data.List("jobs"))
+            var jobs = data.List("jobs");
+            string need = "";
+            var waiting = new List<string>();
+            foreach (var job in jobs)
+            {
+                if (config.SwapPrompt && job.Str("kind") == "sheet" && !string.Equals(Mat(job), config.Vinyl, StringComparison.OrdinalIgnoreCase))
+                {
+                    // Oldest waiting sheet decides which vinyl to ask for; others for it wait with it.
+                    if (need == "") need = Mat(job);
+                    if (string.Equals(Mat(job), need, StringComparison.OrdinalIgnoreCase)) waiting.Add(job.Str("number"));
+                    continue;
+                }
                 await Run(job).ConfigureAwait(false);
+            }
+            var changed = need != NeedsVinyl;
+            NeedsVinyl = need;
+            WaitingOrders = waiting.Distinct().ToList();
+            if (changed && need != "")
+            {
+                Log.Info($"Waiting for {need} vinyl ({string.Join(", ", WaitingOrders)}).");
+                SwapNeeded?.Invoke();
+            }
         }
 
         public async Task Report()

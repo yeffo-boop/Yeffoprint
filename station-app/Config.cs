@@ -15,6 +15,10 @@ namespace YeffoPrintStation
         public string Key = "";
         /// <summary>"auto" (any USB serial scanner), "off", or a port like "COM4".</summary>
         public string Scanner = "auto";
+        /// <summary>The vinyl on the Roland right now, as the app last heard (Vinyl swap prompt).</summary>
+        public string Vinyl = "";
+        /// <summary>Hold a sheet for another vinyl until "Loaded" is pressed (owner 2026-12-18, default on).</summary>
+        public bool SwapPrompt = true;
 
         public static string PathName => Path.Combine(App.Dir, "station.json");
 
@@ -34,6 +38,8 @@ namespace YeffoPrintStation
                     c.Key = d.Str("key").Trim();
                     var s = d.Str("scanner").Trim();
                     if (s != "") c.Scanner = s;
+                    c.Vinyl = d.Str("vinyl").Trim();
+                    if (d.Get("swap_prompt") != null) c.SwapPrompt = d.Bool("swap_prompt");
                 }
             }
             catch (Exception e)
@@ -45,7 +51,7 @@ namespace YeffoPrintStation
 
         public void Save()
         {
-            var d = new Dictionary<string, object> { ["site"] = Site, ["key"] = Key, ["scanner"] = Scanner };
+            var d = new Dictionary<string, object> { ["site"] = Site, ["key"] = Key, ["scanner"] = Scanner, ["vinyl"] = Vinyl, ["swap_prompt"] = SwapPrompt };
             File.WriteAllText(PathName, Json.Write(d));
         }
     }

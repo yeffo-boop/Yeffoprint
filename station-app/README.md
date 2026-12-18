@@ -39,3 +39,7 @@ key, jobs and Print station page settings.
 ## 3.0 look (plugin 0.9.64)
 
 Chrome.cs draws the side rail brand (the logo's cyan/magenta/yellow stripes and "YeffoDesign"), icon rail items (Segoe Fluent Icons / Segoe MDL2 Assets glyphs, magenta bar on the open tab) and the status bar along the bottom (scanner, label printer, VersaWorks hot folders, site). Theme colors match the dashboard. Rail: Pack, Print (dashboard on Print runs), Admin (the same dashboard view on Home, so the whole admin is in the app), Print queue, Settings. Print queue lists the site's last 30 jobs (GET admin/next/print-queue?history=1 with the station key) with Again, which sets the job back to pending and checks right away.
+
+## Vinyl swap prompt (3.1.0)
+
+Station.cs holds a pending sheet job whose material differs from the vinyl the app last heard was loaded (station.json "vinyl"), and MainForm shows a magenta "Load Holographic vinyl" banner across every tab (window comes forward, tray balloon, sound). "Loaded, send it" saves that vinyl and checks right away. The oldest waiting sheet picks the vinyl; other sheets for it go with it. Labels and packing slips never wait. On by default; Settings has the switch (station.json "swap_prompt"). The first sheet after install always asks, since the loaded vinyl isn't known yet.

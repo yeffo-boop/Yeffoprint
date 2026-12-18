@@ -74,6 +74,13 @@ namespace YeffoPrintStation
         private readonly Panel content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(26, 20, 26, 20) };
         private readonly Dictionary<string, NavItem> navItems = new Dictionary<string, NavItem>();
         private readonly StatusStripBar statusBar = new StatusStripBar();
+
+        // Vinyl swap prompt: across the top of every tab while a sheet waits.
+        private readonly Panel swapBanner = new Panel { Dock = DockStyle.Top, Height = 0, BackColor = Theme.WarnBg, Padding = new Padding(18, 10, 14, 10), Visible = false };
+        private readonly Label swapTitle = new Label { Dock = DockStyle.Top, Height = 34, Font = Theme.F(16f, FontStyle.Bold), ForeColor = Theme.Text, AutoEllipsis = true };
+        private readonly Label swapText = new Label { Dock = DockStyle.Fill, Font = Theme.Body, ForeColor = Theme.Muted, AutoEllipsis = true };
+        private readonly FlatButton swapButton = new FlatButton("Loaded, send it", Theme.Magenta, Color.White) { Dock = DockStyle.Right, Width = 190 };
+        private readonly CheckBox swapPick = new CheckBox { Text = "Ask me to load the right vinyl before a sheet goes to VersaWorks", AutoSize = true, Font = Theme.Body, ForeColor = Theme.Text, Margin = new Padding(0, 6, 0, 4) };
         private readonly Dictionary<string, Panel> views = new Dictionary<string, Panel>();
         private readonly Label devices = new Label { Dock = DockStyle.Bottom, Height = 40, ForeColor = Theme.Muted, Font = Theme.Small, TextAlign = ContentAlignment.BottomLeft };
 
@@ -108,7 +115,7 @@ namespace YeffoPrintStation
             this.config = config;
             this.startHidden = startHidden;
             site = new Site(config);
-            station = new Station(site);
+            station = new Station(site, config);
             scanner = new Scanner(() => config.Scanner);
             pack = new Pack(site, station);
             items = new ItemList(pack) { Dock = DockStyle.Fill };
@@ -132,6 +139,7 @@ namespace YeffoPrintStation
             BuildPrintView();
             BuildQueueView();
             BuildSettingsView();
+            BuildSwapBanner();
             Controls.Add(content);
             Controls.Add(nav);
             Controls.Add(statusBar);
@@ -140,7 +148,14 @@ namespace YeffoPrintStation
 
             Pack.SetUi(this);
             pack.Changed += () => Ui(RenderPack);
-            station.Changed += () => Ui(RenderStatus);
+            station.Changed += () => Ui(() => { RenderStatus(); RenderSwap(); });
+            station.SwapNeeded += () => Ui(() =>
+            {
+                RenderSwap();
+                if (!Visible || WindowState == FormWindowState.Minimized) ShowWindow();
+                tray.ShowBalloonTip(6000, "Load " + station.NeedsVinyl + " vinyl", "A sheet is waiting. Press Loaded in the station window to send it to VersaWorks.", ToolTipIcon.Warning);
+                System.Media.SystemSounds.Exclamation.Play();
+            });
             station.Note += (text, warn) => Ui(() => tray.ShowBalloonTip(4000, "YeffoPrint Station", text, warn ? ToolTipIcon.Warning : ToolTipIcon.Info));
             station.UpdateReady += info => Ui(() => { pendingUpdate = info; _ = MaybeUpdate(); });
             scanner.Changed += () => Ui(() => { station.ScannerStatus = scanner.Status; RenderStatus(); });
@@ -462,6 +477,48 @@ namespace YeffoPrintStation
             recent.ResumeLayout();
         }
 
+        private void BuildSwapBanner()
+        {
+            var stripe = new Panel { Dock = DockStyle.Left, Width = 6, BackColor = Theme.Magenta };
+            var gap = new Panel { Dock = DockStyle.Left, Width = 14 };
+            var body = new Panel { Dock = DockStyle.Fill };
+            body.Controls.Add(swapText);
+            body.Controls.Add(swapTitle);
+            swapButton.Click += async (s, e) =>
+            {
+                var m = station.NeedsVinyl;
+                if (m == "") return;
+                swapButton.Enabled = false;
+                swapButton.Text = "Sending…";
+                await station.Loaded(m);
+                swapButton.Text = "Loaded, send it";
+                swapButton.Enabled = true;
+            };
+            swapBanner.Controls.Add(body);
+            swapBanner.Controls.Add(gap);
+            swapBanner.Controls.Add(stripe);
+            swapBanner.Controls.Add(swapButton);
+            content.Controls.Add(swapBanner);
+        }
+
+        private void RenderSwap()
+        {
+            var need = station.NeedsVinyl;
+            if (need == "")
+            {
+                swapBanner.Visible = false;
+                swapBanner.Height = 0;
+                return;
+            }
+            swapTitle.Text = "Load " + need + " vinyl";
+            var orders = station.WaitingOrders.Select(n => (n.All(char.IsDigit) ? "#" : "") + n).ToList();
+            swapText.Text = (station.Vinyl != "" ? "Take off " + station.Vinyl + ". " : "") +
+                (orders.Count == 1 ? "Order " + orders[0] + "'s sheet is" : orders.Count + " sheets are") + " waiting" +
+                (orders.Count > 1 ? " (" + string.Join(", ", orders.Take(6)) + ")" : "") + ". VersaWorks gets " + (orders.Count == 1 ? "it" : "them") + " when you press Loaded.";
+            swapBanner.Height = 84;
+            swapBanner.Visible = true;
+        }
+
         private void BuildSettingsView()
         {
             var v = View("settings");
@@ -490,7 +547,20 @@ namespace YeffoPrintStation
                 pendingUpdate = info;
                 await MaybeUpdate(force: true);
             };
-            flow.Controls.AddRange(new Control[] { h, scanLabel, scanHelp, scannerPick, save, settingsInfo, page, update });
+            var vinylLabel = new Label { Text = "Vinyl swap prompt", Font = Theme.BodyBold, AutoSize = true, Margin = new Padding(0, 4, 0, 0) };
+            swapPick.Checked = config.SwapPrompt;
+            swapPick.CheckedChanged += (s, e) =>
+            {
+                config.SwapPrompt = swapPick.Checked;
+                try { config.Save(); Log.Info("Vinyl swap prompt " + (config.SwapPrompt ? "on." : "off.")); } catch (Exception ex) { MessageBox.Show(ex.Message); }
+                _ = station.CheckNow();
+            };
+            var vinylHelp = new Label
+            {
+                Text = "A sheet for a different vinyl than the one loaded waits, and the window shows \"Load Holographic\" (or whichever) until you press Loaded. Labels and packing slips never wait.",
+                Width = 760, Height = 44, ForeColor = Theme.Muted, Font = Theme.Small, Margin = new Padding(0, 0, 0, 16),
+            };
+            flow.Controls.AddRange(new Control[] { h, scanLabel, scanHelp, scannerPick, save, vinylLabel, swapPick, vinylHelp, settingsInfo, page, update });
             v.Controls.Add(flow);
         }
 
@@ -551,7 +621,8 @@ namespace YeffoPrintStation
             }
             var s = station.Setup;
             settingsInfo.Text =
-                "Now: " + scanner.Status + "\n\n" +
+                "Now: " + scanner.Status + "\n" +
+                "Vinyl loaded: " + (config.Vinyl == "" ? "not set yet (the first sheet asks)" : config.Vinyl) + "\n\n" +
                 "Auto-buy labels after packing: " + (s.Bool("auto_ship") ? $"on, up to ${s.Num("auto_ship_max"):0.00} postage" : "off") + "\n" +
                 "Label printer: " + (s.Str("label_printer") == "" ? "not picked" : s.Str("label_printer")) + "\n" +
                 "Packing slips: " + (s.Bool("print_slips") ? "on, " + (s.Str("slip_printer") == "" ? "label printer" : s.Str("slip_printer")) : "off") + "\n" +
