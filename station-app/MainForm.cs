@@ -11,19 +11,21 @@ namespace YeffoPrintStation
 {
     internal static class Theme
     {
-        public static readonly Color Bg = Color.FromArgb(15, 19, 32);
-        public static readonly Color Card = Color.FromArgb(21, 26, 43);
-        public static readonly Color Nav = Color.FromArgb(18, 23, 39);
-        public static readonly Color NavOn = Color.FromArgb(31, 38, 64);
-        public static readonly Color Line = Color.FromArgb(37, 44, 68);
+        // Station 3.0: the dashboard's colors (#0b0d18 page, #12152a cards, #080a14 side rail).
+        public static readonly Color Bg = Color.FromArgb(11, 13, 24);
+        public static readonly Color Card = Color.FromArgb(18, 21, 42);
+        public static readonly Color Nav = Color.FromArgb(8, 10, 20);
+        public static readonly Color NavOn = Color.FromArgb(29, 33, 64);
+        public static readonly Color NavHover = Color.FromArgb(20, 23, 44);
+        public static readonly Color Line = Color.FromArgb(37, 41, 70);
         public static readonly Color Text = Color.FromArgb(232, 236, 244);
         public static readonly Color Muted = Color.FromArgb(141, 150, 173);
         public static readonly Color Green = Color.FromArgb(53, 208, 127);
         public static readonly Color GreenBg = Color.FromArgb(16, 52, 36);
-        public static readonly Color Cyan = Color.FromArgb(25, 194, 255);
+        public static readonly Color Cyan = Color.FromArgb(0, 174, 239);
         public static readonly Color CyanBg = Color.FromArgb(15, 93, 138);
-        public static readonly Color Magenta = Color.FromArgb(255, 61, 165);
-        public static readonly Color Yellow = Color.FromArgb(255, 210, 26);
+        public static readonly Color Magenta = Color.FromArgb(236, 0, 140);
+        public static readonly Color Yellow = Color.FromArgb(255, 230, 0);
         public static readonly Color WarnBg = Color.FromArgb(42, 20, 38);
         public static readonly Color WarnLine = Color.FromArgb(122, 37, 80);
 
@@ -70,9 +72,10 @@ namespace YeffoPrintStation
         // Navigation and views.
         private readonly Panel nav = new Panel { Dock = DockStyle.Left, Width = 210, BackColor = Theme.Nav, Padding = new Padding(12, 18, 12, 12) };
         private readonly Panel content = new Panel { Dock = DockStyle.Fill, BackColor = Theme.Bg, Padding = new Padding(26, 20, 26, 20) };
-        private readonly Dictionary<string, Label> navItems = new Dictionary<string, Label>();
+        private readonly Dictionary<string, NavItem> navItems = new Dictionary<string, NavItem>();
+        private readonly StatusStripBar statusBar = new StatusStripBar();
         private readonly Dictionary<string, Panel> views = new Dictionary<string, Panel>();
-        private readonly Label devices = new Label { Dock = DockStyle.Bottom, Height = 120, ForeColor = Theme.Muted, Font = Theme.Small };
+        private readonly Label devices = new Label { Dock = DockStyle.Bottom, Height = 40, ForeColor = Theme.Muted, Font = Theme.Small, TextAlign = ContentAlignment.BottomLeft };
 
         // Pack view.
         private readonly Label title = new Label { Dock = DockStyle.Top, Height = 44, Font = Theme.Title, ForeColor = Theme.Text, AutoEllipsis = true };
@@ -110,7 +113,7 @@ namespace YeffoPrintStation
             pack = new Pack(site, station);
             items = new ItemList(pack) { Dock = DockStyle.Fill };
 
-            Text = "YeffoPrint Station " + App.Version;
+            Text = "YeffoDesign Station " + App.Version;
             BackColor = Theme.Bg;
             ForeColor = Theme.Text;
             Font = Theme.Body;
@@ -131,6 +134,7 @@ namespace YeffoPrintStation
             BuildSettingsView();
             Controls.Add(content);
             Controls.Add(nav);
+            Controls.Add(statusBar);
             Show("pack");
             BuildTray();
 
@@ -232,15 +236,17 @@ namespace YeffoPrintStation
 
         private void BuildNav()
         {
-            var brand = new Label { Text = "YeffoPrint Station", Dock = DockStyle.Top, Height = 42, Font = Theme.F(12.5f, FontStyle.Bold), ForeColor = Theme.Text };
-            var list = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 200, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Nav };
-            foreach (var (id, text) in new[] { ("pack", "Pack"), ("print", "Print"), ("queue", "Print queue"), ("settings", "Settings") })
+            var brand = new BrandMark();
+            var list = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 250, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Nav, Padding = new Padding(0, 14, 0, 0) };
+            // Segoe MDL2 / Fluent icon code points: Package, Print, Home, History, Settings.
+            foreach (var (id, glyph, text) in new[] { ("pack", "\uE7B8", "Pack"), ("print", "\uE749", "Print"), ("admin", "\uE80F", "Admin"), ("queue", "\uE81C", "Print queue"), ("settings", "\uE713", "Settings") })
             {
-                var item = new Label { Text = text, Width = 184, Height = 42, Padding = new Padding(12, 0, 0, 0), TextAlign = ContentAlignment.MiddleLeft, Font = Theme.Body, ForeColor = Theme.Muted, Cursor = Cursors.Hand, Margin = new Padding(0, 0, 0, 4) };
+                var item = new NavItem(glyph, text);
                 item.Click += (s, e) => Show(id);
                 navItems[id] = item;
                 list.Controls.Add(item);
             }
+            devices.Text = "Version " + App.Version;
             nav.Controls.Add(devices);
             nav.Controls.Add(list);
             nav.Controls.Add(brand);
@@ -254,19 +260,21 @@ namespace YeffoPrintStation
             return p;
         }
 
+        private string shown = "";
+
         private void Show(string id)
         {
-            foreach (var kv in views) kv.Value.Visible = kv.Key == id;
-            foreach (var kv in navItems)
-            {
-                kv.Value.BackColor = kv.Key == id ? Theme.NavOn : Theme.Nav;
-                kv.Value.ForeColor = kv.Key == id ? Theme.Text : Theme.Muted;
-                kv.Value.Font = kv.Key == id ? Theme.BodyBold : Theme.Body;
-            }
-            if (id == "queue") RenderQueue();
+            // Print and Admin share the one dashboard view (one WebView2):
+            // Print opens on Print runs, Admin on Home, the whole rebuilt admin.
+            var view = id == "admin" ? "print" : id;
+            foreach (var kv in views) kv.Value.Visible = kv.Key == view;
+            foreach (var kv in navItems) kv.Value.On = kv.Key == id;
+            if (id == "queue") { RenderQueue(); _ = LoadRecentJobs(); }
             if (id == "settings") RenderSettings();
             if (id == "pack") typed.Focus();
-            if (id == "print" && !printOpened) { printOpened = true; dashboard.Go("print-runs"); }
+            if (id == "print" && (shown != "print" || !printOpened)) { printOpened = true; dashboard.Go("print-runs"); }
+            if (id == "admin" && shown != "admin") { printOpened = true; dashboard.Go("dashboard"); }
+            shown = id;
         }
 
         private void BuildPackView()
@@ -359,9 +367,99 @@ namespace YeffoPrintStation
             var page = new FlatButton("Print station page", Theme.NavOn, Theme.Text) { Width = 190 };
             page.Click += (s, e) => ShowDashboard("print-station");
             bar.Controls.AddRange(new Control[] { check, pause, log, page });
-            v.Controls.Add(queueText);
+            // Recent jobs from the site with "Again" (moved here from the Print station page, rebuild step 7).
+            var recentHead = new Label { Text = "Recent print jobs", Dock = DockStyle.Top, Height = 30, Font = Theme.BodyBold, ForeColor = Theme.Text, TextAlign = ContentAlignment.BottomLeft };
+            var split = new Panel { Dock = DockStyle.Fill };
+            var recentBox = new Panel { Dock = DockStyle.Top, Height = 330, Padding = new Padding(0, 0, 0, 14) };
+            recentBox.Controls.Add(recent);
+            recentBox.Controls.Add(recentHead);
+            var logHead = new Label { Text = "This computer", Dock = DockStyle.Top, Height = 30, Font = Theme.BodyBold, ForeColor = Theme.Text, TextAlign = ContentAlignment.BottomLeft };
+            split.Controls.Add(queueText);
+            split.Controls.Add(logHead);
+            split.Controls.Add(recentBox);
+            v.Controls.Add(split);
             v.Controls.Add(bar);
             v.Controls.Add(queueStatus);
+        }
+
+        private readonly FlowLayoutPanel recent = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.TopDown, WrapContents = false, AutoScroll = true, BackColor = Theme.Card, Padding = new Padding(10) };
+        private bool loadingRecent;
+
+        /// <summary>The site's last 30 print jobs (GET print-queue?history=1), newest first.</summary>
+        private async Task LoadRecentJobs()
+        {
+            if (loadingRecent) return;
+            loadingRecent = true;
+            try
+            {
+                var data = await site.Get("admin/next/print-queue?history=1");
+                RenderRecent(data.List("jobs"), "");
+            }
+            catch (Exception ex)
+            {
+                RenderRecent(new List<Dictionary<string, object>>(), "Couldn't load recent jobs: " + ex.Message);
+            }
+            finally { loadingRecent = false; }
+        }
+
+        private static readonly Dictionary<string, string> JobStatus = new Dictionary<string, string>
+        {
+            ["pending"] = "Waiting", ["uploading"] = "Uploading", ["printed"] = "Printed", ["failed"] = "Didn't print", ["cancelled"] = "Cancelled",
+        };
+
+        private void RenderRecent(List<Dictionary<string, object>> jobs, string error)
+        {
+            recent.SuspendLayout();
+            foreach (Control c in recent.Controls.Cast<Control>().ToList()) c.Dispose();
+            recent.Controls.Clear();
+            var width = Math.Max(400, recent.ClientSize.Width - 30);
+            if (error != "" || jobs.Count == 0)
+                recent.Controls.Add(new Label { Text = error != "" ? error : "Nothing sent yet.", AutoSize = false, Width = width, Height = 30, ForeColor = Theme.Muted, Font = Theme.Body });
+            foreach (var job in jobs)
+            {
+                var sheet = job.Str("kind") == "sheet";
+                var status = JobStatus.TryGetValue(job.Str("status"), out var st) ? st : job.Str("status");
+                if (sheet && job.Str("status") == "printed") status = "In VersaWorks";
+                var what = sheet ? "VersaWorks sheet" + (job.Str("material") != "" ? " · " + job.Str("material") : "") : job.Str("kind") == "slip" ? "Packing slip" : job.Str("kind") == "invoice" ? "Customs invoice" : "Label";
+                var number = job.Str("number");
+                var when = DateTime.TryParse(job.Str("created"), out var created) ? created.ToLocalTime().ToString("MMM d, h:mm tt") : "";
+                var row = new Panel { Width = width, Height = 46, Margin = new Padding(0, 0, 0, 6), BackColor = Theme.Bg };
+                var text = new Label
+                {
+                    Text = what + " for " + (number.All(char.IsDigit) ? "#" : "") + number + "\n" + string.Join(" · ", new[] { job.Str("customer"), when, job.Str("status") == "failed" ? job.Str("note") : "" }.Where(x => x != "")),
+                    Dock = DockStyle.Fill, ForeColor = Theme.Text, Font = Theme.Small, Padding = new Padding(10, 4, 0, 0), AutoEllipsis = true,
+                };
+                var pill = new Label
+                {
+                    Text = status, Dock = DockStyle.Right, Width = 120, TextAlign = ContentAlignment.MiddleCenter, Font = Theme.SmallBold,
+                    ForeColor = job.Str("status") == "failed" ? Theme.Magenta : job.Str("status") == "printed" ? Theme.Green : Theme.Yellow,
+                };
+                var again = job.Str("status") != "pending" && job.Str("status") != "uploading" && (!sheet || job.Bool("has_file"));
+                row.Controls.Add(text);
+                row.Controls.Add(pill);
+                if (again)
+                {
+                    var b = new FlatButton("Again", Theme.NavOn, Theme.Text) { Dock = DockStyle.Right, Width = 90, Height = 46, Font = Theme.Small };
+                    var id = job.Str("id");
+                    b.Click += async (s, e) =>
+                    {
+                        b.Enabled = false;
+                        b.Text = "Queued…";
+                        try
+                        {
+                            // Back in the queue: this station prints it on its next check.
+                            await site.Post("admin/next/print-queue/" + id, new Dictionary<string, object> { ["status"] = "pending" });
+                            Log.Info("Print again: " + what + " for " + number + ".");
+                            await station.CheckNow();
+                        }
+                        catch (Exception ex) { MessageBox.Show(ex.Message, "Couldn't queue it again"); }
+                        await LoadRecentJobs();
+                    };
+                    row.Controls.Add(b);
+                }
+                recent.Controls.Add(row);
+            }
+            recent.ResumeLayout();
         }
 
         private void BuildSettingsView()
@@ -415,7 +513,7 @@ namespace YeffoPrintStation
                 (station.Online ? "● " : "○ ") + Uri(site.Root) + (station.Online ? " · checked " + Ago(station.LastCheck) : " · " + (station.LastError == "" ? "connecting" : "can't reach")),
             };
             if (station.Paused) lines.Insert(0, "Printing is paused");
-            devices.Text = string.Join("\n", lines);
+            statusBar.Set(lines.Select(l => (l.TrimStart('●', '○', ' '), !l.StartsWith("○") && !l.StartsWith("Printing is paused"))).ToArray());
             if (pack.Box == null || pack.Ship == ShipState.None) RenderShipCard();
             if (views["queue"].Visible) RenderQueue();
         }
