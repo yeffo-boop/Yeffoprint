@@ -8,4 +8,5 @@ Keep (owner): delay email, Rewards, Email Orders + Telegram + paste. Also keep c
 Checks: node --check, php -l, site-check (0 failures), static browser harness with mocked REST (desktop + phone). Not tested on real WordPress.
 Step 2 (Home): Up next + Inbox split, On the way title, Dose Tracker under Money. Owner (2026-12-17 9:27 PM PT) authorized merging each remaining step once checks pass.
 Step 3 (0.9.60, live): Orders › Shipped tracking view. Step 4 (0.9.61): order page tabs, Next step + More, Print-ready files tab.
-Next step: after merge check /version, then step 5 (Print floor: sending only from here; Production view = design checklist).
+Step 5 (0.9.62): Print floor steps strip, Production view points to Print runs (single-order send kept for one-offs).
+Next step: after merge check /version, then step 6 (Customers, Money, Catalog, Settings).

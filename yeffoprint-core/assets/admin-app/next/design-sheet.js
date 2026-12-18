@@ -865,8 +865,12 @@
 						'</div>' +
 						( labels.some( state.printable )
 							? '<div class="ypn-ds__print">' +
-								'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-ds-sheetall title="Every label × its quantity, with cut lines, one file per material">Print sheet · all labels</button>' +
-								'<button type="button" class="ypn-btn" data-ypn-ds-sendall title="Same sheets, sent straight to each material’s VersaWorks hot folder by the print station">Send to VersaWorks</button>' +
+								// Admin rebuild step 5: this screen is the design checklist; printing
+								// normally happens on the Print floor with other orders on the same
+								// vinyl. The single-order sheet and send stay for one-offs.
+								'<a class="ypn-btn ypn-btn--primary" href="#/print-runs" data-ypn-ds-runs title="Print with the other ready orders on the same vinyl">Print in Print runs</a>' +
+								'<button type="button" class="ypn-btn" data-ypn-ds-sheetall title="Every label × its quantity, with cut lines, one file per material">Sheet for this order only</button>' +
+								'<button type="button" class="ypn-btn" data-ypn-ds-sendall title="This order’s sheets alone, sent straight to each material’s VersaWorks hot folder by the print station">Send this order alone</button>' +
 								setupHtml() +
 							'</div>'
 							: '' ) +
@@ -1536,6 +1540,16 @@
 				state.hideDone = false;
 				storeHide( false );
 				draw();
+				return;
+			}
+			var runsLink = t.closest( '[data-ypn-ds-runs]' );
+			if ( runsLink && window.opener && ! window.opener.closed ) {
+				// Pop-out beside the design app: open Print runs in the main window.
+				try {
+					window.opener.location.hash = '#/print-runs';
+					window.opener.focus();
+					e.preventDefault();
+				} catch ( err ) {}
 				return;
 			}
 			var orderLink = t.closest( '[data-ypn-ds-order]' );

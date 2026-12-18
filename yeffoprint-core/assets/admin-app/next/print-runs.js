@@ -65,7 +65,7 @@
 	YP.views[ 'print-runs' ] = function ( viewEl ) {
 		var tools = YP.sheetTools;
 		var printer = window.YPLabelPrint && window.YPLabelSvg ? window.YPLabelPrint : null;
-		var state = { cards: [], orders: {}, qrSvgs: {}, labelSvgs: {}, off: {}, busy: false, pending: null };
+		var state = { cards: [], all: [], orders: {}, qrSvgs: {}, labelSvgs: {}, off: {}, busy: false, pending: null };
 		var toastTimer;
 
 		document.title = 'Print runs';
@@ -109,6 +109,7 @@
 
 		function load() {
 			return YP.request( api( 'admin/next/board' ) ).then( function ( board ) {
+				state.all = board.orders || [];
 				state.cards = ( board.orders || [] ).filter( function ( c ) {
 					// In production: an order with some materials sent still has the rest to print.
 					return 'ready' === c.column || 'printing' === c.column || 'approval' === c.column || 'proof' === c.column;
@@ -238,6 +239,7 @@
 			var totalPieces = activeLanes.reduce( function ( a, l ) { return a + l.pieces; }, 0 );
 
 			viewEl.innerHTML = '<div class="ypn-pr">' +
+				floorHtml( readyCards.length ) +
 				'<header class="ypn-pr__hero">' +
 					'<p class="ypn-pr__eyebrow">Print runs</p>' +
 					'<h2 class="ypn-pr__title">Load the vinyl once. <em>Print it all.</em></h2>' +
@@ -252,6 +254,31 @@
 					: '<div class="ypn-pr__empty">Nothing is ready to print right now. Orders show up here once they’re paid and every proof is approved.</div>' ) +
 				'<div class="ypn-ds__toast" data-ypn-pr-toast hidden></div>' +
 			'</div>';
+		}
+
+		/**
+		 * Admin rebuild step 5 (owner 2026-12-18): the whole floor on one
+		 * strip, Design → Print → Cure → Pack → Ship, with how many orders
+		 * sit at each step and where to go for it. Counts from the board.
+		 */
+		function floorHtml( readyCount ) {
+			var now = Date.now();
+			var count = function ( fn ) { return state.all.filter( fn ).length; };
+			var steps = [
+				[ 'Design', count( function ( c ) { return 'proof' === c.column; } ), 'proofs to make', '#/production' ],
+				[ 'Print', readyCount, 'ready to print', '' ],
+				[ 'Cure', count( function ( c ) { return 'curing' === c.column && ! ( c.curing_ready_at && new Date( c.curing_ready_at ).getTime() <= now ); } ), 'holo curing 24h', '#/production' ],
+				// In Production = on the printer / being packed; Preparing (every label
+				// sent) and cured holo orders are waiting on their shipping label.
+				[ 'Pack', count( function ( c ) { return 'printing' === c.column; } ), 'printing, to pack', '#/pack' ],
+				[ 'Ship', count( function ( c ) { return 'preparing' === c.column || ( 'curing' === c.column && c.curing_ready_at && new Date( c.curing_ready_at ).getTime() <= now ); } ), 'ready for a label', '#/dashboard' ]
+			];
+			return '<nav class="ypn-floor" aria-label="Print floor steps">' + steps.map( function ( st, i ) {
+				var inner = '<span class="ypn-floor__n">' + ( i + 1 ) + '</span><b>' + esc( st[ 0 ] ) + '</b><span class="ypn-floor__c">' + st[ 1 ] + '</span><span class="ypn-floor__s">' + esc( st[ 2 ] ) + '</span>';
+				return st[ 3 ]
+					? '<a class="ypn-floor__step" href="' + escAttr( st[ 3 ] ) + '">' + inner + '</a>'
+					: '<span class="ypn-floor__step is-here">' + inner + '</span>';
+			} ).join( '' ) + '</nav>';
 		}
 
 		function laneHtml( lane, i ) {
