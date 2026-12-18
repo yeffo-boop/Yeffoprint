@@ -1,8 +1,7 @@
 # Current handoff
 
-**International auto-buy at the station (plugin 0.9.66) · claude/project-thread-17w9tz from Prod c2799948 · open PR, waits on owner's merge**
+**Sheet setup Media width default 17.75" (plugin 0.9.67) · claude/project-thread-rqgtw2 from Prod · PR open**
 
-Goal (owner 2026-12-18): packing an international order told him to use the Ship screen's customs form. His customs go electronically, so auto-buy should handle them.
-Done: yeffoprint-core/includes/woocommerce/class-station-auto-ship.php quote() rates international boxes with customs() (same defaults the Ship screen prefills); holds only for no item value or over $2,500; Shippo address check is US only. buy() adds an order note if the carrier didn't confirm a paperless invoice. Print station page hint updated (next.js). Station app blurb (MainForm.cs) left as is until the next app release.
-Checks: php -l, node --check, git diff --check, site-check (0 failures). Not tested against real Shippo or the station.
-Next step: owner merges, then packs the next international order and checks the label prints by itself.
+Goal (owner 2026-12-18, photo of YP-1173 10mL holo run): lots of empty roll on both sides. Cause: design-sheet.js PRINT_DEFAULTS.width was 12"; the station app's WebView2 has its own localStorage with nothing saved, so runs were 12" wide (2 panels across). Harness: 178 10mL labels 50.2" at 12" vs 32.9" at 17.75".
+Done: default 17.75". A width saved on a computer still wins.
+Next step: after merge, check /version shows 0.9.67; Jeff to check Sheet setup in the station Print tab.

@@ -85,7 +85,10 @@
 	// inch 'gap'/'corner' keys are ignored so these defaults take over.
 	// holoBorderMm: bare holographic strip left inside the cut on every
 	// side when a holographic label's customer picked the border.
-	var PRINT_DEFAULTS = { width: 12, margin: 0.25, gapMm: 3.2, length: 0, cornerMm: 2, holoBorderMm: 1.5, perFile: 200 };
+	// 17.75" = Jeff's printable width (as class-cut-pdf.php). Was 12", so the print
+	// station app (its own WebView2 storage, nothing saved) laid runs out 12" wide
+	// on a 20" roll (YP-1173, 2026-12-18).
+	var PRINT_DEFAULTS = { width: 17.75, margin: 0.25, gapMm: 3.2, length: 0, cornerMm: 2, holoBorderMm: 1.5, perFile: 200 };
 	var MIN_GAP_MM = 3;
 
 	function printSettings() {
