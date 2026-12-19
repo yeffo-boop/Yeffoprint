@@ -200,6 +200,8 @@ class YeffoPrint_Admin_App {
 			'printOrdersUrl'  => YeffoPrint_Admin_Order_Actions_Controller::print_base_url(),
 			'orderEmails'     => YeffoPrint_Admin_Order_Actions_Controller::email_options(),
 			'nonce'           => wp_create_nonce( 'wp_rest' ),
+			// app.js compares it with GET version to reload a page left open across a deploy.
+			'pluginVersion'   => YEFFOPRINT_CORE_VERSION,
 			'nonceUrl'        => esc_url_raw( admin_url( 'admin-ajax.php?action=yeffoprint_admin_nonce' ) ),
 			'exitUrl'         => esc_url_raw( admin_url() ),
 			'currentUserName' => wp_get_current_user()->display_name,
