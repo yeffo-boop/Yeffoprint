@@ -764,11 +764,62 @@
 	}
 
 	function route() {
+		if ( updateWaiting ) {
+			// A deploy landed while this page was open: load the new code
+			// on the way to the next screen (hash kept).
+			window.location.reload();
+			return;
+		}
 		var section = currentSection();
 		renderView( section.id, section.subId );
+		checkForUpdate();
 	}
 
 	window.addEventListener( 'hashchange', route );
+
+	/*
+	 * Pages left open across a deploy (the print station app's Print tab
+	 * stays up for days) kept running the old scripts: Print runs laid out
+	 * 12" sheets after the 17.75" default went live (2026-12-18). Check
+	 * GET version on navigation and when the window comes back (at most
+	 * every 2 minutes, and every 10 while open); once the plugin version
+	 * differs, the next navigation reloads and a bar offers Reload now.
+	 */
+	var updateWaiting = false;
+	var updateCheckedAt = 0;
+	function checkForUpdate( force ) {
+		var loaded = String( yeffoprintAdminApp.pluginVersion || '' );
+		if ( ! loaded || updateWaiting || ! window.fetch || ( ! force && Date.now() - updateCheckedAt < 120000 ) ) {
+			return;
+		}
+		updateCheckedAt = Date.now();
+		window.fetch( yeffoprintAdminApp.restUrl + 'version', { cache: 'no-store', credentials: 'omit' } ).then( function ( r ) {
+			return r.ok ? r.json() : null;
+		} ).then( function ( data ) {
+			if ( ! data || ! data.plugin || String( data.plugin ) === loaded || updateWaiting ) {
+				return;
+			}
+			updateWaiting = true;
+			var bar = document.createElement( 'div' );
+			bar.className = 'yp-update-bar';
+			bar.setAttribute( 'role', 'status' );
+			bar.style.cssText = 'position:fixed;left:50%;bottom:16px;transform:translateX(-50%);z-index:100000;background:#111;color:#fff;border:1px solid #444;border-radius:999px;padding:8px 10px 8px 16px;font:14px/1.3 system-ui,sans-serif;box-shadow:0 6px 24px rgba(0,0,0,.4);display:flex;gap:10px;align-items:center';
+			bar.innerHTML = '<span>The dashboard was updated.</span>';
+			var btn = document.createElement( 'button' );
+			btn.type = 'button';
+			btn.textContent = 'Reload now';
+			btn.style.cssText = 'background:#00b7e8;color:#000;border:0;border-radius:999px;padding:6px 12px;font-weight:600;cursor:pointer';
+			btn.addEventListener( 'click', function () { window.location.reload(); } );
+			bar.appendChild( btn );
+			document.body.appendChild( bar );
+		} ).catch( function () {} );
+	}
+	document.addEventListener( 'visibilitychange', function () {
+		if ( 'visible' === document.visibilityState ) {
+			checkForUpdate();
+		}
+	} );
+	window.setInterval( function () { checkForUpdate( true ); }, 600000 );
 
 	/* ---------- Dashboard home (Phase 6) ----------
 	   Five sections, all from one `/admin/dashboard-summary` call. Four

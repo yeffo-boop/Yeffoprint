@@ -1,7 +1,8 @@
 # Current handoff
 
-**Sheet setup Media width default 17.75" (plugin 0.9.67) · claude/project-thread-rqgtw2 from Prod · PR open**
+**Reload the dashboard after a deploy (plugin 0.9.68) · claude/project-thread-rqgtw2 from Prod · PR open**
 
-Goal (owner 2026-12-18, photo of YP-1173 10mL holo run): lots of empty roll on both sides. Cause: design-sheet.js PRINT_DEFAULTS.width was 12"; the station app's WebView2 has its own localStorage with nothing saved, so runs were 12" wide (2 panels across). Harness: 178 10mL labels 50.2" at 12" vs 32.9" at 17.75".
-Done: default 17.75". A width saved on a computer still wins.
-Next step: after merge, check /version shows 0.9.67; Jeff to check Sheet setup in the station Print tab.
+Goal (owner 2026-12-18 evening): after PR 574 (17.75" default) went live, a send from an order's Production view used 3 panels across but Print runs still used 2. Same code and settings (tools.printSettings); the Print runs tab in the station app had been open since before the deploy, so it ran the old script (pop-outs load fresh).
+Done: class-admin-app.php localizes pluginVersion; app.js checkForUpdate() (route, visibilitychange, 10-min interval) fetches GET version and, when the plugin version differs, shows a Reload now bar and reloads on the next navigation.
+Checks: node --check, php -l, site-check, harness (3 orders 10mL: 12" = 2 across 35.3", 17.75" = 3 across 21.5"). Not run in a browser.
+Next step: after merge, check /version; Jeff reloads the station Print tab once.
