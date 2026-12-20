@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 900"><title>Evergreen – Vial Box</title><defs><clipPath id="vb-clip"><rect width="350" height="900" rx="25"/></clipPath><linearGradient id="eg" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#2d3e31"/><stop offset="1" stop-color="#121a14"/></linearGradient></defs><g clip-path="url(#vb-clip)">
+<rect id="bg" width="350" height="900" style="fill:var(--yp-bg,#1C2A20)"/><rect width="350" height="900" fill="url(#eg)" opacity=".8"/>
+<g id="accent" stroke-width="3" fill="none" style="stroke:var(--yp-accent,#B6A46C)"><path d="M140 440h70M95 770h160"/></g>
+<g id="qr-off" stroke-width="3" fill="none" style="stroke:var(--yp-accent,#B6A46C)" data-yp-qrstate="off"><path d="M95 130h160"/></g>
+<g id="qr-on" stroke-width="3" fill="none" style="stroke:var(--yp-accent,#B6A46C);display:none" data-yp-qrstate="on"><path d="M95 212h160"/></g>
+<rect id="qr" x="100" y="40" width="150" height="150" fill="none" data-yp-qr="1" style="fill:none;stroke:none"/>
+<g id="text" text-anchor="middle" style="fill:var(--yp-text,#EEF1ED)">
+<text x="175" y="350" font-family="'Arial Narrow','Roboto Condensed',Arial,sans-serif" font-size="72" font-weight="800" data-yp-slot="{compound}">{compound}</text>
+<text x="175" y="530" font-family="'Arial Narrow','Roboto Condensed',Arial,sans-serif" font-size="56" font-weight="700" data-yp-slot="{strength}">{strength}</text>
+<text x="175" y="650" font-family="'Roboto Mono','Courier New',monospace" font-size="28" data-yp-slot="LOT {batch}">LOT {batch}</text>
+<text x="175" y="710" font-family="'Roboto Mono','Courier New',monospace" font-size="28" data-yp-slot="EXP {exp}">EXP {exp}</text>
+</g>
+<rect id="box-compound-wrap" x="24" y="220" width="302" height="190" fill="none" data-yp-box="compound-wrap" style="fill:none;stroke:none"/>
+<rect id="box-strength" x="24" y="475" width="302" height="70" fill="none" data-yp-box="strength" style="fill:none;stroke:none"/>
+<rect id="box-batch" x="30" y="622" width="290" height="36" fill="none" data-yp-box="batch" style="fill:none;stroke:none"/>
+<rect id="box-exp" x="30" y="682" width="290" height="36" fill="none" data-yp-box="exp" style="fill:none;stroke:none"/>
+</g><rect id="logo-top" x="75" y="790" width="200" height="80" fill="none"/><g id="show-research-use-only-new"><text x="175" y="592" text-anchor="middle" font-family="'Arial Narrow','Roboto Condensed',Arial,sans-serif" font-size="24" font-weight="700" letter-spacing="1" style="fill:var(--yp-text,#EEF1ED)">RESEARCH USE ONLY</text></g>
+</svg>

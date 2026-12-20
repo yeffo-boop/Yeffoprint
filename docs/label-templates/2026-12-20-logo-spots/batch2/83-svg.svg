@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 1024 480">
+<title>Rainbow</title>
+<defs>
+<linearGradient id="rb" x1="290" y1="0" x2="735" y2="0" gradientUnits="userSpaceOnUse">
+<stop offset="0" stop-color="#F26B2B"/><stop offset=".22" stop-color="#F2B233"/><stop offset=".4" stop-color="#7CC576"/><stop offset=".6" stop-color="#2E9BD6"/><stop offset=".8" stop-color="#7A5BC4"/><stop offset="1" stop-color="#E8459B"/>
+</linearGradient>
+<linearGradient id="badgeshade" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#fff" stop-opacity=".10"/><stop offset="1" stop-color="#000" stop-opacity=".25"/></linearGradient>
+</defs>
+<rect id="bg" width="1024" height="480" style="fill:var(--yp-bg,#000000)"/>
+<text x="512" y="82" text-anchor="middle" font-family="Montserrat,Inter,Arial,sans-serif" font-weight="700" font-size="86" letter-spacing="2" fill="url(#rb)">Rainbow</text>
+<g id="accent" style="fill:var(--yp-accent,#2BA8E0)"><rect x="352" y="104" width="60" height="4" style="fill:var(--yp-accent,#2BA8E0)"/><rect x="612" y="104" width="60" height="4" style="fill:var(--yp-accent,#2BA8E0)"/></g>
+<text id="text" x="512" y="118" text-anchor="middle" font-family="Montserrat,Inter,Arial,sans-serif" font-weight="700" font-size="34" letter-spacing="1.5" style="fill:var(--yp-text,#FFFFFF)">PEPTIDES</text>
+<text id="text_2_" x="512" y="210" text-anchor="middle" font-family="Montserrat,Inter,Arial,sans-serif" font-weight="700" font-size="88" letter-spacing="3" dominant-baseline="auto" style="fill:var(--yp-text,#FFFFFF)" data-yp-slot="{compound}">{compound}</text>
+<rect id="box-compound" x="200" y="128" width="624" height="105" fill="none" data-yp-box="compound" style="fill:none;stroke:none"/>
+<text id="accent-2" x="512" y="298" text-anchor="middle" font-family="Montserrat,Inter,Arial,sans-serif" font-weight="700" font-size="68" style="fill:var(--yp-accent-2,#17A398)" data-yp-slot="{strength}">{strength}</text>
+<rect id="box-strength" x="250" y="236" width="524" height="80" fill="none" data-yp-box="strength" style="fill:none;stroke:none"/>
+<text id="text_3_" x="512" y="364" text-anchor="middle" font-family="Montserrat,Inter,Arial,sans-serif" font-weight="700" font-size="37" letter-spacing="3" style="fill:var(--yp-text,#FFFFFF)">RESEARCH PEPTIDE</text>
+<g id="color-badge" style="fill:var(--yp-color-badge,#1E4A4A)"><rect x="181" y="378" width="210" height="80" rx="8" style="fill:var(--yp-color-badge,#1E4A4A)"/><rect x="398" y="378" width="224" height="80" rx="8" style="fill:var(--yp-color-badge,#1E4A4A)"/><rect x="629" y="378" width="229" height="80" rx="8" style="fill:var(--yp-color-badge,#1E4A4A)"/></g>
+<g fill="url(#badgeshade)"><rect x="181" y="378" width="210" height="80" rx="8"/><rect x="398" y="378" width="224" height="80" rx="8"/><rect x="629" y="378" width="229" height="80" rx="8"/></g>
+<g id="color-badge-text" font-family="Inter,Arial,sans-serif" font-size="30.5" font-weight="500" stroke-linecap="round" stroke-linejoin="round" style="fill:var(--yp-color-badge-text,#FFFFFF)">
+<g transform="translate(218 418) rotate(40)" fill="none" stroke-width="3" style="stroke:var(--yp-color-badge-text,#FFFFFF)"><path d="M-7 -28C7 -21 7 -7 -7 0S7 21 -7 28M7 -28C-7 -21 -7 -7 7 0S-7 21 7 28"/><path d="M-4 -21h8M-4 -7h8M-4 7h8M-4 21h8" stroke-width="2.5"/></g>
+<text x="250" y="429">SCIENCE</text>
+<path d="M436 394l-22 8v16c0 14 9 24 22 30 13-6 22-16 22-30v-16z" fill="none" stroke-width="3" style="stroke:var(--yp-color-badge-text,#FFFFFF)"/>
+<circle cx="436" cy="420" r="9" fill="none" stroke-width="2.5" style="stroke:var(--yp-color-badge-text,#FFFFFF)"/><path d="M436 415v10M431 420h10" stroke-width="2.5" style="stroke:var(--yp-color-badge-text,#FFFFFF)"/>
+<text x="482" y="429">HEALTH</text>
+<path d="M668 392l-24 8v18c0 15 10 26 24 32 14-6 24-17 24-32v-18z" fill="none" stroke-width="3" style="stroke:var(--yp-color-badge-text,#FFFFFF)"/>
+<path d="M656 420l9 9 16-18" fill="none" stroke-width="3.5" style="stroke:var(--yp-color-badge-text,#FFFFFF)"/>
+<text x="702" y="429">PURPOSE</text>
+</g>
+<g id="lot-exp-added">
+<rect id="box-batch" x="36" y="22" width="290" height="50" fill="none" data-yp-box="batch" style="fill:none;stroke:none"/>
+<text x="36" y="62" font-family="Montserrat,Inter,Arial,sans-serif" font-size="39" font-weight="600" text-anchor="start" id="text_91_" style="fill:var(--yp-text,#FFFFFF)" data-yp-slot="LOT {batch}">LOT {batch}</text>
+<rect id="box-exp" x="698" y="22" width="290" height="50" fill="none" data-yp-box="exp" style="fill:none;stroke:none"/>
+<text x="988" y="62" font-family="Montserrat,Inter,Arial,sans-serif" font-size="39" font-weight="600" text-anchor="end" id="text_92_" style="fill:var(--yp-text,#FFFFFF)" data-yp-slot="EXP {exp}">EXP {exp}</text>
+</g>
+<g id="show-research-use-only-new" data-yp-show="research-use-only" data-yp-show-blank="hide"><text x="990" y="322" font-family="Montserrat,Inter,Arial,sans-serif" font-weight="700" font-size="38" letter-spacing="2" text-anchor="end" fill="#FFFFFF">RESEARCH</text><text x="990" y="362" font-family="Montserrat,Inter,Arial,sans-serif" font-weight="700" font-size="38" letter-spacing="2" text-anchor="end" fill="#FFFFFF">USE ONLY</text></g><g id="logo-top-on"><rect x="298" y="4" width="428" height="122" style="fill:var(--yp-bg,#000000)"/></g><rect id="logo-top" x="345" y="12" width="334" height="104" fill="none"/>
+<rect id="qr" x="852" y="126" width="138" height="138" fill="none" data-yp-qr="1" style="fill:none;stroke:none"/><rect id="box-note" x="34" y="150" width="190" height="180" font-size="30" text-anchor="middle" fill="none" data-yp-box="note" style="fill:none;stroke:none"/></svg>
