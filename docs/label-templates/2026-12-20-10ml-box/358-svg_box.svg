@@ -1,0 +1,13 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 350 900"><title>Spectrum skincare - Vial Box</title><defs><linearGradient id="sb-v" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#34c9ef"/><stop offset="1" stop-color="#1538dc"/></linearGradient><pattern id="sb-grid" width="18" height="18" patternUnits="userSpaceOnUse"><path d="M18 0H0V18" fill="none" stroke="#fff" stroke-opacity=".5"/></pattern><style>.s{font-family:'Arial Narrow',Arial,sans-serif}.m{font-family:'Roboto Mono',monospace}</style></defs>
+<g><rect id="bg" width="350" height="900" style="fill:var(--yp-bg,#F7F8F7)"/></g>
+<g><rect y="560" width="350" height="340" fill="url(#sb-v)"/><rect y="560" width="350" height="340" fill="url(#sb-grid)"/><path d="M0 560h350" stroke="#fff" stroke-width="6"/></g>
+<g id="text" style="fill:var(--yp-text,#121922)"><g id="logo-top-left-off"><text x="28" y="92" class="m" font-size="22" letter-spacing="4" style="fill:var(--yp-text,#121922)">SKIN SCIENCE</text></g><path d="M28 112h70" stroke-width="5" style="stroke:var(--yp-text,#121922)"/>
+<text x="28" y="300" class="s" font-size="58" font-weight="800" style="fill:var(--yp-text,#121922)" data-yp-slot="{compound}">{compound}</text>
+<text x="28" y="372" class="s" font-size="36" font-weight="700" style="fill:var(--yp-text,#121922)" data-yp-slot="{strength}">{strength}</text><path d="M28 398h90" stroke-width="5" style="stroke:var(--yp-text,#121922)"/>
+<text x="28" y="450" class="m" font-size="18" letter-spacing="1" style="fill:var(--yp-text,#121922)">HYDRATE • SUPPORT</text><text x="28" y="476" class="m" font-size="18" letter-spacing="1" style="fill:var(--yp-text,#121922)">• RENEW</text></g>
+<g id="show-research-use-only-new"><text x="28" y="530" class="m" font-size="20" letter-spacing="2" style="fill:var(--yp-text,#121922)">RESEARCH USE ONLY</text></g>
+<g fill="#fff"><text x="28" y="620" class="m" font-size="20" letter-spacing="2" fill="#fff">DIRECTIONS</text><text x="28" y="652" class="s" font-size="24" fill="#fff">Apply to clean skin.</text>
+<text x="28" y="790" class="m" font-size="26" fill="#fff" data-yp-slot="LOT {batch}">LOT {batch}</text><text x="28" y="826" class="m" font-size="26" fill="#fff" data-yp-slot="EXP {exp}">EXP {exp}</text></g>
+<rect id="box-compound-wrap" x="24" y="160" width="302" height="160" fill="none"/><rect id="box-strength" x="24" y="336" width="302" height="46" fill="none"/>
+<rect id="box-batch" x="24" y="764" width="302" height="34" fill="none"/><rect id="box-exp" x="24" y="800" width="302" height="34" fill="none"/>
+<rect id="logo-top-left" x="28" y="40" width="250" height="100" fill="none"/></svg>

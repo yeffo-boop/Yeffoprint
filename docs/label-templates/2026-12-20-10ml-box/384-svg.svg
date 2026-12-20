@@ -1,0 +1,10 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 900 450"><title>Swiss Grid - 10mL label</title><defs><style>.sans{font-family:'Arial Narrow','Roboto Condensed',Arial,sans-serif}.mono{font-family:'Roboto Mono','Courier New',monospace}</style></defs>
+<g><rect id="bg" width="900" height="450" style="fill:var(--yp-bg,#F4EDDD)"/></g>
+<g shape-rendering="crispEdges"><rect id="accent" x="640" y="0" width="260" height="120" style="fill:var(--yp-accent,#E32920)"/><rect id="accent-2" x="725" y="120" width="175" height="200" style="fill:var(--yp-accent-2,#0649A8)"/><rect id="accent_2_" x="640" y="250" width="85" height="70" style="fill:var(--yp-accent,#E32920)"/><rect id="accent-2_2_" x="760" y="320" width="140" height="130" style="fill:var(--yp-accent-2,#0649A8)"/>
+<g id="text_2_" fill="none" stroke-width="5" style="stroke:var(--yp-text,#111111)"><path d="M640 0v450M725 0v450M760 320v130M0 120h900M0 320h900"/></g></g>
+<g id="text" style="fill:var(--yp-text,#111111)"><text x="40" y="225" class="sans" font-size="84" font-weight="900" letter-spacing="-2" data-yp-slot="{compound}">{compound}</text><text x="40" y="300" class="sans" font-size="38" font-weight="700" letter-spacing="3" data-yp-slot="{strength}">{strength}</text>
+<text x="40" y="368" class="mono" font-size="26" letter-spacing="1" data-yp-slot="LOT {batch}">LOT {batch}</text><text x="40" y="402" class="mono" font-size="26" letter-spacing="1" data-yp-slot="EXP {exp}">EXP {exp}</text>
+<g id="show-research-use-only-new"><text x="40" y="436" class="mono" font-size="22" letter-spacing="1">RESEARCH USE ONLY</text></g></g>
+<rect id="box-compound-wrap" x="40" y="132" width="580" height="112" fill="none"/><rect id="box-strength" x="40" y="266" width="400" height="44" fill="none"/>
+<rect id="box-batch" x="40" y="342" width="400" height="33" fill="none"/><rect id="box-exp" x="40" y="376" width="400" height="33" fill="none"/>
+<rect id="logo-top-left" x="40" y="20" width="330" height="82" fill="none"/><rect id="qr" x="510" y="332" width="110" height="110" fill="none"/><rect id="box-note" x="390" y="18" width="235" height="88" font-size="24" fill="none"/></svg>

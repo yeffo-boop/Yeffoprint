@@ -1,0 +1,30 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="125 125 2070 2790">
+  <title>Clinical Matrix — 2.07 × 2.79 inch finished label</title>
+  <defs>
+    <style>..sans{font-family:'Arial Narrow','Roboto Condensed',Arial,sans-serif}..mono{font-family:'Roboto Mono','Courier New',monospace}..guide{fill:none;stroke-width:10;stroke-dasharray:35 22}</style>
+  </defs>
+  <g>
+    <rect id="bg" width="2320" height="3040" style="fill:var(--yp-bg,#F9FAF8)"/>
+  </g>
+  <g shape-rendering="crispEdges">
+    <g fill="#dff8ff"><rect x="1380" y="0" width="235" height="3040"/></g>
+    <g fill="#bdeffc"><rect x="1615" y="0" width="235" height="3040"/></g>
+    <g id="accent-2" style="fill:var(--yp-accent-2,#54CEF0)"><rect x="1850" y="0" width="235" height="3040"/></g>
+    <g id="accent" style="fill:var(--yp-accent,#174BD0)"><rect x="2085" y="0" width="235" height="3040"/></g>
+    <g fill="none" stroke="#fff" stroke-width="11" stroke-opacity="0.9">
+      <path d="M1380 0v3040M1615 0v3040M1850 0v3040M2085 0v3040M2319 0v3040"/>
+      <path d="M1380 0h940M1380 235h940M1380 470h940M1380 705h940M1380 940h940M1380 1175h940M1380 1410h940M1380 1645h940M1380 1880h940M1380 2115h940M1380 2350h940M1380 2585h940M1380 2820h940"/>
+    </g>
+    <path d="M1380 0v3040" stroke="#fff" stroke-width="30"/>
+  </g>
+  <g id="text" style="fill:var(--yp-text,#111820)">
+    
+    <path d="M260 560h280" stroke-width="16" style="stroke:var(--yp-text,#111820)"/>
+    <text x="260" y="1250" class="sans" font-size="205" font-weight="900" letter-spacing="-5" data-yp-slot="{compound}">{compound}</text>
+    <text x="260" y="1435" class="sans" font-size="105" font-weight="600" letter-spacing="18" data-yp-slot="{strength}">{strength}</text>
+    <path d="M260 1535h460" stroke-width="14" style="stroke:var(--yp-text,#111820)"/>
+    
+    <text x="260" y="2570" class="mono" font-size="72" letter-spacing="2">MIX • HYDRATE • PERFORM</text>
+    <text x="260" y="2700" class="mono" font-size="72" letter-spacing="2" data-yp-slot="LOT {batch}">LOT {batch}</text><text x="260" y="2810" class="mono" font-size="72" letter-spacing="2" data-yp-slot="EXP {exp}">EXP {exp}</text>
+  </g>
+  <rect id="box-compound-wrap" x="260" y="700" width="1100" height="600" fill="none" data-yp-box="compound" style="fill:none;stroke:none"/><rect id="box-strength" x="260" y="1330" width="1100" height="130" fill="none" data-yp-box="strength" style="fill:none;stroke:none"/><rect id="box-batch" x="260" y="2615" width="1100" height="100" fill="none" data-yp-box="batch" style="fill:none;stroke:none"/><rect id="box-exp" x="260" y="2725" width="1100" height="100" fill="none"/><g id="show-research-use-only-new"><text x="260" y="2440" class="mono" font-size="72" letter-spacing="2" style="fill:var(--yp-text,#111820)">RESEARCH USE ONLY</text></g><rect id="logo-top-left" x="260" y="250" width="1080" height="290" fill="none"/><rect id="qr" x="260" y="1700" width="330" height="330" fill="none"/><rect id="box-note" x="650" y="1690" width="700" height="350" font-size="80" fill="none"/></svg>
