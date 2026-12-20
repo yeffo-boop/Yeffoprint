@@ -1,0 +1,48 @@
+<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="0 0 350 900"><title>core – Vial Box</title><defs><clipPath id="vb-clip"><rect width="350" height="900" rx="25"/></clipPath></defs><g clip-path="url(#vb-clip)"><g id="bg" style="fill:var(--yp-bg,#161B2C)"><rect width="350" height="900" style="fill:var(--yp-bg,#161B2C)"/></g><svg x="150" y="724" width="260" height="380" viewBox="660.000 0.000 260.000 489.000" preserveAspectRatio="xMidYMid slice"><defs>
+    <clipPath id="core_shape"><rect width="1000" height="489" rx="30"/></clipPath>
+    <radialGradient id="core_glow" cx="0.45" cy="0.45" r="0.8"><stop offset="0" stop-color="#FFFFFF" stop-opacity="0.07"/><stop offset="1" stop-color="#000000" stop-opacity="0.35"/></radialGradient>
+  </defs>
+  <g clip-path="url(#core_shape)">
+    <rect id="bg" width="1000" height="489" style="fill:var(--yp-bg,#161B2C)"/>
+    <rect id="core_shade" width="1000" height="489" fill="url(#core_glow)"/>
+    <rect x="363" y="213" width="284" height="108" rx="16" fill="#000000" fill-opacity="0.35"/>
+    <g transform="skewX(-20)">
+      <rect id="stripe-1" x="800" y="-10" width="30" height="510" style="fill:var(--yp-stripe-1,#6E7078)"/>
+      <rect id="stripe-2" x="880" y="-10" width="8" height="510" style="fill:var(--yp-stripe-2,#8C8E95)"/>
+      <rect id="stripe-3" x="950" y="-10" width="8" height="510" style="fill:var(--yp-stripe-3,#8C8E95)"/>
+    </g>
+    <g id="accent" style="fill:var(--yp-accent,#C4C4C8)">
+      
+      
+      <rect x="360" y="210" width="290" height="114" rx="18" fill="none" stroke-width="6" style="stroke:var(--yp-accent,#C4C4C8)"/>
+      <g id="show-research-use-only" data-yp-show="research-use-only"><rect x="352" y="380" width="6" height="48" style="fill:var(--yp-accent,#C4C4C8)"/></g>
+    </g>
+    <g id="text" style="fill:var(--yp-text,#FFFFFF)">
+      
+      <text x="52" y="420" font-family="Inter, Arial, sans-serif" font-size="36" style="fill:var(--yp-text,#FFFFFF)">Purity &gt;99%</text>
+      <g id="show-research-use-only" data-yp-show="research-use-only"><text x="380" y="420" font-family="Inter, Arial, sans-serif" font-size="36" style="fill:var(--yp-text,#FFFFFF)">Research Use Only</text></g>
+      </g>
+    </g>
+</svg><svg x="14" y="40" width="330" height="120" viewBox="0.000 29.340 500.000 127.140" preserveAspectRatio="xMinYMid meet"><defs>
+    </defs>
+  <g clip-path="url(#shape)">
+    <rect x="363" y="213" width="284" height="108" rx="16" fill="#000000" fill-opacity="0.35"/>
+    <g transform="skewX(-20)">
+      <rect id="stripe-1" x="800" y="-10" width="30" height="510" style="fill:var(--yp-stripe-1,#6E7078)"/>
+      <rect id="stripe-2" x="880" y="-10" width="8" height="510" style="fill:var(--yp-stripe-2,#8C8E95)"/>
+      <rect id="stripe-3" x="950" y="-10" width="8" height="510" style="fill:var(--yp-stripe-3,#8C8E95)"/>
+    </g>
+    <g id="accent" style="fill:var(--yp-accent,#C4C4C8)">
+      
+      
+      <rect x="360" y="210" width="290" height="114" rx="18" fill="none" stroke-width="6" style="stroke:var(--yp-accent,#C4C4C8)"/>
+      <g id="show-research-use-only" data-yp-show="research-use-only"><rect x="352" y="380" width="6" height="48" style="fill:var(--yp-accent,#C4C4C8)"/></g>
+    </g>
+    <g id="text" style="fill:var(--yp-text,#FFFFFF)">
+      
+      <text x="52" y="420" font-family="Inter, Arial, sans-serif" font-size="36" style="fill:var(--yp-text,#FFFFFF)">Purity &gt;99%</text>
+      <g id="show-research-use-only" data-yp-show="research-use-only"><text x="380" y="420" font-family="Inter, Arial, sans-serif" font-size="36" style="fill:var(--yp-text,#FFFFFF)">Research Use Only</text></g>
+      </g>
+    </g>
+</svg><g id="accent" style="fill:var(--yp-accent,#C4C4C8)"><rect x="80.0" y="472" width="190" height="56" rx="10" fill="none" stroke-width="4" style="stroke:var(--yp-accent,#C4C4C8)"/></g><g id="text" style="fill:var(--yp-text,#FFFFFF)"><rect id="box-compound" x="24" y="360" width="302" height="74" fill="none" data-yp-box="compound" style="fill:none;stroke:none"/><text x="175.0" y="420" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="70" font-weight="900" font-style="italic" letter-spacing="-1" class="t" style="fill:var(--yp-text,#FFFFFF)" data-yp-slot="{compound}">{compound}</text><rect id="box-strength" x="88.0" y="476" width="174" height="44" fill="none" data-yp-box="strength" style="fill:none;stroke:none"/><text x="28" y="574" text-anchor="start" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="500" letter-spacing="0">Purity &gt;99%</text><g id="show-research-use-only" data-yp-show="research-use-only"><text x="28" y="608" text-anchor="start" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="500" letter-spacing="0">Research Use Only</text></g><text x="28" y="664" text-anchor="start" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="600" letter-spacing="0" data-yp-slot="LOT {batch}">LOT {batch}</text><text x="28" y="698" text-anchor="start" font-family="Inter, Arial, sans-serif" font-size="26" font-weight="600" letter-spacing="0" data-yp-slot="EXP {exp}">EXP {exp}</text></g><text x="175.0" y="510" text-anchor="middle" font-family="Inter, Arial, sans-serif" font-size="40" font-weight="700" letter-spacing="0" fill="#C4C4C8" data-yp-slot="{strength}">{strength}</text></g><rect id="logo-top-right" x="75" y="215" width="200" height="90" fill="none"/>
+</svg>
