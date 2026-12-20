@@ -1,10 +1,8 @@
 # Current handoff
 
-**15 new label templates (Jeff 2026-12-20) · claude/project-thread-ikx58p from Prod cc676729 · awaiting Jeff's review, nothing live**
+**Template completeness (Jeff 2026-12-20) · claude/project-thread-ikx58p · in progress**
 
-Goal: turn Jeff's 15 flat SVGs into site templates (slots, fit boxes, color parts, logo spot, RUO switch). Jeff: ask before pushing live.
-Done: docs/label-templates/2026-12-20/ (15 SVGs + _build.py + README). All pass YeffoPrint_Label_Svg::analyze() with no warnings; rendered through label-svg.js (short/long names, logo, RUO off, recolor, 10mL crop). Review sheets in the project files label-svgs/new-2026-12-20/review/.
-Open questions to Jeff: design 13 heading reads "MASS / NET" (kept as sent); Vial Box copies not made yet.
-Next step: on Jeff's go, create 15 yp_template posts like Apex (993): Peptide & Vial, sizes 22/23 (921 only once a box copy exists), same materials and pricing, card picture rendered from the SVG, then publish.
-
-Previous entry (Pack sheet barcodes, PR #576) is merged; its remaining step: check /version and station-v3.2.0 release.
+Goal: every label template has logo spot, Research Use Only switch, color parts, LOT/EXP, QR + design-note spots, 10mL and Vial Box (with a box file). Review sheet per batch before anything goes live.
+Done: 15 new templates live (IDs 1186-1228 step 3) with all of the above; files in docs/label-templates/2026-12-20/. Blueprint/Helix/Mineral/Spectrum 259 tagged Peptide & Vial. Audit table: project files label-svgs/audit-2026-12-20/audit.md.
+Live edits go through PUT yeffoprint-core/v1/admin/template/{id} from a signed-in admin tab (template data lives in the DB, not git). Strip stacked yp-svg-* CSS scopes before re-saving stored markup.
+Next step: batch 1 of older templates: logo spots on Apex 993, Paddock 996, Summit 999, Ember 1002 (label + box) and box copies of Spectra 688, Clarity 686, Core 684; review sheet to Jeff.
