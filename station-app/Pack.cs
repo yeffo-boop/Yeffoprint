@@ -14,7 +14,10 @@ namespace YeffoPrintStation
     /// Orders › Pack, next/pack.js and class-admin-pack-controller.php).
     /// Scan the packing slip ("P1188") to open the box, then each print run
     /// panel header ("P1188:WHITEG") ticks that order's labels on that
-    /// material; tap the rest. When everything is checked it asks the site
+    /// material; tap the rest. When a material takes several panels or
+    /// sheets, each reads "P1188:WHITEG:2/3" and the labels tick only once
+    /// every one of them is scanned (Jeff, 2026-12-20: one scan ticked all
+    /// the sheets, so a missed one went unnoticed). When everything is checked it asks the site
     /// for the label it would buy, counts down 8 seconds (Esc or any scan
     /// stops it), buys it and prints it on the label printer.
     /// All methods run on the UI thread.
@@ -30,6 +33,7 @@ namespace YeffoPrintStation
         public Dictionary<string, object> Box;                  // GET admin/next/pack/{id}
         public readonly HashSet<string> Checked = new HashSet<string>();
         public readonly Dictionary<string, string> How = new Dictionary<string, string>();   // line id -> "SCANNED" / "TAPPED"
+        public readonly HashSet<string> Scanned = new HashSet<string>();                      // numbered sheets seen: "1188:WHITEG:2/3"
         public string LastScan = "";
         public string LastScanNote = "";
         public string Warning = "";
@@ -92,15 +96,46 @@ namespace YeffoPrintStation
 
         public bool InProgress => Box != null && !Box.Bool("done") && Checked.Count > 0;
 
-        /// <summary>"P1188:WHITEG" (sheet header), "P1188R1:WHITEG" (a remake's header), "P1188" (packing slip), "YP-1188", "1188" or "1188-R1".</summary>
-        public static (int id, string remake, string tag)? Parse(string raw)
+        /// <summary>"P1188:WHITEG" (sheet header), "P1188:WHITEG:2/3" (sheet 2 of 3), "P1188R1:WHITEG" (a remake's header), "P1188" (packing slip), "YP-1188", "1188" or "1188-R1".</summary>
+        public static (int id, string remake, string tag, int k, int n)? Parse(string raw)
         {
             var text = (raw ?? "").Trim().ToUpperInvariant();
-            var m = Regex.Match(text, @"^P(\d+)(R\d+)?(?::([A-Z0-9]+))?$");
-            if (m.Success) return (int.Parse(m.Groups[1].Value), m.Groups[2].Value, m.Groups[3].Value);
+            var m = Regex.Match(text, @"^P(\d+)(R\d+)?(?::([A-Z0-9]+))?(?::(\d{1,4})/(\d{1,4}))?$");
+            if (m.Success)
+            {
+                int k = m.Groups[4].Success ? int.Parse(m.Groups[4].Value) : 1;
+                int n = m.Groups[5].Success ? int.Parse(m.Groups[5].Value) : 1;
+                if (k < 1 || k > n) { k = 1; n = 1; }
+                return (int.Parse(m.Groups[1].Value), m.Groups[2].Value, m.Groups[3].Value, k, n);
+            }
             m = Regex.Match(text, @"^(?:YP-?)?#?(\d+)(?:-?(R\d+))?$");
-            if (m.Success) return (int.Parse(m.Groups[1].Value), m.Groups[2].Value, "");
+            if (m.Success) return (int.Parse(m.Groups[1].Value), m.Groups[2].Value, "", 1, 1);
             return null;
+        }
+
+        private static string SetPrefix(int id, string remake, string tag) => id + remake + ":" + tag + ":";
+
+        /// <summary>Sheet numbers still to scan in a set of n.</summary>
+        private List<int> Missing(string prefix, int n)
+        {
+            var left = new List<int>();
+            for (int i = 1; i <= n; i++) if (!Scanned.Contains(prefix + i + "/" + n)) left.Add(i);
+            return left;
+        }
+
+        /// <summary>"1 OF 3 SHEETS" for a label line whose material is part way scanned, else "".</summary>
+        public string SheetProgress(Dictionary<string, object> line)
+        {
+            var prefix = SetPrefix(line.Int("order_id"), line.Str("remake"), line.Str("tag"));
+            string best = "";
+            foreach (var code in Scanned)
+            {
+                if (!code.StartsWith(prefix)) continue;
+                var parts = code.Substring(prefix.Length).Split('/');
+                if (parts.Length != 2 || !int.TryParse(parts[1], out var n) || parts[0].Contains(":")) continue;
+                best = $"{n - Missing(prefix, n).Count} OF {n} SHEETS";
+            }
+            return best;
         }
 
         /// <summary>The box's address on the site: "1188", or "1188-R1" for a remake's own box.</summary>
@@ -138,11 +173,11 @@ namespace YeffoPrintStation
                 Changed?.Invoke();
                 return;
             }
-            var (id, remake, tag) = p.Value;
+            var (id, remake, tag, k, n) = p.Value;
 
             if (!InBox(id, remake))
             {
-                if (tag != "" && InProgress)
+                if ((tag != "" || n > 1) && InProgress)
                 {
                     // A panel from another order while this box is half done.
                     string who = "#" + id;
@@ -161,7 +196,34 @@ namespace YeffoPrintStation
                 if (!await Open(id, remake)) return;
             }
 
-            if (tag == "" && remake != "")
+            if (n > 1)
+            {
+                // Sheet k of n: noted; the material ticks once all n are in.
+                var prefix = SetPrefix(id, remake, tag);
+                var again = !Scanned.Add(prefix + k + "/" + n);
+                var left = Missing(prefix, n);
+                var material = tag == "" ? "labels" : tag;
+                if (left.Count > 0)
+                {
+                    LastScanNote = $"Sheet {k} of {n} ({material}){(again ? " was already scanned" : "")}. Still to scan: {string.Join(", ", left)}.";
+                    if (again) Warning = $"Sheet {k} of {n} was already scanned. Still to scan: sheet{(left.Count == 1 ? "" : "s")} {string.Join(", ", left)}.";
+                    Beep(!again);
+                    await Save();
+                    return;
+                }
+                var hits = Lines.Where(l => l.Str("kind") == "label" && l.Int("order_id") == id && l.Str("remake") == remake && (tag == "" || l.Str("tag") == tag)).ToList();
+                if (hits.Count == 0)
+                {
+                    LastScanNote = "No labels on that material.";
+                    Warning = $"{OrderName(id)} has no labels on {tag}. Check the panel.";
+                    Beep(false);
+                    await Save();
+                    return;
+                }
+                foreach (var l in hits) Mark(l.Str("id"), "SCANNED");
+                LastScanNote = $"Sheet {k} of {n}: all {n} {(tag == "" ? "" : hits[0].Str("material") + " ")}sheets scanned, {hits.Count} label {(hits.Count == 1 ? "row" : "rows")} checked.";
+            }
+            else if (tag == "" && remake != "")
             {
                 LastScanNote = "Remake box. Scan each panel header or tap the lines.";
             }
@@ -217,6 +279,8 @@ namespace YeffoPrintStation
                 Checked.Clear();
                 How.Clear();
                 foreach (var c in box.Strings("checked")) { Checked.Add(c); How[c] = "CHECKED"; }
+                Scanned.Clear();
+                foreach (var c in box.Strings("scanned")) Scanned.Add(c);
                 Ship = ShipState.None;
                 ShipMessage = "";
                 ShipReason = "";
@@ -246,6 +310,7 @@ namespace YeffoPrintStation
             Box = null;
             Checked.Clear();
             How.Clear();
+            Scanned.Clear();
             Ship = ShipState.None;
             Warning = "";
             LastScanNote = "";
@@ -265,6 +330,7 @@ namespace YeffoPrintStation
                 var res = await site.Post("admin/next/pack/" + BoxPath, new Dictionary<string, object>
                 {
                     ["checked"] = Checked.ToList(),
+                    ["scanned"] = Scanned.ToList(),
                     ["done"] = finished,
                     ["short"] = shortNote,
                 });

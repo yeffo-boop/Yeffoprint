@@ -81,6 +81,11 @@
 		var tag = String( material || '' ).normalize( 'NFD' ).replace( /[\u0300-\u036f]/g, '' ).toUpperCase().replace( /[^A-Z0-9]/g, '' ).slice( 0, 6 );
 		return 'P' + orderId + ( tag ? ':' + tag : '' );
 	}
+
+	/** One sheet of several: "P1188:WHITEG:2/3". A lone sheet keeps the plain code. */
+	function sheetCode( base, k, total ) {
+		return base && total > 1 ? base + ':' + k + '/' + total : base;
+	}
 	var BAR_MODULE_IN = 0.012;
 	var BAR_H_IN = 0.17;
 
@@ -722,51 +727,27 @@
 		} );
 	}
 
-	/**
-	 * Every label repeated its quantity, in ONE PDF.
-	 * opts: { sheetWidthIn, marginIn, gapIn, maxLengthIn (0 = one long page), cornerIn,
-	 *         qrSvgs, onProgress(done, total), jobName, panels }
-	 * opts.panels: true or { heightIn, minWidthIn, maxWidthIn, innerIn } lays
-	 * grouped labels out on ship-size perf panels (see panelPages); falls
-	 * back to the plain sheet, with result.panelMiss saying why.
-	 * opts.jobName: printed small along the top of every page (with the
-	 * section and page number), above the labels and outside every cut line,
-	 * so sheets from different orders don't get mixed up (direct request,
-	 * 2026-12-13).
-	 * items[].copies: optional list of value sets, one per printed copy
-	 * (a batch number counting up on every printed label).
-	 * items[].section: labels with different sections (materials) never
-	 * share a page; each section starts a new page, in first-seen order.
-	 * items[].group: { key, label } (print runs): one order's labels stay
-	 * together, starting a new row under its label printed as a header line,
-	 * groups in first-seen order; "(continued)" when one runs onto the next
-	 * page. Same gaps, never rotated.
-	 * Resolves { blob, pages, length (inches of media), sections: [ { name, first, last, length } ] }.
-	 *
-	 * Packing, to save vinyl ("to save time and vinyl"): every label faces
-	 * the same way (Jeff cuts sheets down to ship) and sits in straight
-	 * rows; within a section the tallest sizes go first and same sizes stay
-	 * together, so rows stay full and easy to cut apart.
-	 */
-	function sheetPdf( items, opts ) {
-		opts = opts || {};
+	function sheetCtx( opts ) {
 		var W = opts.sheetWidthIn || 12;
 		var margin = Math.max( 0, opts.marginIn || 0 );
-		var gap = Math.max( 0, opts.gapIn || 0 );
-		var maxLen = opts.maxLengthIn > 0 ? Math.min( 200, opts.maxLengthIn ) : 200;
-		var b = BLEED_IN;
-		var usable = W - 2 * margin;
 		var jobName = String( opts.jobName || '' ).replace( /\s+/g, ' ' ).trim();
-		// Room for the job line: 7pt text, then clear space before the first
-		// row's bleed, so the cutter never comes near it.
-		var strip = jobName ? JOB_STRIP_IN : 0;
+		return {
+			W: W,
+			margin: margin,
+			gap: Math.max( 0, opts.gapIn || 0 ),
+			maxLen: opts.maxLengthIn > 0 ? Math.min( 200, opts.maxLengthIn ) : 200,
+			usable: W - 2 * margin,
+			jobName: jobName,
+			// Room for the job line: 7pt text, then clear space before the
+			// first row's bleed, so the cutter never comes near it.
+			strip: jobName ? JOB_STRIP_IN : 0,
+			cornerOpts: opts,
+			panels: opts.panels
+		};
+	}
 
-		var tooWide = items.filter( function ( it ) { return it.width_in > usable + 1e-6; } );
-		if ( tooWide.length ) {
-			return Promise.reject( new Error( 'A ' + tooWide[ 0 ].width_in + '" label is wider than the ' + W + '" sheet (less margins).' ) );
-		}
-
-		// One art per different label (or per copy when its values differ).
+	/** One art per different label (or per copy when its values differ). */
+	function buildJobs( items ) {
 		var jobs = [];
 		items.forEach( function ( it, i ) {
 			var base = { item: it, order: i, section: String( it.section || '' ), group: it.group ? String( it.group.key ) : '', groupLabel: it.group ? String( it.group.label || '' ) : '', groupCode: it.group && it.group.code ? String( it.group.code ) : '', w: it.width_in, h: it.height_in };
@@ -776,10 +757,245 @@
 				jobs.push( Object.assign( {}, base, { values: it.values, count: it.quantity } ) );
 			}
 		} );
+		return jobs;
+	}
 
+	/**
+	 * Numbers every sheet header of an order's material (direct request
+	 * 2026-12-20: one scan ticked every sheet, so a missed sheet went
+	 * unnoticed). Each panel (or plain-sheet header) gets its own barcode,
+	 * "P1188:WHITEG:2/3", and Scan-to-pack needs every one of them. numbers
+	 * { base code: { start, total } } carries the count across files when
+	 * a big order is split; without it this file is the whole set.
+	 */
+	function sheetCoder( numbers ) {
+		var seen = {};
+		return {
+			counts: seen,
+			next: function ( base ) {
+				if ( ! base ) {
+					return { code: '', k: 0, total: 0 };
+				}
+				seen[ base ] = ( seen[ base ] || 0 ) + 1;
+				var num = numbers[ base ] || { start: 0, total: 0 };
+				var k = num.start + seen[ base ];
+				var total = Math.max( num.total, k );
+				return { code: sheetCode( base, k, total ), k: k, total: total };
+			}
+		};
+	}
+
+	function totalsOf( counts ) {
+		var out = {};
+		Object.keys( counts ).forEach( function ( base ) { out[ base ] = { start: 0, total: counts[ base ] }; } );
+		return out;
+	}
+
+	/** Lays the jobs out (no drawing yet): panels when asked, else the plain sheet. */
+	function layoutOnce( jobs, ctx, numbers ) {
+		var coder = sheetCoder( numbers );
+		var W = ctx.W, margin = ctx.margin, gap = ctx.gap, maxLen = ctx.maxLen, usable = ctx.usable, strip = ctx.strip, jobName = ctx.jobName;
+		var b = BLEED_IN;
+		var opts = ctx.cornerOpts;
+		var sectionOrder = [];
+		jobs.forEach( function ( job ) {
+			if ( sectionOrder.indexOf( job.section ) < 0 ) {
+				sectionOrder.push( job.section );
+			}
+		} );
+		var panelMiss = '';
+		if ( ctx.panels ) {
+			var paneled = panelPages( jobs, sectionOrder, Object.assign( {}, ctx, { coder: coder } ) );
+			if ( paneled.pages ) {
+				return { pages: paneled.pages, length: paneled.length, sections: paneled.sections, panels: paneled.panels, panelMiss: '', counts: coder.counts };
+			}
+			panelMiss = paneled.reason;
+			coder = sheetCoder( numbers );
+		}
+		var pages = [];
+		var sections = [];
+		var page = null;
+		var x = 0, y = 0, rowH = 0, bottom = 0;
+		function closePage() {
+			if ( page ) {
+				page.h = page.draws.length ? bottom + margin : 2 * margin + strip;
+			}
+		}
+		function newPage() {
+			closePage();
+			page = { w: W, h: 0, trim: null, draws: [], cuts: [], texts: [] };
+			pages.push( page );
+			x = margin;
+			y = margin + strip;
+			rowH = 0;
+			bottom = 0;
+		}
+		// Bleed past the cut, but never into the next label's cut.
+		var spill = Math.min( b, gap / 2 );
+		sectionOrder.forEach( function ( name ) {
+			newPage();
+			var first = pages.length;
+			var list = jobs.filter( function ( j ) { return j.section === name; } );
+			// Print runs: each order's labels stay together in their own
+			// block under a printed header line, orders in the order given.
+			var groupOrder = [];
+			list.forEach( function ( j ) {
+				if ( j.group && groupOrder.indexOf( j.group ) < 0 ) {
+					groupOrder.push( j.group );
+				}
+			} );
+			// Tallest first, same sizes together, otherwise keep the order.
+			list.sort( function ( p, q ) {
+				return ( groupOrder.indexOf( p.group ) - groupOrder.indexOf( q.group ) ) || ( q.h - p.h ) || ( q.w - p.w ) || ( p.order - q.order );
+			} );
+			var curGroup = null;
+			function groupHeader( job, cont ) {
+				// Scan-to-pack barcode at the right end of the header line,
+				// its own number on every header (each one must be scanned).
+				var sheet = coder.next( job.groupCode );
+				var text = job.groupLabel + ( sheet.total > 1 ? ' · sheet ' + sheet.k + ' of ' + sheet.total : ( cont ? ' (continued)' : '' ) );
+				page.texts.push( { x: margin, y: y + 0.1, size: JOB_PT, text: text } );
+				if ( sheet.code ) {
+					var bc = code128( sheet.code );
+					var bx = W - margin - ( bc.width + 10 ) * BAR_MODULE_IN;
+					page.rects = page.rects || [];
+					bc.bars.forEach( function ( bar ) {
+						page.rects.push( { x: bx + bar[ 0 ] * BAR_MODULE_IN, y: y + 0.02, w: bar[ 1 ] * BAR_MODULE_IN, h: BAR_H_IN } );
+					} );
+				}
+				y += JOB_STRIP_IN;
+			}
+			list.forEach( function ( job ) {
+				var it = job.item, w = job.w, h = job.h;
+				if ( job.group && job.group !== curGroup ) {
+					if ( x > margin ) {
+						x = margin;
+						y += rowH + gap;
+						rowH = 0;
+					}
+					if ( page.draws.length && y + JOB_STRIP_IN + h > maxLen - margin + 1e-6 ) {
+						newPage();
+					}
+					curGroup = job.group;
+					groupHeader( job, false );
+				}
+				for ( var n = 0; n < job.count; n++ ) {
+					if ( x > margin && x + w > W - margin + 1e-6 ) {
+						x = margin;
+						y += rowH + gap;
+						rowH = 0;
+					}
+					if ( page.draws.length && y + h > maxLen - margin + 1e-6 ) {
+						newPage();
+						if ( job.group ) {
+							groupHeader( job, true );
+						}
+					}
+					page.draws.push( {
+						img: job.img,
+						x: x - b, y: y - b, w: w + 2 * b, h: h + 2 * b,
+						clip: [ x - spill, y - spill, w + 2 * spill, h + 2 * spill ]
+					} );
+					page.cuts.push( cutPath( it.shape, x, y, w, h, cornerOf( it, opts ) ) );
+					x += w + gap;
+					rowH = Math.max( rowH, h );
+					bottom = Math.max( bottom, y + h );
+				}
+			} );
+			closePage();
+			var last = pages.length;
+			var len = 0;
+			for ( var k = first - 1; k < last; k++ ) {
+				len += pages[ k ].h;
+			}
+			sections.push( { name: name, first: first, last: last, length: len } );
+			if ( jobName ) {
+				var maxChars = Math.max( 10, Math.floor( usable / ( JOB_PT / 72 * 0.56 ) ) );
+				for ( var pg = first; pg <= last; pg++ ) {
+					var line = jobName + ( name ? ' · ' + name : '' ) + ( last > first ? ' · page ' + ( pg - first + 1 ) + ' of ' + ( last - first + 1 ) : '' );
+					if ( line.length > maxChars ) {
+						line = line.slice( 0, maxChars - 3 ) + '...';
+					}
+					pages[ pg - 1 ].texts.push( { x: margin, y: margin + 0.1, size: JOB_PT, text: line } );
+				}
+			}
+		} );
+		var total = sections.reduce( function ( a, s ) { return a + s.length; }, 0 );
+		return { pages: pages, length: total, sections: sections, panels: null, panelMiss: panelMiss, counts: coder.counts };
+	}
+
+	/** Lays out twice when needed: once to count each order's sheets, then numbered. */
+	function layoutSheet( jobs, ctx, numbers ) {
+		return layoutOnce( jobs, ctx, numbers || totalsOf( layoutOnce( jobs, ctx, {} ).counts ) );
+	}
+
+	/**
+	 * Sheet numbers for a send split into files (splitItems), so an order
+	 * spread over two files reads 1/5 ... 5/5 instead of starting again in
+	 * each file. Cheap: lays out sizes only, draws nothing. Pass entry j as
+	 * opts.sheetNumbers for parts[ j ].
+	 */
+	function sheetNumbers( parts, opts ) {
+		var ctx = sheetCtx( opts || {} );
+		var counts = parts.map( function ( part ) {
+			return layoutOnce( buildJobs( part ), ctx, {} ).counts;
+		} );
+		var totals = {};
+		counts.forEach( function ( c ) {
+			Object.keys( c ).forEach( function ( base ) { totals[ base ] = ( totals[ base ] || 0 ) + c[ base ]; } );
+		} );
+		var run = {};
+		return counts.map( function ( c ) {
+			var out = {};
+			Object.keys( c ).forEach( function ( base ) {
+				out[ base ] = { start: run[ base ] || 0, total: totals[ base ] };
+				run[ base ] = ( run[ base ] || 0 ) + c[ base ];
+			} );
+			return out;
+		} );
+	}
+
+	/**
+	 * Every label repeated its quantity, in ONE PDF.
+	 * opts: { sheetWidthIn, marginIn, gapIn, maxLengthIn (0 = one long page), cornerIn,
+	 *         qrSvgs, onProgress(done, total), jobName, panels, sheetNumbers }
+	 * opts.panels: true or { heightIn, minWidthIn, maxWidthIn, innerIn } lays
+	 * grouped labels out on ship-size perf panels (see panelPages); falls
+	 * back to the plain sheet, with result.panelMiss saying why.
+	 * opts.sheetNumbers: from sheetNumbers() when one send is split into
+	 * files; otherwise each order's sheets are numbered within this file.
+	 * opts.jobName: printed small along the top of every page (with the
+	 * section and page number), above the labels and outside every cut line,
+	 * so sheets from different orders don't get mixed up (direct request,
+	 * 2026-12-13).
+	 * items[].copies: optional list of value sets, one per printed copy
+	 * (a batch number counting up on every printed label).
+	 * items[].section: labels with different sections (materials) never
+	 * share a page; each section starts a new page, in first-seen order.
+	 * items[].group: { key, label, code } (print runs): one order's labels
+	 * stay together, starting a new row under its label printed as a header
+	 * line, groups in first-seen order. code is the Scan-to-pack base code
+	 * (packCode); every header gets it with its own sheet number when the
+	 * order needs more than one. Same gaps, never rotated.
+	 * Resolves { blob, pages, length (inches of media), sections: [ { name, first, last, length } ] }.
+	 *
+	 * Packing, to save vinyl ("to save time and vinyl"): every label faces
+	 * the same way (Jeff cuts sheets down to ship) and sits in straight
+	 * rows; within a section the tallest sizes go first and same sizes stay
+	 * together, so rows stay full and easy to cut apart.
+	 */
+	function sheetPdf( items, opts ) {
+		opts = opts || {};
+		var ctx = sheetCtx( opts );
+
+		var tooWide = items.filter( function ( it ) { return it.width_in > ctx.usable + 1e-6; } );
+		if ( tooWide.length ) {
+			return Promise.reject( new Error( 'A ' + tooWide[ 0 ].width_in + '" label is wider than the ' + ctx.W + '" sheet (less margins).' ) );
+		}
+
+		var jobs = buildJobs( items );
 		var images = [];
 		var done = 0;
-		var panelMiss = '';
 		var chain = Promise.resolve();
 		jobs.forEach( function ( job ) {
 			chain = chain.then( function () {
@@ -796,127 +1012,8 @@
 		} );
 
 		return chain.then( function () {
-			var sectionOrder = [];
-			jobs.forEach( function ( job ) {
-				if ( sectionOrder.indexOf( job.section ) < 0 ) {
-					sectionOrder.push( job.section );
-				}
-			} );
-			if ( opts.panels ) {
-				var paneled = panelPages( jobs, sectionOrder, { W: W, margin: margin, gap: gap, maxLen: maxLen, strip: strip, jobName: jobName, cornerOpts: opts, panels: opts.panels } );
-				if ( paneled.pages ) {
-					return { blob: pdf( paneled.pages, images ), pages: paneled.pages.length, length: paneled.length, sections: paneled.sections, panels: paneled.panels };
-				}
-				panelMiss = paneled.reason;
-			}
-			var pages = [];
-			var sections = [];
-			var page = null;
-			var x = 0, y = 0, rowH = 0, bottom = 0;
-			function closePage() {
-				if ( page ) {
-					page.h = page.draws.length ? bottom + margin : 2 * margin + strip;
-				}
-			}
-			function newPage() {
-				closePage();
-				page = { w: W, h: 0, trim: null, draws: [], cuts: [], texts: [] };
-				pages.push( page );
-				x = margin;
-				y = margin + strip;
-				rowH = 0;
-				bottom = 0;
-			}
-			// Bleed past the cut, but never into the next label's cut.
-			var spill = Math.min( b, gap / 2 );
-			sectionOrder.forEach( function ( name ) {
-				newPage();
-				var first = pages.length;
-				var list = jobs.filter( function ( j ) { return j.section === name; } );
-				// Print runs: each order's labels stay together in their own
-				// block under a printed header line, orders in the order given.
-				var groupOrder = [];
-				list.forEach( function ( j ) {
-					if ( j.group && groupOrder.indexOf( j.group ) < 0 ) {
-						groupOrder.push( j.group );
-					}
-				} );
-				// Tallest first, same sizes together, otherwise keep the order.
-				list.sort( function ( p, q ) {
-					return ( groupOrder.indexOf( p.group ) - groupOrder.indexOf( q.group ) ) || ( q.h - p.h ) || ( q.w - p.w ) || ( p.order - q.order );
-				} );
-				var curGroup = null;
-				function groupHeader( job, cont ) {
-					var text = job.groupLabel + ( cont ? ' (continued)' : '' );
-					page.texts.push( { x: margin, y: y + 0.1, size: JOB_PT, text: text } );
-					// Scan-to-pack barcode at the right end of the header line.
-					if ( job.groupCode ) {
-						var bc = code128( job.groupCode );
-						var bx = W - margin - ( bc.width + 10 ) * BAR_MODULE_IN;
-						page.rects = page.rects || [];
-						bc.bars.forEach( function ( bar ) {
-							page.rects.push( { x: bx + bar[ 0 ] * BAR_MODULE_IN, y: y + 0.02, w: bar[ 1 ] * BAR_MODULE_IN, h: BAR_H_IN } );
-						} );
-					}
-					y += JOB_STRIP_IN;
-				}
-				list.forEach( function ( job ) {
-					var it = job.item, w = job.w, h = job.h;
-					if ( job.group && job.group !== curGroup ) {
-						if ( x > margin ) {
-							x = margin;
-							y += rowH + gap;
-							rowH = 0;
-						}
-						if ( page.draws.length && y + JOB_STRIP_IN + h > maxLen - margin + 1e-6 ) {
-							newPage();
-						}
-						curGroup = job.group;
-						groupHeader( job, false );
-					}
-					for ( var n = 0; n < job.count; n++ ) {
-						if ( x > margin && x + w > W - margin + 1e-6 ) {
-							x = margin;
-							y += rowH + gap;
-							rowH = 0;
-						}
-						if ( page.draws.length && y + h > maxLen - margin + 1e-6 ) {
-							newPage();
-							if ( job.group ) {
-								groupHeader( job, true );
-							}
-						}
-						page.draws.push( {
-							img: job.img,
-							x: x - b, y: y - b, w: w + 2 * b, h: h + 2 * b,
-							clip: [ x - spill, y - spill, w + 2 * spill, h + 2 * spill ]
-						} );
-						page.cuts.push( cutPath( it.shape, x, y, w, h, cornerOf( it, opts ) ) );
-						x += w + gap;
-						rowH = Math.max( rowH, h );
-						bottom = Math.max( bottom, y + h );
-					}
-				} );
-				closePage();
-				var last = pages.length;
-				var len = 0;
-				for ( var k = first - 1; k < last; k++ ) {
-					len += pages[ k ].h;
-				}
-				sections.push( { name: name, first: first, last: last, length: len } );
-				if ( jobName ) {
-					var maxChars = Math.max( 10, Math.floor( usable / ( JOB_PT / 72 * 0.56 ) ) );
-					for ( var pg = first; pg <= last; pg++ ) {
-						var line = jobName + ( name ? ' · ' + name : '' ) + ( last > first ? ' · page ' + ( pg - first + 1 ) + ' of ' + ( last - first + 1 ) : '' );
-						if ( line.length > maxChars ) {
-							line = line.slice( 0, maxChars - 3 ) + '...';
-						}
-						pages[ pg - 1 ].texts.push( { x: margin, y: margin + 0.1, size: JOB_PT, text: line } );
-					}
-				}
-			} );
-			var total = sections.reduce( function ( a, s ) { return a + s.length; }, 0 );
-			return { blob: pdf( pages, images ), pages: pages.length, length: total, sections: sections, panels: null, panelMiss: panelMiss };
+			var out = layoutSheet( jobs, ctx, opts.sheetNumbers || null );
+			return { blob: pdf( out.pages, images ), pages: out.pages.length, length: out.length, sections: out.sections, panels: out.panels, panelMiss: out.panelMiss };
 		} );
 	}
 
@@ -1090,10 +1187,6 @@
 				y = margin + ctx.strip;
 				rowsOnPage = [];
 			}
-			// "2 of 3" on an order that needs more than one panel.
-			var per = {};
-			best.panels.forEach( function ( p ) { per[ p.group ] = ( per[ p.group ] || 0 ) + 1; } );
-			var seen = {};
 			newPage();
 			for ( var r2 = 0; r2 < best.panels.length; r2 += n2 ) {
 				var row = best.panels.slice( r2, r2 + n2 );
@@ -1104,11 +1197,13 @@
 				rowsOnPage.push( { top: y, count: row.length } );
 				row.forEach( function ( p, c ) {
 					var px = x0 + c * pw2, py = y;
-					seen[ p.group ] = ( seen[ p.group ] || 0 ) + 1;
-					var text = p.label + ( per[ p.group ] > 1 ? ' · ' + seen[ p.group ] + ' of ' + per[ p.group ] : '' );
+					// Every panel has its own barcode ("P1188:WHITEG:2/3") and
+					// "2/3" up front, so a missed panel shows at the pack table.
+					var sheet = ctx.coder ? ctx.coder.next( p.code ) : { code: p.code, k: 1, total: 1 };
+					var text = sheet.total > 1 ? sheet.k + '/' + sheet.total + ' · ' + p.label.replace( /^Order /, '' ) : p.label;
 					var room = pw2 - 2 * P.innerIn;
-					if ( p.code ) {
-						var bc = code128( p.code );
+					if ( sheet.code ) {
+						var bc = code128( sheet.code );
 						var bw = ( bc.width + 10 ) * BAR_MODULE_IN;
 						var bx = px + pw2 - P.innerIn - bw;
 						bc.bars.forEach( function ( bar ) {
@@ -1235,6 +1330,8 @@
 		sheetPdf: sheetPdf,
 		PANEL_DEFAULTS: PANEL_DEFAULTS,
 		packCode: packCode,
+		sheetCode: sheetCode,
+		sheetNumbers: sheetNumbers,
 		_code128: code128,
 		_pdf: pdf,
 		_cutPath: cutPath

@@ -99,7 +99,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	 * <Version>; site-check compares them). The release workflow publishes
 	 * it as tag station-v<version>.
 	 */
-	public const APP_VERSION = '3.1.0';
+	public const APP_VERSION = '3.2.0';
 
 	private const APP_RELEASE_URL = 'https://github.com/yeffo-boop/Yeffoprint/releases/download/station-v%s/YeffoPrintStation.exe';
 

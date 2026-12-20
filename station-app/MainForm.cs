@@ -755,7 +755,7 @@ namespace YeffoPrintStation
                 default:
                     head = "When everything is checked";
                     body = s.Bool("auto_ship")
-                        ? $"The label the customer picked (or the cheapest) is bought after an {Pack.CountdownSeconds}-second countdown and prints on {Printer()}.\n\nIt asks first if postage is over ${s.Num("auto_ship_max"):0.00}, the address doesn't verify, or it ships abroad."
+                        ? $"The label the customer picked (or the cheapest) is bought after an {Pack.CountdownSeconds}-second countdown and prints on {Printer()}.\n\nIt asks first if postage is over ${s.Num("auto_ship_max"):0.00}, the US address doesn't verify, or an international box has no item value for customs."
                         : "Auto-buy is off. Switch it on under Print station › Auto-buy labels on the site, or buy the label on the Ship screen.";
                     break;
             }
@@ -997,7 +997,8 @@ namespace YeffoPrintStation
 
                     // Status tag.
                     pack.How.TryGetValue(l.Str("id"), out var how);
-                    var tag = on ? (how ?? "CHECKED") : kind == "label" ? "WAITING" : "TAP TO CHECK";
+                    var sheets = !on && kind == "label" ? pack.SheetProgress(l) : "";
+                    var tag = on ? (how ?? "CHECKED") : kind == "label" ? (sheets != "" ? sheets : "WAITING") : "TAP TO CHECK";
                     var tagRect = new Rectangle(w - 140, y + 20, 140, 26);
                     if (on)
                     {
