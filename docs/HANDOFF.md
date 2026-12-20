@@ -10,4 +10,5 @@ Batch 2 LIVE 2026-12-20 (Pure 32, Evergreen 390, Rainbow 83, Dark 109, Bold 105,
 Batch 3 LIVE 2026-12-20 (Midnight 375, Noir 371, Botanica 279, Apothecary 267, Blueprint 265, and Prism Glass 373 after #577 went live): docs/label-templates/2026-12-20-logo-spots/batch3/ (commit bc7c124e).
 Labs 87: a lone label word above a slot ("BEYOND USE" over "DATE: {exp}") drops off with a blank field when named show-<slot>-new (here show-exp-new).
 Batch 4 LIVE 2026-12-20 (Helix 263, Mineral 261, Spectrum 259, Deep Blue 95, Molecular 93, Research 91; label + box, Spectrum label gained QR/note/RUO, notes moved clear of names on Helix/Deep Blue): docs/label-templates/2026-12-20-logo-spots/batch4/ (commit d4cf272b).
-Next step: batch 5 (Professional 89, Labs 87 box, Scientific 85), review sheet to Jeff; then 10mL + Vial Box layouts for Grid 384, Spectrum 380/358, Noir, Botanica.
+Batch 5 LIVE 2026-12-20 (Scientific 85; Professional 89 and Labs 87 v2 without the Injection wording, bigger wrapping names, Labs gained QR + RUO switch): docs/label-templates/2026-12-20-logo-spots/batch5/ (commit f35d266b). Logo spots now on every live SVG template.
+Next step: 10mL + Vial Box layouts for Grid 384, Spectrum 380/358, Noir 371, Botanica 279 (see audit.md), review sheet to Jeff; then extra color parts (Prism 373, Spectrum 358) and Bio-Pen 177 rebuild.
