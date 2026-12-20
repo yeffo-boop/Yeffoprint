@@ -14,10 +14,17 @@
  *
  * - GET  /admin/next/pack                  packed today
  * - GET  /admin/next/pack/(?P<id>\d+)      the box: every order in its add-on group and what goes in
- * - POST /admin/next/pack/(?P<id>\d+)      { checked: [line ids], done: bool, short: "note" }
+ * - POST /admin/next/pack/(?P<id>\d+)      { checked: [line ids], scanned: [sheets], done: bool, short: "note" }
  *
- * Saved on the root order as META ({ checked, at, done, short }), with an
- * order note when it's packed or packed short.
+ * Saved on the root order as META ({ checked, scanned, at, done, short }),
+ * with an order note when it's packed or packed short.
+ *
+ * Numbered sheets (direct request 2026-12-20, "each sheet has to be
+ * scanned"): when an order's material takes more than one panel or sheet,
+ * each header reads "P1188:WHITEG:2/3" and the scanner (dashboard or
+ * station) ticks that material's labels only once sheets 1 to 3 are all
+ * in. scanned keeps the sheets seen so far ("1188:WHITEG:2/3",
+ * "1188R1:WHITEG:1/2") so a reload or the other screen carries on.
  *
  * The Windows station app (station-app/) uses these routes with its
  * station key, reads the scanner itself and, once a box is done, buys the
@@ -327,6 +334,7 @@ class YeffoPrint_Admin_Pack_Controller {
 			'orders'          => $orders,
 			'lines'           => $lines,
 			'checked'         => array_values( array_intersect( (array) ( $saved['checked'] ?? [] ), array_column( $lines, 'id' ) ) ),
+			'scanned'         => self::clean_scanned( $saved['scanned'] ?? [] ),
 			'done'            => ! empty( $saved['done'] ),
 			'short'           => (string) ( $saved['short'] ?? '' ),
 			'shippable'       => in_array( $root->get_status(), [ 'processing', 'in-production', 'curing', 'preparing', 'on-hold' ], true ),
@@ -358,6 +366,7 @@ class YeffoPrint_Admin_Pack_Controller {
 		$short   = mb_substr( sanitize_text_field( (string) $request->get_param( 'short' ) ), 0, 300 );
 		$row     = [
 			'checked' => array_slice( $checked, 0, 500 ),
+			'scanned' => self::clean_scanned( $request->get_param( 'scanned' ) ),
 			'at'      => time(),
 			'done'    => $done,
 			'short'   => $short,
@@ -379,6 +388,24 @@ class YeffoPrint_Admin_Pack_Controller {
 		$again = new \WP_REST_Request( 'GET' );
 		$again->set_url_params( $rm ? [ 'id' => $root->get_id(), 'remake' => (string) $rm[1]['id'] ] : [ 'id' => $root->get_id() ] );
 		return $this->get_box( $again );
+	}
+
+	/**
+	 * Numbered sheets seen so far: "1188:WHITEG:2/3", "1188R1:WHITEG:1/2",
+	 * "1188::2/3" (labels with no material). Anything else is dropped.
+	 *
+	 * @param mixed $list
+	 * @return string[]
+	 */
+	public static function clean_scanned( $list ): array {
+		$out = [];
+		foreach ( (array) $list as $code ) {
+			$code = strtoupper( trim( (string) $code ) );
+			if ( preg_match( '/^(\d+)(R\d{1,3})?:([A-Z0-9]{0,6}):(\d{1,4})\/(\d{1,4})$/', $code, $m ) && (int) $m[4] >= 1 && (int) $m[4] <= (int) $m[5] ) {
+				$out[ $code ] = true;
+			}
+		}
+		return array_slice( array_keys( $out ), 0, 500 );
 	}
 
 	/** A remake's labels as box lines (the order's frozen designs, the remake's quantities). */
@@ -446,6 +473,7 @@ class YeffoPrint_Admin_Pack_Controller {
 			] ],
 			'lines'           => $lines,
 			'checked'         => array_values( array_intersect( (array) ( $saved['checked'] ?? [] ), array_column( $lines, 'id' ) ) ),
+			'scanned'         => self::clean_scanned( $saved['scanned'] ?? [] ),
 			'done'            => ! empty( $saved['done'] ),
 			'short'           => (string) ( $saved['short'] ?? '' ),
 			'shippable'       => 'new' === ( $remake['ship'] ?? 'new' ) && in_array( $status, [ 'print', 'ready' ], true ),

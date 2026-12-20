@@ -8,7 +8,11 @@
  * barcodes, or type an order number. The order's box opens: every label
  * design, other item and the packing slip, for it and the add-ons that
  * ship with it. Scanning a header ticks that order's labels on that
- * material; everything else is a tap. A header from another order shows
+ * material; everything else is a tap. When an order's material needs
+ * more than one sheet or panel, each has its own number
+ * ("P1188:WHITEG:2/3") and the labels tick only once every one of them
+ * is scanned (direct request 2026-12-20: one scan ticked them all, so a
+ * missed sheet went unnoticed). A header from another order shows
  * a warning instead. When it's all ticked: Ship. Or pack short with a
  * note. Data: rest/admin/class-admin-pack-controller.php.
  */
@@ -24,15 +28,24 @@
 	var esc = YP.escapeHtml;
 	var escAttr = YP.escapeAttr;
 
-	/** "P1188:HOLOGR" | "P1188R1:HOLOGR" (a remake) | "YP-1188" | "1188-R1" -> { id, remake, tag }. */
+	/**
+	 * "P1188:HOLOGR" | "P1188:HOLOGR:2/3" (sheet 2 of 3) | "P1188R1:HOLOGR" (a remake)
+	 * | "YP-1188" | "1188-R1" -> { id, remake, tag, k, n }.
+	 */
 	function parse( raw ) {
 		var text = String( raw || '' ).trim().toUpperCase();
-		var m = /^P(\d+)(R\d+)?(?::([A-Z0-9]+))?$/.exec( text );
+		var m = /^P(\d+)(R\d+)?(?::([A-Z0-9]+))?(?::(\d+)\/(\d+))?$/.exec( text );
 		if ( m ) {
-			return { id: parseInt( m[ 1 ], 10 ), remake: m[ 2 ] || '', tag: m[ 3 ] || '', sheet: true };
+			var k = parseInt( m[ 4 ] || '1', 10 ), n = parseInt( m[ 5 ] || '1', 10 );
+			return { id: parseInt( m[ 1 ], 10 ), remake: m[ 2 ] || '', tag: m[ 3 ] || '', sheet: true, k: k, n: k >= 1 && k <= n ? n : 1 };
 		}
 		m = /^(?:YP-?)?#?(\d+)(?:-?(R\d+))?$/.exec( text );
-		return m ? { id: parseInt( m[ 1 ], 10 ), remake: m[ 2 ] || '', tag: '', sheet: false } : null;
+		return m ? { id: parseInt( m[ 1 ], 10 ), remake: m[ 2 ] || '', tag: '', sheet: false, k: 1, n: 1 } : null;
+	}
+
+	/** The set a numbered sheet belongs to: "1188R1:HOLOGR:3" (order, remake, material, sheet count). */
+	function setKey( id, remake, tag, n ) {
+		return id + ( remake || '' ) + ':' + ( tag || '' ) + ':' + n;
 	}
 
 	/** API path of a box: "1188" or "1188-R1". */
@@ -54,6 +67,7 @@
 	YP.views.pack = function ( viewEl, subId ) {
 		var box = null;      // the open box from GET admin/next/pack/{id}
 		var checked = {};    // line id -> true
+		var scanned = {};    // set key -> { sheet number: true } (numbered sheets seen)
 		var warn = '';
 		var stream = null;
 		var detector = null;
@@ -99,21 +113,106 @@
 			} ).catch( function () {} );
 		}
 
-		function open( id, tag, remake ) {
+		function open( id, tag, remake, sheet ) {
 			return YP.request( api( 'admin/next/pack/' + boxPath( id, remake ) ) ).then( function ( d ) {
 				box = d;
 				box.path = d.path || String( d.id );
 				checked = {};
 				d.checked.forEach( function ( k ) { checked[ k ] = true; } );
+				readScanned( d.scanned || [] );
 				warn = '';
-				if ( tag ) {
-					tick( d.asked, tag, d.remake || '' );
+				if ( sheet ) {
+					var r = sheetScan( d.asked, tag, d.remake || '', sheet || { k: 1, n: 1 } );
+					warn = r.warn;
 				}
 				if ( window.location.hash !== '#/pack/' + box.path ) {
 					window.history.replaceState( null, '', '#/pack/' + box.path );
 				}
 				draw();
 			} );
+		}
+
+		/** scanned from the box's saved "1188:WHITEG:2/3" list. */
+		function readScanned( list ) {
+			scanned = {};
+			list.forEach( function ( c ) {
+				var m = /^(\d+)(R\d+)?:([A-Z0-9]*):(\d+)\/(\d+)$/.exec( String( c ) );
+				if ( m ) {
+					var key = setKey( m[ 1 ], m[ 2 ] || '', m[ 3 ], m[ 5 ] );
+					scanned[ key ] = scanned[ key ] || {};
+					scanned[ key ][ m[ 4 ] ] = true;
+				}
+			} );
+		}
+
+		function scannedList() {
+			var out = [];
+			Object.keys( scanned ).forEach( function ( key ) {
+				var parts = key.split( ':' );
+				Object.keys( scanned[ key ] ).forEach( function ( k ) {
+					out.push( parts[ 0 ] + ':' + parts[ 1 ] + ':' + k + '/' + parts[ 2 ] );
+				} );
+			} );
+			return out;
+		}
+
+		/** "1, 3" still to scan in a set of n. */
+		function missing( key, n ) {
+			var out = [];
+			for ( var i = 1; i <= n; i++ ) {
+				if ( ! ( scanned[ key ] || {} )[ i ] ) {
+					out.push( i );
+				}
+			}
+			return out;
+		}
+
+		/**
+		 * A sheet header scanned for a box that's open: a lone sheet ticks
+		 * the material at once; sheet k of n is noted, and the material
+		 * ticks only when all n are in. Returns { warn }.
+		 */
+		function sheetScan( orderId, tag, remake, sheet ) {
+			if ( sheet.n <= 1 && ! tag ) {
+				// "P1188" is the packing slip's barcode (the station reads it the same way).
+				var slip = box.lines.filter( function ( l ) { return 'slip' === l.kind && ! checked[ l.id ]; } )[ 0 ];
+				if ( slip ) {
+					checked[ slip.id ] = true;
+					save( false );
+				}
+				return { warn: slip || ! box.lines.some( function ( l ) { return 'slip' === l.kind; } ) ? '' : 'Already checked.' };
+			}
+			if ( sheet.n <= 1 ) {
+				return { warn: tick( orderId, tag, remake ) ? '' : 'Already checked.' };
+			}
+			var key = setKey( orderId, remake, tag, sheet.n );
+			scanned[ key ] = scanned[ key ] || {};
+			var again = !! scanned[ key ][ sheet.k ];
+			scanned[ key ][ sheet.k ] = true;
+			var left = missing( key, sheet.n );
+			if ( left.length ) {
+				save( false );
+				return { warn: ( again ? 'Sheet ' + sheet.k + ' of ' + sheet.n + ' was already scanned. ' : 'Sheet ' + sheet.k + ' of ' + sheet.n + ' scanned. ' ) + 'Still to scan: ' + ( 1 === left.length ? 'sheet ' : 'sheets ' ) + left.join( ', ' ) + '.' };
+			}
+			var n = tick( orderId, tag, remake );
+			if ( ! n ) {
+				save( false );
+			}
+			return { warn: n ? '' : ( again ? 'Sheet ' + sheet.k + ' of ' + sheet.n + ' was already scanned.' : 'Already checked.' ) };
+		}
+
+		/** "Sheet 1 of 3 scanned" for a label line whose material is part way. */
+		function lineProgress( l ) {
+			var best = '';
+			Object.keys( scanned ).forEach( function ( key ) {
+				var parts = key.split( ':' );
+				var n = parseInt( parts[ 2 ], 10 );
+				if ( parts[ 0 ] === String( l.order_id ) + ( l.remake || '' ) && parts[ 1 ] === ( l.tag || '' ) ) {
+					var got = n - missing( key, n ).length;
+					best = got + ' of ' + n + ' sheets scanned';
+				}
+			} );
+			return best;
 		}
 
 		/** Tick that order's (or remake's) labels on that material. Returns how many. */
@@ -142,8 +241,7 @@
 			var inBox = box && box.orders.some( function ( o ) { return o.id === code.id && ( o.remake || '' ) === code.remake; } );
 			if ( box && inBox ) {
 				if ( code.sheet ) {
-					var n = tick( code.id, code.tag, code.remake );
-					warn = n ? '' : 'Already checked.';
+					warn = sheetScan( code.id, code.tag, code.remake, code ).warn;
 				}
 				beep( true );
 				draw();
@@ -163,7 +261,7 @@
 				} );
 				return;
 			}
-			open( code.id, code.sheet ? code.tag : '', code.remake ).then( function () { beep( true ); } ).catch( function ( error ) {
+			open( code.id, code.sheet ? code.tag : '', code.remake, code.sheet ? code : null ).then( function () { beep( true ); } ).catch( function ( error ) {
 				warn = esc( error.message );
 				beep( false );
 				draw();
@@ -175,7 +273,7 @@
 				return Promise.resolve();
 			}
 			window.clearTimeout( saveTimer );
-			var body = { checked: Object.keys( checked ), done: !! done, short: short || '' };
+			var body = { checked: Object.keys( checked ), scanned: scannedList(), done: !! done, short: short || '' };
 			var run = function () {
 				return YP.request( api( 'admin/next/pack/' + box.path ), {
 					method: 'POST',
@@ -232,7 +330,7 @@
 							'<span class="ypn-pk__ok">' + ( on ? '✓' : '' ) + '</span>' +
 							'<span class="ypn-pk__what"><b>' + esc( l.title ) + '</b><small>' + esc( [ order && order.addon && ! l.remake ? 'Add-on ' + order.number : '', l.detail ].filter( Boolean ).join( ' · ' ) ) + '</small></span>' +
 							'<span class="ypn-pk__qty">' + ( 'slip' === l.kind || 'note' === l.kind ? '' : l.quantity.toLocaleString() ) + '</span>' +
-							'<span class="ypn-pk__how ypn-muted">' + ( on ? ( 'label' === l.kind ? 'Checked' : 'Tapped' ) : ( 'label' === l.kind ? 'Scan or tap' : 'Tap to check' ) ) + '</span>' +
+							'<span class="ypn-pk__how ypn-muted">' + ( on ? ( 'label' === l.kind ? 'Checked' : 'Tapped' ) : ( 'label' === l.kind ? ( lineProgress( l ) || 'Scan or tap' ) : 'Tap to check' ) ) + '</span>' +
 						'</button>';
 					} ).join( '' ) + '</div>' +
 					( box.done

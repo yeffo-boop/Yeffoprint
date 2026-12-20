@@ -981,6 +981,8 @@
 					} );
 					// About 200 labels a file (Sheet setup "Labels per file").
 					var parts = printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
+					// Each order's sheets numbered across every file (Scan-to-pack needs them all).
+					var numbers = parts.length > 1 && printer.sheetNumbers ? printer.sheetNumbers( parts, { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.length, panels: panelsOn(), jobName: 'x' } ) : [];
 					parts.forEach( function ( part, j ) {
 						var partName = parts.length > 1 ? ' · file ' + ( j + 1 ) + ' of ' + parts.length : '';
 						var n = part.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
@@ -994,6 +996,7 @@
 								cornerIn: tools.cornerIn( s ),
 								qrSvgs: {},
 								panels: panelsOn(),
+								sheetNumbers: numbers[ j ] || null,
 								jobName: 'Order ' + number + ' · ' + ( o.customer || 'Guest' ) + ( m ? ' · ' + m : '' ) + partName,
 								onProgress: function ( done, total ) {
 									setStatus( 'Drawing ' + esc( m ) + esc( partName ) + ( materials.length > 1 ? ' (material ' + ( i + 1 ) + ' of ' + materials.length + ')' : '' ) + '… ' + done + ' of ' + total );

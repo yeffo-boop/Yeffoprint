@@ -43,3 +43,7 @@ Chrome.cs draws the side rail brand (the logo's cyan/magenta/yellow stripes and 
 ## Vinyl swap prompt (3.1.0)
 
 Station.cs holds a pending sheet job whose material differs from the vinyl the app last heard was loaded (station.json "vinyl"), and MainForm shows a magenta "Load Holographic vinyl" banner across every tab (window comes forward, tray balloon, sound). "Loaded, send it" saves that vinyl and checks right away. The oldest waiting sheet picks the vinyl; other sheets for it go with it. Labels and packing slips never wait. On by default; Settings has the switch (station.json "swap_prompt"). The first sheet after install always asks, since the loaded vinyl isn't known yet.
+
+## Every sheet scanned (3.2.0, plugin 0.9.69)
+
+When an order's material takes more than one panel or sheet, each header barcode carries its own number, "P1188:WHITEG:2/3" (label-print.js sheetCoder; numbered across every file when a big order is split). Pack.cs notes each one in Scanned and ticks that material's label rows only once sheets 1 to 3 are all in, so the box can't finish (or auto-buy the label) with a sheet missing. A row part way shows "1 OF 3 SHEETS"; scanning the same sheet twice warns and says which are left. Scanned sheets are saved with the box (POST admin/next/pack/{id} "scanned"), so the dashboard's Pack screen carries on from the same place. A lone sheet still reads "P1188:WHITEG" and sheets printed before 0.9.69 tick the material in one scan as before. Tapping a row still checks it by hand.

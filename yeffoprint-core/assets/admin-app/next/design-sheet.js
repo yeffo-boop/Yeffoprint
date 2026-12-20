@@ -1174,6 +1174,8 @@
 					var items = group.map( function ( l ) { return Object.assign( printItem( l ), { group: orderGroup, labelKey: l.key } ); } );
 					// About 200 labels a file (Sheet setup), so big orders don't make one huge sheet.
 					var parts = printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
+					// Each order's sheets numbered across every file (Scan-to-pack needs them all).
+					var numbers = parts.length > 1 && printer.sheetNumbers ? printer.sheetNumbers( parts, { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.length, panels: panelsOn(), jobName: 'x' } ) : [];
 					parts.forEach( function ( part, j ) {
 						var partName = parts.length > 1 ? ' · file ' + ( j + 1 ) + ' of ' + parts.length : '';
 						chain = chain.then( function () {
@@ -1186,6 +1188,7 @@
 								qrSvgs: state.svgs,
 								jobName: jobName( 'labels' === m ? '' : m ) + partName,
 								panels: panelsOn(),
+								sheetNumbers: numbers[ j ] || null,
 								onProgress: function ( done, total ) {
 									toast( 'Drawing ' + esc( m ) + esc( partName ) + ( order.length > 1 ? ' (material ' + ( i + 1 ) + ' of ' + order.length + ')' : '' ) + '… ' + done + ' of ' + total, 600000 );
 								}

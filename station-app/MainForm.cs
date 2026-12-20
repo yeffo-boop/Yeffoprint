@@ -997,7 +997,8 @@ namespace YeffoPrintStation
 
                     // Status tag.
                     pack.How.TryGetValue(l.Str("id"), out var how);
-                    var tag = on ? (how ?? "CHECKED") : kind == "label" ? "WAITING" : "TAP TO CHECK";
+                    var sheets = !on && kind == "label" ? pack.SheetProgress(l) : "";
+                    var tag = on ? (how ?? "CHECKED") : kind == "label" ? (sheets != "" ? sheets : "WAITING") : "TAP TO CHECK";
                     var tagRect = new Rectangle(w - 140, y + 20, 140, 26);
                     if (on)
                     {

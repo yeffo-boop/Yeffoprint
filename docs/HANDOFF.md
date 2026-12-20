@@ -1,8 +1,8 @@
 # Current handoff
 
-**Reload the dashboard after a deploy (plugin 0.9.68) · claude/project-thread-rqgtw2 from Prod · PR open**
+**Every sheet must be scanned at Pack (plugin 0.9.69, station app 3.2.0) · claude/project-thread-2nqljx from Prod aede3aa7 · PR open**
 
-Goal (owner 2026-12-18 evening): after PR 574 (17.75" default) went live, a send from an order's Production view used 3 panels across but Print runs still used 2. Same code and settings (tools.printSettings); the Print runs tab in the station app had been open since before the deploy, so it ran the old script (pop-outs load fresh).
-Done: class-admin-app.php localizes pluginVersion; app.js checkForUpdate() (route, visibilitychange, 10-min interval) fetches GET version and, when the plugin version differs, shows a Reload now bar and reloads on the next navigation.
-Checks: node --check, php -l, site-check, harness (3 orders 10mL: 12" = 2 across 35.3", 17.75" = 3 across 21.5"). Not run in a browser.
-Next step: after merge, check /version; Jeff reloads the station Print tab once.
+Goal (owner 2026-12-20): scanning one sheet's barcode ticked all of an order's sheets on that material, so a missed sheet went unnoticed. Each sheet needs a unique barcode and all must be scanned before the box completes and the label auto-buys.
+Done: label-print.js numbers every panel / plain-sheet header per order+material ("P1188:WHITEG:2/3", "2/3 ·" on the panel line, "sheet 2 of 3" on plain headers); sheetNumbers() numbers across split files (Print runs, Production view, Print-ready art pass it). pack.js and station Pack.cs tick the material only when 1..n are in, show progress, warn on repeats; scanned sheets saved in pack meta "scanned" (class-admin-pack-controller.php clean_scanned). Dashboard "P1188" now ticks the packing slip like the station. Lone sheets and old printed sheets unchanged.
+Checks: node --check, php -l, dotnet build (Linux, net48 ref assemblies), node layout harness (40 labels = 1/3..3/3; 450 split into 3 files = 45 panels numbered 1-45). Not run on real WordPress, scanner or Windows.
+Next step: after merge, check /version and that release station-v3.2.0 published; Jeff updates the station app (hourly auto-update) and reloads the Print tab before printing new runs.
