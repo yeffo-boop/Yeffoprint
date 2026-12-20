@@ -36,6 +36,7 @@ def spectrum_label(m):
     i=m.rfind('</svg>')
     return m[:i]+'<rect id="qr" x="110" y="37" width="19" height="19" fill="none"/><rect id="box-note" x="41" y="47.3" width="60" height="8" font-size="4.5" fill="none"/>'+m[i:]
 def deepblue_label(m):
+    m=m.replace('id="box-note" x="5" y="18" width="31" height="26"','id="box-note" x="4" y="2.5" width="38" height="13"'); assert 'x="4" y="2.5"' in m
     return m.replace('<rect id="qr"',spot('top',44,3,40,12.5)+'<rect id="qr"')
 def molecular_label(m):
     m=m.replace('<rect id="qr" x="12" y="14"','<rect id="qr" x="12" y="24"')
@@ -57,7 +58,7 @@ def plain_box(key,sp):
         i=m.rfind('</svg>'); return m[:i]+spot(key,*sp)+m[i:]
     return f
 S={
- '263-svg':hdr_label('top-left',9,2.5,62,11),
+ '263-svg':lambda m: hdr_label('top-left',9,2.5,62,11)(m.replace('id="box-note" x="9" y="15.5" width="75" height="7"','id="box-note" x="42" y="37.5" width="41" height="10"').replace('id="box-strength" x="9" y="36.69" width="70"','id="box-strength" x="9" y="36.69" width="31"')),
  '263-svg_box':hdr_box('top-left',['PEPTIDE','RESEARCH SERIES'],(28,62,250,70),'FOR RESEARCH USE ONLY'),
  '261-svg':lambda m: hdr_label('top-left',9,3,62,10.5)(m.replace('<rect id="qr" x="70" y="31.5" width="19" height="19"','<rect id="qr" x="73.5" y="41" width="17" height="17"').replace('id="box-strength" x="9.4" y="40.84" width="75"','id="box-strength" x="9.4" y="40.84" width="60"')),
  '261-svg_box':hdr_box('top-left',['PEPTIDE','RESEARCH SERIES'],(28,62,250,70),'FOR RESEARCH USE ONLY'),
