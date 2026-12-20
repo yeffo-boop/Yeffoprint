@@ -21,4 +21,5 @@ What the build changes in every file:
 - Text kept 24 units in from the left and lines ended at 426, because the
   10mL size (60 x 30) cover-crops 15 units off each side. Green Trace's frame
   is scaled 93% for the same reason.
+- NET MASS / MASS NET headings removed (Jeff 2026-12-20).
 - No QR spot (QR placement is paused) and no vial-box copy yet.

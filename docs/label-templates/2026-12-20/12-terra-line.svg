@@ -19,7 +19,6 @@
     <rect id="logo-top-left" x="24" y="10" width="130" height="32" fill="none" />
     <rect id="box-compound-wrap" x="24" y="57.7" width="272" height="78.7" fill="none" />
     <text x="24" y="127" font-family="yd-label-serb" font-size="58" fill="#293E39" data-name="text">{compound}</text>
-    <text x="321" y="67" font-family="yd-label-mono" font-size="13" fill="#FFFFFF" data-name="color-panel-text">NET MASS</text>
     <rect id="box-strength" x="317" y="59.33" width="113" height="83.6" fill="none" />
     <text x="317" y="127" font-family="yd-label-cond" font-size="67" fill="#FFFFFF" data-name="color-panel-text">{strength}</text>
     <rect id="box-batch" x="321" y="157.86" width="109" height="18.2" fill="none" />

@@ -115,6 +115,8 @@ for key, spec in D.items():
                 out.append('<rect id="box-strength" x="%g" y="%g" width="%g" height="%.1f" fill="none" />' % (x, y - 1.01 * fs, x1 - x, RATIO.get(attr(ttag, 'font-family'), 1.2) * fs * 1.04))
                 out.append(ttag + '{strength}</text>')
                 continue
+            if field == 'amount-heading':
+                continue  # Jeff 2026-12-20: no NET MASS / MASS NET wording
             if field == 'amount-unit':
                 continue  # one Strength field ("10 mg") replaces the split number + unit
             if field == 'lot':
