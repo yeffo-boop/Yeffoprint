@@ -13,8 +13,8 @@
 <rect id="box-compound-wrap" x="6" y="26.5" width="84" height="18" fill="none"/>
 <text x="6.5" y="41" font-family="yd-label-bold" font-style="italic" font-size="13" fill="#1C7F8E" data-name="accent">{compound}</text>
 <g transform="translate(0 -2)"><path d="M103.8,45.9h31.3c1.9,0,3.5-1.5,3.5-3.5v-9.1c0-1.9-1.6-3.5-3.5-3.5h-31.3c-1.4.7-3.4,1.7-5.8,3.2-3.7,2.3-5.6,3.5-5.5,4.9,0,1.1,1.4,1.7,4.8,3.8C100.1,43.4,102.3,44.9,103.8,45.9Z" fill="#1C7F8E" data-name="accent"/></g>
-<rect id="box-strength" x="101" y="29" width="35" height="12.5" fill="none"/>
-<text x="101" y="39" font-family="yd-label-bold" font-size="10" fill="#FFFFFF" data-name="color-light">{strength}</text>
+<rect id="box-strength" x="103.5" y="29" width="32.5" height="12.5" fill="none"/>
+<text x="136" y="39" text-anchor="end" font-family="yd-label-bold" font-size="10" fill="#FFFFFF" data-name="color-light">{strength}</text>
 <g transform="translate(0 -9)">
 <rect x="1.6" y="60.8" width="140.4" height="11.4" fill="#1C7F8E" data-name="accent"/>
 <g id="show-research-use-only"><g fill="#FFFFFF" data-name="color-light"><path d="M5.8,63.8h3.3v1h-2.1v1.2h2v1h-2v2.2h-1.2V63.8Z" />
