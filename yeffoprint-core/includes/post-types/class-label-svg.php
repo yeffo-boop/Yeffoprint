@@ -49,7 +49,9 @@
  *    the template page lists each as "Top right", "Bottom"… The logo
  *    fits inside the rectangle (S/M/L = 70/85/100% of it), centered.
  *    A group named `logo-<spot>-on` only shows when the logo sits in
- *    that spot (e.g. a dark plate behind it on busy art). A spot that
+ *    that spot (e.g. a dark plate behind it on busy art), and a group
+ *    named `logo-<spot>-off` hides then (the art or wording the logo
+ *    replaces; use it where a plate can't match see-through art). A spot that
  *    overlaps the `qr` rectangle can't be used while the label has a
  *    QR code. Templates with no logo spot don't offer a logo.
  *  - Anything else prints exactly as drawn (gradients, shading, logos).
@@ -707,6 +709,11 @@ class YeffoPrint_Label_Svg {
 					// Shown only while the customer's logo sits in that spot.
 					$el->setAttribute( 'data-yp-logostate', $m[1] );
 					$el->setAttribute( 'style', trim( $el->getAttribute( 'style' ) . ';display:none', ';' ) );
+				} elseif ( preg_match( '/^(.+)-off$/', $spot, $m ) ) {
+					// Hidden while the customer's logo sits in that spot (the
+					// art or wording the logo takes the place of).
+					$el->setAttribute( 'data-yp-logostate', $m[1] );
+					$el->setAttribute( 'data-yp-logooff', '1' );
 				} elseif ( ! isset( $logos[ $spot ] ) ) {
 					$el->setAttribute( 'data-yp-logo', $spot );
 					$el->setAttribute( 'style', 'fill:none;stroke:none' );

@@ -275,7 +275,9 @@
 				shownIn = spot.key;
 			} );
 			Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-logostate]' ), function ( el ) {
-				el.style.display = el.getAttribute( 'data-yp-logostate' ) === shownIn ? '' : 'none';
+				var here = el.getAttribute( 'data-yp-logostate' ) === shownIn;
+				// logo-<spot>-off groups hide while the logo is there; -on groups show.
+				el.style.display = ( el.hasAttribute( 'data-yp-logooff' ) ? ! here : here ) ? '' : 'none';
 			} );
 		}
 
