@@ -22,7 +22,9 @@
     <text x="24" y="128" font-family="yd-label-bold" font-size="63" fill="#141C25" data-name="text">{compound}</text>
     <rect id="box-strength" x="311" y="75.57" width="117" height="53.7" fill="none" />
     <text x="311" y="119" font-family="yd-label-cond" font-size="43" fill="#FFFFFF" data-name="color-panel-text">{strength}</text>
-    <g id="show-research-use-only"><text x="24" y="178" font-family="yd-label-bold" font-size="12" fill="#141C25" data-name="text">Research use only</text><text x="24" y="193" font-family="yd-label-reg" font-size="11" fill="#141C25" data-name="text">Not for human or veterinary use</text></g>
+    <rect id="box-note" x="24" y="164" width="332" height="18" font-size="13" fill="none" />
+    <g id="show-research-use-only"><g id="note-off"><text x="24" y="178" font-family="yd-label-bold" font-size="12" fill="#141C25" data-name="text">Research use only</text></g><text x="24" y="193" font-family="yd-label-reg" font-size="11" fill="#141C25" data-name="text">Not for human or veterinary use</text></g>
+    <rect id="qr" x="366" y="152" width="54" height="54" fill="none" />
   </g>
   <metadata>Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

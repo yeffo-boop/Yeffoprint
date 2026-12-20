@@ -22,4 +22,5 @@ What the build changes in every file:
   10mL size (60 x 30) cover-crops 15 units off each side. Green Trace's frame
   is scaled 93% for the same reason.
 - NET MASS / MASS NET headings removed (Jeff 2026-12-20).
-- No QR spot (QR placement is paused) and no vial-box copy yet.
+- QR spot `qr` and production design-note spot `box-note` (takes the first RUO line's place via note-off).
+- Vial Box copies in vial-box/ (_build_box.py).

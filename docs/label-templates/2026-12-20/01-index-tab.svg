@@ -24,7 +24,9 @@
     <text font-family="yd-label-mono" fill="#FFFFFF" data-name="color-tab-text" x="340" y="143" font-size="14">LOT {batch}</text>
     <rect id="box-exp" x="340" y="146.86" width="90" height="18.2" fill="none" />
     <text font-family="yd-label-mono" fill="#FFFFFF" data-name="color-tab-text" x="340" y="161" font-size="14">EXP {exp}</text>
-    <g id="show-research-use-only"><text x="24" y="167" font-family="yd-label-bold" font-size="12" fill="#141C25" data-name="text">Research use only</text><text x="24" y="182" font-family="yd-label-reg" font-size="11" fill="#141C25" data-name="text">Not for human or veterinary use</text></g>
+    <rect id="box-note" x="24" y="153" width="208" height="18" font-size="13" fill="none" />
+    <g id="show-research-use-only"><g id="note-off"><text x="24" y="167" font-family="yd-label-bold" font-size="12" fill="#141C25" data-name="text">Research use only</text></g><text x="24" y="182" font-family="yd-label-reg" font-size="11" fill="#141C25" data-name="text">Not for human or veterinary use</text></g>
+    <rect id="qr" x="242" y="142" width="62" height="62" fill="none" />
   </g>
   <metadata>Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

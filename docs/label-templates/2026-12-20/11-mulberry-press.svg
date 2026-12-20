@@ -23,7 +23,9 @@
     <rect id="box-strength" x="322" y="90.66" width="108" height="47.0" fill="none" />
     <text x="322" y="125" font-family="yd-label-ser" font-size="34" fill="#822D51" data-name="accent-2">{strength}</text>
     <line x1="24" y1="147" x2="426" y2="147" stroke="#B6788C" stroke-width="1.2" data-name="accent-2" />
-    <g id="show-research-use-only"><text x="24" y="170" font-family="yd-label-bold" font-size="12" fill="#522039" data-name="text">Research use only</text><text x="24" y="185" font-family="yd-label-reg" font-size="11" fill="#522039" data-name="text">Not for human or veterinary use</text></g>
+    <rect id="box-note" x="24" y="156" width="332" height="18" font-size="13" fill="none" />
+    <g id="show-research-use-only"><g id="note-off"><text x="24" y="170" font-family="yd-label-bold" font-size="12" fill="#522039" data-name="text">Research use only</text></g><text x="24" y="185" font-family="yd-label-reg" font-size="11" fill="#522039" data-name="text">Not for human or veterinary use</text></g>
+    <rect id="qr" x="366" y="151" width="56" height="56" fill="none" />
   </g>
   <metadata>Copyright 2020 The Inter Project Authors (https://github.com/rsms/inter)
 

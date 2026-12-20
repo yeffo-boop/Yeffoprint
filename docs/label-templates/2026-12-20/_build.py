@@ -15,36 +15,36 @@ RATIO = {'yd-label-bold':1.21,'yd-label-cond':1.2,'yd-label-display':1.2,'yd-lab
 R = 426  # right limit
 
 D = {
- '01-index-tab': dict(creg=(58, 150), name='Index Tab', parts={'#F1F1E7':'bg','#141C25':'text','#0F675D':'accent','#FFFFFF':'color-tab-text'},
+ '01-index-tab': dict(qr=(242, 142, 62), creg=(58, 150), name='Index Tab', parts={'#F1F1E7':'bg','#141C25':'text','#0F675D':'accent','#FFFFFF':'color-tab-text'},
    cbox=316, sbox=(336, 428), lot=('col', 340, 143, 161, 14)),
- '02-violet-ledger': dict(creg=(62, 138), name='Violet Ledger', parts={'#FAF5EB':'bg','#55264D':'text','#502346':'text','#482443':'text','#71335E':'accent'},
+ '02-violet-ledger': dict(qr=(366, 146, 58), creg=(62, 138), name='Violet Ledger', parts={'#FAF5EB':'bg','#55264D':'text','#502346':'text','#482443':'text','#71335E':'accent'},
    cbox=314, sbox=(322, 428), lot=('row', 424, 32, 15)),
- '03-cobalt-block': dict(creg=(46, 150), name='Cobalt Block', parts={'#F0F1E9':'bg','#2147B9':'accent','#FFFFFF':'text','#141C25':'color-side-text'},
+ '03-cobalt-block': dict(qr=(222, 142, 62), creg=(46, 150), name='Cobalt Block', parts={'#F0F1E9':'bg','#2147B9':'accent','#FFFFFF':'text','#141C25':'color-side-text'},
    cbox=304, sbox=(327, 428), lot=('col', 334, 174, 192, 14), unit_drop=True),
- '04-midnight-atlas': dict(creg=(46, 140), name='Midnight Atlas', parts={'#102733':'bg','#8F6B4D':'accent-2','#E7B684':'accent','#F6F0E3':'text'},
+ '04-midnight-atlas': dict(qr=(222, 148, 58), creg=(46, 140), name='Midnight Atlas', parts={'#102733':'bg','#8F6B4D':'accent-2','#E7B684':'accent','#F6F0E3':'text'},
    cbox=300, sbox=(312, 430), lot=('col', 322, 166, 185, 14)),
- '05-carbon-standard': dict(creg=(52, 150), name='Carbon Standard', parts={'#EBECE9':'bg','#20232A':'accent','#141C25':'text'},
+ '05-carbon-standard': dict(qr=(366, 152, 54), creg=(52, 150), name='Carbon Standard', parts={'#EBECE9':'bg','#20232A':'accent','#141C25':'text'},
    field_parts={'amount':'color-panel-text'}, el_parts={'rect48':'color-band'},
    cbox=294, sbox=(309, 428), lot=('row', 424, 33, 15)),
- '06-black-signal': dict(creg=(72, 143), name='Black Signal', parts={'#252927':'bg','#FFFFFF':'text','#FFD373':'accent','#69716C':'accent-2'},
+ '06-black-signal': dict(qr=(366, 150, 56), creg=(72, 143), name='Black Signal', parts={'#252927':'bg','#FFFFFF':'text','#FFD373':'accent','#69716C':'accent-2'},
    cbox=296, sbox=(300, 430), lot=('row', 424, 33, 15)),
- '07-flare': dict(creg=(70, 163), name='Flare', parts={'#FF643B':'bg','#FFF3DC':'color-panel','#141C25':'text','#222A2B':'accent','#FFFFFF':'color-footer-text'},
+ '07-flare': dict(qr=(372, 152, 56), note_part='color-footer-text', creg=(70, 163), name='Flare', parts={'#FF643B':'bg','#FFF3DC':'color-panel','#141C25':'text','#222A2B':'accent','#FFFFFF':'color-footer-text'},
    cbox=304, sbox=(316, 430), lot=('row', 424, 33, 15)),
- '08-batch-ticket': dict(creg=(58, 142), name='Batch Ticket', parts={'#F7F3FB':'bg','#BEADE4':'accent-2','#6F5894':'accent','#685485':'accent','#483568':'accent','#141C25':'text','#FFFFFF':'color-box-text'},
+ '08-batch-ticket': dict(qr=(370, 150, 56), creg=(58, 142), name='Batch Ticket', parts={'#F7F3FB':'bg','#BEADE4':'accent-2','#6F5894':'accent','#685485':'accent','#483568':'accent','#141C25':'text','#FFFFFF':'color-box-text'},
    cbox=300, sbox=(316, 424), lot=('row', 424, 35, 15)),
- '09-foundry': dict(creg=(60, 162), name='Foundry', parts={'#F1EBDD':'bg','#141C25':'text'}, line_part='accent',
+ '09-foundry': dict(qr=(366, 140, 62), creg=(60, 162), name='Foundry', parts={'#F1EBDD':'bg','#141C25':'text'}, line_part='accent',
    cbox=294, sbox=(300, 430), lot=('row', 424, 32, 15)),
- '10-tide-mark': dict(creg=(46, 155), name='Tide Mark', parts={'#0D5059':'bg','#91C9BD':'accent','#DAE9D7':'accent-2','#FFFFFF':'text','#133E41':'color-side-text'},
+ '10-tide-mark': dict(qr=(220, 142, 60), creg=(46, 155), name='Tide Mark', parts={'#0D5059':'bg','#91C9BD':'accent','#DAE9D7':'accent-2','#FFFFFF':'text','#133E41':'color-side-text'},
    cbox=296, sbox=(330, 430), lot=('col', 340, 172, 191, 14)),
- '11-mulberry-press': dict(creg=(64, 144), name='Mulberry Press', parts={'#F9F0EA':'bg','#682743':'accent','#FFFFFF':'color-header-text','#522039':'text','#822D51':'accent-2','#B6788C':'accent-2'},
+ '11-mulberry-press': dict(qr=(366, 151, 56), creg=(64, 144), name='Mulberry Press', parts={'#F9F0EA':'bg','#682743':'accent','#FFFFFF':'color-header-text','#522039':'text','#822D51':'accent-2','#B6788C':'accent-2'},
    cbox=310, sbox=(316, 430), lot=('row', 424, 37, 15)),
- '12-terra-line': dict(creg=(46, 148), name='Terra Line', parts={'#F5EAD9':'bg','#B95131':'accent','#28736B':'accent-2','#293E39':'text','#FFFFFF':'color-panel-text'},
+ '12-terra-line': dict(qr=(222, 149, 56), creg=(46, 148), name='Terra Line', parts={'#F5EAD9':'bg','#B95131':'accent','#28736B':'accent-2','#293E39':'text','#FFFFFF':'color-panel-text'},
    cbox=296, sbox=(315, 430), lot=('col', 321, 172, 191, 14), unit_drop=True),
- '13-red-register': dict(creg=(61, 139), name='Red Register', parts={'#F8F1DE':'bg','#A42F35':'accent','#AD4946':'accent','#A4534D':'accent','#962D32':'accent','#141C25':'text'},
+ '13-red-register': dict(qr=(222, 147, 58), creg=(61, 139), name='Red Register', parts={'#F8F1DE':'bg','#A42F35':'accent','#AD4946':'accent','#A4534D':'accent','#962D32':'accent','#141C25':'text'},
    cbox=278, sbox=(300, 430), lot=('col', 304, 170, 189, 14)),
- '14-magenta-phase': dict(creg=(46, 152), name='Magenta Phase', parts={'#211A2E':'bg','#ED68B4':'accent','#F5A4D1':'accent-2','#FFFFFF':'text'},
+ '14-magenta-phase': dict(qr=(222, 142, 62), creg=(46, 152), name='Magenta Phase', parts={'#211A2E':'bg','#ED68B4':'accent','#F5A4D1':'accent-2','#FFFFFF':'text'},
    cbox=310, sbox=(320, 430), lot=('col', 325, 172, 191, 14)),
- '15-green-trace': dict(creg=(60, 140), name='Green Trace', parts={'#EBF1DD':'bg','#135C3D':'text'}, line_part='accent',
+ '15-green-trace': dict(qr=(222, 147, 52), creg=(60, 140), name='Green Trace', parts={'#EBF1DD':'bg','#135C3D':'text'}, line_part='accent',
    cbox=300, sbox=(316, 428), lot=('col', 322, 166, 185, 14), shrink=True),
 }
 
@@ -158,7 +158,14 @@ for key, spec in D.items():
         out.append(name_tag(tag, part) if part else tag)
 
     if ruo:
-        out.append('<g id="show-research-use-only">' + ''.join(ruo) + '</g>')
+        # Design note (production files): it takes the first RUO line's place.
+        qx, qy, qs = spec['qr']
+        rx = float(attr(ruo[0], 'x')); ry = float(attr(ruo[0], 'y'))
+        np_ = spec.get('note_part')
+        out.append('<rect id="box-note" x="%g" y="%g" width="%g" height="18" font-size="13" fill="none"%s />' % (rx, ry - 14, qx - rx - 10, (' data-note-part="%s"' % np_) if np_ else ''))
+        out.append('<g id="show-research-use-only"><g id="note-off">' + ruo[0] + '</g>' + ''.join(ruo[1:]) + '</g>')
+        # QR code spot (shows only when the customer adds a QR link).
+        out.append('<rect id="qr" x="%g" y="%g" width="%g" height="%g" fill="none" />' % (qx, qy, qs, qs))
 
     if spec.get('shrink'):
         # Framed design: pull everything but the background in so the frame
