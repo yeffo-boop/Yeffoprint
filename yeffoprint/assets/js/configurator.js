@@ -878,8 +878,14 @@
 			control = colorOptionsHtml( field );
 		} else if ( 'qr_code' === field.type ) {
 			control = '<input type="url" placeholder="https://" data-field-id="' + field.id + '" maxlength="' + field.max_chars + '" class="widefat" />';
-		} else if ( 'textarea' === field.type ) {
-			control = '<textarea data-field-id="' + field.id + '" maxlength="' + field.max_chars + '" rows="2" class="widefat"></textarea>';
+		} else if ( 'textarea' === field.type || field.multiline ) {
+			control = '<textarea data-field-id="' + field.id + '" maxlength="' + field.max_chars + '" rows="' + ( field.max_chars > 200 ? 4 : 2 ) + '" class="widefat"' +
+				( field.example ? ' placeholder="e.g. ' + escapeHtml( field.example ).replace( /"/g, '&quot;' ) + '"' : '' ) + '></textarea>';
+		} else if ( 'choice' === field.type ) {
+			control = '<select id="yp-field-' + field.id + '" data-field-id="' + field.id + '" class="widefat"><option value="">None</option>' +
+				( field.options || [] ).map( function ( option ) {
+					return '<option value="' + escapeHtml( option ).replace( /"/g, '&quot;' ) + '">' + escapeHtml( option ) + '</option>';
+				} ).join( '' ) + '</select>';
 		} else if ( 'corner_style' === field.type ) {
 			control = cornerStyleOptionsHtml( field, value );
 		} else if ( 'yes_no' === field.type ) {
@@ -888,7 +894,7 @@
 		} else {
 			var placeholder = showsDoseTip() && field === doseNotesField()
 				? ' placeholder="e.g. ' + escapeHtml( DOSE_TIP_EXAMPLE ) + '"'
-				: '';
+				: ( field.example ? ' placeholder="e.g. ' + escapeHtml( field.example ).replace( /"/g, '&quot;' ) + '"' : '' );
 			control = '<input type="text" data-field-id="' + field.id + '" maxlength="' + field.max_chars + '" class="widefat"' + placeholder + ' />';
 			// Short single-line text sits two to a row; a long one (a
 			// notes-style field) keeps the full width.
@@ -910,7 +916,7 @@
 					( isGroup
 						? '<span class="yp-field__label" id="yp-field-label-' + field.id + '">' + labelText + tooltip + '</span>'
 						: '<label for="yp-field-' + field.id + '">' + labelText + tooltip + '</label>' ) +
-					( isGroup ? '' : '<span class="yp-field__counter" data-counter-for="' + field.id + '"></span>' ) +
+					( isGroup || 'choice' === field.type ? '' : '<span class="yp-field__counter" data-counter-for="' + field.id + '"></span>' ) +
 				'</div>' +
 				( hasTooltip
 					? '<div class="yp-field__tooltip" id="yp-field-tooltip-' + field.id + '" hidden><p>' + escapeHtml( field.admin_description ) + '</p></div>'
@@ -996,7 +1002,9 @@
 	function renderFieldInputStructure() {
 		var labelFields = schema.field_schema.filter( function ( field ) { return 'color_choice' !== field.type && 'logo' !== field.type; } );
 		var required = labelFields.filter( function ( field ) { return field.required; } );
-		var optional = labelFields.filter( function ( field ) { return ! field.required; } );
+		var optional = labelFields.filter( function ( field ) { return ! field.required && ! field.own; } );
+		// Wording only this template has (ingredients, storage…).
+		var own = labelFields.filter( function ( field ) { return ! field.required && field.own; } );
 		var showTitles = required.length > 0 && optional.length > 0;
 
 		function groupHtml( title, fields ) {
@@ -1007,7 +1015,7 @@
 				'<div class="yp-field-grid">' + fields.map( fieldHtml ).join( '' ) + '</div>';
 		}
 
-		fieldInputsEl.innerHTML = ( groupHtml( 'On the label', required ) + groupHtml( 'Optional details', optional ) ) ||
+		fieldInputsEl.innerHTML = ( groupHtml( 'On the label', required ) + groupHtml( 'More on this label', own ) + groupHtml( 'Optional details', optional ) ) ||
 			'<p class="description">This design has no customization fields.</p>';
 		mountLogoPanel();
 
@@ -1424,7 +1432,7 @@
 	/** One "We'll print" line per batch label: its text fields, in order. */
 	function proofRecapLines() {
 		var textFields = schema.field_schema.filter( function ( field ) {
-			return 'text' === field.type || 'textarea' === field.type;
+			return 'text' === field.type || 'textarea' === field.type || 'choice' === field.type;
 		} );
 		var lines = state.variants.map( function ( variant ) {
 			return textFields.map( function ( field ) {
@@ -2228,7 +2236,8 @@
 	function svgPlaceholders() {
 		var out = {};
 		schema.field_schema.forEach( function ( field ) {
-			out[ field.id ] = field.label;
+			// A template's own fields show their example, or nothing until typed.
+			out[ field.id ] = field.own ? ( field.example || '' ) : field.label;
 		} );
 		return out;
 	}

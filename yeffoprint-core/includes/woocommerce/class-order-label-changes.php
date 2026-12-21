@@ -370,6 +370,10 @@ class YeffoPrint_Order_Label_Changes {
 			foreach ( YeffoPrint_Field_Schema::YES_NO_OPTIONS as $key => $label ) {
 				$options[] = [ 'value' => $key, 'label' => $label ];
 			}
+		} elseif ( 'choice' === $type ) {
+			foreach ( (array) ( $field['options'] ?? [] ) as $option ) {
+				$options[] = [ 'value' => (string) $option, 'label' => (string) $option ];
+			}
 		} elseif ( 'logo' === $type && class_exists( 'YeffoPrint_Logo_Files' ) ) {
 			// Move the customer's logo to another of the template's spots, or take it off ("—").
 			$logo = YeffoPrint_Logo_Files::parse( $value );

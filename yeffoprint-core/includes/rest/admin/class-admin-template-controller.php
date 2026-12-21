@@ -80,7 +80,7 @@ class YeffoPrint_Admin_Template_Controller {
 			return $result;
 		}
 
-		$fields = YeffoPrint_Field_Schema::get( YeffoPrint_Field_Schema::get_default_preset_id() ?: 0 );
+		$fields = array_merge( YeffoPrint_Field_Schema::get( YeffoPrint_Field_Schema::get_default_preset_id() ?: 0 ), YeffoPrint_Label_Svg::own_fields( $result ) );
 		$result['slot_fields'] = (object) array_filter( array_combine( $result['slots'], array_map( static function ( $slot ) use ( $fields ) {
 			return YeffoPrint_Label_Svg::resolve_slot( $slot, $fields );
 		}, $result['slots'] ) ?: [] ) ?: [] );
@@ -291,7 +291,7 @@ class YeffoPrint_Admin_Template_Controller {
 		if ( ! $svg ) {
 			return null;
 		}
-		$fields = YeffoPrint_Field_Schema::get( $post_id );
+		$fields = array_merge( YeffoPrint_Field_Schema::get( $post_id ), YeffoPrint_Label_Svg::own_fields( $svg ) );
 		$svg['slot_fields'] = (object) array_filter( array_combine( $svg['slots'], array_map( static function ( $slot ) use ( $fields ) {
 			return YeffoPrint_Label_Svg::resolve_slot( $slot, $fields );
 		}, $svg['slots'] ) ?: [] ) ?: [] );
