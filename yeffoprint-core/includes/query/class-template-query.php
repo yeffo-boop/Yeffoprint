@@ -32,6 +32,7 @@ class YeffoPrint_Template_Query {
 
 	public function __construct() {
 		add_action( 'pre_get_posts', [ $this, 'apply_shop_labels_sort' ] );
+		add_filter( 'posts_clauses', [ $this, 'sort_by_meta_clauses' ], 10, 2 );
 	}
 
 	public function apply_shop_labels_sort( \WP_Query $query ): void {
@@ -58,15 +59,39 @@ class YeffoPrint_Template_Query {
 				break;
 
 			case 'popularity':
-				$query->set( 'meta_key', YeffoPrint_Template_Meta::POPULARITY );
-				$query->set( 'orderby', [ 'meta_value_num' => 'DESC', 'date' => 'DESC' ] );
+				$query->set( 'yp_sort_meta', [ YeffoPrint_Template_Meta::POPULARITY, true ] );
 				break;
 
 			case 'featured':
 			default:
-				$query->set( 'meta_key', YeffoPrint_Template_Meta::FEATURED );
-				$query->set( 'orderby', [ 'meta_value' => 'DESC', 'date' => 'DESC' ] );
+				$query->set( 'yp_sort_meta', [ YeffoPrint_Template_Meta::FEATURED, false ] );
 				break;
 		}
+	}
+
+	/**
+	 * Featured / Most Popular order by a meta value through a LEFT JOIN.
+	 *
+	 * The old `meta_key` + meta_value orderby made WordPress INNER JOIN
+	 * the meta row, so a template that never saved _yp_featured (every
+	 * template created from the dashboard or REST, e.g. the 15 added
+	 * 2026-12-20) silently dropped out of the default gallery view. With
+	 * the LEFT JOIN those templates stay and sort after the ones that
+	 * have the value, newest first.
+	 */
+	public function sort_by_meta_clauses( array $clauses, \WP_Query $query ): array {
+		$sort = $query->get( 'yp_sort_meta' );
+		if ( ! is_array( $sort ) || 2 !== count( $sort ) ) {
+			return $clauses;
+		}
+		global $wpdb;
+		[ $key, $numeric ] = $sort;
+		$clauses['join']   .= $wpdb->prepare(
+			" LEFT JOIN {$wpdb->postmeta} AS yp_sort ON ( {$wpdb->posts}.ID = yp_sort.post_id AND yp_sort.meta_key = %s )",
+			$key
+		);
+		$value              = $numeric ? 'CAST( yp_sort.meta_value AS SIGNED )' : 'yp_sort.meta_value';
+		$clauses['orderby'] = "{$value} DESC, {$wpdb->posts}.post_date DESC";
+		return $clauses;
 	}
 }
