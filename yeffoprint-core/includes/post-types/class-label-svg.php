@@ -54,6 +54,21 @@
  *    replaces; use it where a plate can't match see-through art). A spot that
  *    overlaps the `qr` rectangle can't be used while the label has a
  *    QR code. Templates with no logo spot don't offer a logo.
+ *  - Optional fields of its own (direct request 2026-12-21, the 10mL
+ *    injectable label): a `<desc id="label-fields">` holding a JSON list
+ *    of extra fields only this template asks for, on top of the shared
+ *    Label Fields: { id, label, type: "text"|"choice", max, default,
+ *    example, help, options }. Each id is also a {slot}. `example` shows
+ *    faded on the preview and in the empty box, and never prints.
+ *  - Optional text flow: a rectangle with a `data-flow` JSON list of
+ *    lines, drawn as one block that wraps and shrinks together to fit:
+ *    { text, lead (bold words before it), needs (skip the line when that
+ *    field is blank), when (print only when that Yes / No field is Yes),
+ *    note: true (the design note goes here), mark (id-free name of the
+ *    `data-flow-mark` rectangle drawn behind the line), size, weight }.
+ *    font-size is the biggest the text gets; text-anchor="middle"
+ *    centers it; data-flow-align="middle" centers the block up and down.
+ *    The words take the color part of the group the rectangle sits in.
  *  - Anything else prints exactly as drawn (gradients, shading, logos).
  *
  * The upload is sanitized here (allow-listed elements/attributes, no
@@ -503,7 +518,7 @@ class YeffoPrint_Label_Svg {
 			return [ 'name' => $color['name'], 'hex' => $color['hex'] ];
 		}, YeffoPrint_Label_Color_Meta::get_colors() ) );
 
-		$fields = [];
+		$fields = self::own_fields( $svg );
 		foreach ( $svg['parts'] as $part ) {
 			$target = 'bg' === $part['key'] ? 'background' : ( 'text' === $part['key'] ? 'text' : 'part' );
 			$fields[] = array_merge( YeffoPrint_Field_Schema::default_field(), [
@@ -543,6 +558,93 @@ class YeffoPrint_Label_Svg {
 		}
 
 		return $fields;
+	}
+
+	/** The file's own extra fields (`label-fields`), shaped like the shared Label Fields. */
+	public static function own_fields( array $svg ): array {
+		$out = [];
+		foreach ( (array) ( $svg['fields'] ?? [] ) as $field ) {
+			// Long ones stay type `text` with `multiline`: a `textarea` field
+			// means design notes to the production view.
+			$out[] = array_merge( YeffoPrint_Field_Schema::default_field(), [
+				'id'                => $field['id'],
+				'label'             => $field['label'],
+				'type'              => $field['type'],
+				'default'           => $field['default'],
+				'max_chars'         => $field['max'],
+				'position'          => [ 'x' => null, 'y' => null ],
+				'admin_description' => $field['help'],
+				'example'           => $field['example'],
+				'multiline'         => 'text' === $field['type'] && $field['max'] > 60,
+				'own'               => true,
+				'options'           => $field['options'],
+			] );
+		}
+		return $out;
+	}
+
+	/** Cleans the `label-fields` JSON. Anything without an id and a label is dropped. */
+	private static function clean_own_fields( string $json ): array {
+		$raw = json_decode( $json, true );
+		$out = [];
+		foreach ( is_array( $raw ) ? $raw : [] as $field ) {
+			$id    = is_array( $field ) ? sanitize_title( (string) ( $field['id'] ?? '' ) ) : '';
+			$label = is_array( $field ) ? sanitize_text_field( (string) ( $field['label'] ?? '' ) ) : '';
+			if ( '' === $id || '' === $label || isset( $out[ $id ] ) ) {
+				continue;
+			}
+			$type    = 'choice' === ( $field['type'] ?? '' ) ? 'choice' : 'text';
+			$options = 'choice' === $type ? array_values( array_filter( array_map( static function ( $option ) {
+				return is_scalar( $option ) ? sanitize_text_field( (string) $option ) : '';
+			}, (array) ( $field['options'] ?? [] ) ) ) ) : [];
+			$max       = min( 600, max( 1, absint( $field['max'] ?? 40 ) ) );
+			$default   = mb_substr( sanitize_text_field( (string) ( $field['default'] ?? '' ) ), 0, $max );
+			$out[ $id ] = [
+				'id'      => $id,
+				'label'   => $label,
+				'type'    => $type,
+				'max'     => $max,
+				'default' => 'choice' === $type && ! in_array( $default, $options, true ) ? '' : $default,
+				'example' => sanitize_text_field( (string) ( $field['example'] ?? '' ) ),
+				'help'    => sanitize_text_field( (string) ( $field['help'] ?? '' ) ),
+				'options' => $options,
+			];
+		}
+		return array_values( $out );
+	}
+
+	/** Cleans one `data-flow` list; see the file rules at the top. */
+	private static function clean_flow( string $json ): array {
+		$raw = json_decode( $json, true );
+		$out = [];
+		foreach ( is_array( $raw ) ? $raw : [] as $line ) {
+			if ( ! is_array( $line ) ) {
+				continue;
+			}
+			$clean = [];
+			foreach ( [ 'text', 'lead' ] as $key ) {
+				if ( isset( $line[ $key ] ) && is_scalar( $line[ $key ] ) ) {
+					$clean[ $key ] = sanitize_text_field( (string) $line[ $key ] );
+				}
+			}
+			foreach ( [ 'needs', 'when', 'mark' ] as $key ) {
+				if ( ! empty( $line[ $key ] ) && preg_match( '/^[a-z0-9_-]+$/', (string) $line[ $key ] ) ) {
+					$clean[ $key ] = (string) $line[ $key ];
+				}
+			}
+			foreach ( [ 'size', 'weight' ] as $key ) {
+				if ( isset( $line[ $key ] ) && (float) $line[ $key ] > 0 ) {
+					$clean[ $key ] = (float) $line[ $key ];
+				}
+			}
+			if ( ! empty( $line['note'] ) ) {
+				$clean['note'] = true;
+			}
+			if ( isset( $clean['text'] ) || isset( $clean['note'] ) ) {
+				$out[] = $clean;
+			}
+		}
+		return $out;
 	}
 
 	/* ---------- Reading an upload ---------- */
@@ -765,6 +867,41 @@ class YeffoPrint_Label_Svg {
 			$text->setAttribute( 'data-yp-slot', $template );
 			$slots = array_merge( $slots, array_map( 'strtolower', $m[1] ) );
 		}
+
+		// Text flows, and the fields only this template asks for.
+		$own_fields = [];
+		foreach ( self::all_elements( $root ) as $el ) {
+			if ( 'desc' === strtolower( $el->localName ) && 'label-fields' === $el->getAttribute( 'id' ) ) {
+				$own_fields = self::clean_own_fields( (string) $el->textContent );
+				if ( ! $own_fields ) {
+					$warnings[] = __( 'The label-fields list could not be read, so this template has no fields of its own.', 'yeffoprint-core' );
+				}
+			}
+			if ( ! $el->hasAttribute( 'data-flow' ) ) {
+				continue;
+			}
+			$flow = self::clean_flow( $el->getAttribute( 'data-flow' ) );
+			if ( ! $flow ) {
+				$el->removeAttribute( 'data-flow' );
+				$warnings[] = __( 'A data-flow list could not be read, so its text won’t print.', 'yeffoprint-core' );
+				continue;
+			}
+			$el->setAttribute( 'data-flow', (string) wp_json_encode( $flow ) );
+			$el->setAttribute( 'style', 'fill:none;stroke:none' );
+			foreach ( $flow as $line ) {
+				if ( preg_match_all( '/\{([a-z0-9_-]+)\}/i', (string) ( $line['text'] ?? '' ), $m ) ) {
+					$slots = array_merge( $slots, array_map( 'strtolower', $m[1] ) );
+				}
+				foreach ( [ 'needs', 'when' ] as $key ) {
+					if ( isset( $line[ $key ] ) ) {
+						$slots[] = $line[ $key ];
+					}
+				}
+				if ( ! empty( $line['note'] ) ) {
+					$el->setAttribute( 'data-flow-note', '1' );
+				}
+			}
+		}
 		$slots = array_values( array_unique( $slots ) );
 
 		if ( ! $parts ) {
@@ -793,6 +930,7 @@ class YeffoPrint_Label_Svg {
 			'qr'       => $qr,
 			'shows'    => array_values( array_unique( $shows ) ),
 			'logos'    => array_values( $logos ),
+			'fields'   => $own_fields,
 			'width'    => (float) $box[2],
 			'height'   => (float) $box[3],
 			'warnings' => $warnings,

@@ -165,7 +165,11 @@
 			el.style.aspectRatio = state.data.width + ' / ' + state.data.height;
 			window.YPLabelSvg.mount( el, payload(), {
 				colors: Object.assign( defaults(), colors || {} ),
-				values: SVG_SAMPLE
+				values: ( state.data.fields || [] ).reduce( function ( values, field ) {
+					// The file's own extra fields (label-fields), shown with their example text.
+					values[ field.id ] = field.default || field.example || '';
+					return values;
+				}, Object.assign( {}, SVG_SAMPLE ) )
 			} );
 		}
 

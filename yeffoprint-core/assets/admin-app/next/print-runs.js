@@ -77,7 +77,7 @@
 
 		function noteSpot( label ) {
 			var svg = label.print ? state.labelSvgs[ label.print.svg ] : null;
-			return !! ( svg && /data-yp-box="note"/.test( svg.markup || '' ) );
+			return !! ( svg && /data-yp-box="note"|data-flow-note=/.test( svg.markup || '' ) );
 		}
 
 		function printNote( order, label ) {

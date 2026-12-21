@@ -788,7 +788,7 @@
 		/** The template's file has a spot for the order note. */
 		state.noteSpot = function ( label ) {
 			var svg = label.print ? state.labelSvgs[ label.print.svg ] : null;
-			return !! ( svg && /data-yp-box="note"/.test( svg.markup || '' ) );
+			return !! ( svg && /data-yp-box="note"|data-flow-note=/.test( svg.markup || '' ) );
 		};
 		/** The label's design notes as they print on it: '' when switched off, skipped or blank. */
 		state.printNote = function ( label ) {

@@ -385,6 +385,222 @@
 			} );
 		}
 
+		/*
+		 * Text flows (2026-12-21): a `data-flow` rectangle holds several
+		 * lines or paragraphs that wrap and shrink together, so a long
+		 * ingredient list makes room for itself instead of running into
+		 * the storage line under it. Rules: class-label-svg.php.
+		 */
+		var FLOW_LEAD = 1.12;
+		var FLOW_GAP = 0.22; // Between paragraphs, in ems.
+		var MARK_PAD = 0.14; // Highlight around a marked paragraph, in ems.
+		var flows = Array.prototype.slice.call( svg.querySelectorAll( '[data-flow]' ) ).map( function ( rect ) {
+			var lines = [];
+			try {
+				lines = JSON.parse( rect.getAttribute( 'data-flow' ) ) || [];
+			} catch ( e ) {} // Not a list we can read: draws nothing.
+			var text = document.createElementNS( 'http://www.w3.org/2000/svg', 'text' );
+			if ( rect.hasAttribute( 'transform' ) ) {
+				text.setAttribute( 'transform', rect.getAttribute( 'transform' ) );
+			}
+			var family = rect.getAttribute( 'font-family' );
+			if ( family || options.font ) {
+				text.style.fontFamily = ( family ? family + ', ' : '' ) + ( options.font ? '"' + options.font + '", ' : '' ) + 'sans-serif';
+			}
+			rect.parentNode.insertBefore( text, rect.nextSibling );
+			return { rect: rect, lines: lines, text: text, marks: Array.prototype.filter.call( ( rect.closest( '[data-yp-qrstate]' ) || svg ).querySelectorAll( '[data-flow-mark]' ), function ( mark ) {
+				return lines.some( function ( line ) { return line.mark === mark.getAttribute( 'data-flow-mark' ); } );
+			} ) };
+		} );
+
+		/** The lines that print now: [ { runs: [ [ word, bold ] ], size, faded, mark } ]. */
+		function flowParagraphs( flow ) {
+			var out = [];
+			flow.lines.forEach( function ( line ) {
+				var valueOf = function ( id ) { return String( state.values[ slotFields[ id ] ] || '' ).trim(); };
+				if ( line.when && 'yes' !== valueOf( line.when ).toLowerCase() ) {
+					return;
+				}
+				// Still blank: the preview shows the field's example in its place.
+				var values = state.values;
+				var example = line.needs && ! options.hideEmpty && '' === valueOf( line.needs ) ? state.placeholders[ slotFields[ line.needs ] ] : '';
+				if ( example ) {
+					values = Object.assign( {}, values );
+					values[ slotFields[ line.needs ] ] = example;
+				}
+				var filled = line.note
+					? { text: String( state.note || '' ).replace( /\s+/g, ' ' ).trim(), anyValue: true }
+					: fillSlot( line.text || '', slotFields, values, state.placeholders );
+				var hasSlot = /\{/.test( line.text || '' );
+				var printed = line.needs ? '' !== valueOf( line.needs ) : ( ! hasSlot || filled.anyValue );
+				if ( ! filled.text || ( ! printed && ( options.hideEmpty || ( line.needs && ! example ) ) ) ) {
+					return;
+				}
+				var words = [];
+				var add = function ( text, weight ) {
+					text.split( /\s+/ ).filter( Boolean ).forEach( function ( word ) { words.push( [ word, weight ] ); } );
+				};
+				add( line.lead || '', 700 );
+				add( filled.text, line.note ? 700 : ( line.weight || 400 ) );
+				out.push( { words: words, size: line.size || 1, faded: ! printed, mark: line.mark || '' } );
+			} );
+			return out;
+		}
+
+		function renderFlow( flow ) {
+			var box = rectBox( flow.rect );
+			var paragraphs = flowParagraphs( flow );
+			flow.text.textContent = '';
+			flow.marks.forEach( function ( mark ) { mark.style.display = 'none'; } );
+			if ( ! paragraphs.length || ! box.w || ! box.h ) {
+				return;
+			}
+
+			// Every word once at 100 units; everything after that is arithmetic.
+			var probe = document.createElementNS( 'http://www.w3.org/2000/svg', 'tspan' );
+			flow.text.appendChild( probe );
+			flow.text.style.fontSize = '100px';
+			var widths = {};
+			var width = function ( word, weight ) {
+				var key = weight + '|' + word;
+				if ( null == widths[ key ] ) {
+					probe.style.fontWeight = weight;
+					probe.textContent = word;
+					widths[ key ] = probe.getComputedTextLength() / 100;
+				}
+				return widths[ key ];
+			};
+			var space = width( 'n\u00a0n', 400 ) - width( 'nn', 400 );
+			if ( ! space ) {
+				flow.text.textContent = '';
+				return; // Not on screen yet; refit() draws it once it is.
+			}
+
+			var centered = 'middle' === flow.rect.getAttribute( 'text-anchor' );
+
+			/** Lines a paragraph takes in this much room (ems); 0 when a word alone is too wide. */
+			function lineCount( p, room ) {
+				var count = 1;
+				var used = 0;
+				for ( var i = 0; i < p.words.length; i++ ) {
+					var ww = width( p.words[ i ][ 0 ], p.words[ i ][ 1 ] );
+					if ( ww > room ) {
+						return 0;
+					}
+					if ( used && used + space + ww > room ) {
+						count++;
+						used = ww;
+					} else {
+						used += ( used ? space : 0 ) + ww;
+					}
+				}
+				return count;
+			}
+
+			function layout( size ) {
+				var y = 0;
+				var fits = true;
+				var lines = [];
+				var blocks = [];
+				paragraphs.forEach( function ( p, n ) {
+					var em = size * p.size;
+					var pad = p.mark ? MARK_PAD * em : 0;
+					var room = ( box.w - 2 * pad ) / em;
+					if ( n ) {
+						y += FLOW_GAP * size;
+					}
+					var top = y;
+					y += pad;
+					// Centered lines break evenly ("... as a / Preservative" reads badly).
+					if ( centered ) {
+						var count = lineCount( p, room );
+						for ( var tighter = room * 0.97; count > 1 && lineCount( p, tighter ) === count; tighter *= 0.97 ) {
+							room = tighter;
+						}
+					}
+					var cur = null;
+					var push = function () {
+						lines.push( { words: cur.words, width: cur.width * em, y: y, em: em, pad: pad, faded: p.faded } );
+						y += FLOW_LEAD * em;
+					};
+					p.words.forEach( function ( w ) {
+						var ww = width( w[ 0 ], w[ 1 ] );
+						if ( ww > room ) {
+							fits = false;
+						}
+						if ( cur && cur.width + space + ww <= room ) {
+							cur.words.push( w );
+							cur.width += space + ww;
+							return;
+						}
+						if ( cur ) {
+							push();
+						}
+						cur = { words: [ w ], width: ww };
+					} );
+					push();
+					y += pad;
+					if ( p.mark ) {
+						blocks.push( { mark: p.mark, top: top, height: y - top, faded: p.faded } );
+					}
+				} );
+				return { fits: fits && y <= box.h, height: y, lines: lines, blocks: blocks };
+			}
+
+			var size = parseFloat( flow.rect.getAttribute( 'font-size' ) ) || box.h / 2;
+			var laid = layout( size );
+			for ( var step = 0; step < 150 && ! laid.fits; step++ ) {
+				size *= 0.98;
+				laid = layout( size );
+			}
+
+			flow.text.textContent = '';
+			var top = box.y + ( 'middle' === flow.rect.getAttribute( 'data-flow-align' ) ? Math.max( 0, ( box.h - laid.height ) / 2 ) : 0 );
+			laid.lines.forEach( function ( line ) {
+				var x = centered ? box.x + ( box.w - line.width ) / 2 : box.x + line.pad;
+				line.words.forEach( function ( w, i ) {
+					// One tspan per run of the same weight, each placed by hand.
+					var ww = width( w[ 0 ], w[ 1 ] ) * line.em;
+					var prev = i ? flow.text.lastChild : null;
+					if ( prev && line.words[ i - 1 ][ 1 ] === w[ 1 ] ) {
+						prev.textContent += ' ' + w[ 0 ];
+					} else {
+						var span = document.createElementNS( 'http://www.w3.org/2000/svg', 'tspan' );
+						span.setAttribute( 'x', x );
+						span.setAttribute( 'y', top + line.y + line.em * 0.84 );
+						span.style.fontSize = line.em + 'px';
+						span.style.fontWeight = w[ 1 ];
+						if ( line.faded ) {
+							span.style.fillOpacity = '0.45';
+						}
+						span.textContent = w[ 0 ];
+						flow.text.appendChild( span );
+					}
+					x += ww + space * line.em;
+				} );
+			} );
+			laid.blocks.forEach( function ( block ) {
+				flow.marks.forEach( function ( mark ) {
+					if ( mark.getAttribute( 'data-flow-mark' ) !== block.mark ) {
+						return;
+					}
+					mark.setAttribute( 'x', box.x );
+					mark.setAttribute( 'y', top + block.top );
+					mark.setAttribute( 'width', box.w );
+					mark.setAttribute( 'height', block.height );
+					if ( flow.rect.hasAttribute( 'transform' ) ) {
+						mark.setAttribute( 'transform', flow.rect.getAttribute( 'transform' ) );
+					}
+					mark.style.opacity = block.faded ? '0.45' : '';
+					mark.style.display = '';
+				} );
+			} );
+		}
+
+		function renderFlows() {
+			flows.forEach( renderFlow );
+		}
+
 		function fit( slot ) {
 			if ( ! slot.box ) {
 				return;
@@ -595,6 +811,7 @@
 				slot.el.style.opacity = filled.anyValue ? '' : ( filled.text && ! options.hideEmpty ? '0.45' : '0' );
 				fit( slot );
 			} );
+			renderFlows();
 		}
 
 		var api = {
@@ -625,11 +842,13 @@
 			setNote: function ( note ) {
 				state.note = note || '';
 				renderNote();
+				renderFlows();
 			},
 			/** Re-measures fit boxes, e.g. after the stage becomes visible or resizes. */
 			refit: function () {
 				slotEls.forEach( fit );
 				renderNote();
+				renderFlows();
 			},
 			/** Briefly pulses one part (or a list) so a customer sees what a color row changes. */
 			highlight: function ( keys ) {

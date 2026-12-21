@@ -549,6 +549,9 @@ class YeffoPrint_Field_Schema {
 					$value = array_key_exists( $raw_value, self::CORNER_STYLE_OPTIONS ) ? $raw_value : '';
 				} elseif ( 'yes_no' === $type ) {
 					$value = array_key_exists( $raw_value, self::YES_NO_OPTIONS ) ? $raw_value : '';
+				} elseif ( 'choice' === $type ) {
+					// A template's own pick list (YeffoPrint_Label_Svg::own_fields()); blank = none.
+					$value = in_array( $raw_value, (array) ( $field['options'] ?? [] ), true ) ? $raw_value : '';
 				} elseif ( 'logo' === $type ) {
 					$value = class_exists( 'YeffoPrint_Logo_Files' ) ? YeffoPrint_Logo_Files::sanitize_value( $field, $raw_value ) : '';
 				} else {
@@ -600,6 +603,11 @@ class YeffoPrint_Field_Schema {
 		foreach ( $field_schema as $field ) {
 			$value = trim( (string) ( $values[ $field['id'] ] ?? '' ) );
 			if ( '' === $value ) {
+				continue;
+			}
+			// A template's own standard wording (storage line…) left as is
+			// would bury the name and strength in the cart and emails.
+			if ( ! empty( $field['own'] ) && $value === (string) ( $field['default'] ?? '' ) ) {
 				continue;
 			}
 			$parts[] = $field['label'] . ': ' . self::display_value( $field, $value );

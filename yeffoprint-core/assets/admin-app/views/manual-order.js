@@ -1398,6 +1398,11 @@
 				var yn = value || field.default || 'no';
 				return '<select' + attr + '><option value="no"' + ( 'no' === yn ? ' selected' : '' ) + '>No</option><option value="yes"' + ( 'yes' === yn ? ' selected' : '' ) + '>Yes</option></select>';
 			}
+			if ( 'choice' === field.type ) {
+				return '<select' + attr + '><option value="">None</option>' + ( field.options || [] ).map( function ( option ) {
+					return '<option' + ( option === value ? ' selected' : '' ) + ' value="' + YP.escapeAttr( option ) + '">' + YP.escapeHtml( option ) + '</option>';
+				} ).join( '' ) + '</select>';
+			}
 			if ( 'corner_style' === field.type ) {
 				var options = yeffoprintAdminApp.fieldSchema.cornerStyleOptions || {};
 				return '<select' + attr + '>' + Object.keys( options ).map( function ( key ) {
