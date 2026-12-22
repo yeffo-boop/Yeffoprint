@@ -60,6 +60,11 @@
  *    Label Fields: { id, label, type: "text"|"choice", max, default,
  *    example, help, options }. Each id is also a {slot}. `example` shows
  *    faded on the preview and in the empty box, and never prints.
+ *    `more: true` tucks the field into the closed "Edit the label
+ *    wording" section. `times: 10` makes the field the strength of each
+ *    mL: customers type that one, and the shared Strength is filled with
+ *    10 times it. `amount: true` is for wording that opens with that
+ *    same amount ("250 mg. Also contains…") and follows it.
  *  - Optional text flow: a rectangle with a `data-flow` JSON list of
  *    lines, drawn as one block that wraps and shrinks together to fit:
  *    { text, lead (bold words before it), needs (skip the line when that
@@ -276,12 +281,21 @@ class YeffoPrint_Label_Svg {
 			[ 'strategy' => 'defer' ]
 		);
 
+		// Strength per mL -> the whole vial, on both of the screens below.
+		wp_register_script(
+			'yeffoprint-vial-strength',
+			YEFFOPRINT_CORE_URL . 'assets/frontend/vial-strength.js',
+			[],
+			yeffoprint_core_asset_version( 'assets/frontend/vial-strength.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+
 		// "Paste a list" of labels from a spreadsheet: the Template page's
 		// configurator (theme) and the admin app's Create Order screen.
 		wp_register_script(
 			'yeffoprint-label-paste-list',
 			YEFFOPRINT_CORE_URL . 'assets/frontend/label-paste-list.js',
-			[],
+			[ 'yeffoprint-vial-strength' ],
 			yeffoprint_core_asset_version( 'assets/frontend/label-paste-list.js' ),
 			[ 'strategy' => 'defer' ]
 		);
@@ -578,9 +592,75 @@ class YeffoPrint_Label_Svg {
 				'multiline'         => 'text' === $field['type'] && $field['max'] > 60,
 				'own'               => true,
 				'options'           => $field['options'],
+				'more'              => ! empty( $field['more'] ),
+				'times'             => (float) ( $field['times'] ?? 0 ),
+				'amount'            => ! empty( $field['amount'] ),
 			] );
 		}
 		return $out;
+	}
+
+	/**
+	 * A label written by something that only knows the shared fields (an
+	 * emailed or Telegram order): the template's own fields it never sent
+	 * get their standard wording, and its strength is read as the strength
+	 * of each mL. Mirrors assets/frontend/vial-strength.js.
+	 */
+	public static function fill_own( array $values, array $schema ): array {
+		$per   = null;
+		$total = null;
+		foreach ( $schema as $field ) {
+			if ( ! empty( $field['own'] ) ) {
+				if ( ( $field['times'] ?? 0 ) > 0 && ! isset( $values[ $field['id'] ] ) ) {
+					$per = $field;
+				}
+				$values[ $field['id'] ] = $values[ $field['id'] ] ?? (string) $field['default'];
+			} elseif ( ! $total && 'text' === $field['type'] && false !== stripos( $field['label'], 'strength' ) ) {
+				$total = $field;
+			}
+		}
+		$typed = $total ? trim( (string) ( $values[ $total['id'] ] ?? '' ) ) : '';
+		if ( ! $per || '' === $typed ) {
+			return $values;
+		}
+
+		$amount = $typed;
+		if ( preg_match( '~^([\d,]*\.?\d+)\s*(mg|mcg|µg|ug|iu|g|units?)\s*(?:(?:/|per)\s*(\d*\.?\d*)\s*ml)?$~iu', $typed, $m ) ) {
+			$units  = [ 'µg' => 'mcg', 'ug' => 'mcg', 'iu' => 'IU', 'unit' => 'units' ];
+			$unit   = strtolower( $m[2] );
+			$unit   = $units[ $unit ] ?? $unit;
+			$number = (float) str_replace( ',', '', $m[1] ) / ( (float) ( $m[3] ?? 0 ) ?: 1 );
+			$show   = static function ( float $n ) use ( $unit ): string {
+				$text = number_format( $n, 4, '.', ',' );
+				return rtrim( rtrim( $text, '0' ), '.' ) . ' ' . $unit;
+			};
+			if ( $number > 0 ) {
+				$amount                 = $show( $number );
+				$values[ $per['id'] ]   = $amount . '/mL';
+				$values[ $total['id'] ] = $show( $number * $per['times'] );
+			}
+		}
+		foreach ( $schema as $field ) {
+			if ( ! empty( $field['amount'] ) && $values[ $field['id'] ] === (string) $field['default'] ) {
+				$values[ $field['id'] ] = $amount . self::after_amount( $field['default'] );
+			}
+		}
+		return $values;
+	}
+
+	/** Wording that opens with an amount, from its first full stop on. */
+	private static function after_amount( string $text ): string {
+		$end = strpos( $text, '. ' );
+		return false === $end ? $text : substr( $text, $end );
+	}
+
+	/** The template's own standard wording, whatever amount it opens with. */
+	public static function is_standard_wording( array $field, string $value ): bool {
+		$default = (string) ( $field['default'] ?? '' );
+		if ( empty( $field['own'] ) || '' === $default ) {
+			return false;
+		}
+		return $value === $default || ( ! empty( $field['amount'] ) && self::after_amount( $value ) === self::after_amount( $default ) );
 	}
 
 	/** Cleans the `label-fields` JSON. Anything without an id and a label is dropped. */
@@ -608,6 +688,9 @@ class YeffoPrint_Label_Svg {
 				'example' => sanitize_text_field( (string) ( $field['example'] ?? '' ) ),
 				'help'    => sanitize_text_field( (string) ( $field['help'] ?? '' ) ),
 				'options' => $options,
+				'more'    => ! empty( $field['more'] ),
+				'times'   => is_numeric( $field['times'] ?? null ) ? max( 0, (float) $field['times'] ) : 0,
+				'amount'  => ! empty( $field['amount'] ),
 			];
 		}
 		return array_values( $out );

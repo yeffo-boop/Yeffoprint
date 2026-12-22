@@ -62,6 +62,7 @@ if (hasPHP) check('php', ['tools/cart-pricing-test.php']);
 if (hasPHP) check('php', ['tools/restock-test.php']);
 if (hasPHP) check('php', ['tools/gallery-sort-test.php']);
 if (hasPHP) check('php', ['tools/template-change-test.php']);
+if (hasPHP) check('php', ['tools/vial-strength-test.php']);
 for (const suite of ['barcode', 'cycle', 'import']) {
   const result = spawnSync(process.execPath, ['tools/tracker-' + suite + '-test.js'], {encoding:'utf8'});
   process.stdout.write(result.stdout || '');

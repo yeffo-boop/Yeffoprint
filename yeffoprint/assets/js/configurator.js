@@ -922,6 +922,7 @@
 					? '<div class="yp-field__tooltip" id="yp-field-tooltip-' + field.id + '" hidden><p>' + escapeHtml( field.admin_description ) + '</p></div>'
 					: '' ) +
 				control.replace( '<textarea', '<textarea id="yp-field-' + field.id + '"' ).replace( '<input', '<input id="yp-field-' + field.id + '"' ) +
+				( field.times ? '<p class="yp-field__vial-total" data-yp-vial-total aria-live="polite"></p>' : '' ) +
 				autofillToggleHtml( field ) +
 				autofillPanelHtml( field ) +
 			'</div>'
@@ -1000,11 +1001,19 @@
 	 * "Optional details", each keeping the admin's own order.
 	 */
 	function renderFieldInputStructure() {
-		var labelFields = schema.field_schema.filter( function ( field ) { return 'color_choice' !== field.type && 'logo' !== field.type; } );
+		var vial = vialStrength();
+		var labelFields = schema.field_schema.filter( function ( field ) {
+			return 'color_choice' !== field.type && 'logo' !== field.type && ! ( vial && field === vial.per );
+		} ).map( function ( field ) {
+			// The strength of each mL is typed where Strength was; the total is worked out.
+			return vial && field === vial.total ? Object.assign( {}, vial.per, { required: true } ) : field;
+		} );
 		var required = labelFields.filter( function ( field ) { return field.required; } );
 		var optional = labelFields.filter( function ( field ) { return ! field.required && ! field.own; } );
 		// Wording only this template has (ingredients, storage…).
-		var own = labelFields.filter( function ( field ) { return ! field.required && field.own; } );
+		var own = labelFields.filter( function ( field ) { return ! field.required && field.own && ! field.more; } );
+		// Already filled in, and long: closed until someone wants to change it.
+		var more = labelFields.filter( function ( field ) { return ! field.required && field.more; } );
 		var showTitles = required.length > 0 && optional.length > 0;
 
 		function groupHtml( title, fields ) {
@@ -1015,7 +1024,15 @@
 				'<div class="yp-field-grid">' + fields.map( fieldHtml ).join( '' ) + '</div>';
 		}
 
-		fieldInputsEl.innerHTML = ( groupHtml( 'On the label', required ) + groupHtml( 'More on this label', own ) + groupHtml( 'Optional details', optional ) ) ||
+		function wordingHtml( fields ) {
+			return fields.length
+				? '<details class="yp-wording"><summary><span class="yp-wording__title">Edit the label wording</span>' +
+					'<span class="yp-wording__hint">Already filled in: ' + escapeHtml( fields.filter( function ( field ) { return field.default; } ).map( function ( field ) { return field.label.charAt( 0 ).toLowerCase() + field.label.slice( 1 ); } ).join( ', ' ) ) + '. Check it matches your product.</span></summary>' +
+					'<div class="yp-field-grid">' + fields.map( fieldHtml ).join( '' ) + '</div></details>'
+				: '';
+		}
+
+		fieldInputsEl.innerHTML = ( groupHtml( 'On the label', required ) + groupHtml( 'More on this label', own ) + wordingHtml( more ) + groupHtml( 'Optional details', optional ) ) ||
 			'<p class="description">This design has no customization fields.</p>';
 		mountLogoPanel();
 
@@ -1034,7 +1051,11 @@
 		fieldInputsEl.querySelectorAll( '[data-field-id]' ).forEach( function ( input ) {
 			input.addEventListener( 'input', function () {
 				var fieldId = input.getAttribute( 'data-field-id' );
-				activeVariant().values[ fieldId ] = input.value;
+				if ( vial && fieldId === vial.per.id ) {
+					typeVialStrength( input.value );
+				} else {
+					activeVariant().values[ fieldId ] = input.value;
+				}
 				autofillTyped( fieldId, input.value );
 				updateCounter( fieldId );
 				syncColorGroup( fieldId );
@@ -1069,6 +1090,41 @@
 		attachCompoundCheck();
 		bindAutofill();
 		syncFieldValuesToActiveVariant();
+	}
+
+	/* ---------- Strength per mL (vial-strength.js) ---------- */
+
+	/** { per, total } on a label that works out the whole vial's strength, else null. */
+	function vialStrength() {
+		return window.YPVialStrength ? window.YPVialStrength.fields( schema.field_schema ) : null;
+	}
+
+	function typeVialStrength( text ) {
+		var values = activeVariant().values;
+		window.YPVialStrength.apply( schema.field_schema, values, text );
+		// The ingredients line opens with the same amount.
+		schema.field_schema.forEach( function ( field ) {
+			var input = field.amount ? fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' ) : null;
+			if ( input ) {
+				input.value = values[ field.id ] || '';
+				updateCounter( field.id );
+			}
+		} );
+		syncVialStrengthHint();
+	}
+
+	function syncVialStrengthHint() {
+		var vial = vialStrength();
+		var hint = vial && fieldInputsEl.querySelector( '[data-yp-vial-total]' );
+		if ( ! hint ) {
+			return;
+		}
+		var values = activeVariant().values;
+		var per = values[ vial.per.id ];
+		var total = values[ vial.total.id ];
+		hint.textContent = per
+			? 'Prints as ' + total + ' (' + per + ')'
+			: ( total ? 'Prints as typed: ' + total : 'Type the strength in each mL. We work out the total for the ' + vial.per.times + ' mL vial.' );
 	}
 
 	/* ---------- Batch numbers + expiration dates, filled for you ---------- */
@@ -1387,10 +1443,16 @@
 		compoundCheck = input ? window.YPLabelProofing.attachSpellCheck( input, { anchor: input.closest( '.yp-field' ) } ) : null;
 
 		var strength = strengthField();
-		var strengthInput = strength && window.YPLabelProofing ? fieldInputsEl.querySelector( '[data-field-id="' + strength.id + '"]' ) : null;
+		var strengthInput = strength && window.YPLabelProofing ? strengthInputEl( strength ) : null;
 		if ( strengthInput ) {
 			window.YPLabelProofing.attachUnitCheck( strengthInput, { anchor: strengthInput.closest( '.yp-field' ) } );
 		}
+	}
+
+	/** The box the strength is typed in: the per-mL one on a label that works out the total. */
+	function strengthInputEl( field ) {
+		var vial = vialStrength();
+		return fieldInputsEl.querySelector( '[data-field-id="' + ( vial && vial.total === field ? vial.per : field ).id + '"]' );
 	}
 
 	/** The shared field set's "Strength (mg or iu)", found by its label. */
@@ -1417,7 +1479,7 @@
 				switchActiveVariant( i );
 			}
 			showCartStatus( ( state.variants.length > 1 ? 'Label ' + ( i + 1 ) + ': ' : '' ) + window.YPLabelProofing.STRENGTH_UNIT_MESSAGE, true );
-			var input = fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' );
+			var input = strengthInputEl( field );
 			if ( input ) {
 				input.classList.add( 'is-invalid' );
 				input.dispatchEvent( new Event( 'yp-sync' ) );
@@ -1499,7 +1561,7 @@
 
 			var input = fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' );
 			if ( input ) {
-				input.value = activeVariant().values[ field.id ] || '';
+				input.value = ( field.times ? window.YPVialStrength.typed( schema.field_schema, activeVariant().values ) : activeVariant().values[ field.id ] ) || '';
 				// Lets helpers on the box follow along (coa-upload.js's "COA attached" card).
 				input.dispatchEvent( new Event( 'yp-sync' ) );
 			}
@@ -1508,6 +1570,7 @@
 				syncColorGroup( field.id );
 			}
 		} );
+		syncVialStrengthHint();
 
 		// Switching to a batch label with a different Corner Finish
 		// redraws the size cards' corners to match.
@@ -2061,7 +2124,7 @@
 		// The first typed text (the compound, usually) tells labels apart
 		// in a long pasted batch; a corner pick is only the fallback.
 		var textField = schema.field_schema.filter( function ( field ) {
-			return ( 'text' === field.type || 'textarea' === field.type ) && String( variant.values[ field.id ] || '' ).trim();
+			return ! field.own && ( 'text' === field.type || 'textarea' === field.type ) && String( variant.values[ field.id ] || '' ).trim();
 		} )[ 0 ];
 		if ( textField ) {
 			return ' — "' + variant.values[ textField.id ] + '"';
@@ -2131,7 +2194,7 @@
 
 	function pasteableFields() {
 		return schema.field_schema.filter( function ( field ) {
-			return 'text' === field.type || 'textarea' === field.type || 'qr_code' === field.type;
+			return ( 'text' === field.type || 'textarea' === field.type || 'qr_code' === field.type ) && ! field.more && ! field.times;
 		} );
 	}
 
@@ -2143,11 +2206,16 @@
 
 	function applyPastedRows( rows, mode ) {
 		var base = Object.assign( {}, activeVariant().values );
+		var vial = vialStrength();
 		var added = rows.map( function ( row ) {
+			var values = Object.assign( {}, base, row.values );
+			if ( vial && row.values[ vial.total.id ] ) {
+				window.YPVialStrength.apply( schema.field_schema, values, row.values[ vial.total.id ] );
+			}
 			return {
 				id: nextVariantId++,
 				quantity: row.quantity,
-				values: Object.assign( {}, base, row.values )
+				values: values
 			};
 		} );
 		var start = 0;
@@ -2239,6 +2307,13 @@
 			// A template's own fields show their example, or nothing until typed.
 			out[ field.id ] = field.own ? ( field.example || '' ) : field.label;
 		} );
+		var vial = vialStrength();
+		if ( vial && vial.per.example ) {
+			var sample = {};
+			window.YPVialStrength.apply( schema.field_schema, sample, vial.per.example );
+			out[ vial.per.id ] = sample[ vial.per.id ];
+			out[ vial.total.id ] = sample[ vial.total.id ];
+		}
 		return out;
 	}
 

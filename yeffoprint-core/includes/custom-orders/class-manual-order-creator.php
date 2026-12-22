@@ -1355,6 +1355,11 @@ class YeffoPrint_Manual_Order_Creator {
 			}
 			unset( $schema_field );
 		}
+		foreach ( (array) ( $payload['variants'] ?? [] ) as $i => $variant ) {
+			if ( is_array( $variant['values'] ?? null ) ) {
+				$payload['variants'][ $i ]['values'] = YeffoPrint_Label_Svg::fill_own( $variant['values'], $schema );
+			}
+		}
 		$variants = YeffoPrint_Field_Schema::sanitize_variants( $payload['variants'] ?? null, $schema );
 		if ( is_wp_error( $variants ) ) {
 			return $variants;
