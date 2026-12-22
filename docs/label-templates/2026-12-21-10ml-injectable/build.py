@@ -16,22 +16,23 @@ HERE = os.path.dirname(os.path.abspath(__file__))
 FONT = 'YP Source Sans'
 
 FIELDS = [
-    dict(id='strength-per-ml', label='Strength per mL', max=30, example='250 mg/mL', help='Prints in parentheses under the total strength.'),
-    dict(id='contains', label='What each mL contains', max=220,
-         example='250 mg. Also contains benzyl benzoate 0.2 mL and benzyl alcohol 9.45 mg as a preservative, in cottonseed oil 560 mg.',
-         help='Starts with "Each mL contains" and your compound name, so begin with the amount.'),
-    dict(id='preservative', label='Preservative line', max=45, example='Contains Benzyl Alcohol as a Preservative'),
+    dict(id='strength-per-ml', label='Strength per mL', max=30, example='250 mg', times=10,
+         help='The strength in each mL. The label shows the total for the 10 mL vial, with this in parentheses under it.'),
+    dict(id='contains', label='What each mL contains', max=220, more=True, amount=True,
+         default='250 mg. Also contains benzyl benzoate 0.2 mL and benzyl alcohol 9.45 mg as a preservative, in cottonseed oil 560 mg.',
+         help='Starts with "Each mL contains" and your compound name, so begin with the amount. The amount follows your strength.'),
+    dict(id='preservative', label='Preservative line', max=45, more=True, default='Contains Benzyl Alcohol as a Preservative'),
     dict(id='route', label='Route', type='choice', options=['For Intramuscular Use Only', 'For Subcutaneous Use Only'],
          default='For Intramuscular Use Only'),
-    dict(id='vial-type', label='Vial type', max=40, default='10 mL Multiple Dose Vial'),
-    dict(id='dosage', label='Usual dosage', max=60, default='See package insert.'),
-    dict(id='storage', label='Storage', max=100, default='Store at 20° to 25°C (68° to 77°F).'),
-    dict(id='highlighted', label='Highlighted message', max=150,
+    dict(id='vial-type', label='Vial type', more=True, max=40, default='10 mL Multiple Dose Vial'),
+    dict(id='dosage', label='Usual dosage', more=True, max=60, default='See package insert.'),
+    dict(id='storage', label='Storage', more=True, max=100, default='Store at 20° to 25°C (68° to 77°F).'),
+    dict(id='highlighted', label='Highlighted message', more=True, max=150,
          default='Warming and shaking the vial should redissolve any crystals that may have formed during storage at temperatures lower than recommended.',
          help='Prints on the highlight color. Clear it to leave it off.'),
-    dict(id='carton', label='Light protection', max=80, default='Store product in the carton to protect contents from light.'),
-    dict(id='made-by', label='Made by', max=50, help='Optional. Your own company name and city.'),
-    dict(id='distributed-by', label='Distributed by', max=50, help='Optional. Your own company name and city.'),
+    dict(id='carton', label='Light protection', more=True, max=80, default='Store product in the carton to protect contents from light.'),
+    dict(id='made-by', label='Made by', more=True, max=50, help='Optional. Your own company name and city.'),
+    dict(id='distributed-by', label='Distributed by', more=True, max=50, help='Optional. Your own company name and city.'),
 ]
 
 L_CONTAINS = dict(lead='Each mL contains', text='{compound} {contains}', needs='contains')

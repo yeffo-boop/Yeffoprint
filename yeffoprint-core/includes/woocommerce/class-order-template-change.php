@@ -245,10 +245,16 @@ class YeffoPrint_Order_Template_Change {
 		$notes  = [];
 		$used   = [];
 		$filled = [];
+		$blank  = [];
 		foreach ( $new_schema as $field ) {
 			$old = self::matching_field( $field, $old_schema );
 			if ( ! $old ) {
-				$values[ $field['id'] ] = (string) ( $field['default'] ?? '' );
+				// Wording that opens with a strength would contradict this label's own.
+				$amount                 = ! empty( $field['amount'] );
+				$values[ $field['id'] ] = $amount ? '' : (string) ( $field['default'] ?? '' );
+				if ( $amount || ! empty( $field['times'] ) ) {
+					$blank[] = $field['label'];
+				}
 				if ( '' !== $values[ $field['id'] ] && in_array( $field['type'] ?? '', [ 'text', 'textarea', 'choice' ], true ) ) {
 					$filled[] = $field['label'];
 				}
@@ -277,6 +283,11 @@ class YeffoPrint_Order_Template_Change {
 		if ( $filled ) {
 			/* translators: %s: field names */
 			$notes[] = sprintf( __( 'The customer never saw these. They’re filled with the new design’s standard wording, so check they’re right: %s', 'yeffoprint-core' ), implode( ', ', $filled ) );
+		}
+
+		if ( $blank ) {
+			/* translators: %s: field names */
+			$notes[] = sprintf( __( 'The strength carries over as the total in the vial. These are blank, so fill them in to match it: %s', 'yeffoprint-core' ), implode( ', ', $blank ) );
 		}
 
 		foreach ( $old_schema as $old ) {

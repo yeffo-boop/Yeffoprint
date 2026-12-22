@@ -607,7 +607,7 @@ class YeffoPrint_Field_Schema {
 			}
 			// A template's own standard wording (storage line…) left as is
 			// would bury the name and strength in the cart and emails.
-			if ( ! empty( $field['own'] ) && $value === (string) ( $field['default'] ?? '' ) ) {
+			if ( ! empty( $field['own'] ) && YeffoPrint_Label_Svg::is_standard_wording( $field, $value ) ) {
 				continue;
 			}
 			$parts[] = $field['label'] . ': ' . self::display_value( $field, $value );

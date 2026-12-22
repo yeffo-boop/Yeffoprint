@@ -611,6 +611,61 @@
 	}
 }
 
+/* A template's own standard wording, closed until someone edits it. */
+.yp-wording {
+	margin: 0.4rem 0 1rem;
+	border: 1px solid #d9d6cf;
+	border-radius: 10px;
+}
+
+.yp-wording > summary {
+	display: grid;
+	grid-template-columns: 1fr auto;
+	gap: 0.15rem 0.75rem;
+	padding: 0.8rem 1rem;
+	cursor: pointer;
+	list-style: none;
+}
+
+.yp-wording > summary::-webkit-details-marker {
+	display: none;
+}
+
+.yp-wording > summary::after {
+	content: "+";
+	grid-column: 2;
+	grid-row: 1;
+	font-size: 1.2rem;
+	line-height: 1;
+}
+
+.yp-wording[open] > summary::after {
+	content: "\2212";
+}
+
+.yp-wording__title {
+	font-weight: 600;
+}
+
+.yp-wording__hint,
+.yp-field__vial-total {
+	color: #66645e;
+	font-size: 0.85rem;
+	line-height: 1.4;
+}
+
+.yp-wording__hint {
+	grid-column: 1 / -1;
+}
+
+.yp-field__vial-total {
+	margin: 0.3rem 0 0;
+}
+
+.yp-wording > .yp-field-grid {
+	padding: 0.2rem 1rem 0.4rem;
+}
+
 .yp-color-options {
 	display: flex;
 	flex-wrap: wrap;

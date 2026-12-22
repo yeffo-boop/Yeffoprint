@@ -1418,7 +1418,7 @@
 				'<tr>' +
 					'<td data-label="Quantity" class="yp-tier-table__qty yp-stack-half"><input type="number" min="1" step="1" inputmode="numeric" data-row-quantity aria-label="Quantity" value="' + YP.escapeAttr( variant.quantity ) + '" />' + FILL_ALL_HTML + '</td>' +
 					fieldSchema.map( function ( field ) {
-						return '<td data-label="' + YP.escapeAttr( field.label ) + '"' + ( 'textarea' === field.type ? '' : ' class="yp-stack-half"' ) + '>' + templateFieldInputHtml( field, variant.values[ field.id ] ) + FILL_ALL_HTML + '</td>';
+						return '<td data-label="' + YP.escapeAttr( field.label ) + '"' + ( 'textarea' === field.type ? '' : ' class="yp-stack-half"' ) + '>' + templateFieldInputHtml( field, field.own && undefined === variant.values[ field.id ] ? field.default : variant.values[ field.id ] ) + FILL_ALL_HTML + '</td>';
 					} ).join( '' ) +
 					'<td class="yp-stack-remove"><button type="button" class="yp-row-action" data-yp-remove-row aria-label="Remove label">&times;</button></td>' +
 				'</tr>'
@@ -1439,6 +1439,33 @@
 			} );
 		}
 
+		/**
+		 * A 10mL label's strength is typed per mL, in either strength box;
+		 * the whole vial's strength is filled in beside it.
+		 */
+		function fillVialStrength( input ) {
+			var schema = state.templateData.field_schema;
+			var pair   = window.YPVialStrength && window.YPVialStrength.fields( schema );
+			var id     = input.getAttribute( 'data-field-id' );
+			if ( ! pair || ( id !== pair.per.id && id !== pair.total.id ) ) {
+				return;
+			}
+			var row = input.closest( 'tr' );
+			var box = function ( field ) { return row.querySelector( '[data-field-id="' + field.id + '"]' ); };
+			// A total typed over one already worked out is staff's own number.
+			if ( id === pair.total.id && box( pair.per ).value.trim() ) {
+				return;
+			}
+			var values = {};
+			schema.forEach( function ( field ) { values[ field.id ] = box( field ) ? box( field ).value : ''; } );
+			window.YPVialStrength.apply( schema, values, input.value );
+			schema.forEach( function ( field ) {
+				if ( box( field ) && box( field ).value !== values[ field.id ] ) {
+					box( field ).value = values[ field.id ];
+				}
+			} );
+		}
+
 		function bindTemplateVariantListeners() {
 			var tbody = viewEl.querySelector( '[data-yp-template-variants]' );
 			if ( tbody ) {
@@ -1447,6 +1474,7 @@
 						return;
 					}
 					field._wired = true;
+					field.addEventListener( 'change', function () { fillVialStrength( field ); } );
 					field.addEventListener( 'change', refreshTemplatePricePreview );
 				} );
 			}
@@ -1809,19 +1837,24 @@
 					var rows = readTemplateVariants( tbody, data.field_schema );
 					var isBlank = function ( row ) {
 						return data.field_schema.every( function ( field ) {
-							return ( 'text' !== field.type && 'textarea' !== field.type && 'qr_code' !== field.type ) || ! String( row.values[ field.id ] || '' ).trim();
+							return ( 'text' !== field.type && 'textarea' !== field.type && 'qr_code' !== field.type ) || ! String( row.values[ field.id ] || '' ).trim() || ( field.own && row.values[ field.id ] === field.default );
 						} );
 					};
 					var last = rows[ rows.length - 1 ];
 					window.YPPasteList.open( {
-						fields: data.field_schema,
+						fields: data.field_schema.filter( function ( field ) { return ! field.more && ! field.times; } ),
 						defaultQuantity: last && last.quantity ? last.quantity : 100,
 						existingCount: rows.filter( function ( row ) { return ! isBlank( row ); } ).length,
 						check: window.YPLabelProofing && window.YPLabelProofing.check,
 						onApply: function ( pasted, mode ) {
 							var base = last ? last.values : {};
+							var pair = window.YPVialStrength && window.YPVialStrength.fields( data.field_schema );
 							var html = pasted.map( function ( row ) {
-								return templateVariantRowHtml( { quantity: row.quantity, values: Object.assign( {}, base, row.values ) }, data.field_schema );
+								var values = Object.assign( {}, base, row.values );
+								if ( pair && row.values[ pair.total.id ] ) {
+									window.YPVialStrength.apply( data.field_schema, values, row.values[ pair.total.id ] );
+								}
+								return templateVariantRowHtml( { quantity: row.quantity, values: values }, data.field_schema );
 							} ).join( '' );
 							if ( 'replace' === mode ) {
 								tbody.innerHTML = html;
