@@ -83,6 +83,9 @@
 		return fonts[ key ];
 	}
 
+	var unions = {};
+	function unionOf( key, cmds, bb ) { return unions[ key ] || ( unions[ key ] = window.YPDecalTrace.union( cmds, bb ) ); }
+
 	/* ---------- layout: outline the text, measure, scale to width ---------- */
 	/*
 	 * Each line is outlined at 1 em = 1 unit (small lines at SMALL), laid
@@ -103,7 +106,9 @@
 			if ( ! isFinite( bb.x1 ) || bb.x2 - bb.x1 <= 0 ) { return; }
 			if ( rows.length ) { y += GAP * Math.max( em, rows[ rows.length - 1 ].em ); }
 			var top = y - bb.y1; // shift so this row's top sits at y
-			rows.push( { line: l, em: em, cmds: path.commands, bb: bb, dy: top, h: bb.y2 - bb.y1 } );
+			// Script letters overlap where they join: cut them as one outline, not letter by letter.
+			var cmds = 'script' === S.font && window.YPDecalTrace ? unionOf( l.text + '|' + em, path.commands, bb ) : path.commands;
+			rows.push( { line: l, em: em, cmds: cmds, bb: bb, dy: top, h: bb.y2 - bb.y1 } );
 			y += bb.y2 - bb.y1;
 			maxW = Math.max( maxW, bb.x2 - bb.x1 );
 		} );

@@ -467,7 +467,8 @@ class YeffoPrint_Order_Design_Sheet {
 			$formatted = $item->get_formatted_meta_data();
 			YeffoPrint_Order_Item_Meta::unmark_admin_app_context();
 			foreach ( $formatted as $meta ) {
-				$text = trim( preg_replace( '/\s+/', ' ', wp_strip_all_tags( str_replace( [ '<br>', '<br/>', '<br />', '</div>', '</li>', '</tr>' ], ' · ', (string) $meta->display_value ) ) ) );
+				// Plain text for the page, which escapes it itself ("Fern & Fable", not "Fern &amp; Fable").
+				$text = trim( preg_replace( '/\s+/', ' ', html_entity_decode( wp_strip_all_tags( str_replace( [ '<br>', '<br/>', '<br />', '</div>', '</li>', '</tr>' ], ' · ', (string) $meta->display_value ) ), ENT_QUOTES, 'UTF-8' ) ) );
 				$text = trim( preg_replace( '/(\s*·\s*)+/', ' · ', $text ), ' ·' );
 				if ( '' !== $text ) {
 					$details[] = [ 'label' => wp_strip_all_tags( (string) $meta->display_key ), 'value' => $text ];

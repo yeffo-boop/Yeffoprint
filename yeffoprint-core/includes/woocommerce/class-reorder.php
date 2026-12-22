@@ -68,6 +68,11 @@ class YeffoPrint_Reorder {
 		$is_sticker = $item->get_meta( '_yp_sticker_type' )
 			|| 'sticker' === YeffoPrint_Custom_Order_Meta::get_order_type( $custom_order_id );
 
+		if ( $item->get_meta( '_yp_window_decal' ) ) {
+			self::print_reorder_cta( home_url( '/window-decals/' ), __( 'Make another window decal', 'yeffoprint-core' ) );
+			return;
+		}
+
 		if ( $is_sticker ) {
 			$url = add_query_arg( 'reorder', $custom_order_id, home_url( '/custom-stickers/' ) );
 			self::print_reorder_cta( $url, __( 'Reorder & edit stickers', 'yeffoprint-core' ) );
@@ -132,7 +137,7 @@ class YeffoPrint_Reorder {
 
 			$links[] = [
 				'label' => $item->get_name(),
-				'url'   => add_query_arg(
+				'url'   => $item->get_meta( '_yp_window_decal' ) ? home_url( '/window-decals/' ) : add_query_arg(
 					'reorder',
 					$custom_order_id,
 					home_url( $is_sticker ? '/custom-stickers/' : '/custom-design/' )

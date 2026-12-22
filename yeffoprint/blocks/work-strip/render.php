@@ -84,6 +84,15 @@ switch ( $yp_page ) {
 		] );
 		break;
 
+	case 'window-decals':
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'Window decals', 'yeffoprint' ),
+			'h1'   => __( 'Your hours,', 'yeffoprint' ),
+			'em'   => __( 'on the glass.', 'yeffoprint' ),
+			'lede' => __( 'Store hours, names and logos for shop doors and windows. Set your hours, see it on the glass at true size, order just one.', 'yeffoprint' ),
+		] );
+		break;
+
 	case 'phone-skins':
 		$strip = array_merge( $strip, [
 			'eb'   => __( 'Phone skins', 'yeffoprint' ),

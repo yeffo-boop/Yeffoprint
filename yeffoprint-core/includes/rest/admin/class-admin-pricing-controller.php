@@ -111,6 +111,10 @@ class YeffoPrint_Admin_Pricing_Controller {
 			YeffoPrint_Car_Decals::save_settings( $params['car_decals'] );
 		}
 
+		if ( isset( $params['window_decals'] ) && is_array( $params['window_decals'] ) && class_exists( 'YeffoPrint_Window_Decals' ) ) {
+			YeffoPrint_Window_Decals::save_settings( $params['window_decals'] );
+		}
+
 		if ( isset( $params['phone_skins'] ) && is_array( $params['phone_skins'] ) && class_exists( 'YeffoPrint_Phone_Skins' ) ) {
 			YeffoPrint_Phone_Skins::save_settings( $params['phone_skins'] );
 		}
@@ -157,6 +161,9 @@ class YeffoPrint_Admin_Pricing_Controller {
 				'page_status'      => $decal_page ? $decal_page->post_status : '',
 				'lettering_ready'  => (bool) YeffoPrint_Car_Decals::lettering_material_id(),
 				'printed_materials' => count( YeffoPrint_Car_Decals::printed_materials() ),
+			] ) : null,
+			'window_decals'     => class_exists( 'YeffoPrint_Window_Decals' ) ? array_merge( YeffoPrint_Window_Decals::settings(), [
+				'page_url' => ( $window_page = get_page_by_path( YeffoPrint_Window_Decals::PAGE_SLUG ) ) ? (string) get_permalink( $window_page ) : '',
 			] ) : null,
 			'phone_skins'       => class_exists( 'YeffoPrint_Phone_Skins' ) ? array_merge( YeffoPrint_Phone_Skins::settings(), [
 				'page_url'   => ( $skin_page = get_page_by_path( YeffoPrint_Phone_Skins::PAGE_SLUG ) ) ? (string) get_permalink( $skin_page ) : '',

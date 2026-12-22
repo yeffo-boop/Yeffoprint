@@ -74,6 +74,9 @@ class YeffoPrint_Cart_Item_Keys {
 	/** Car decal (printed or vinyl lettering): { kind, width_in, height_in, placement, colors, lines, font... } (class-car-decals.php). Priced by the decal formula and decal tiers, not the sticker ones. */
 	public const CAR_DECAL        = 'yp_car_decal';
 
+	/** Window decal (store hours, or a logo/lettering): { kind, width_in, height_in, side, style, lines, rows, color... } (class-window-decals.php). Priced by its own formula, no tiers. */
+	public const WINDOW_DECAL     = 'yp_window_decal';
+
 	/** Phone skin: { model, model_name, coverage, design, pattern, text } (class-phone-skins.php). Priced per skin with its own tiers, not the sticker ones. */
 	public const PHONE_SKIN       = 'yp_phone_skin';
 
