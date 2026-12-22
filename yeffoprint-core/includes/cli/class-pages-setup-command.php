@@ -100,6 +100,14 @@ class YeffoPrint_Pages_Setup_Command {
 			'car-decals.html'
 		);
 
+		// Window decals: store hours, logo and lettering for shop glass (class-window-decals.php); Coming soon until opened.
+		$this->create_page(
+			'window-decals',
+			__( 'Window Decals', 'yeffoprint-core' ),
+			'',
+			'window-decals.html'
+		);
+
 		// Phone skins (class-phone-skins.php); Coming soon until opened.
 		$this->create_page(
 			'phone-skins',

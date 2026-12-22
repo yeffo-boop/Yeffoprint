@@ -708,7 +708,8 @@
 		kiss: 'Every sticker ordered: kiss cut around each, its backing perf cut apart',
 		skin: 'Every skin ordered, kiss cut with its bleed, no perf',
 		sheet: 'Every sheet ordered, perf cut at the sheet size',
-		lettering: 'Every copy ordered, cut lines and weeding boxes'
+		lettering: 'Every copy ordered, cut lines and weeding boxes',
+		window: 'Every copy ordered, cut lines; wide ones turned to fit the roll'
 	};
 
 	/** "Send to VersaWorks" for one item, or '' when it has no site-made print file. */

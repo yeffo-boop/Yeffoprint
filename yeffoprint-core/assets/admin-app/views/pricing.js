@@ -151,6 +151,7 @@
 				packPanelHtml( schema.sticker_packs ) +
 				foodPanelHtml( schema.food_labels ) +
 				decalPanelHtml( schema.car_decals ) +
+				windowPanelHtml( schema.window_decals ) +
 				wrapPanelHtml( schema.pen_wraps ) +
 				skinPanelHtml( schema.phone_skins ) +
 				cardSkinPanelHtml( schema.card_skins ) +
@@ -321,6 +322,52 @@
 				( d.lettering_ready ? '' : '<p class="yp-form__error">Vinyl lettering needs its “Lettering Vinyl” material (Catalog › Materials).</p>' ) +
 				( d.printed_materials ? '' : '<p class="yp-form__error">Printed decals need at least one material with scope “Car decals”.</p>' ) +
 			'</div>';
+		}
+
+		// Window decals (/window-decals/): open switch, size formula, set savings (class-window-decals.php).
+		function windowPanelHtml( d ) {
+			if ( ! d ) {
+				return '';
+			}
+			var field = function ( id, label, value, step ) {
+				return '<div class="yp-field"><label for="' + id + '">' + label + '</label><input type="number" step="' + ( step || '0.01' ) + '" min="0" id="' + id + '" value="' + YP.escapeAttr( value ) + '" /></div>';
+			};
+			var example = function ( w, h ) {
+				return w + '″ × ' + h + '″ $' + Math.ceil( Math.round( ( d.base + d.rate * w * h ) * 1e4 ) / 1e4 );
+			};
+			return '<div class="yp-panel">' +
+				'<div class="yp-panel__head"><h2>Window Decals</h2></div>' +
+				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-window-open"' + ( d.enabled ? ' checked' : '' ) + ' /><label for="yp-window-open">Window decals open for orders</label></div>' +
+				'<p class="yp-panel__hint">Store hours, logos and lettering for shop doors and windows. While this is off, shoppers see a “Coming soon” page; you (signed in as an admin) see the full page and can order to test. ' +
+					( d.page_url ? '<a href="' + YP.escapeAttr( d.page_url ) + '" target="_blank" rel="noopener">Open the Window Decals page</a>' : 'The Window Decals page hasn’t been created yet' ) + '. Add it to the menu when you open it.</p>' +
+				'<div class="yp-form__row">' +
+					field( 'yp-window-base', 'Base per decal ($)', d.base ) +
+					field( 'yp-window-rate', 'Per square inch ($)', d.rate, '0.001' ) +
+					field( 'yp-window-set', 'Off a door + window set ($)', d.set_discount ) +
+				'</div>' +
+				'<div class="yp-form__row">' +
+					field( 'yp-window-max-short', 'Largest short side (in, 17 fits your printer)', d.max_short, '0.5' ) +
+					field( 'yp-window-max-long', 'Largest long side (in)', d.max_long, '0.5' ) +
+				'</div>' +
+				'<p class="yp-panel__hint">Each decal = base + rate × width × height, rounded up to a whole dollar. Examples now: ' +
+					YP.escapeHtml( [ example( 8, 10 ), example( 12, 15 ), example( 17, 21 ), example( 36, 12 ) ].join( ' · ' ) ) + '. Colors come from Car Decals › Lettering colors.</p>' +
+			'</div>';
+		}
+
+		function readWindowDecals() {
+			var open = viewEl.querySelector( '#yp-window-open' );
+			if ( ! open ) {
+				return null;
+			}
+			var num = function ( id ) { return parseFloat( viewEl.querySelector( id ).value ) || 0; };
+			return {
+				enabled: open.checked,
+				base: num( '#yp-window-base' ),
+				rate: num( '#yp-window-rate' ),
+				set_discount: num( '#yp-window-set' ),
+				max_short: num( '#yp-window-max-short' ),
+				max_long: num( '#yp-window-max-long' )
+			};
 		}
 
 		// YeffoWraps pen wraps (/yeffowraps/): open switch, price per wrap and
@@ -545,6 +592,10 @@
 			var decals = readDecals();
 			if ( decals ) {
 				body.car_decals = decals;
+			}
+			var windowDecals = readWindowDecals();
+			if ( windowDecals ) {
+				body.window_decals = windowDecals;
 			}
 			var skins = readSkins();
 			if ( skins ) {

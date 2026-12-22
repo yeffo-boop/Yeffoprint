@@ -729,9 +729,16 @@ add_action( 'wp_enqueue_scripts', function () {
 			[ 'strategy' => 'defer' ]
 		);
 		wp_enqueue_script(
+			'yeffoprint-decal-trace',
+			get_theme_file_uri( 'assets/js/decal-trace.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/decal-trace.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		wp_enqueue_script(
 			'yeffoprint-car-decal-lettering',
 			get_theme_file_uri( 'assets/js/car-decal-lettering.js' ),
-			[ 'yeffoprint-opentype', 'yeffoprint-car-decal-scene' ],
+			[ 'yeffoprint-opentype', 'yeffoprint-decal-trace', 'yeffoprint-car-decal-scene' ],
 			yeffoprint_asset_version( 'assets/js/car-decal-lettering.js' ),
 			[ 'strategy' => 'defer' ]
 		);
@@ -758,6 +765,51 @@ add_action( 'wp_enqueue_scripts', function () {
 		wp_localize_script( 'yeffoprint-car-decal-lettering', 'yeffoprintCarDecals', [
 			'restUrl'  => $decal_cfg['restUrl'],
 			'nonce'    => $decal_cfg['nonce'],
+			'fontsUrl' => esc_url_raw( get_theme_file_uri( 'assets/fonts/decal/' ) ),
+		] );
+	}
+
+	// Window decals (/window-decals/): store hours, logo and lettering for
+	// shop glass (class-window-decals.php). Fonts, tabs and the Coming soon
+	// card are car decals' (car-decals.css).
+	if ( is_page() && in_array( get_page_template_slug(), [ 'window-decals', 'window-decals.html' ], true ) ) {
+		$window_style_dep = 'yeffoprint-global';
+		foreach ( [ 'configurator', 'custom-order', 'sticker-designer', 'car-decals', 'window-decals' ] as $sheet ) {
+			wp_enqueue_style(
+				'yeffoprint-' . $sheet,
+				get_theme_file_uri( 'assets/css/' . $sheet . '.css' ),
+				[ $window_style_dep ],
+				yeffoprint_asset_version( 'assets/css/' . $sheet . '.css' )
+			);
+			$window_style_dep = 'yeffoprint-' . $sheet;
+		}
+		wp_enqueue_script(
+			'yeffoprint-opentype',
+			get_theme_file_uri( 'assets/vendor/opentype/opentype.min.js' ),
+			[],
+			'1.3.4',
+			[ 'strategy' => 'defer' ]
+		);
+		wp_enqueue_script(
+			'yeffoprint-decal-trace',
+			get_theme_file_uri( 'assets/js/decal-trace.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/decal-trace.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		wp_enqueue_script(
+			'yeffoprint-window-decals',
+			get_theme_file_uri( 'assets/js/window-decals.js' ),
+			[ 'yeffoprint-opentype', 'yeffoprint-decal-trace' ],
+			yeffoprint_asset_version( 'assets/js/window-decals.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		if ( is_user_logged_in() ) {
+			nocache_headers();
+		}
+		wp_localize_script( 'yeffoprint-window-decals', 'yeffoprintWindowDecals', [
+			'restUrl'  => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'nonce'    => wp_create_nonce( 'wp_rest' ),
 			'fontsUrl' => esc_url_raw( get_theme_file_uri( 'assets/fonts/decal/' ) ),
 		] );
 	}

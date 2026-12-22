@@ -476,6 +476,16 @@ class YeffoPrint_Order_Item_Meta {
 		}
 		$is_lettering = 'lettering' === ( $decal['kind'] ?? '' );
 
+		// Window decal: store hours or lettering, size, side of the glass, text, colors.
+		$window_decal = (array) ( $values[ YeffoPrint_Cart_Item_Keys::WINDOW_DECAL ] ?? [] );
+		if ( $window_decal && class_exists( 'YeffoPrint_Window_Decals' ) ) {
+			$item->add_meta_data( YeffoPrint_Window_Decals::ITEM_META, wp_json_encode( $window_decal ), true );
+			foreach ( YeffoPrint_Window_Decals::display_rows( $window_decal ) as $row ) {
+				$item->add_meta_data( $row['key'], $row['value'], true );
+			}
+			$is_lettering = true;
+		}
+
 		// Phone skin: phone, coverage, design, text.
 		$skin = (array) ( $values[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ?? [] );
 		if ( $skin && class_exists( 'YeffoPrint_Phone_Skins' ) ) {

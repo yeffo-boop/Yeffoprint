@@ -1,0 +1,91 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- wp:yeffoprint/work-strip {"page":"window-decals"} /-->
+
+<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"1240px"}} -->
+<main class="wp-block-group">
+
+	<!-- wp:html -->
+	<div class="yp-decals">
+		<section class="yp-decals__soon" aria-labelledby="yp-window-soon-h">
+			<span class="yp-decals__soon-tag">Coming soon</span>
+			<h2 id="yp-window-soon-h">Window decals are almost here.</h2>
+			<p>Set your store hours, add your name and logo, see it on the glass at true size, and order just one.</p>
+			<ul>
+				<li><b>Store hours</b> For your shop door, as clean lettering, in a frame, or on a solid panel.</li>
+				<li><b>Logo or lettering</b> Your name big across the front window, for the outside or the inside of the glass.</li>
+			</ul>
+			<p class="yp-decals__soon-cta"><a class="yp-decals__soon-btn" href="/contact/">Ask about a window decal</a> <a href="/custom-stickers/">Or make custom stickers today</a></p>
+		</section>
+
+		<div id="yp-window-decals" class="yp-sd yp-wd yp-section" data-decal-panel="window">
+			<div class="yp-decals__tabs yp-wd__tabs" role="tablist" aria-label="What to make">
+				<button type="button" role="tab" data-wd-tab="hours" aria-selected="true"><b>Store hours</b><span>For your door</span></button>
+				<button type="button" role="tab" data-wd-tab="window" aria-selected="false" tabindex="-1"><b>Logo or lettering</b><span>For the big window</span></button>
+				<button type="button" role="tab" data-wd-tab="set" aria-selected="false" tabindex="-1"><b>Door + window set</b><span>Both, <span data-wd-set-save>together</span></span></button>
+			</div>
+
+			<div class="yp-configurator__status" role="status" aria-live="polite">Loading&hellip;</div>
+
+			<form class="yp-sd__layout" hidden novalidate>
+				<section class="yp-sd__preview" aria-label="Live preview">
+					<div class="yp-sd__stage-wrap">
+						<div class="yp-sd__stage-bar">
+							<div class="yp-sd__seg" role="group" aria-label="Preview view">
+								<button type="button" data-wd-view="scene" aria-pressed="true" data-wd-scene-name>On a door</button>
+								<button type="button" data-wd-view="close" aria-pressed="false">Close-up</button>
+							</div>
+							<div class="yp-sd__seg yp-wd__light" role="group" aria-label="Time of day">
+								<button type="button" data-wd-light="day" aria-pressed="true">Day</button>
+								<button type="button" data-wd-light="night" aria-pressed="false">Night</button>
+							</div>
+						</div>
+						<div class="yp-sd__stage" data-wd-stage>
+							<canvas data-wd-canvas aria-label="Preview of your decal on the glass" role="img"></canvas>
+						</div>
+					</div>
+					<div class="yp-sd__legend"><span>Shown to scale, as it reads from the street.</span></div>
+				</section>
+
+				<section class="yp-sd__steps" aria-label="Decal options">
+					<p class="yp-dl__gate" data-wd-gate hidden></p>
+					<div class="yp-wd__steps" data-wd-form-steps></div>
+
+					<div class="yp-sd__step">
+						<details class="yp-sd__notes">
+							<summary>Add a note for us <span>(optional)</span></summary>
+							<textarea id="yp-wd-notes" rows="3" maxlength="1000" placeholder="Anything we should know, like the exact space you have"></textarea>
+						</details>
+						<label class="yp-sd__inline-toggle yp-sd__proof"><input type="checkbox" id="yp-wd-proof" /> <span>Send me a proof to approve before printing <small>(optional)</small></span></label>
+					</div>
+
+					<div class="yp-sd__summary" aria-live="polite">
+						<div class="yp-wd__sum" data-wd-sum></div>
+						<div class="yp-sd__sum-total"><small>Total</small><b data-wd-total>&mdash;</b></div>
+						<button type="submit" class="yp-sd__cta" data-wd-submit>Add to cart</button>
+						<p class="yp-configurator__cart-status" data-wd-note role="status" hidden></p>
+						<p class="yp-sd__fine" data-wd-set-hint hidden><span aria-hidden="true">+</span><span>Doing the door and the window? <button type="button" class="yp-sd__linkbtn" data-wd-tab="set">Order both and <span data-wd-set-save>save</span></button>.</span></p>
+						<p class="yp-sd__fine"><span aria-hidden="true">✓</span><span>Arrives ready to put up, with a picture guide. New hours later? Come back on this device, change the times and order again.</span></p>
+					</div>
+				</section>
+
+				<div class="yp-sd__mbar">
+					<div class="yp-sd__mbar-p"><b data-wd-total>&mdash;</b><small data-wd-m-sub></small></div>
+					<button type="submit" class="yp-sd__cta" data-wd-submit>Add to cart</button>
+				</div>
+			</form>
+		</div>
+
+		<section class="yp-decals__info" aria-label="About our window decals">
+			<div><h2>Easy to put on</h2><p>Clean the glass, tape the decal up level, peel, and press from the middle out. Then pull the clear tape away.</p></div>
+			<div><h2>Comes off clean</h2><p>Warm it with a hair dryer and peel. Any glue left behind wipes off with rubbing alcohol.</p></div>
+			<div><h2>Made for sun and rain</h2><p>Decals for the outside are outdoor vinyl with a UV laminate on top. Wait three days before washing the window.</p></div>
+			<div><h2>Need it bigger?</h2><p>One piece can be up to 17&Prime; &times; 48&Prime;. For a whole storefront, <a href="/contact/">ask us for a quote</a>.</p></div>
+		</section>
+	</div>
+	<!-- /wp:html -->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

@@ -37,6 +37,9 @@
  *    size, PerfCutContour box and one line between sheets (sheets_pdf()).
  *  - 'lettering' — car decal vinyl lettering: vector letters plus their
  *    CutContour and weeding box, one copy under another.
+ *  - 'window' — window decals (class-window-decals.php): letters, logo or
+ *    solid panel with CutContour, one copy under another; wide ones turned
+ *    to run down the roll, inside-of-glass ones mirrored (window_pdf()).
  *
  * Where the art and cut come from:
  *  - Sticker Designer orders (custom-sticker-form.js), phone skins:
@@ -139,6 +142,11 @@ class YeffoPrint_Cut_Pdf {
 			return self::lettering_pdf( $source['page_w'], $source['page_h'], $source['layers'], $job['copies'], $job['line'] );
 		}
 
+		if ( 'window' === $layout ) {
+			$image = $source['file'] ? self::jpeg_from_file( $source['file'] ) : null;
+			return is_wp_error( $image ) ? $image : self::window_pdf( $source, $image, $job );
+		}
+
 		if ( 'sheet' === $layout ) {
 			$image = self::jpeg_from_file( $source['file'] );
 			if ( is_wp_error( $image ) ) {
@@ -165,14 +173,14 @@ class YeffoPrint_Cut_Pdf {
 
 	/**
 	 * Which layout a request prints in: 'panels', 'die', 'kiss', 'skin',
-	 * 'sheet' or 'lettering' (see the class comment).
+	 * 'sheet', 'lettering' or 'window' (see the class comment).
 	 */
 	public static function layout( int $custom_order_id, ?array $source = null ): string {
 		$source = $source ?? self::source( $custom_order_id );
 		if ( is_wp_error( $source ) ) {
 			return '';
 		}
-		if ( in_array( $source['kind'], [ 'lettering', 'sheet' ], true ) ) {
+		if ( in_array( $source['kind'], [ 'lettering', 'window', 'sheet' ], true ) ) {
 			return $source['kind'];
 		}
 		if ( 'shape' === $source['kind'] ) {
@@ -255,6 +263,29 @@ class YeffoPrint_Cut_Pdf {
 				'page_w' => (float) $lettering['page_w'],
 				'page_h' => (float) $lettering['page_h'],
 				'layers' => $layers,
+			];
+		}
+
+		// Window decal: vector letters, maybe a solid panel or a printed logo.
+		$window = is_array( $design['window'] ?? null ) ? $design['window'] : [];
+		if ( $window ) {
+			$image = is_array( $window['image'] ?? null ) ? $window['image'] : [];
+			$file  = $image ? get_attached_file( (int) ( $image['file_id'] ?? 0 ) ) : '';
+			$paths = self::parse_paths( (string) ( $window['paths'] ?? '' ) );
+			if ( ( $image && ( ! $file || ! is_readable( $file ) ) ) || ( ! $image && ! $paths ) ) {
+				return new \WP_Error( 'yeffoprint_cut_pdf_missing', __( 'This order’s print file is missing.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+			}
+			return [
+				'kind'      => 'window',
+				'file'      => $file,
+				'box'       => array_map( 'floatval', (array) ( $image['box'] ?? [] ) ),
+				'w'         => (float) $window['width_in'],
+				'h'         => (float) $window['height_in'],
+				'mirror'    => ! empty( $window['mirror'] ),
+				'hex'       => (string) $window['hex'],
+				'panel'     => (string) ( $window['panel'] ?? '' ),
+				'paths'     => $paths,
+				'image_cut' => self::parse_paths( (string) ( $window['image_cut'] ?? '' ) ),
 			];
 		}
 
@@ -603,6 +634,74 @@ class YeffoPrint_Cut_Pdf {
 			$pages[] = [ 'w' => $page_w, 'h' => $ph, 'trim' => null, 'content' => $content ];
 		}
 		return self::write_pdf( $pages, null );
+	}
+
+	/**
+	 * Window decals, print and cut. Letters: filled in their color with a
+	 * hair of bleed, cut around, plus one weeding box; a full-color logo is
+	 * printed (its bleed is already in the picture) and cut around. Panels:
+	 * the color with everything printed on it, cut once around the edge.
+	 * White is bare vinyl. A decal too wide for the roll is turned a quarter
+	 * turn. Copies stack down the roll.
+	 *
+	 * @param array $s A 'window' source().
+	 */
+	private static function window_pdf( array $s, ?array $image, array $job ): string {
+		$m   = YeffoPrint_Window_Decals::MARGIN_IN;
+		$pw  = $s['w'] + 2 * $m;
+		$ph  = $s['h'] + 2 * $m;
+		$rgb = static function ( string $hex ): string {
+			$hex = ltrim( $hex, '#' );
+			$hex = preg_match( '/^[0-9a-fA-F]{6}$/', $hex ) ? $hex : '000000';
+			return implode( ' ', array_map( static function ( $c ) { return self::num( hexdec( $c ) / 255 ); }, str_split( $hex, 2 ) ) );
+		};
+
+		$art  = '';
+		$cuts = [];
+		if ( '' !== $s['panel'] ) {
+			$r      = 0.03 * min( $s['w'], $s['h'] );
+			$bleed  = self::BLEED_IN;
+			$cuts[] = self::shape_path( 'rounded', $m, $m, $s['w'], $s['h'], $r );
+			if ( '#FFFFFF' !== $s['panel'] ) {
+				$art .= $rgb( $s['panel'] ) . " rg\n" . self::cut_ops( [ self::shape_path( 'rounded', $m - $bleed, $m - $bleed, $s['w'] + 2 * $bleed, $s['h'] + 2 * $bleed, $r + $bleed ) ], $ph ) . "f\n";
+			}
+		} else {
+			$weed   = $m - YeffoPrint_Window_Decals::WEED_IN;
+			$cuts   = array_merge( $s['paths'], $s['image_cut'] );
+			$cuts[] = [ [ 'M', $weed, $weed ], [ 'L', $pw - $weed, $weed ], [ 'L', $pw - $weed, $ph - $weed ], [ 'L', $weed, $ph - $weed ], [ 'Z' ] ];
+		}
+		if ( $image ) {
+			$art .= self::image_op( $s['box'][0], $s['box'][1], $s['box'][2], $s['box'][3], $ph );
+		}
+		if ( $s['paths'] ) {
+			if ( '' !== $s['panel'] ) {
+				$art .= $rgb( $s['hex'] ) . " rg\n" . self::cut_ops( $s['paths'], $ph ) . "f\n";
+			} elseif ( '#FFFFFF' !== $s['hex'] ) {
+				// Fill + a line in the same color, half of it outside the cut: 0.02" of bleed.
+				$art .= $rgb( $s['hex'] ) . ' rg ' . $rgb( $s['hex'] ) . " RG 2.88 w 1 j\n" . self::cut_ops( $s['paths'], $ph ) . "B\n";
+			}
+		}
+		$one = "q\n" . $art . "Q\n" . self::stroke( $cuts, $ph, false );
+		if ( $s['mirror'] ) {
+			$one = 'q -1 0 0 1 ' . self::num( $pw * 72 ) . " 0 cm\n" . $one . "Q\n";
+		}
+
+		$turn     = $pw > self::print_width() + 0.001 && $ph < $pw;
+		$cell_w   = $turn ? $ph : $pw;
+		$cell_h   = $turn ? $pw : $ph;
+		$per_page = max( 1, (int) floor( ( self::MAX_PAGE_IN - self::JOB_STRIP_IN + 1e-6 ) / $cell_h ) );
+		$pages    = [];
+		for ( $done = 0; $done < $job['copies']; $done += $per_page ) {
+			$n       = min( $per_page, $job['copies'] - $done );
+			$page_h  = self::JOB_STRIP_IN + $n * $cell_h;
+			$content = self::text( 0.1, 0.17, self::page_line( $job['line'] . ( $s['mirror'] ? ' · inside glass, cut in reverse' : '' ), $pages, $job['copies'], $per_page ), $page_h, $cell_w - 0.2 );
+			for ( $i = 0; $i < $n; $i++ ) {
+				$up       = ( $page_h - self::JOB_STRIP_IN - ( $i + 1 ) * $cell_h ) * 72;
+				$content .= 'q ' . ( $turn ? '0 1 -1 0 ' . self::num( $cell_w * 72 ) : '1 0 0 1 0' ) . ' ' . self::num( $up ) . " cm\n" . $one . "Q\n";
+			}
+			$pages[] = [ 'w' => $cell_w, 'h' => $page_h, 'trim' => null, 'content' => $content ];
+		}
+		return self::write_pdf( $pages, $image );
 	}
 
 	/** "line · page 2 of 3" when the copies need more than one page. */

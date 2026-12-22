@@ -194,6 +194,11 @@
 			"postTypes": [ "page" ]
 		},
 		{
+			"name": "window-decals",
+			"title": "Window Decals",
+			"postTypes": [ "page" ]
+		},
+		{
 			"name": "yeffowraps",
 			"title": "YeffoWraps (pen wraps)",
 			"postTypes": [ "page" ]

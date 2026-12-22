@@ -233,8 +233,8 @@ class YeffoPrint_Cart_Pricing {
 			}
 
 			// Sticker packs are already priced per pack, and car decals,
-			// phone skins and card skins have their own tiers; none count toward custom sticker tiers.
-			if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::CAR_DECAL ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::CARD_SKIN ] ) ) {
+			// phone skins, card skins and window decals have their own prices; none count toward custom sticker tiers.
+			if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::CAR_DECAL ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::CARD_SKIN ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::WINDOW_DECAL ] ) ) {
 				continue;
 			}
 
@@ -335,6 +335,11 @@ class YeffoPrint_Cart_Pricing {
 		// the cart (the sticker tier quantity passed in doesn't apply).
 		if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::CAR_DECAL ] ) && class_exists( 'YeffoPrint_Car_Decals' ) ) {
 			return YeffoPrint_Car_Decals::calculate_for_cart_item( $cart_item );
+		}
+
+		// Window decal: its own size formula, no tiers.
+		if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::WINDOW_DECAL ] ) && class_exists( 'YeffoPrint_Window_Decals' ) ) {
+			return YeffoPrint_Window_Decals::calculate_for_cart_item( $cart_item );
 		}
 
 		// Phone skin: flat price per skin by coverage, skin tiers.
@@ -613,6 +618,18 @@ class YeffoPrint_Cart_Pricing {
 				}
 				$rows[] = [ 'key' => __( 'Shape', 'yeffoprint-core' ), 'value' => YeffoPrint_Sticker_Pricing::SHAPES[ $cart_item[ YeffoPrint_Cart_Item_Keys::SHAPE ] ?? '' ] ?? '' ];
 			}
+			$rows[] = [ 'key' => __( 'Quantity', 'yeffoprint-core' ), 'value' => number_format_i18n( (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 ) ) ];
+			$request_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::CUSTOM_ORDER_ID ] ?? 0 );
+			if ( $request_id && get_post_meta( $request_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, true ) ) {
+				$rows[] = [ 'key' => __( 'Proof before printing', 'yeffoprint-core' ), 'value' => __( 'Yes', 'yeffoprint-core' ) ];
+			}
+			return array_merge( $item_data, $rows );
+		}
+
+		// Window decal: what it says, how it's made; then quantity.
+		$window_decal = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::WINDOW_DECAL ] ?? [] );
+		if ( $window_decal && class_exists( 'YeffoPrint_Window_Decals' ) ) {
+			$rows   = YeffoPrint_Window_Decals::display_rows( $window_decal );
 			$rows[] = [ 'key' => __( 'Quantity', 'yeffoprint-core' ), 'value' => number_format_i18n( (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::TOTAL_QTY ] ?? 0 ) ) ];
 			$request_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::CUSTOM_ORDER_ID ] ?? 0 );
 			if ( $request_id && get_post_meta( $request_id, YeffoPrint_Custom_Order_Meta::PROOF_REQUESTED, true ) ) {

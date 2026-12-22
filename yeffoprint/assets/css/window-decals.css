@@ -1,0 +1,60 @@
+/*
+ * Window Decals (/window-decals/): only what the Sticker Designer
+ * (sticker-designer.css) and Car Decals (car-decals.css) don't have.
+ */
+.yp-wd .yp-wd__tabs { grid-template-columns: repeat(3, 1fr); max-width: 760px; }
+.yp-wd .yp-sd__stage { aspect-ratio: 1 / 1.08; }
+.yp-wd.yp-section { padding-top: 0; margin-top: 0; }
+.yp-wd .yp-wd__tabs button span span { display: inline; }
+.yp-wd__light { margin-left: auto; }
+.yp-wd__steps { display: flex; flex-direction: column; gap: 14px; }
+
+.yp-wd__groups { display: flex; flex-direction: column; gap: 10px; }
+.yp-wd__group { border: 1.5px solid var(--sd-line); border-radius: 13px; padding: 12px; display: flex; flex-direction: column; gap: 10px; }
+.yp-wd__days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 5px; }
+.yp-wd .yp-wd__days button { height: 40px; padding: 0; border: 0; border-radius: 9px; background: #F3F1EC; color: #6b675f; font-size: 14px; font-weight: 600; }
+.yp-wd .yp-wd__days button[aria-pressed="true"] { background: var(--sd-ink); color: #fff; }
+.yp-wd__times { display: flex; align-items: center; gap: 8px; }
+.yp-wd .yp-wd__times select { flex: 1; min-width: 0; height: 44px; margin: 0; padding: 0 10px; border: 1.5px solid #DDD9D2; border-radius: 10px; background-color: #fff; font: inherit; font-size: 16px; }
+.yp-wd__links { display: flex; gap: 16px; font-size: 13.5px; }
+.yp-wd__links:empty { display: none; }
+.yp-wd .yp-wd__wide { padding: 10px; }
+.yp-wd__self { align-self: flex-start; }
+
+.yp-wd .yp-wd__input { width: 100%; min-width: 0; height: 46px; margin: 0; padding: 0 12px; border: 1.5px solid #DDD9D2; border-radius: 10px; background: #fff; font: inherit; font-size: 16px; }
+.yp-wd__line { display: flex; align-items: center; gap: 6px; }
+.yp-wd__drop { position: relative; }
+.yp-wd__drop input[type="file"] { position: absolute; inset: 0; width: 100%; height: 100%; opacity: 0; cursor: pointer; }
+.yp-wd__drop:focus-within { outline: 2px solid var(--sd-cyan); outline-offset: 2px; }
+.yp-wd__drop .yp-sd__thumb b { font-size: 24px; font-weight: 400; color: var(--sd-muted); }
+.yp-wd__drop .yp-sd__drop-sub { white-space: normal; }
+
+.yp-wd__cards, .yp-wd__sizes { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 9px; }
+.yp-wd__sides { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.yp-wd__cards canvas { width: 100%; height: auto; border-radius: 8px; }
+.yp-wd__cards .yp-sd__card { align-items: center; text-align: center; }
+.yp-wd__cards small { font-size: 12px; color: var(--sd-muted); }
+.yp-wd .yp-sd__card:disabled, .yp-wd .yp-sd__chip:disabled { opacity: .45; cursor: not-allowed; }
+.yp-wd__sides .yp-sd__card svg { height: auto; border-radius: 9px; }
+.yp-wd__chip-s { font-size: 13px; line-height: 1.35; font-weight: 400; color: #55524C; }
+.yp-wd .yp-wd__sizes .yp-sd__chip { min-width: 0; }
+.yp-wd__sizes b { margin-top: 3px; font-size: 18px; font-weight: 600; }
+.yp-wd .yp-wd__dot { width: 34px; height: 34px; }
+.yp-wd__dot[aria-pressed="true"] { outline: 2px solid var(--sd-ink); outline-offset: 2px; }
+
+.yp-wd__qty { display: flex; align-items: center; justify-content: space-between; }
+.yp-wd .yp-wd__qty button { width: 44px; height: 44px; }
+.yp-wd__parts { display: grid; grid-template-columns: 1fr 1fr; gap: 4px; padding: 4px; border-radius: 14px; background: #EFEDE8; }
+.yp-wd .yp-wd__parts button { border: 0; border-radius: 11px; padding: 11px; background: transparent; font-weight: 600; font-size: 15px; }
+.yp-wd .yp-wd__parts button[aria-pressed="true"] { background: #fff; box-shadow: 0 1px 3px rgba(0, 0, 0, .12); }
+.yp-wd__sum { display: flex; flex-direction: column; gap: 8px; }
+.yp-wd__save { color: var(--sd-ok); }
+
+@media (max-width: 900px) {
+	.yp-wd .yp-sd__stage { aspect-ratio: auto; height: min(32vh, 290px); }
+}
+@media (max-width: 560px) {
+	.yp-wd .yp-wd__tabs button { padding: 10px 4px; }
+	.yp-wd .yp-wd__tabs button b { font-size: 14px; line-height: 1.25; }
+	.yp-wd .yp-wd__tabs button > span { display: none; }
+}

@@ -512,6 +512,11 @@ class YeffoPrint_Cart_Controller {
 		if ( $decal && class_exists( 'YeffoPrint_Car_Decals' ) ) {
 			$title = YeffoPrint_Car_Decals::title( $decal );
 		}
+		$window_decal = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::WINDOW_DECAL ] ?? [] );
+		if ( $window_decal && class_exists( 'YeffoPrint_Window_Decals' ) ) {
+			$title = YeffoPrint_Window_Decals::title( $window_decal );
+			$decal = [ 'kind' => 'lettering', 'colors' => [ $window_decal['color'] ?? '' ] ] + $window_decal; // Size, color and "decals" read the same in the line below.
+		}
 		$skin = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ?? [] );
 		if ( $skin && class_exists( 'YeffoPrint_Phone_Skins' ) ) {
 			$title = YeffoPrint_Phone_Skins::title( $skin );
