@@ -96,7 +96,7 @@ namespace YeffoPrintStation
 
         public bool InProgress => Box != null && !Box.Bool("done") && Checked.Count > 0;
 
-        /// <summary>"P1188:WHITEG" (sheet header), "P1188:WHITEG:2/3" (sheet 2 of 3), "P1188R1:WHITEG" (a remake's header), "P1188" (packing slip), "YP-1188", "1188" or "1188-R1".</summary>
+        /// <summary>"P1188:WHITEG" (sheet header), "P1188:WHITEG:2/3" (sheet 2 of 3), "P1188R1:WHITEG" (a remake's header), "P1188" (packing slip), "P1188R1" (a remake's slip), "YP-1188", "1188" or "1188-R1".</summary>
         public static (int id, string remake, string tag, int k, int n)? Parse(string raw)
         {
             var text = (raw ?? "").Trim().ToUpperInvariant();
@@ -223,16 +223,14 @@ namespace YeffoPrintStation
                 foreach (var l in hits) Mark(l.Str("id"), "SCANNED");
                 LastScanNote = $"Sheet {k} of {n}: all {n} {(tag == "" ? "" : hits[0].Str("material") + " ")}sheets scanned, {hits.Count} label {(hits.Count == 1 ? "row" : "rows")} checked.";
             }
-            else if (tag == "" && remake != "")
-            {
-                LastScanNote = "Remake box. Scan each panel header or tap the lines.";
-            }
             else if (tag == "")
             {
                 // The packing slip itself.
-                var slip = Lines.FirstOrDefault(l => l.Str("kind") == "slip");
+                var slip = Lines.FirstOrDefault(l => l.Str("kind") == "slip" && l.Str("remake") == remake);
                 if (slip != null) Mark(slip.Str("id"), "SCANNED");
-                LastScanNote = "Packing slip. Now scan each panel header.";
+                LastScanNote = remake == "" ? "Packing slip. Now scan each panel header."
+                    : slip != null ? "Remake packing slip. Now scan each panel header."
+                    : "Remake. Scan each panel header or tap the lines.";
             }
             else
             {

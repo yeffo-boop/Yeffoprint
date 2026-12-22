@@ -263,7 +263,25 @@ class YeffoPrint_Order_Remakes {
 			self::REASONS[ $reason ]
 		) );
 		$order->save();
+
+		// Its own packing slip, so the box can be opened with a scan.
+		$queue = class_exists( 'YeffoPrint_Admin_Print_Queue_Controller' ) ? YeffoPrint_Admin_Print_Queue_Controller::instance() : null;
+		if ( $queue ) {
+			$queue->maybe_queue_remake_slip( $order, $remake );
+		}
 		return $remake;
+	}
+
+	/** Remembers when the remake's packing slip was queued for the station. */
+	public static function mark_slip( \WC_Order $order, string $id ): void {
+		$rows = self::remakes( $order );
+		foreach ( $rows as $i => $row ) {
+			if ( (string) ( $row['id'] ?? '' ) === $id ) {
+				$rows[ $i ]['slip_at'] = time();
+			}
+		}
+		$order->update_meta_data( self::META_REMAKES, $rows );
+		$order->save_meta_data();
 	}
 
 	/** @return array|\WP_Error the changed remake */

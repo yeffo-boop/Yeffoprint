@@ -238,7 +238,9 @@ namespace YeffoPrintStation
                     var printer = SlipPrinter();
                     if (printer == "") throw new Exception("No packing slip printer is picked on the Print station page.");
                     var slip = await site.Get("admin/next/print-queue/" + job.Str("id") + "/slip").ConfigureAwait(false);
-                    Printing.PackingSlip(slip.List("lines"), printer, job.Int("order_id"));
+                    var barcode = slip.Str("barcode");
+                    if (barcode == "" && job.Int("order_id") > 0) barcode = "P" + job.Int("order_id");
+                    Printing.PackingSlip(slip.List("lines"), printer, barcode);
                     await SetStatus(job, "printed").ConfigureAwait(false);
                     Log.Info($"Packing slip for order {number} -> {printer}");
                     Remember($"Packing slip · {number}");

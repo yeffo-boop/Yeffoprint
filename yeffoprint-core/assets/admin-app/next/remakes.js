@@ -68,6 +68,24 @@
 		return '';
 	}
 
+	/** Its packing slip prints by itself when it's made; this prints another. */
+	function slipButton( r, orderId ) {
+		if ( 'next' === r.ship || ( 'print' !== r.status && 'ready' !== r.status ) ) {
+			return '';
+		}
+		return '<button type="button" class="ypn-more" data-ypn-rm-slip="' + escAttr( r.id ) + '" data-ypn-rm-slip-order="' + escAttr( orderId ) + '" title="Print this remake’s packing slip at the print station">Print slip</button>';
+	}
+
+	function sendSlip( button ) {
+		button.disabled = true;
+		post( 'admin/next/print-queue', { order_id: Number( button.getAttribute( 'data-ypn-rm-slip-order' ) ), kind: 'slip', remake: button.getAttribute( 'data-ypn-rm-slip' ) } ).then( function ( r ) {
+			button.textContent = r.script_online ? 'Slip sent ✓' : 'Slip queued, prints when the station is on';
+		} ).catch( function ( error ) {
+			button.disabled = false;
+			window.alert( 'Couldn’t send the slip: ' + error.message );
+		} );
+	}
+
 	function itemsText( items ) {
 		return items.map( function ( i ) { return i.qty + ' × ' + ( i.title || 'label' ) + ( i.material ? ' · ' + i.material : '' ); } ).join( ', ' );
 	}
@@ -174,7 +192,7 @@
 					return '<div class="ypn-rm__job"><div><b>' + esc( r.number ) + '</b> ' + statusPill( r ) +
 						'<small>' + esc( itemsText( r.items ) ) + '</small>' +
 						'<small>' + esc( r.reason_label + ' · ' + r.payer_label + ' · ' + r.ship_label ) + ( 'customer' !== r.payer && 'cancelled' !== r.status ? ' · ' + esc( money( r.cost ) ) : '' ) + '</small></div>' +
-						'<div class="ypn-rm__jobacts">' + nextStep( r, orderId ) +
+						'<div class="ypn-rm__jobacts">' + nextStep( r, orderId ) + slipButton( r, orderId ) +
 						( 'print' === r.status || 'ready' === r.status ? '<button type="button" class="ypn-more" data-ypn-rm-status="cancelled" data-ypn-rm="' + escAttr( r.id ) + '">Cancel</button>' : '' ) + '</div></div>';
 				} ).join( '' ) + '</div>' : '' ) +
 				( form ? formHtml() : ( data.labels.length
@@ -251,7 +269,9 @@
 			if ( ! t ) {
 				return;
 			}
-			if ( t.hasAttribute( 'data-ypn-rm-open' ) ) {
+			if ( t.hasAttribute( 'data-ypn-rm-slip' ) ) {
+				sendSlip( t );
+			} else if ( t.hasAttribute( 'data-ypn-rm-open' ) ) {
 				openForm( null );
 			} else if ( t.hasAttribute( 'data-ypn-rm-cancel' ) ) {
 				form = null;
@@ -375,7 +395,7 @@
 									'<td class="ypn-hide-phone">' + esc( j.payer_label ) + '</td>' +
 									'<td>' + ( 'customer' === j.payer || 'cancelled' === j.status ? '—' : money( j.cost ) ) + '</td>' +
 									'<td>' + statusPill( j ) + '</td>' +
-									'<td>' + nextStep( j, j.order_id ).replace( 'data-ypn-rm=', 'data-ypn-order="' + j.order_id + '" data-ypn-rm=' ) + '</td></tr>';
+									'<td>' + nextStep( j, j.order_id ).replace( 'data-ypn-rm=', 'data-ypn-order="' + j.order_id + '" data-ypn-rm=' ) + slipButton( j, j.order_id ) + '</td></tr>';
 							} ).join( '' ) + '</tbody></table>'
 							: '<p class="ypn-muted">' + ( 'open' === show ? 'No remakes waiting. Start one from an order page with “+ Remake labels”.' : 'Nothing here for this period.' ) + '</p>' ) +
 						'<p class="ypn-muted">Remakes waiting to print are in <a href="#/print-runs">Print runs</a> as their own rows.</p>' +
@@ -396,6 +416,9 @@
 					show = b.getAttribute( 'data-ypn-show' );
 					draw( data );
 				} );
+			} );
+			viewEl.querySelectorAll( '[data-ypn-rm-slip]' ).forEach( function ( b ) {
+				b.addEventListener( 'click', function () { sendSlip( b ); } );
 			} );
 			viewEl.querySelectorAll( '[data-ypn-rm-status]' ).forEach( function ( b ) {
 				b.addEventListener( 'click', function () {

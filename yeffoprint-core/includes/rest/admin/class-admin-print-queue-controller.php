@@ -95,11 +95,21 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	private const SLIP_STATION_VERSION = '1.1.0';
 
 	/**
+	 * First station app that puts a remake's own barcode ("P1188R1") on
+	 * its slip. An older one would print the original order's barcode and
+	 * open the wrong box, so remake slips wait for the update.
+	 */
+	private const REMAKE_SLIP_STATION_VERSION = '3.3.0';
+
+	/** Set once slips were queued for the remakes made before remakes had them. */
+	private const REMAKE_SLIPS_OPTION = 'yeffoprint_remake_slips_caught_up';
+
+	/**
 	 * The station app this site expects (station-app/YeffoPrintStation.csproj
 	 * <Version>; site-check compares them). The release workflow publishes
 	 * it as tag station-v<version>.
 	 */
-	public const APP_VERSION = '3.2.0';
+	public const APP_VERSION = '3.3.0';
 
 	private const APP_RELEASE_URL = 'https://github.com/yeffo-boop/Yeffoprint/releases/download/station-v%s/YeffoPrintStation.exe';
 
@@ -314,7 +324,12 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			update_option( self::SCRIPT_SEEN_OPTION, time(), false );
 			$setup = $this->setup();
 			$slips = $this->station_prints_slips( $request );
-			$jobs  = array_values( array_filter( $jobs, static function ( array $job ) use ( $setup, $slips ): bool {
+			$remake_slips = $slips && version_compare( (string) $request->get_header( 'X-YP-Station-Version' ), self::REMAKE_SLIP_STATION_VERSION, '>=' );
+			if ( $remake_slips && ! get_option( self::REMAKE_SLIPS_OPTION ) ) {
+				$this->catch_up_remake_slips();
+				$jobs = $this->jobs();
+			}
+			$jobs  = array_values( array_filter( $jobs, static function ( array $job ) use ( $setup, $slips, $remake_slips ): bool {
 				if ( 'pending' !== $job['status'] ) {
 					return false;
 				}
@@ -324,7 +339,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 				if ( 'slip' === ( $job['kind'] ?? '' ) ) {
 					// An older station (before 1.1.0) can't draw slips; it
 					// gets them once it updates itself.
-					return $slips;
+					return empty( $job['remake'] ) ? $slips : $remake_slips;
 				}
 				return $setup['print_labels'] && '' !== $setup['label_printer'];
 			} ) );
@@ -796,7 +811,15 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		}
 
 		if ( 'slip' === $kind ) {
-			$job = $this->queue_slip( $order );
+			$remake = null;
+			$id     = strtoupper( sanitize_text_field( (string) ( $params['remake'] ?? '' ) ) );
+			if ( '' !== $id ) {
+				$remake = YeffoPrint_Order_Remakes::find( $order, $id );
+				if ( ! $remake ) {
+					return new \WP_Error( 'yeffoprint_remake_missing', __( 'That remake could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+				}
+			}
+			$job = $this->queue_slip( $order, $remake );
 			return rest_ensure_response( array_merge( [ 'job' => $job ], $this->station_payload() ) );
 		}
 
@@ -915,8 +938,8 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 
 	/* ---------- Packing slips (drawn by the station, 4x6) ---------- */
 
-	/** Adds a packing slip job for this order and returns it. */
-	public function queue_slip( \WC_Order $order ): array {
+	/** Adds a packing slip job for this order, or for one of its remakes, and returns it. */
+	public function queue_slip( \WC_Order $order, ?array $remake = null ): array {
 		$jobs = $this->jobs();
 		$job  = [
 			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
@@ -929,8 +952,16 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'created'         => gmdate( 'c' ),
 			'updated'         => gmdate( 'c' ),
 		];
+		if ( $remake ) {
+			$job['number'] = YeffoPrint_Order_Remakes::number( $order, $remake );
+			$job['remake'] = (string) $remake['id'];
+		}
 		$jobs[] = $job;
 		$this->save_jobs( $jobs );
+		if ( $remake ) {
+			YeffoPrint_Order_Remakes::mark_slip( $order, (string) $remake['id'] );
+			return $job;
+		}
 		$order->update_meta_data( self::SLIP_META, time() );
 		$order->save_meta_data();
 		return $job;
@@ -955,9 +986,46 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		}
 	}
 
+	/** A station is set up and prints packing slips. */
+	private function slips_on(): bool {
+		return $this->setup()['print_slips'] && '' !== (string) get_option( self::STATION_KEY_OPTION, '' );
+	}
+
+	/**
+	 * A new remake prints its own slip, like a paid order does (direct
+	 * report 2026-12-22: "When doing a remake order, a packing slip never
+	 * prints so I can't use the pack station"). One going in the
+	 * customer's next box is packed from that order's slip.
+	 */
+	public function maybe_queue_remake_slip( \WC_Order $order, array $remake ): void {
+		if ( $this->slips_on() && 'next' !== ( $remake['ship'] ?? 'new' ) && empty( $remake['slip_at'] ) ) {
+			$this->queue_slip( $order, $remake );
+		}
+	}
+
+	/** Once: slips for the remakes still waiting to be packed that were made before remakes had slips. */
+	private function catch_up_remake_slips(): void {
+		update_option( self::REMAKE_SLIPS_OPTION, time(), true );
+		$orders = wc_get_orders( [
+			'limit'        => 100,
+			'type'         => 'shop_order',
+			'meta_key'     => YeffoPrint_Order_Remakes::META_REMAKES, // phpcs:ignore WordPress.DB.SlowDBQuery
+			'meta_compare' => 'EXISTS',
+			'orderby'      => 'date',
+			'order'        => 'DESC',
+		] );
+		foreach ( $orders as $order ) {
+			foreach ( YeffoPrint_Order_Remakes::remakes( $order ) as $remake ) {
+				if ( in_array( $remake['status'] ?? '', [ 'print', 'ready' ], true ) && empty( $remake['pack']['done'] ) ) {
+					$this->maybe_queue_remake_slip( $order, $remake );
+				}
+			}
+		}
+	}
+
 	/** One automatic slip per order, only while a station is set up and slips are on. */
 	private function maybe_queue_slip( \WC_Order $order ): void {
-		if ( ! $this->setup()['print_slips'] || '' === (string) get_option( self::STATION_KEY_OPTION, '' ) ) {
+		if ( ! $this->slips_on() ) {
 			return;
 		}
 		if ( $order->get_meta( self::SLIP_META ) || 'shop_order_refund' === $order->get_type() || 0 === count( $order->get_items() ) ) {
@@ -975,7 +1043,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		return '' !== $version && version_compare( $version, self::SLIP_STATION_VERSION, '>=' );
 	}
 
-	/** `{ lines }` for a slip job: what the station draws. */
+	/** `{ lines, barcode }` for a slip job: what the station draws. */
 	public function job_slip( \WP_REST_Request $request ) {
 		foreach ( $this->jobs() as $job ) {
 			if ( $job['id'] !== $request['id'] || 'slip' !== ( $job['kind'] ?? '' ) ) {
@@ -985,9 +1053,21 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			if ( ! $order instanceof \WC_Order ) {
 				break;
 			}
+			if ( ! empty( $job['remake'] ) ) {
+				$remake = YeffoPrint_Order_Remakes::find( $order, (string) $job['remake'] );
+				if ( ! $remake ) {
+					break;
+				}
+				return rest_ensure_response( [
+					'number'  => YeffoPrint_Order_Remakes::number( $order, $remake ),
+					'barcode' => 'P' . $order->get_id() . $remake['id'],
+					'lines'   => YeffoPrint_Packing_Slip_Lines::for_remake( $order, $remake ),
+				] );
+			}
 			return rest_ensure_response( [
-				'number' => (string) $order->get_order_number(),
-				'lines'  => YeffoPrint_Packing_Slip_Lines::for_order( $order ),
+				'number'  => (string) $order->get_order_number(),
+				'barcode' => 'P' . $order->get_id(),
+				'lines'   => YeffoPrint_Packing_Slip_Lines::for_order( $order ),
 			] );
 		}
 		return new \WP_Error( 'yeffoprint_job_not_found', __( 'That order could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );

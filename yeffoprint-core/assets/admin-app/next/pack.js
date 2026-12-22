@@ -174,8 +174,8 @@
 		 */
 		function sheetScan( orderId, tag, remake, sheet ) {
 			if ( sheet.n <= 1 && ! tag ) {
-				// "P1188" is the packing slip's barcode (the station reads it the same way).
-				var slip = box.lines.filter( function ( l ) { return 'slip' === l.kind && ! checked[ l.id ]; } )[ 0 ];
+				// "P1188" (or a remake's "P1188R1") is the packing slip's barcode (the station reads it the same way).
+				var slip = box.lines.filter( function ( l ) { return 'slip' === l.kind && ( l.remake || '' ) === ( remake || '' ) && ! checked[ l.id ]; } )[ 0 ];
 				if ( slip ) {
 					checked[ slip.id ] = true;
 					save( false );

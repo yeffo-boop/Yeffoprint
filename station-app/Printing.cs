@@ -104,11 +104,11 @@ namespace YeffoPrintStation
         }
 
         /// <summary>
-        /// Draws the site's slip lines at 4x6. With an order id, page 1 starts
-        /// with a Code 128 "P&lt;order id&gt;" so scanning the slip opens the box
+        /// Draws the site's slip lines at 4x6. With a barcode, page 1 starts
+        /// with it as Code 128 ("P1188", or "P1188R1" for a remake) so scanning the slip opens the box
         /// on the Pack screen.
         /// </summary>
-        public static void PackingSlip(List<Dictionary<string, object>> lines, string printer, int orderId)
+        public static void PackingSlip(List<Dictionary<string, object>> lines, string printer, string barcode)
         {
             if (!PrinterNames().Contains(printer)) throw new Exception($"Printer '{printer}' isn't on this computer.");
             using (var doc = new PrintDocument())
@@ -129,9 +129,9 @@ namespace YeffoPrintStation
                     float y = b.Top;
                     const float gap = 3f, indentUnit = 14f, labelCol = 78f;
 
-                    if (first && orderId > 0)
+                    if (first && barcode != "")
                     {
-                        y = DrawBarcode(g, "P" + orderId, b.Right, y);
+                        y = DrawBarcode(g, barcode, b.Right, y);
                         first = false;
                     }
 

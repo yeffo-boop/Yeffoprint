@@ -446,10 +446,23 @@ class YeffoPrint_Admin_Pack_Controller {
 		return $lines;
 	}
 
-	/** A remake's own box: just its labels (and its note), shipped on its own label. */
+	/** A remake's own box: its labels, note and packing slip, shipped on its own label. */
 	private static function remake_box( \WC_Order $order, array $remake ): array {
 		$number = YeffoPrint_Order_Remakes::number( $order, $remake );
 		$lines  = self::remake_lines( $order, $remake );
+		if ( 'next' !== ( $remake['ship'] ?? 'new' ) ) {
+			$lines[] = [
+				'id'       => 'S:' . $order->get_id() . ':' . $remake['id'],
+				'order_id' => $order->get_id(),
+				'remake'   => (string) $remake['id'],
+				'kind'     => 'slip',
+				'title'    => __( 'Packing slip', 'yeffoprint-core' ),
+				'detail'   => __( 'this remake’s own slip', 'yeffoprint-core' ),
+				'material' => '',
+				'tag'      => '',
+				'quantity' => 1,
+			];
+		}
 		$saved  = (array) ( $remake['pack'] ?? [] );
 		$status = (string) $remake['status'];
 		return [

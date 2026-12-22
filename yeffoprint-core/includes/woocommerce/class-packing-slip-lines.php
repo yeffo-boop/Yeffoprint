@@ -37,50 +37,9 @@ class YeffoPrint_Packing_Slip_Lines {
 
 	public static function for_order( \WC_Order $order ): array {
 		$lines = [];
-		$add   = static function ( string $text = '', string $style = 'body', string $right = '', int $indent = 0, string $value = '' ) use ( &$lines ): void {
-			$lines[] = [
-				'text'   => $text,
-				'style'  => $style,
-				'right'  => $right,
-				'indent' => $indent,
-				'value'  => $value,
-			];
-		};
-
-		$date = $order->get_date_created();
-		$add( strtoupper( wp_strip_all_tags( get_bloginfo( 'name' ) ) ?: 'YEFFODESIGN' ), 'brand', '#' . $order->get_order_number() );
-		$add( 'PACKING SLIP', 'kicker', $date ? $date->date_i18n( 'M j, Y' ) : '' );
-		$add( '', 'rule' );
-
-		$add( 'SHIP TO', 'label' );
-		$name    = trim( $order->get_formatted_shipping_full_name() );
-		$use     = '' !== $name ? 'shipping' : 'billing';
-		$name    = '' !== $name ? $name : trim( $order->get_formatted_billing_full_name() );
-		$get     = static function ( string $field ) use ( $order, $use ): string {
-			$method = 'get_' . $use . '_' . $field;
-			return is_callable( [ $order, $method ] ) ? trim( (string) $order->$method() ) : '';
-		};
-		if ( '' !== $name ) {
-			$add( $name, 'bold' );
-		}
-		foreach ( [ 'company', 'address_1', 'address_2' ] as $field ) {
-			if ( '' !== $get( $field ) ) {
-				$add( $get( $field ) );
-			}
-		}
-		$city = implode( ', ', array_filter( [ $get( 'city' ), $get( 'state' ), $get( 'postcode' ) ] ) );
-		if ( '' !== $city ) {
-			$add( $city );
-		}
-		$country = $get( 'country' );
-		if ( '' !== $country && 'US' !== $country ) {
-			$countries = function_exists( 'WC' ) && WC()->countries ? WC()->countries->get_countries() : [];
-			$add( (string) ( $countries[ $country ] ?? $country ) );
-		}
-		if ( $order->get_shipping_method() ) {
-			$add( wp_strip_all_tags( $order->get_shipping_method() ), 'kicker' );
-		}
-		$add( '', 'rule' );
+		$add   = self::adder( $lines );
+		$date  = $order->get_date_created();
+		self::header( $add, $order, (string) $order->get_order_number(), 'PACKING SLIP', $date ? $date->date_i18n( 'M j, Y' ) : '', (string) $order->get_shipping_method() );
 
 		$items = $order->get_items();
 		$qty   = 0;
@@ -143,6 +102,100 @@ class YeffoPrint_Packing_Slip_Lines {
 		$add( sprintf( '%d item(s), %d qty total', count( $items ), $qty ), 'footer', 'Printed ' . wp_date( 'M j, g:i A' ) );
 
 		return $lines;
+	}
+
+	/**
+	 * A remake's own slip ("#1188-R1"): only the labels being replaced and
+	 * how many. The reason, who pays and the staff note stay off it, since
+	 * the customer reads this.
+	 */
+	public static function for_remake( \WC_Order $order, array $remake ): array {
+		$lines  = [];
+		$add    = self::adder( $lines );
+		$number = YeffoPrint_Order_Remakes::number( $order, $remake );
+		self::header( $add, $order, $number, 'PACKING SLIP · REPLACEMENT LABELS', wp_date( 'M j, Y', (int) ( $remake['created'] ?? time() ) ), 'pickup' === ( $remake['ship'] ?? '' ) ? 'Pickup' : '' );
+
+		$by = [];
+		foreach ( YeffoPrint_Order_Design_Sheet::sheet( $order )['labels'] as $label ) {
+			$by[ $label['key'] ] = $label;
+		}
+		$items = (array) ( $remake['items'] ?? [] );
+		$qty   = array_sum( array_map( static fn( array $i ): int => (int) $i['qty'], $items ) );
+		$add( sprintf( 'ITEMS (%d total)', $qty ), 'label' );
+		$add( '', 'rule' );
+
+		foreach ( array_values( $items ) as $n => $item ) {
+			$label = $by[ $item['key'] ] ?? null;
+			$add( ( $n + 1 ) . '. ' . self::clean( (string) ( $label['name'] ?? $item['title'] ) ), 'item', 'x' . (int) $item['qty'] );
+			$rows = [
+				[ 'Size', (string) ( $label['size'] ?? '' ) ],
+				[ 'Material', (string) ( $item['material'] ?? ( $label['material'] ?? '' ) ) ],
+			];
+			foreach ( (array) ( $label['fields'] ?? [] ) as $field ) {
+				$rows[] = [ (string) $field['label'], (string) $field['display'] ];
+			}
+			foreach ( $rows as [ $key, $value ] ) {
+				$value = self::clean( $value );
+				if ( '' !== $value ) {
+					$add( self::clean( $key ), 'field', '', 1, $value );
+				}
+			}
+			$add( '', 'space' );
+		}
+
+		$add( '', 'rule' );
+		$add( sprintf( 'Replaces labels from order #%s', $order->get_order_number() ), 'footer', 'Printed ' . wp_date( 'M j, g:i A' ) );
+		return $lines;
+	}
+
+	/** Appends one line to $lines per call. */
+	private static function adder( array &$lines ): \Closure {
+		return static function ( string $text = '', string $style = 'body', string $right = '', int $indent = 0, string $value = '' ) use ( &$lines ): void {
+			$lines[] = [
+				'text'   => $text,
+				'style'  => $style,
+				'right'  => $right,
+				'indent' => $indent,
+				'value'  => $value,
+			];
+		};
+	}
+
+	/** Store name, number, date, who it ships to and how. */
+	private static function header( \Closure $add, \WC_Order $order, string $number, string $kicker, string $date, string $shipping ): void {
+		$add( strtoupper( wp_strip_all_tags( get_bloginfo( 'name' ) ) ?: 'YEFFODESIGN' ), 'brand', '#' . $number );
+		$add( $kicker, 'kicker', $date );
+		$add( '', 'rule' );
+
+		$add( 'SHIP TO', 'label' );
+		$name    = trim( $order->get_formatted_shipping_full_name() );
+		$use     = '' !== $name ? 'shipping' : 'billing';
+		$name    = '' !== $name ? $name : trim( $order->get_formatted_billing_full_name() );
+		$get     = static function ( string $field ) use ( $order, $use ): string {
+			$method = 'get_' . $use . '_' . $field;
+			return is_callable( [ $order, $method ] ) ? trim( (string) $order->$method() ) : '';
+		};
+		if ( '' !== $name ) {
+			$add( $name, 'bold' );
+		}
+		foreach ( [ 'company', 'address_1', 'address_2' ] as $field ) {
+			if ( '' !== $get( $field ) ) {
+				$add( $get( $field ) );
+			}
+		}
+		$city = implode( ', ', array_filter( [ $get( 'city' ), $get( 'state' ), $get( 'postcode' ) ] ) );
+		if ( '' !== $city ) {
+			$add( $city );
+		}
+		$country = $get( 'country' );
+		if ( '' !== $country && 'US' !== $country ) {
+			$countries = function_exists( 'WC' ) && WC()->countries ? WC()->countries->get_countries() : [];
+			$add( (string) ( $countries[ $country ] ?? $country ) );
+		}
+		if ( '' !== $shipping ) {
+			$add( wp_strip_all_tags( $shipping ), 'kicker' );
+		}
+		$add( '', 'rule' );
 	}
 
 	/** Plain text: no tags, entities decoded, runs of whitespace kept to single spaces. */
