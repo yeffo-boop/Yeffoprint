@@ -90,6 +90,8 @@ class YeffoPrint_Custom_Sticker_Controller {
 			'shapes'           => YeffoPrint_Sticker_Pricing::SHAPES,
 			// "Enhance my art" for blurry uploads (YeffoPrint_Art_Enhancer).
 			'enhance'          => class_exists( 'YeffoPrint_Art_Enhancer' ) && YeffoPrint_Art_Enhancer::is_enabled(),
+			// Off: clear vinyl prints with no white under the art (YeffoPrint_Sticker_Design::white_ink()).
+			'white_ink'        => YeffoPrint_Sticker_Design::white_ink(),
 			'quantity_presets' => function_exists( 'yeffoprint_core_quantity_presets' ) ? yeffoprint_core_quantity_presets() : [],
 			// Same numbers YeffoPrint_Sticker_Pricing::calculate() uses, so
 			// the designer can show a price on every quantity button

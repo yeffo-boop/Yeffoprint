@@ -242,7 +242,8 @@
 	/* ---------- price (mirrors YeffoPrint_Car_Decals::breakdown()) ---------- */
 	function unitPrice( q ) {
 		if ( ! layout ) { return { unit: 0, before: 0, tier: null, pct: 0 }; }
-		var base = Math.round( Math.max( P( 'min_unit_price', 0 ), P( 'custom_base_per_sticker', 0 ) + P( 'custom_rate_per_sq_in', 0 ) * layout.w * layout.h ) * 100 + 1e-6 ) / 100;
+		var size = Math.max( P( 'min_unit_price', 0 ), P( 'custom_base_per_sticker', 0 ) + P( 'custom_rate_per_sq_in', 0 ) * round2( layout.w ) * round2( layout.h ) );
+		var base = OPT.pricing.whole_dollars ? Math.ceil( Math.round( size * 1e4 ) / 1e4 ) : Math.round( size * 100 + 1e-6 ) / 100;
 		var extra = Math.max( 0, colorsUsed().length - 1 ) * P( 'extra_color', 0 ), tier = null;
 		( OPT.pricing.tiers || [] ).forEach( function ( t ) { if ( q >= t.threshold ) { tier = t; } } );
 		var disc = tier ? Math.round( base * tier.value ) / 100 : 0;

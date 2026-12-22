@@ -26,6 +26,14 @@ class YeffoPrint_Sticker_Design {
 
 	public const MAX_BORDER_IN = 0.5;
 
+	/** Option: white ink is loaded in the printer (Pricing > Sticker Pricing). Off by default: Jeff has none (2026-12-21). */
+	public const WHITE_INK_OPTION = 'yeffoprint_white_ink';
+
+	/** Whether "Print white under my art" can be offered on clear vinyl. */
+	public static function white_ink(): bool {
+		return (bool) get_option( self::WHITE_INK_OPTION, false );
+	}
+
 	/**
 	 * Only known keys, clamped to sane ranges. Returns [] when nothing
 	 * was sent (an older form, the admin's Create Order, a reorder link).
@@ -45,7 +53,7 @@ class YeffoPrint_Sticker_Design {
 			'border_in'      => $clamp( $raw['border_in'] ?? 0, 0, self::MAX_BORDER_IN ),
 			'corner_pct'     => (int) $clamp( $raw['corner_pct'] ?? 0, 0, 50 ),
 			'remove_bg'      => ! empty( $raw['remove_bg'] ),
-			'white_underlay' => ! empty( $raw['white_underlay'] ),
+			'white_underlay' => ! empty( $raw['white_underlay'] ) && self::white_ink(),
 			// Custom sizes and car decals go up to 48" on the long side.
 			'width_in'       => $clamp( $raw['width_in'] ?? 0, 0, 48 ),
 			'height_in'      => $clamp( $raw['height_in'] ?? 0, 0, 48 ),
