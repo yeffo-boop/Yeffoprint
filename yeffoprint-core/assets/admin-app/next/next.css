@@ -3022,6 +3022,64 @@ body.yp-next .ypn-note-add textarea {
 	color: var(--ypn-mute);
 }
 
+/* Labels card › Change template: design picker, carried-over notes, label picture. */
+.ypn-ct__results {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+	gap: 10px;
+	margin-top: 12px;
+}
+
+.ypn-ct__design {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 8px;
+	border: 1px solid var(--ypn-line);
+	border-radius: 12px;
+	background: var(--ypn-soft);
+	color: var(--ypn-ink);
+	font: inherit;
+	font-size: 13px;
+	text-align: left;
+	cursor: pointer;
+}
+
+.ypn-ct__design:hover,
+.ypn-ct__design:focus-visible {
+	border-color: var(--ypn-cy);
+}
+
+.ypn-ct__design img,
+.ypn-ct__noimg {
+	width: 100%;
+	aspect-ratio: 2 / 1;
+	object-fit: contain;
+	border-radius: 8px;
+	background: rgba(255, 255, 255, 0.06);
+}
+
+.ypn-ct__design small {
+	color: var(--ypn-mute);
+}
+
+.ypn-ct__notes {
+	margin: 0 0 12px;
+	padding: 10px 12px 10px 28px;
+	border-left: 3px solid var(--ypn-yel);
+	border-radius: 8px;
+	background: var(--ypn-soft);
+	font-size: 14px;
+}
+
+.ypn-ct__pv canvas {
+	display: block;
+	max-width: min(100%, 320px);
+	max-height: 320px;
+	margin: 0 0 10px;
+	border-radius: 6px;
+}
+
 .ypn-lfe + .ypn-lfe {
 	padding-top: 14px;
 	border-top: 1px solid var(--ypn-line, rgba(0, 0, 0, 0.08));
@@ -3889,7 +3947,8 @@ body.yp-next .ypn-card__title:has(.ypn-more--sheet) {
 	letter-spacing: 0;
 }
 
-.ypn-card__title:has(.ypn-more--sheet) [data-ypn-edit-labels] {
+.ypn-card__title:has(.ypn-more--sheet) [data-ypn-edit-labels],
+.ypn-card__title:has(.ypn-more--sheet) [data-ypn-change-template] {
 	margin: 0;
 	text-transform: none;
 	letter-spacing: 0;

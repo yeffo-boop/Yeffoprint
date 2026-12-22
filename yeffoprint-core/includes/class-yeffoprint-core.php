@@ -228,6 +228,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-addon-nudge.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-free-shipping-bar.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-label-changes.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-template-change.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-addon-email-notice.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-order-addon-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-order-tracking-controller.php';

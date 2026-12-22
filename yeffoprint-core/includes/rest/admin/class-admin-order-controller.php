@@ -656,6 +656,8 @@ class YeffoPrint_Admin_Order_Controller {
 			// Labels card's Edit form, and a customer's request waiting on
 			// Approve / Decline.
 			'label_lines'          => YeffoPrint_Order_Label_Changes::admin_can_edit( $order ) ? YeffoPrint_Order_Label_Changes::editable_lines( $order ) : [],
+			// Template batches that can still move to another design (class-order-template-change.php).
+			'template_lines'       => YeffoPrint_Order_Template_Change::lines( $order ),
 			// Unpaid: the Edit labels form also changes quantities (repriced).
 			'label_qty_editable'   => YeffoPrint_Order_Label_Changes::can_edit_quantities( $order ),
 			'change_request'       => YeffoPrint_Order_Label_Changes::get_request( $order ),

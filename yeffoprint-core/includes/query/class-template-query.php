@@ -59,12 +59,12 @@ class YeffoPrint_Template_Query {
 				break;
 
 			case 'popularity':
-				$query->set( 'yp_sort_meta', [ YeffoPrint_Template_Meta::POPULARITY, true ] );
+				$query->set( 'yp_sort_meta', YeffoPrint_Template_Meta::POPULARITY );
 				break;
 
 			case 'featured':
 			default:
-				$query->set( 'yp_sort_meta', [ YeffoPrint_Template_Meta::FEATURED, false ] );
+				$query->set( 'yp_sort_meta', YeffoPrint_Template_Meta::FEATURED );
 				break;
 		}
 	}
@@ -76,21 +76,22 @@ class YeffoPrint_Template_Query {
 	 * the meta row, so a template that never saved _yp_featured (every
 	 * template created from the dashboard or REST, e.g. the 15 added
 	 * 2026-12-20) silently dropped out of the default gallery view. With
-	 * the LEFT JOIN those templates stay and sort after the ones that
-	 * have the value, newest first.
+	 * the LEFT JOIN those templates stay, and ties sort newest first.
 	 */
 	public function sort_by_meta_clauses( array $clauses, \WP_Query $query ): array {
-		$sort = $query->get( 'yp_sort_meta' );
-		if ( ! is_array( $sort ) || 2 !== count( $sort ) ) {
+		$key = $query->get( 'yp_sort_meta' );
+		if ( ! is_string( $key ) || '' === $key ) {
 			return $clauses;
 		}
 		global $wpdb;
-		[ $key, $numeric ] = $sort;
 		$clauses['join']   .= $wpdb->prepare(
 			" LEFT JOIN {$wpdb->postmeta} AS yp_sort ON ( {$wpdb->posts}.ID = yp_sort.post_id AND yp_sort.meta_key = %s )",
 			$key
 		);
-		$value              = $numeric ? 'CAST( yp_sort.meta_value AS SIGNED )' : 'yp_sort.meta_value';
+		// Missing, '' and '0' all mean "not set" and must rank the same.
+		// Otherwise a new template with no saved row lands at the very
+		// bottom, under every older one that has a stored 0.
+		$value              = "CAST( COALESCE( NULLIF( yp_sort.meta_value, '' ), '0' ) AS SIGNED )";
 		$clauses['orderby'] = "{$value} DESC, {$wpdb->posts}.post_date DESC";
 		return $clauses;
 	}

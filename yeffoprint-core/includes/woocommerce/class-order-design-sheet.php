@@ -267,8 +267,11 @@ class YeffoPrint_Order_Design_Sheet {
 		$size    = json_decode( (string) $item->get_meta( '_yp_size_snapshot' ), true );
 		$size_id = (int) ( $size['id'] ?? 0 );
 
-		$w = (float) $item->get_meta( '_yp_custom_width_in' );
-		$h = (float) $item->get_meta( '_yp_custom_height_in' );
+		return self::template_print_info( $template_id, $size_id, (float) $item->get_meta( '_yp_custom_width_in' ), (float) $item->get_meta( '_yp_custom_height_in' ) );
+	}
+
+	/** print_info() for a design and size on their own (Change template's picture). $w and $h: a typed custom size in inches, else 0. */
+	public static function template_print_info( int $template_id, int $size_id, float $w = 0.0, float $h = 0.0 ): ?array {
 		if ( ( $w <= 0 || $h <= 0 ) && $size_id ) {
 			$w = (float) get_post_meta( $size_id, YeffoPrint_Commerce_Record_Meta::PRINT_WIDTH_MM, true ) / 25.4;
 			$h = (float) get_post_meta( $size_id, YeffoPrint_Commerce_Record_Meta::PRINT_HEIGHT_MM, true ) / 25.4;

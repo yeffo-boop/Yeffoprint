@@ -584,7 +584,7 @@ class YeffoPrint_Order_Item_Meta {
 		$item->add_meta_data( __( 'Custom Design Request', 'yeffoprint-core' ), $custom_order_id ? get_the_title( $custom_order_id ) : '—', true );
 	}
 
-	private static function record_snapshot( int $post_id ): array {
+	public static function record_snapshot( int $post_id ): array {
 		if ( ! $post_id ) {
 			return [];
 		}
