@@ -47,3 +47,7 @@ Station.cs holds a pending sheet job whose material differs from the vinyl the a
 ## Every sheet scanned (3.2.0, plugin 0.9.69)
 
 When an order's material takes more than one panel or sheet, each header barcode carries its own number, "P1188:WHITEG:2/3" (label-print.js sheetCoder; numbered across every file when a big order is split). Pack.cs notes each one in Scanned and ticks that material's label rows only once sheets 1 to 3 are all in, so the box can't finish (or auto-buy the label) with a sheet missing. A row part way shows "1 OF 3 SHEETS"; scanning the same sheet twice warns and says which are left. Scanned sheets are saved with the box (POST admin/next/pack/{id} "scanned"), so the dashboard's Pack screen carries on from the same place. A lone sheet still reads "P1188:WHITEG" and sheets printed before 0.9.69 tick the material in one scan as before. Tapping a row still checks it by hand.
+
+## Remake packing slips (3.3.0, plugin 0.9.76)
+
+A remake prints its own slip when it's made. The slip job's `/slip` answer carries `barcode` ("P1188", or "P1188R1" for a remake) and the app draws that. Scanning a remake's slip opens the remake's box and ticks its packing slip row. The site holds remake slips back from apps older than 3.3.0, which would draw the original order's barcode.
