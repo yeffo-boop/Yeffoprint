@@ -62,8 +62,8 @@ class YeffoPrint_Commerce_Record_Meta {
 		'both'    => 'Labels & Stickers',
 		// Car decals only (class-car-decals.php): outdoor vinyl + laminate, cut vinyl.
 		'decal'   => 'Car decals',
-		// Phone skins only (class-phone-skins.php): skin vinyl + laminate.
-		'skin'    => 'Phone skins',
+		// Phone and card skins (class-phone-skins.php, class-card-skins.php): skin vinyl + laminate.
+		'skin'    => 'Phone & card skins',
 	];
 
 	/**

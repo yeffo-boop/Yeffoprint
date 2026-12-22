@@ -762,8 +762,9 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
-	// Phone skins (/phone-skins/): skin designer on a drawing of the phone (class-phone-skins.php).
-	if ( is_page() && in_array( get_page_template_slug(), [ 'phone-skins', 'phone-skins.html' ], true ) ) {
+	// Phone skins and card skins (/phone-skins/, /card-skins/): one skin designer, on a drawing of the phone or card (class-phone-skins.php, class-card-skins.php).
+	$skin_page = is_page() ? preg_replace( '/\.html$/', '', (string) get_page_template_slug() ) : '';
+	if ( in_array( $skin_page, [ 'phone-skins', 'card-skins' ], true ) ) {
 		wp_enqueue_style(
 			'yeffoprint-configurator',
 			get_theme_file_uri( 'assets/css/configurator.css' ),
@@ -787,6 +788,7 @@ add_action( 'wp_enqueue_scripts', function () {
 			nocache_headers();
 		}
 		wp_localize_script( 'yeffoprint-phone-skins', 'yeffoprintPhoneSkins', [
+			'route'   => $skin_page,
 			'restUrl' => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
 			'nonce'   => wp_create_nonce( 'wp_rest' ),
 		] );

@@ -485,6 +485,15 @@ class YeffoPrint_Order_Item_Meta {
 			}
 		}
 
+		// Card skin: chip, coverage, direction, design, text.
+		$card_skin = (array) ( $values[ YeffoPrint_Cart_Item_Keys::CARD_SKIN ] ?? [] );
+		if ( $card_skin && class_exists( 'YeffoPrint_Card_Skins' ) ) {
+			$item->add_meta_data( YeffoPrint_Card_Skins::ITEM_META, wp_json_encode( $card_skin ), true );
+			foreach ( YeffoPrint_Card_Skins::display_rows( $card_skin ) as $row ) {
+				$item->add_meta_data( $row['key'], $row['value'], true );
+			}
+		}
+
 		// Thank-you / packaging sticker pack: its own readable rows (design, pack, text, QR link).
 		if ( $pack ) {
 			$item->add_meta_data( YeffoPrint_Sticker_Packs::ITEM_META, wp_json_encode( $pack ), true );

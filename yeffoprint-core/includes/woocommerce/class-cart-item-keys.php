@@ -77,6 +77,9 @@ class YeffoPrint_Cart_Item_Keys {
 	/** Phone skin: { model, model_name, coverage, design, pattern, text } (class-phone-skins.php). Priced per skin with its own tiers, not the sticker ones. */
 	public const PHONE_SKIN       = 'yp_phone_skin';
 
+	/** Card skin: { model (chip), coverage, direction, design, pattern, text } (class-card-skins.php). Priced per skin with its own tiers, not the sticker ones. */
+	public const CARD_SKIN        = 'yp_card_skin';
+
 	/** Holographic material only: 'yes' or 'no' to a thin unprinted holo border (class-holographic-vinyl.php). */
 	public const HOLO_BORDER = 'yp_holo_border';
 

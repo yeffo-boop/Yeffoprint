@@ -93,6 +93,15 @@ switch ( $yp_page ) {
 		] );
 		break;
 
+	case 'card-skins':
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'Card skins', 'yeffoprint' ),
+			'h1'   => __( 'Your card,', 'yeffoprint' ),
+			'em'   => __( 'your design.', 'yeffoprint' ),
+			'lede' => __( 'Upload a photo or pick a pattern, add your name, and see it on your card. Printed vinyl skins for the front of credit, debit and gift cards, with the chip left open.', 'yeffoprint' ),
+		] );
+		break;
+
 	case 'yeffowraps':
 		$strip = array_merge( $strip, [
 			'eb'   => __( 'YeffoWraps', 'yeffoprint' ),

@@ -1,0 +1,107 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- wp:yeffoprint/work-strip {"page":"card-skins"} /-->
+
+<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"1240px"}} -->
+<main class="wp-block-group">
+
+	<!-- wp:html -->
+	<div class="yp-skins">
+		<section class="yp-skins__soon" aria-labelledby="yp-skins-soon-h">
+			<span class="yp-skins__soon-tag">Coming soon</span>
+			<h2 id="yp-skins-soon-h">Card skins are almost here.</h2>
+			<p>Put your own photo, art or name on the front of your credit, debit or gift card. See it on your card before you order.</p>
+			<ul>
+				<li><b>Your design</b> Upload a photo or pick a pattern, then add a name or initials.</li>
+				<li><b>Made to fit</b> Cut to standard card size, with the chip left open.</li>
+				<li><b>Keep your numbers in view</b> Cover the whole front, or just the top half.</li>
+			</ul>
+			<p class="yp-skins__soon-cta"><a class="yp-skins__soon-btn" href="/contact/">Ask about a skin</a> <a href="/custom-stickers/">Or make custom stickers today</a></p>
+		</section>
+
+		<div id="yp-phone-skins" class="yp-skins__app yp-skins__app--card">
+			<div class="yp-configurator__status" role="status" aria-live="polite">Loading&hellip;</div>
+
+			<form class="yp-skins__layout" data-sk-form hidden novalidate>
+				<section class="yp-skins__stage-wrap" aria-label="Preview">
+					<div class="yp-skins__bar" role="group" aria-label="Preview view">
+						<button type="button" data-sk-view="flat" aria-pressed="true">Front</button>
+						<button type="button" data-sk-view="tilt" aria-pressed="false">Angled</button>
+					</div>
+					<div class="yp-skins__stage" data-sk-stage>
+						<svg class="yp-skins__phone" data-sk-phone role="img" aria-label="Preview of your skin on the card" xmlns="http://www.w3.org/2000/svg"></svg>
+					</div>
+					<p class="yp-skins__hint">Drag the picture on the card to move it. Drawing of a card, not a photo.</p>
+				</section>
+
+				<section class="yp-skins__steps" aria-label="Skin options">
+					<p class="yp-skins__gate" data-sk-gate hidden></p>
+
+					<div class="yp-skins__step">
+						<div class="yp-skins__h"><span class="yp-skins__n">1</span>Your card</div>
+						<div class="yp-skins__chips" role="group" aria-label="Chip" data-sk-model></div>
+						<div class="yp-skins__seg" role="group" aria-label="Coverage" data-sk-coverage></div>
+						<p class="yp-skins__tip">Whole front covers a number printed on the front. Pick top half to keep it in view.</p>
+						<div class="yp-skins__seg" role="group" aria-label="Card direction" data-sk-direction></div>
+					</div>
+
+					<div class="yp-skins__step">
+						<div class="yp-skins__h"><span class="yp-skins__n">2</span>Your design</div>
+						<div class="yp-skins__seg" role="group" aria-label="Design" data-sk-mode>
+							<button type="button" data-mode="photo" aria-pressed="true">Upload a photo</button>
+							<button type="button" data-mode="pattern" aria-pressed="false">Pick a pattern</button>
+						</div>
+						<div data-sk-photo>
+							<label class="yp-skins__drop" for="yp-sk-file"><b data-sk-file-name>Choose a photo or art</b><span>JPG or PNG, 1100 px wide or more looks best. Never send a photo of your card.</span></label>
+							<input type="file" id="yp-sk-file" accept="image/jpeg,image/png,.jpg,.jpeg,.png" hidden />
+							<p class="yp-skins__warn" data-sk-dpi hidden></p>
+							<div class="yp-skins__range"><label for="yp-sk-zoom">Zoom</label><input type="range" id="yp-sk-zoom" min="1" max="4" step="0.01" value="1" /></div>
+							<div class="yp-skins__range"><label for="yp-sk-rot">Rotate</label><input type="range" id="yp-sk-rot" min="-180" max="180" step="1" value="0" /></div>
+						</div>
+						<div data-sk-pattern hidden>
+							<div class="yp-skins__pats" role="group" aria-label="Pattern" data-sk-pats></div>
+						</div>
+					</div>
+
+					<div class="yp-skins__step">
+						<div class="yp-skins__h"><span class="yp-skins__n">3</span>Text <span class="yp-skins__opt">optional</span></div>
+						<input type="text" data-sk-text maxlength="24" placeholder="Name, initials or @handle" autocomplete="off" aria-label="Text on the skin" />
+						<div class="yp-skins__textopts">
+							<div class="yp-skins__seg" role="group" aria-label="Text color" data-sk-tcolor>
+								<button type="button" data-c="#FFFFFF" aria-pressed="true">White</button>
+								<button type="button" data-c="#141414" aria-pressed="false">Black</button>
+								<button type="button" data-c="#EC008C" aria-pressed="false">Pink</button>
+							</div>
+							<div class="yp-skins__range"><label for="yp-sk-tsize">Size</label><input type="range" id="yp-sk-tsize" min="3" max="14" step="0.5" value="6" /></div>
+							<div class="yp-skins__range"><label for="yp-sk-ty">Height</label><input type="range" id="yp-sk-ty" min="8" max="95" step="0.5" value="85" /></div>
+						</div>
+					</div>
+
+					<div class="yp-skins__step">
+						<div class="yp-skins__h"><span class="yp-skins__n">4</span>Finish</div>
+						<div class="yp-skins__seg" role="group" aria-label="Finish" data-sk-finish></div>
+					</div>
+
+					<div class="yp-skins__buy">
+						<div class="yp-skins__qty"><label for="yp-sk-qty">How many</label><input type="number" id="yp-sk-qty" min="1" max="100" value="1" /></div>
+						<div class="yp-skins__price"><b data-sk-price>$0</b><span data-sk-each></span></div>
+					</div>
+					<p class="yp-skins__tiers" data-sk-tiers></p>
+					<label class="yp-skins__check"><input type="checkbox" data-sk-proof /> Send me a proof before printing</label>
+					<button type="submit" class="yp-skins__cta" data-sk-submit>Add to cart</button>
+					<ul class="yp-skins__facts">
+						<li>Front only. The stripe, signature and security code on the back stay clear.</li>
+						<li>A skin makes the card a little thicker. Peel it off before using a machine that pulls the whole card in.</li>
+						<li>We can’t print bank or card network logos.</li>
+					</ul>
+					<p class="yp-skins__note" data-sk-note role="status" aria-live="polite"></p>
+				</section>
+			</form>
+		</div>
+	</div>
+	<!-- /wp:html -->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

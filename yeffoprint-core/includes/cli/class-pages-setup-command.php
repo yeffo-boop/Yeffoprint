@@ -108,6 +108,14 @@ class YeffoPrint_Pages_Setup_Command {
 			'phone-skins.html'
 		);
 
+		// Card skins (class-card-skins.php); Coming soon until opened.
+		$this->create_page(
+			'card-skins',
+			__( 'Card Skins', 'yeffoprint-core' ),
+			'',
+			'card-skins.html'
+		);
+
 		// YeffoWraps pen wraps (class-pen-wraps.php); Coming soon until opened.
 		$this->create_page(
 			'yeffowraps',
