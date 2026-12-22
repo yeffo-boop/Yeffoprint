@@ -126,6 +126,8 @@
 						'<div class="yp-field"><label for="yp-sticker-min-qty">Minimum stickers per design</label><input type="number" step="1" min="1" id="yp-sticker-min-qty" value="' + YP.escapeAttr( schema.sticker.min_quantity ) + '" /></div>' +
 					'</div>' +
 					'<p class="yp-panel__hint">Custom size price = base + rate &times; width &times; height, never billed below the smallest area (4 sq. in = 2″ &times; 2″). Custom sizes go up to ' + YP.escapeHtml( String( schema.sticker.custom_max_short_in ) ) + '″ on the short side and ' + YP.escapeHtml( String( schema.sticker.custom_max_long_in ) ) + '″ on the long side. Preset sizes use their own fixed price (Sticker Sizes screen).</p>' +
+					'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-white-ink"' + ( schema.sticker.white_ink ? ' checked' : '' ) + ' /><label for="yp-white-ink">White ink is loaded in the printer</label></div>' +
+					'<p class="yp-panel__hint">While this is off, Clear stickers and decals don’t offer “Print white under my art”, and the page tells shoppers their colors will be see-through.</p>' +
 					'<p><strong>Sticker sheets (several designs on one sheet, priced per sheet)</strong></p>' +
 					'<div class="yp-form__row">' +
 						'<div class="yp-field"><label for="yp-sheet-mult">Sheet multiplier</label><input type="number" step="0.05" min="0" id="yp-sheet-mult" value="' + YP.escapeAttr( schema.sticker.sheet_multiplier ) + '" /></div>' +
@@ -286,6 +288,7 @@
 			};
 			var example = function ( w, h ) {
 				var p = Math.max( d.min_price, d.base + d.rate * w * h );
+				if ( d.whole_dollars ) { p = Math.ceil( Math.round( p * 1e4 ) / 1e4 ); }
 				return w + '″ × ' + h + '″ $' + p.toFixed( 2 );
 			};
 			var page = d.page_url
@@ -301,6 +304,7 @@
 					field( 'yp-decal-min', 'Minimum per decal ($)', d.min_price ) +
 					field( 'yp-decal-color', 'Each extra lettering color ($, usually 0)', d.extra_color ) +
 				'</div>' +
+				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-decal-whole"' + ( d.whole_dollars ? ' checked' : '' ) + ' /><label for="yp-decal-whole">Round each decal up to a whole dollar</label></div>' +
 				'<div class="yp-form__row">' +
 					field( 'yp-decal-min-side', 'Smallest side (in)', d.min_side, '0.25' ) +
 					field( 'yp-decal-max-short', 'Largest short side (in)', d.max_short, '0.5' ) +
@@ -487,6 +491,7 @@
 			var num = function ( id ) { return parseFloat( viewEl.querySelector( id ).value ) || 0; };
 			return {
 				enabled: open.checked,
+				whole_dollars: viewEl.querySelector( '#yp-decal-whole' ).checked,
 				base: num( '#yp-decal-base' ),
 				rate: num( '#yp-decal-rate' ),
 				min_price: num( '#yp-decal-min' ),
@@ -525,6 +530,7 @@
 					custom_rate_per_sq_in: parseFloat( viewEl.querySelector( '#yp-sticker-rate' ).value ) || 0,
 					custom_min_area_sq_in: parseFloat( viewEl.querySelector( '#yp-sticker-min-area' ).value ) || 0,
 					min_quantity: parseInt( viewEl.querySelector( '#yp-sticker-min-qty' ).value, 10 ) || 1,
+					white_ink: viewEl.querySelector( '#yp-white-ink' ).checked,
 					sheet_multiplier: parseFloat( viewEl.querySelector( '#yp-sheet-mult' ).value ) || 0,
 					sheet_sizes: viewEl.querySelector( '#yp-sheet-sizes' ).value.split( ',' ).map( function ( part ) {
 						var m = part.replace( /["″\s]/g, '' ).match( /^(\d+(?:\.\d+)?)[x×*](\d+(?:\.\d+)?)$/i );

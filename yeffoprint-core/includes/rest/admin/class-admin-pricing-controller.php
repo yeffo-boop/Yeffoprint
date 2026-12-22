@@ -88,6 +88,10 @@ class YeffoPrint_Admin_Pricing_Controller {
 			);
 		}
 
+		if ( isset( $sticker['white_ink'] ) ) {
+			update_option( YeffoPrint_Sticker_Design::WHITE_INK_OPTION, rest_sanitize_boolean( $sticker['white_ink'] ) ? 1 : 0 );
+		}
+
 		// Sticker sheet multiplier + sizes (this block used to sit in
 		// get_rule(), where $sticker never existed, so sheet settings
 		// never saved).
@@ -145,6 +149,7 @@ class YeffoPrint_Admin_Pricing_Controller {
 				'tiers'                 => YeffoPrint_Sticker_Pricing::get_tiers(),
 				'types'                 => YeffoPrint_Sticker_Pricing::TYPES,
 				'shapes'                => YeffoPrint_Sticker_Pricing::SHAPES,
+				'white_ink'             => YeffoPrint_Sticker_Design::white_ink(),
 			] ),
 			'sticker_packs'     => class_exists( 'YeffoPrint_Sticker_Packs' ) ? YeffoPrint_Sticker_Packs::admin_prices() : null,
 			'car_decals'        => class_exists( 'YeffoPrint_Car_Decals' ) ? array_merge( YeffoPrint_Car_Decals::settings(), [

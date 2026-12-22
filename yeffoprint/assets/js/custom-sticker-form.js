@@ -152,7 +152,9 @@
 	function customPrice( w, h ) {
 		var area = Math.max( w * h, P( 'custom_min_area_sq_in', 0 ) );
 		// Decals: never below the minimum per decal (YeffoPrint_Car_Decals::size_price()).
-		return Math.round( Math.max( P( 'min_unit_price', 0 ), P( 'custom_base_per_sticker', 0 ) + P( 'custom_rate_per_sq_in', 0 ) * area ) * 100 + 1e-6 ) / 100;
+		if ( DECAL ) { area = Math.round( w * 100 ) / 100 * ( Math.round( h * 100 ) / 100 ); }
+		var price = Math.max( P( 'min_unit_price', 0 ), P( 'custom_base_per_sticker', 0 ) + P( 'custom_rate_per_sq_in', 0 ) * area );
+		return OPT.pricing.whole_dollars ? Math.ceil( Math.round( price * 1e4 ) / 1e4 ) : Math.round( price * 100 + 1e-6 ) / 100;
 	}
 	/** Why this custom size can't be printed, or ''. Mirrors validate_custom_dimensions(). */
 	function customSizeProblem() {
@@ -1422,7 +1424,9 @@
 		$( '[data-sd-radius-val]' ).textContent = S.radius + '%';
 		$( '[data-sd-custom-size]' ).hidden = ! ( sz && sz.is_custom );
 		$( '[data-sd-holo]' ).hidden = 'holographic' !== fin;
-		$( '[data-sd-underlay-row]' ).hidden = 'clear' !== fin;
+		$( '[data-sd-underlay-row]' ).hidden = 'clear' !== fin || ! OPT.whiteInk;
+		var clearNote = $( '[data-sd-clear-note]' );
+		if ( clearNote ) { clearNote.hidden = 'clear' !== fin || OPT.whiteInk; }
 		$( '[data-sd-empty]' ).hidden = !! art || hasText() || ( isSheet() && sheetDesigns.length > 0 );
 		$( '[data-sd-hint]' ).hidden = ! built || 'matte' === fin || ( isSheet() && 'close' === S.view ) || ( is3dView() && obj3dOk() ) || ( DECAL && CAR_VIEWS[ S.view ] );
 		root.classList.toggle( 'is-sheet', isSheet() );
@@ -1930,6 +1934,8 @@
 			OPT.presets = ( d.quantity_presets && d.quantity_presets.length ? d.quantity_presets : [ 10, 25, 50, 100 ] ).slice( 0, 7 );
 			OPT.pricing = d.pricing || {};
 			OPT.enhance = !! d.enhance;
+			OPT.whiteInk = !! d.white_ink;
+			if ( ! OPT.whiteInk ) { S.underlay = false; }
 			if ( DECAL ) {
 				S.decal = { open: !! d.open, canOrder: !! d.can_order && ! d.paused, paused: !! d.paused };
 				S.customLong = 10;

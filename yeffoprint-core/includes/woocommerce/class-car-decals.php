@@ -22,7 +22,8 @@
  * Both become ordinary Custom Stickers lines (same anchor product,
  * yp_custom_order record, production screens), marked with the
  * CAR_DECAL cart key so they're priced as decals, not stickers:
- * each = max(minimum, base + rate x width x height) + material + extra
+ * each = max(minimum, base + rate x width x height), rounded up to a
+ * whole dollar if that's on (Jeff, 2026-12-21), + material + extra
  * colors, less a bulk tier on the size part, counted on the decals in
  * the cart (stickers don't count toward decal tiers, nor decals toward
  * sticker tiers). Every number is editable in the admin app's Pricing
@@ -79,9 +80,11 @@ class YeffoPrint_Car_Decals {
 
 	public const DEFAULTS = [
 		'enabled'     => false,
-		'base'        => 3.50,
-		'rate'        => 0.05,
-		'min_price'   => 6.00,
+		// Same as window decals, so a shop can't get its lettering cheaper here (Jeff, 2026-12-21).
+		'base'        => 10.00,
+		'rate'        => 0.09,
+		'min_price'   => 10.00,
+		'whole_dollars' => true,
 		'min_side'    => 1.0,
 		'max_short'   => 18.0,
 		'max_long'    => 48.0,
@@ -109,6 +112,7 @@ class YeffoPrint_Car_Decals {
 	public function __construct() {
 		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
 		add_action( 'init', [ $this, 'maybe_seed' ], 30 );
+		add_action( 'init', [ $this, 'maybe_reprice' ], 31 );
 		add_filter( 'body_class', [ $this, 'body_class' ] );
 	}
 
@@ -128,6 +132,7 @@ class YeffoPrint_Car_Decals {
 		$saved = get_option( self::OPTION, [] );
 		$s     = array_merge( self::DEFAULTS, is_array( $saved ) ? $saved : [] );
 		$s['enabled'] = (bool) $s['enabled'];
+		$s['whole_dollars'] = (bool) $s['whole_dollars'];
 		foreach ( [ 'base', 'rate', 'min_price', 'min_side', 'max_short', 'max_long', 'extra_color' ] as $k ) {
 			$s[ $k ] = (float) $s[ $k ];
 		}
@@ -142,6 +147,9 @@ class YeffoPrint_Car_Decals {
 		$s = self::settings();
 		if ( array_key_exists( 'enabled', $raw ) ) {
 			$s['enabled'] = rest_sanitize_boolean( $raw['enabled'] );
+		}
+		if ( array_key_exists( 'whole_dollars', $raw ) ) {
+			$s['whole_dollars'] = rest_sanitize_boolean( $raw['whole_dollars'] );
 		}
 		$bounds = [
 			'base'        => [ 0, 500 ],
@@ -299,6 +307,27 @@ class YeffoPrint_Car_Decals {
 		}
 	}
 
+	/** Once: saved launch prices ($3.50 + $0.05/sq in, $6 minimum) become the 2026-12-21 ones. Prices Jeff changed himself stay. */
+	public function maybe_reprice(): void {
+		if ( get_option( 'yeffoprint_car_decals_repriced' ) ) {
+			return;
+		}
+		update_option( 'yeffoprint_car_decals_repriced', 1 );
+		$saved = get_option( self::OPTION, [] );
+		if ( ! is_array( $saved ) || ! isset( $saved['base'], $saved['rate'], $saved['min_price'] ) ) {
+			return; // Nothing saved: the defaults already apply.
+		}
+		if ( 3.5 === (float) $saved['base'] && 0.05 === (float) $saved['rate'] && 6.0 === (float) $saved['min_price'] ) {
+			foreach ( [ 'base', 'rate', 'min_price', 'whole_dollars' ] as $k ) {
+				$saved[ $k ] = self::DEFAULTS[ $k ];
+			}
+			update_option( self::OPTION, $saved, false );
+		} elseif ( ! isset( $saved['whole_dollars'] ) ) {
+			$saved['whole_dollars'] = false;
+			update_option( self::OPTION, $saved, false );
+		}
+	}
+
 	/* ------------------------------------------------------------------
 	 * Sizes and prices
 	 * ---------------------------------------------------------------- */
@@ -319,10 +348,11 @@ class YeffoPrint_Car_Decals {
 		return '';
 	}
 
-	/** The size part of one decal: max(minimum, base + rate x area), to the cent. */
+	/** The size part of one decal: max(minimum, base + rate x area), to the cent or up to the whole dollar. */
 	public static function size_price( float $w, float $h ): float {
 		$s = self::settings();
-		return round( max( $s['min_price'], $s['base'] + $s['rate'] * max( 0, $w ) * max( 0, $h ) ) + 1e-9, 2 );
+		$price = max( $s['min_price'], $s['base'] + $s['rate'] * max( 0, $w ) * max( 0, $h ) );
+		return $s['whole_dollars'] ? (float) ceil( round( $price, 4 ) ) : round( $price + 1e-9, 2 );
 	}
 
 	/**
@@ -470,6 +500,7 @@ class YeffoPrint_Car_Decals {
 			'materials'        => $materials,
 			'sticker_types'    => [ 'die_cut' => __( 'Die-cut', 'yeffoprint-core' ) ],
 			'shapes'           => YeffoPrint_Sticker_Pricing::SHAPES,
+			'white_ink'        => YeffoPrint_Sticker_Design::white_ink(),
 			'enhance'          => class_exists( 'YeffoPrint_Art_Enhancer' ) && YeffoPrint_Art_Enhancer::is_enabled(),
 			'quantity_presets' => [ 1, 2, 3, 5, 10, 25 ],
 			'pricing'          => [
@@ -480,6 +511,7 @@ class YeffoPrint_Car_Decals {
 				'custom_rate_per_sq_in'   => $s['rate'],
 				'custom_min_area_sq_in'   => 0,
 				'min_unit_price'          => $s['min_price'],
+				'whole_dollars'           => $s['whole_dollars'],
 				'min_quantity'            => 1,
 				'custom_min_side_in'      => $s['min_side'],
 				'custom_max_short_in'     => $s['max_short'],
