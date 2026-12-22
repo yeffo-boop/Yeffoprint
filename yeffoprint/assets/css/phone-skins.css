@@ -1,5 +1,5 @@
 /*
- * Phone Skins (/phone-skins/): designer on a drawing of the phone
+ * Phone Skins and Card Skins (/phone-skins/, /card-skins/): designer on a drawing of the phone
  * (phone-skins.js), and the Coming soon card shown to shoppers while
  * skins are closed (body.yp-skins-soon, class-phone-skins.php).
  */
@@ -82,10 +82,22 @@
 .yp-skins__note { margin: 10px 0 0; font-size: 14px; }
 .yp-skins__note.is-error { color: #B3261E; }
 
+/* Card skins: wide drawing, chip picker */
+.yp-skins__app--card .yp-skins__stage { height: 480px; }
+.yp-skins__app--card .yp-skins__phone { width: 86%; height: 84%; }
+.yp-skins__chips { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+.yp-skins__chips button { display: grid; gap: 4px; align-content: start; padding: 8px; border: 1.5px solid #DDD9D2; border-radius: 12px; background: #fff; color: #141414; font: inherit; font-size: 14px; text-align: center; cursor: pointer; }
+.yp-skins__chips button[aria-pressed="true"] { border-color: #141414; box-shadow: inset 0 0 0 1px #141414; }
+.yp-skins__chips svg { width: 100%; height: 58px; border-radius: 8px; background: #E4E6EA; }
+.yp-skins__chips span { color: #76726B; font-size: 12px; line-height: 1.3; }
+.yp-skins__tip { margin: 0; color: #76726B; font-size: 13px; }
+.yp-skins__facts { margin: 14px 0 0; padding-left: 18px; color: #76726B; font-size: 13px; line-height: 1.5; }
+
 @media (max-width: 900px) {
 	.yp-skins__layout { grid-template-columns: minmax(0, 1fr); }
 	.yp-skins__stage-wrap { position: static; }
 	.yp-skins__stage { height: 440px; }
+	.yp-skins__app--card .yp-skins__stage { height: 300px; }
 }
 @media (max-width: 600px) { .yp-skins-soon .yp-skins__soon { padding: 22px; } .yp-skins__soon h2 { font-size: 23px; } }
 @media (prefers-reduced-motion: reduce) { .yp-skins__phone { transition: none; } }

@@ -232,9 +232,9 @@ class YeffoPrint_Cart_Pricing {
 				continue;
 			}
 
-			// Sticker packs are already priced per pack, and car decals and
-			// phone skins have their own tiers; none count toward custom sticker tiers.
-			if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::CAR_DECAL ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ) ) {
+			// Sticker packs are already priced per pack, and car decals,
+			// phone skins and card skins have their own tiers; none count toward custom sticker tiers.
+			if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::STICKER_PACK ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::CAR_DECAL ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ) || ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::CARD_SKIN ] ) ) {
 				continue;
 			}
 
@@ -340,6 +340,11 @@ class YeffoPrint_Cart_Pricing {
 		// Phone skin: flat price per skin by coverage, skin tiers.
 		if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ) && class_exists( 'YeffoPrint_Phone_Skins' ) ) {
 			return YeffoPrint_Phone_Skins::calculate_for_cart_item( $cart_item );
+		}
+
+		// Card skin: flat price per skin by coverage, card skin tiers.
+		if ( ! empty( $cart_item[ YeffoPrint_Cart_Item_Keys::CARD_SKIN ] ) && class_exists( 'YeffoPrint_Card_Skins' ) ) {
+			return YeffoPrint_Card_Skins::calculate_for_cart_item( $cart_item );
 		}
 
 		// Sticker sheet: priced per sheet (YeffoPrint_Sticker_Pricing::calculate_sheet()).
@@ -580,10 +585,11 @@ class YeffoPrint_Cart_Pricing {
 
 	/** Cart/checkout display rows for a Custom Stickers line item — same role as the labels-item branch above, just this flow's own fields. */
 	private function sticker_item_data( array $item_data, array $cart_item ): array {
-		// Phone skin: phone, coverage, design, text; then finish and quantity.
-		$skin = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ?? [] );
-		if ( $skin && class_exists( 'YeffoPrint_Phone_Skins' ) ) {
-			$rows     = YeffoPrint_Phone_Skins::display_rows( $skin );
+		// Phone or card skin: its own rows (phone/chip, coverage, design, text); then finish and quantity.
+		$phone_skin = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PHONE_SKIN ] ?? [] );
+		$card_skin  = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::CARD_SKIN ] ?? [] );
+		if ( $phone_skin || $card_skin ) {
+			$rows     = $phone_skin ? YeffoPrint_Phone_Skins::display_rows( $phone_skin ) : YeffoPrint_Card_Skins::display_rows( $card_skin );
 			$material = get_post( $cart_item[ YeffoPrint_Cart_Item_Keys::MATERIAL_ID ] ?? 0 );
 			if ( $material ) {
 				$rows[] = [ 'key' => __( 'Finish', 'yeffoprint-core' ), 'value' => $material->post_title ];

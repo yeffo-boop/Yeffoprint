@@ -1,5 +1,9 @@
 /**
- * Phone Skins designer (/phone-skins/, class-phone-skins.php).
+ * Skin designer for phone skins (/phone-skins/, class-phone-skins.php)
+ * and card skins (/card-skins/, class-card-skins.php): cfg.route says
+ * which. Card skins have a piece per coverage instead of a phone's
+ * pieces, and can be designed upright (the art is turned to the card's
+ * own direction for the print file).
  *
  * Draws the picked phone (from phone-skins/options: body size in mm,
  * the cut pieces as paths in mm, the phone drawing), and the shopper's
@@ -9,7 +13,7 @@
  *    (JPEG), unclipped so the art runs past every cut line, and
  *  - a preview picture of the skin on the phone (PNG),
  * uploads both (custom-orders/uploads) and posts the skin to
- * phone-skins. The server adds the cut lines from the model itself.
+ * cfg.route. The server adds the cut lines from the model itself.
  */
 ( function () {
 	'use strict';
@@ -27,6 +31,10 @@
 	var $$ = function ( s ) { return Array.prototype.slice.call( root.querySelectorAll( s ) ); };
 	var NS = 'http://www.w3.org/2000/svg';
 	var PPI = 300;
+	var IS_CARD = 'card-skins' === cfg.route;
+	var WORDS = IS_CARD
+		? { file: 'card-skin', none: 'Card skins aren’t', any: ' (any cards, any designs)', each: 'cut to fit your card', setting: 'card skins in the admin app (Pricing › Card Skins)' }
+		: { file: 'phone-skin', none: 'Phone skins aren’t', any: ' (any phones, any designs)', each: 'laminated, cut to fit', setting: 'phone skins in the admin app (Pricing › Phone Skins)' };
 
 	var form = $( '[data-sk-form]' );
 	var status = $( '.yp-configurator__status' );
@@ -37,6 +45,7 @@
 	var state = {
 		model: null,
 		coverage: 'full',
+		direction: 'landscape', // Cards only.
 		mode: 'photo',
 		pattern: 0,
 		img: null, // { url, w, h, file, uploadId }
@@ -88,15 +97,48 @@
 
 	/* ---------- the skin art, in phone mm ---------- */
 
+	function upright() { return IS_CARD && 'portrait' === state.direction; }
+
+	/** What the skin covers, mm, in the phone's or card's own direction. */
+	function area() {
+		var m = model();
+		return IS_CARD ? m.pieces[ state.coverage ] : m;
+	}
+
+	/** The same area as the shopper designs it: sides swapped on an upright card. */
+	function frame() {
+		var a = area();
+		return upright() ? { w: a.h, h: a.w } : { w: a.w, h: a.h };
+	}
+
+	/** Upright art turned back to the card's own direction (chip end up = the card's left edge). */
+	function turned( markup ) {
+		return upright() ? '<g transform="matrix(0 -1 1 0 0 ' + area().h + ')">' + markup + '</g>' : markup;
+	}
+
+	/** How big the photo is drawn (mm per picture pixel): it covers the skin and its bleed, times the shopper's zoom. */
+	function photoScale() {
+		var f = frame(), b = 2 * opts.margin_in * 25.4;
+		return Math.max( ( f.w + b ) / state.img.w, ( f.h + b ) / state.img.h ) * state.zoom;
+	}
+
+	var measure = document.createElement( 'canvas' ).getContext( '2d' );
+	/** The text size, made smaller when the text would run past the skin's sides. */
+	function textSize( width ) {
+		measure.font = '800 100px Arial, Helvetica, sans-serif';
+		return Math.min( state.tsize, width * 0.92 / ( measure.measureText( state.text ).width / 100 || 1 ) );
+	}
+
 	function piecesPath() {
 		var m = model();
+		if ( IS_CARD ) { return m.pieces[ state.coverage ].d; }
 		var keys = 'back' === state.coverage ? [ 'back' ] : Object.keys( m.pieces );
 		return keys.map( function ( k ) { return m.pieces[ k ].d; } ).join( ' ' );
 	}
 
 	/** The art layer (background, pattern, photo, text) over x0..x1, y0..y1. forPrint leaves out the finish sheen. */
 	function artMarkup( x0, y0, w, h, forPrint ) {
-		var m = model();
+		var f = frame();
 		var p = PATTERNS[ state.pattern ];
 		var out = '';
 		var bg = 'pattern' === state.mode || ! state.img ? p[ 1 ] : '#FFFFFF';
@@ -106,14 +148,14 @@
 			out += '<rect x="' + x0 + '" y="' + y0 + '" width="' + w + '" height="' + h + '" fill="url(#ypsk-pat)"/>';
 		}
 		if ( 'photo' === state.mode && state.img ) {
-			// Cover the phone back, then the shopper's zoom/rotate/move around its center.
-			var s = Math.max( m.w / state.img.w, m.h / state.img.h ) * state.zoom;
+			// Cover the skin and its bleed, then the shopper's zoom/rotate/move around its center.
+			var s = photoScale();
 			var iw = state.img.w * s, ih = state.img.h * s;
-			var cx = m.w / 2 + state.dx, cy = m.h / 2 + state.dy;
+			var cx = f.w / 2 + state.dx, cy = f.h / 2 + state.dy;
 			out += '<image href="' + state.img.url + '" x="' + ( cx - iw / 2 ) + '" y="' + ( cy - ih / 2 ) + '" width="' + iw + '" height="' + ih + '" preserveAspectRatio="none" transform="rotate(' + state.rot + ' ' + cx + ' ' + cy + ')"/>';
 		}
 		if ( state.text ) {
-			out += '<text x="' + ( m.w / 2 ) + '" y="' + ( m.h * state.ty / 100 ) + '" text-anchor="middle" dominant-baseline="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="' + state.tsize + '" fill="' + state.tcolor + '">' + esc( state.text ) + '</text>';
+			out += '<text x="' + ( f.w / 2 ) + '" y="' + ( f.h * state.ty / 100 ) + '" text-anchor="middle" dominant-baseline="middle" font-family="Arial, Helvetica, sans-serif" font-weight="800" font-size="' + textSize( f.w ) + '" fill="' + state.tcolor + '">' + esc( state.text ) + '</text>';
 		}
 		if ( ! forPrint ) {
 			var mat = material();
@@ -127,23 +169,31 @@
 	function phoneMarkup() {
 		var m = model();
 		var d = piecesPath();
-		return '<defs>' + DEFS + '<clipPath id="ypsk-clip"><path d="' + d + '" clip-rule="evenodd"/></clipPath></defs>' +
+		var f = frame();
+		var body = '<defs>' + DEFS + '<clipPath id="ypsk-clip"><path d="' + d + '" clip-rule="evenodd"/></clipPath></defs>' +
 			m.art +
-			'<g clip-path="url(#ypsk-clip)">' + artMarkup( 0, 0, m.w, m.h, false ) + '</g>' +
+			'<g clip-path="url(#ypsk-clip)">' + turned( artMarkup( 0, 0, f.w, f.h, false ) ) + '</g>' +
 			m.top +
 			'<path class="edge" d="' + d + '" fill-rule="evenodd"/>';
+		return upright() ? '<g transform="matrix(0 1 -1 0 ' + m.h + ' 0)">' + body + '</g>' : body;
+	}
+
+	/** The whole phone or card as shown, plus a 2 mm margin. */
+	function viewSize() {
+		var m = model();
+		return upright() ? { w: m.h + 4, h: m.w + 4 } : { w: m.w + 4, h: m.h + 4 };
 	}
 
 	function draw() {
-		var m = model();
-		svg.setAttribute( 'viewBox', '-2 -2 ' + ( m.w + 4 ) + ' ' + ( m.h + 4 ) );
+		var v = viewSize();
+		svg.setAttribute( 'viewBox', '-2 -2 ' + v.w + ' ' + v.h );
 		svg.innerHTML = phoneMarkup();
 	}
 
 	/* ---------- price ---------- */
 
 	function unitPrice( count ) {
-		var base = 'back' === state.coverage ? opts.pricing.back : opts.pricing.full;
+		var base = opts.pricing[ state.coverage ];
 		var off = 0;
 		opts.pricing.tiers.forEach( function ( t ) { if ( count >= t.threshold ) { off = Math.min( base, t.value ); } } );
 		var mat = material();
@@ -153,10 +203,10 @@
 		var count = state.qty + ( opts.in_cart || 0 );
 		var each = unitPrice( count );
 		$( '[data-sk-price]' ).textContent = money( each * state.qty );
-		$( '[data-sk-each]' ).textContent = state.qty > 1 || opts.in_cart ? money( each ) + ' each' : 'laminated, cut to fit';
-		var base = 'back' === state.coverage ? opts.pricing.back : opts.pricing.full;
+		$( '[data-sk-each]' ).textContent = state.qty > 1 || opts.in_cart ? money( each ) + ' each' : WORDS.each;
+		var base = opts.pricing[ state.coverage ];
 		$( '[data-sk-tiers]' ).textContent = opts.pricing.tiers.length
-			? opts.pricing.tiers.map( function ( t ) { return t.threshold + ' for ' + money( ( base - Math.min( base, t.value ) ) * t.threshold ); } ).join( ' · ' ) + ' (any phones, any designs)'
+			? opts.pricing.tiers.map( function ( t ) { return t.threshold + ' for ' + money( ( base - Math.min( base, t.value ) ) * t.threshold ); } ).join( ' · ' ) + WORDS.any
 			: '';
 	}
 
@@ -168,10 +218,40 @@
 
 	function buildControls() {
 		var sel = $( '[data-sk-model]' );
-		sel.innerHTML = opts.models.map( function ( m ) {
-			return '<option value="' + esc( m.key ) + '">' + esc( m.name ) + ( m.live ? '' : ' (only you see this)' ) + '</option>';
-		} ).join( '' );
-		sel.addEventListener( 'change', function () { pickModel( sel.value ); } );
+		if ( IS_CARD ) {
+			sel.innerHTML = opts.models.map( function ( m ) {
+				return '<button type="button" data-m="' + esc( m.key ) + '" aria-pressed="' + ( m === state.model ) + '"><svg viewBox="4 13 24 21" aria-hidden="true"><rect x="4" y="13" width="24" height="21" fill="#E4E6EA"/>' + m.top + '</svg><b>' + esc( m.name ) + '</b><span>' + esc( m.hint ) + '</span></button>';
+			} ).join( '' );
+			sel.addEventListener( 'click', function ( e ) {
+				var b = e.target.closest( 'button' );
+				if ( ! b ) { return; }
+				pressed( sel, b ); pickModel( b.getAttribute( 'data-m' ) );
+			} );
+			var dir = $( '[data-sk-direction]' );
+			dir.innerHTML = Object.keys( opts.directions ).map( function ( k ) {
+				return '<button type="button" data-d="' + k + '" aria-pressed="' + ( k === state.direction ) + '">' + esc( opts.directions[ k ] ) + '</button>';
+			} ).join( '' );
+			dir.addEventListener( 'click', function ( e ) {
+				var b = e.target.closest( 'button' );
+				if ( ! b ) { return; }
+				state.direction = b.getAttribute( 'data-d' );
+				state.dx = state.dy = 0;
+				pressed( dir, b );
+				// Top half follows the number line across the card, which means nothing on an upright one.
+				var half = $( '[data-sk-coverage] [data-c="half"]' );
+				half.disabled = upright();
+				if ( upright() ) {
+					state.coverage = 'full';
+					pressed( $( '[data-sk-coverage]' ), $( '[data-sk-coverage] [data-c="full"]' ) );
+				}
+				draw(); dpiCheck(); updatePrice();
+			} );
+		} else {
+			sel.innerHTML = opts.models.map( function ( m ) {
+				return '<option value="' + esc( m.key ) + '">' + esc( m.name ) + ( m.live ? '' : ' (only you see this)' ) + '</option>';
+			} ).join( '' );
+			sel.addEventListener( 'change', function () { pickModel( sel.value ); } );
+		}
 
 		var cov = $( '[data-sk-coverage]' );
 		cov.innerHTML = Object.keys( opts.coverage ).map( function ( k ) {
@@ -181,7 +261,7 @@
 			var b = e.target.closest( 'button' );
 			if ( ! b ) { return; }
 			state.coverage = b.getAttribute( 'data-c' );
-			pressed( cov, b ); draw(); updatePrice();
+			pressed( cov, b ); draw(); dpiCheck(); updatePrice();
 		} );
 
 		var mode = $( '[data-sk-mode]' );
@@ -230,6 +310,7 @@
 
 		$( '[data-sk-text]' ).addEventListener( 'input', function ( e ) { state.text = e.target.value.slice( 0, opts.max_text ); draw(); } );
 		[ [ '#yp-sk-zoom', 'zoom' ], [ '#yp-sk-rot', 'rot' ], [ '#yp-sk-tsize', 'tsize' ], [ '#yp-sk-ty', 'ty' ] ].forEach( function ( r ) {
+			state[ r[ 1 ] ] = parseFloat( $( r[ 0 ] ).value );
 			$( r[ 0 ] ).addEventListener( 'input', function ( e ) { state[ r[ 1 ] ] = parseFloat( e.target.value ); draw(); } );
 		} );
 		$( '#yp-sk-qty' ).addEventListener( 'input', function ( e ) {
@@ -309,9 +390,7 @@
 	function dpiCheck() {
 		var el = $( '[data-sk-dpi]' );
 		if ( ! state.img || ! model() ) { el.hidden = true; return; }
-		var m = model();
-		var s = Math.max( m.w / state.img.w, m.h / state.img.h ) * state.zoom; // mm per image px
-		var ppi = 25.4 / s;
+		var ppi = 25.4 / photoScale();
 		el.hidden = ppi >= 150;
 		el.textContent = 'This picture is on the small side (' + Math.round( ppi ) + ' ppi at this size), so it may print a little soft. A bigger photo will look sharper.';
 	}
@@ -337,17 +416,17 @@
 
 	/** The print file: the phone back plus the bleed, every bit of art, at 300 ppi. */
 	function printCanvas() {
-		var m = model();
+		var a = area(), f = frame();
 		var b = opts.margin_in * 25.4;
-		var wmm = m.w + 2 * b, hmm = m.h + 2 * b;
-		var markup = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="' + ( -b ) + ' ' + ( -b ) + ' ' + wmm + ' ' + hmm + '" width="' + wmm + 'mm" height="' + hmm + 'mm">' + artMarkup( -b, -b, wmm, hmm, true ) + '</svg>';
+		var wmm = a.w + 2 * b, hmm = a.h + 2 * b;
+		var markup = '<svg xmlns="http://www.w3.org/2000/svg" xmlns:xlink="http://www.w3.org/1999/xlink" viewBox="' + ( -b ) + ' ' + ( -b ) + ' ' + wmm + ' ' + hmm + '" width="' + wmm + 'mm" height="' + hmm + 'mm">' + turned( artMarkup( -b, -b, f.w + 2 * b, f.h + 2 * b, true ) ) + '</svg>';
 		return svgToCanvas( markup, Math.round( wmm / 25.4 * PPI ), Math.round( hmm / 25.4 * PPI ) );
 	}
 
 	function previewCanvas() {
-		var m = model();
-		var wPx = 700, hPx = Math.round( 700 * ( m.h + 4 ) / ( m.w + 4 ) );
-		var markup = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ' + ( m.w + 4 ) + ' ' + ( m.h + 4 ) + '"><style>' + INLINE_CSS + '</style>' + phoneMarkup() + '</svg>';
+		var v = viewSize();
+		var wPx = 700, hPx = Math.round( 700 * v.h / v.w );
+		var markup = '<svg xmlns="http://www.w3.org/2000/svg" viewBox="-2 -2 ' + v.w + ' ' + v.h + '"><style>' + INLINE_CSS + '</style>' + phoneMarkup() + '</svg>';
 		return svgToCanvas( markup, wPx, hPx );
 	}
 
@@ -393,20 +472,21 @@
 		var printId, previewId;
 		printCanvas()
 			.then( function ( c ) { return toBlob( c, 'image/jpeg', 0.92 ); } )
-			.then( function ( blob ) { return postUpload( blob, 'phone-skin-print.jpg' ); } )
+			.then( function ( blob ) { return postUpload( blob, WORDS.file + '-print.jpg' ); } )
 			.then( function ( id ) { printId = id; return previewCanvas(); } )
 			.then( function ( c ) { return toBlob( c, 'image/png' ); } )
-			.then( function ( blob ) { return postUpload( blob, 'phone-skin-preview.png' ); } )
+			.then( function ( blob ) { return postUpload( blob, WORDS.file + '-preview.png' ); } )
 			.then( function ( id ) {
 				previewId = id;
 				btn.textContent = 'Adding…';
-				return fetch( cfg.restUrl + 'phone-skins', {
+				return fetch( cfg.restUrl + cfg.route, {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
 					credentials: 'same-origin',
 					body: JSON.stringify( {
 						model: state.model.key,
 						coverage: state.coverage,
+						direction: state.direction,
 						material_id: state.material,
 						quantity: state.qty,
 						design: state.mode,
@@ -438,12 +518,12 @@
 
 	/* ---------- start ---------- */
 
-	fetch( cfg.restUrl + 'phone-skins/options', { headers: { 'X-WP-Nonce': cfg.nonce }, credentials: 'same-origin' } )
+	fetch( cfg.restUrl + cfg.route + '/options', { headers: { 'X-WP-Nonce': cfg.nonce }, credentials: 'same-origin' } )
 		.then( function ( r ) { return r.json(); } )
 		.then( function ( data ) {
 			opts = data;
 			if ( ! opts.models || ! opts.models.length ) {
-				status.textContent = 'Phone skins aren’t available right now.';
+				status.textContent = WORDS.none + ' available right now.';
 				return;
 			}
 			status.hidden = true;
@@ -451,12 +531,12 @@
 			if ( opts.paused || ! opts.can_order ) {
 				var gate = $( '[data-sk-gate]' );
 				gate.hidden = false;
-				gate.textContent = opts.paused ? 'Orders are paused for a few days. You can still design your skin.' : 'Phone skins aren’t open for orders yet.';
+				gate.textContent = opts.paused ? 'Orders are paused for a few days. You can still design your skin.' : WORDS.none + ' open for orders yet.';
 				$( '[data-sk-submit]' ).disabled = true;
 			} else if ( ! opts.open ) {
 				var g2 = $( '[data-sk-gate]' );
 				g2.hidden = false;
-				g2.textContent = 'Only you can see this page: shoppers see “Coming soon” until you open phone skins in the admin app (Pricing › Phone Skins).';
+				g2.textContent = 'Only you can see this page: shoppers see “Coming soon” until you open ' + WORDS.setting + '.';
 			}
 			state.model = opts.models[ 0 ];
 			buildControls();

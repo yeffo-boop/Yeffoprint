@@ -516,6 +516,10 @@ class YeffoPrint_Cart_Controller {
 		if ( $skin && class_exists( 'YeffoPrint_Phone_Skins' ) ) {
 			$title = YeffoPrint_Phone_Skins::title( $skin );
 		}
+		$card_skin = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::CARD_SKIN ] ?? [] );
+		if ( $card_skin && class_exists( 'YeffoPrint_Card_Skins' ) ) {
+			$title = YeffoPrint_Card_Skins::title( $card_skin );
+		}
 		$edit_url = YeffoPrint_Cart_Pricing::edit_url( $cart_item_key, $cart_item );
 		?>
 		<div class="yp-cart-drawer__item">

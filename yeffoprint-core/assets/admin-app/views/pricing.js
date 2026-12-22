@@ -151,6 +151,7 @@
 				decalPanelHtml( schema.car_decals ) +
 				wrapPanelHtml( schema.pen_wraps ) +
 				skinPanelHtml( schema.phone_skins ) +
+				cardSkinPanelHtml( schema.card_skins ) +
 
 				'<button type="button" class="wp-block-button__link is-style-accent" data-yp-save>Save Pricing</button>';
 
@@ -172,6 +173,14 @@
 				} );
 			}
 
+			var cardTierBody = viewEl.querySelector( '[data-yp-card-tiers]' );
+			if ( cardTierBody ) {
+				wireRemoveButtons( cardTierBody );
+				viewEl.querySelector( '[data-yp-add-card-tier]' ).addEventListener( 'click', function () {
+					cardTierBody.insertAdjacentHTML( 'beforeend', skinTierRowHtml( null ) );
+					wireRemoveButtons( cardTierBody );
+				} );
+			}
 			var skinTierBody = viewEl.querySelector( '[data-yp-skin-tiers]' );
 			if ( skinTierBody ) {
 				wireRemoveButtons( skinTierBody );
@@ -377,7 +386,7 @@
 			return '<div class="yp-panel">' +
 				'<div class="yp-panel__head"><h2>Phone Skins</h2></div>' +
 				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-skin-open"' + ( k.enabled ? ' checked' : '' ) + ' /><label for="yp-skin-open">Phone skins open for orders</label></div>' +
-				'<p class="yp-panel__hint">While closed, only you see the designer; shoppers get “Coming soon”. ' + page + '. ' + ( k.materials || 0 ) + ' skin finish' + ( 1 === k.materials ? '' : 'es' ) + ' (Catalog › Materials, Used for “Phone skins”; Prism’s extra is its price adjustment).</p>' +
+				'<p class="yp-panel__hint">While closed, only you see the designer; shoppers get “Coming soon”. ' + page + '. ' + ( k.materials || 0 ) + ' skin finish' + ( 1 === k.materials ? '' : 'es' ) + ' (Catalog › Materials, Used for “Phone &amp; card skins”; Prism’s extra is its price adjustment).</p>' +
 				'<div class="yp-form__row">' +
 					'<div class="yp-field"><label for="yp-skin-full">Back + camera, 1 skin ($)</label><input type="number" step="0.01" min="0" id="yp-skin-full" value="' + YP.escapeAttr( k.price_full ) + '" /></div>' +
 					'<div class="yp-field"><label for="yp-skin-back">Back only, 1 skin ($)</label><input type="number" step="0.01" min="0" id="yp-skin-back" value="' + YP.escapeAttr( k.price_back ) + '" /></div>' +
@@ -392,6 +401,56 @@
 			'</div>';
 		}
 
+		function readSkinTier( row ) {
+			return { threshold: parseInt( row.querySelector( '[data-yp-skin-th]' ).value, 10 ) || 0, type: 'fixed', value: parseFloat( row.querySelector( '[data-yp-skin-val]' ).value ) || 0 };
+		}
+
+		// Card skins (/card-skins/): open switch, price by coverage, multi-skin deals, Prism (class-card-skins.php).
+		function cardSkinPanelHtml( k ) {
+			if ( ! k ) {
+				return '';
+			}
+			var money = function ( v ) { var r = Math.round( v * 100 ) / 100; return '$' + ( r % 1 ? r.toFixed( 2 ) : r ); };
+			var example = function ( n ) {
+				var off = 0;
+				( k.tiers || [] ).forEach( function ( t ) { if ( n >= t.threshold ) { off = t.value; } } );
+				return n + ' for ' + money( Math.max( 0, k.price_full - off ) * n );
+			};
+			var page = k.page_url
+				? '<a href="' + YP.escapeAttr( k.page_url ) + '" target="_blank" rel="noopener">Open the Card Skins page</a>'
+				: 'The Card Skins page hasn’t been created yet.';
+			return '<div class="yp-panel">' +
+				'<div class="yp-panel__head"><h2>Card Skins</h2></div>' +
+				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-card-open"' + ( k.enabled ? ' checked' : '' ) + ' /><label for="yp-card-open">Card skins open for orders</label></div>' +
+				'<p class="yp-panel__hint">While closed, only you see the designer; shoppers get “Coming soon”. ' + page + '. Uses the same finishes as phone skins.</p>' +
+				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-card-prism"' + ( k.prism ? ' checked' : '' ) + ' /><label for="yp-card-prism">Offer the Prism finish on card skins</label></div>' +
+				'<p class="yp-panel__hint">Try tap to pay through a Prism skin first; you always see Prism on the page so you can order a test.</p>' +
+				'<div class="yp-form__row">' +
+					'<div class="yp-field"><label for="yp-card-full">Whole front, 1 skin ($)</label><input type="number" step="0.01" min="0" id="yp-card-full" value="' + YP.escapeAttr( k.price_full ) + '" /></div>' +
+					'<div class="yp-field"><label for="yp-card-half">Top half, 1 skin ($)</label><input type="number" step="0.01" min="0" id="yp-card-half" value="' + YP.escapeAttr( k.price_half ) + '" /></div>' +
+				'</div>' +
+				'<h3 class="yp-panel__sub">Multi-skin deals</h3>' +
+				'<table class="yp-tier-table yp-stack-rows"><thead><tr><th>Card skins in cart (at least)</th><th>$ off each skin</th><th></th></tr></thead>' +
+					'<tbody data-yp-card-tiers>' + ( k.tiers || [] ).map( skinTierRowHtml ).join( '' ) + '</tbody></table>' +
+				'<button type="button" class="wp-block-button__link is-style-outline" data-yp-add-card-tier>+ Add tier</button>' +
+				'<p class="yp-panel__hint">Now (whole front): ' + [ 1, 2, 3, 5 ].map( example ).join( ' · ' ) + '. All card skins in the cart count together; they never count toward phone skin, sticker or label tiers.</p>' +
+			'</div>';
+		}
+
+		function readCardSkins() {
+			var open = viewEl.querySelector( '#yp-card-open' );
+			if ( ! open ) {
+				return null;
+			}
+			return {
+				enabled: open.checked,
+				prism: viewEl.querySelector( '#yp-card-prism' ).checked,
+				price_full: parseFloat( viewEl.querySelector( '#yp-card-full' ).value ) || 0,
+				price_half: parseFloat( viewEl.querySelector( '#yp-card-half' ).value ) || 0,
+				tiers: Array.prototype.map.call( viewEl.querySelectorAll( '[data-yp-card-tiers] [data-yp-skin-tier]' ), readSkinTier )
+			};
+		}
+
 		function readSkins() {
 			var open = viewEl.querySelector( '#yp-skin-open' );
 			if ( ! open ) {
@@ -401,9 +460,7 @@
 				enabled: open.checked,
 				price_full: parseFloat( viewEl.querySelector( '#yp-skin-full' ).value ) || 0,
 				price_back: parseFloat( viewEl.querySelector( '#yp-skin-back' ).value ) || 0,
-				tiers: Array.prototype.map.call( viewEl.querySelectorAll( '[data-yp-skin-tier]' ), function ( row ) {
-					return { threshold: parseInt( row.querySelector( '[data-yp-skin-th]' ).value, 10 ) || 0, type: 'fixed', value: parseFloat( row.querySelector( '[data-yp-skin-val]' ).value ) || 0 };
-				} ),
+				tiers: Array.prototype.map.call( viewEl.querySelectorAll( '[data-yp-skin-tiers] [data-yp-skin-tier]' ), readSkinTier ),
 				models: Array.prototype.filter.call( viewEl.querySelectorAll( '[data-yp-skin-model]' ), function ( c ) { return c.checked; } ).map( function ( c ) { return c.value; } )
 			};
 		}
@@ -486,6 +543,10 @@
 			var skins = readSkins();
 			if ( skins ) {
 				body.phone_skins = skins;
+			}
+			var cardSkins = readCardSkins();
+			if ( cardSkins ) {
+				body.card_skins = cardSkins;
 			}
 			var wraps = readWraps();
 			if ( wraps ) {
