@@ -1646,6 +1646,7 @@
 								'<h3 class="ypn-card__title">' + ( website ? 'Items' : 'Labels &amp; items' ) + ' <span>' + ( order.label_summary ? '<b class="ypn-count">' + esc( order.label_summary ) + '</b> · ' : '' ) + order.items.length + ( 1 === order.items.length ? ' line' : ' lines' ) + ( order.label_summary ? '' : ' · ' + units + ' total' ) + '</span>' +
 									( order.designed ? '<a class="ypn-more ypn-more--sheet" href="#/design-sheet/' + order.id + '" data-ypn-design-sheet title="All labels at a glance, in a window beside your design app">Production view <span class="ypn-pill ypn-pill--' + ( order.designed.done === order.designed.total ? 'grn' : 'ink' ) + '">' + order.designed.done + '/' + order.designed.total + ' designed</span></a>' : '' ) +
 									( ( order.label_lines || [] ).length ? '<button type="button" class="ypn-more" data-ypn-edit-labels>Edit labels</button>' : '' ) +
+									( ( order.template_lines || [] ).length ? '<button type="button" class="ypn-more" data-ypn-change-template>Change template</button>' : '' ) +
 								'</h3>' +
 								'<div data-ypn-label-form hidden></div>' +
 								( order.items.length ? '<div class="ypn-labs">' + order.items.map( labelCardHtml ).join( '' ) + '</div>' : '<p class="yp-field__hint">No items on this order.</p>' ) +
@@ -1785,6 +1786,10 @@
 			var editLabelsButton = viewEl.querySelector( '[data-ypn-edit-labels]' );
 			if ( editLabelsButton ) {
 				editLabelsButton.addEventListener( 'click', function () { editLabels( order ); } );
+			}
+			var changeTemplateButton = viewEl.querySelector( '[data-ypn-change-template]' );
+			if ( changeTemplateButton ) {
+				changeTemplateButton.addEventListener( 'click', function () { changeTemplate( order ); } );
 			}
 			bindChangeRequest( order );
 
@@ -2080,6 +2085,237 @@
 					form.querySelector( '[data-ypn-labels-error]' ).innerHTML = '<p class="yp-form__error">' + esc( error.message ) + '</p>';
 				} );
 			} );
+		}
+
+		// Labels card › Change template: move a template line to another
+		// design (class-order-template-change.php). Pick the line, find
+		// the design, check the carried-over details, save.
+		function changeTemplate( order ) {
+			var form = viewEl.querySelector( '[data-ypn-label-form]' );
+			var list = form.nextElementSibling;
+			var lines = order.template_lines;
+			var state = { line: 1 === lines.length ? lines[ 0 ] : null, plan: null };
+			var asked = 0; // Only the newest plan request may draw.
+			form.hidden = false;
+			if ( list ) {
+				list.style.display = 'none';
+			}
+
+			function lineText( line ) {
+				return line.name + ( line.details ? ' · ' + line.details : '' ) + ' · ' + line.quantity + ( 1 === line.quantity ? ' label' : ' labels' );
+			}
+
+			function send( body ) {
+				return YP.request( api( 'admin/order/' + order.id + '/change-template' ), {
+					method: 'POST',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify( Object.assign( { item_id: state.line.item_id }, body ) )
+				} );
+			}
+
+			function showError( error ) {
+				form.querySelector( '[data-ypn-ct-error]' ).innerHTML = '<p class="yp-form__error">' + esc( error.message ) + '</p>';
+			}
+
+			/* What's typed in the form now, as { label index: { field id: value } }. */
+			function readLabels() {
+				var labels = {};
+				form.querySelectorAll( '[data-ypn-lf]' ).forEach( function ( input ) {
+					var parts = input.getAttribute( 'data-ypn-lf' ).split( '|' );
+					labels[ parts[ 1 ] ] = labels[ parts[ 1 ] ] || {};
+					labels[ parts[ 1 ] ][ parts.slice( 2 ).join( '|' ) ] = input.value;
+				} );
+				return labels;
+			}
+
+			function drawSearch() {
+				form.innerHTML =
+					'<div class="ypn-lfe">' +
+						'<h4 class="ypn-form__h">Change template</h4>' +
+						( lines.length > 1
+							? '<label class="yp-field"><span class="yp-field__label">Which line?</span><select data-ypn-ct-line><option value="">Choose a line…</option>' +
+								lines.map( function ( line, i ) {
+									return '<option value="' + i + '"' + ( line === state.line ? ' selected' : '' ) + '>' + esc( ( i + 1 ) + '. ' + lineText( line ) ) + '</option>';
+								} ).join( '' ) + '</select></label>'
+							: '<p class="ypn-muted">Now: ' + esc( lineText( lines[ 0 ] ) ) + '</p>' ) +
+						'<label class="yp-field"><span class="yp-field__label">Find the right design</span><input type="search" data-ypn-ct-search autocomplete="off" placeholder="Design name"></label>' +
+						'<div class="ypn-ct__results" data-ypn-ct-results></div>' +
+						'<div data-ypn-ct-error></div>' +
+						'<div class="ypn-form__acts"><button type="button" class="ypn-btn" data-ypn-ct-cancel>Cancel</button></div>' +
+					'</div>';
+				form.querySelector( '[data-ypn-ct-cancel]' ).addEventListener( 'click', load );
+				var lineSelect = form.querySelector( '[data-ypn-ct-line]' );
+				if ( lineSelect ) {
+					lineSelect.addEventListener( 'change', function () { state.line = lines[ lineSelect.value ] || null; } );
+				}
+
+				var search = form.querySelector( '[data-ypn-ct-search]' );
+				var results = form.querySelector( '[data-ypn-ct-results]' );
+				var timer = null;
+				var searched = 0;
+				function find() {
+					var term = search.value.trim();
+					var mine = ++searched;
+					YP.request( yeffoprintAdminApp.wpApiUrl + 'yp_template?' + ( term ? 'search=' + encodeURIComponent( term ) + '&' : '' ) + 'status=publish&per_page=24&orderby=' + ( term ? 'relevance&order=desc' : 'date&order=desc' ) + '&context=edit&_embed=wp:featuredmedia' ).then( function ( posts ) {
+						if ( mine !== searched ) {
+							return;
+						}
+						results.innerHTML = posts.length ? posts.map( function ( post ) {
+							var media = post._embedded && post._embedded[ 'wp:featuredmedia' ] ? post._embedded[ 'wp:featuredmedia' ][ 0 ] : null;
+							var sizes = media && media.media_details && media.media_details.sizes ? media.media_details.sizes : {};
+							var image = sizes.medium ? sizes.medium.source_url : ( media && media.source_url ) || '';
+							return '<button type="button" class="ypn-ct__design" data-ypn-ct-pick="' + post.id + '">' +
+								( image ? '<img src="' + escAttr( image ) + '" alt="" loading="lazy">' : '<span class="ypn-ct__noimg"></span>' ) +
+								'<b>' + esc( post.title.raw || post.title.rendered ) + '</b>' +
+								( post.yp_customer ? '<small>Private design for ' + esc( post.yp_customer.name ) + '</small>' : '' ) + '</button>';
+						} ).join( '' ) : '<p class="ypn-muted">No designs match.</p>';
+					} ).catch( function ( error ) {
+						if ( mine === searched ) {
+							showError( error );
+						}
+					} );
+				}
+				search.addEventListener( 'input', function () {
+					clearTimeout( timer );
+					timer = setTimeout( find, 300 );
+				} );
+				results.addEventListener( 'click', function ( event ) {
+					var pick = event.target.closest( '[data-ypn-ct-pick]' );
+					if ( ! pick ) {
+						return;
+					}
+					if ( ! state.line ) {
+						showError( { message: 'Choose which line to change first.' } );
+						return;
+					}
+					loadPlan( { template_id: parseInt( pick.getAttribute( 'data-ypn-ct-pick' ), 10 ) } );
+				} );
+				find();
+			}
+
+			/* keep: what staff already typed, put back after a size or material change. */
+			function loadPlan( body, keep ) {
+				var mine = ++asked;
+				form.querySelector( '[data-ypn-ct-error]' ).innerHTML = '<p class="ypn-muted">Loading…</p>';
+				return send( body ).then( function ( plan ) {
+					if ( mine !== asked ) {
+						return;
+					}
+					if ( keep ) {
+						plan.labels.forEach( function ( label ) {
+							label.fields.forEach( function ( field ) {
+								if ( keep[ label.index ] && undefined !== keep[ label.index ][ field.id ] ) {
+									field.value = keep[ label.index ][ field.id ];
+								}
+							} );
+						} );
+					}
+					state.plan = plan;
+					drawPlan();
+				} ).catch( function ( error ) {
+					if ( mine === asked ) {
+						showError( error );
+					}
+				} );
+			}
+
+			function selectHtml( attr, label, options, value ) {
+				return '<label class="yp-field"><span class="yp-field__label">' + label + '</span><select ' + attr + '>' +
+					( value ? '' : '<option value="">Choose…</option>' ) +
+					options.map( function ( o ) {
+						return '<option value="' + o.id + '"' + ( o.id === value ? ' selected' : '' ) + '>' + esc( o.name ) + '</option>';
+					} ).join( '' ) + '</select></label>';
+			}
+
+			function drawPlan() {
+				var plan = state.plan;
+				var must = [];
+				if ( ! plan.size_id ) { must.push( 'size' ); }
+				if ( ! plan.material_id ) { must.push( 'material' ); }
+				var notes = ( must.length ? [ 'The new design doesn’t come in this line’s ' + must.join( ' or ' ) + '. Choose another.' ] : [] ).concat( plan.warnings, plan.notes );
+				var priced = plan.reprices
+					? 'A new size or material updates the price, and the pay link charges the new total.'
+					: 'The order is paid, so its price stays the same.';
+				form.innerHTML =
+					'<div class="ypn-lfe">' +
+						'<h4 class="ypn-form__h">' + esc( plan.from ) + ' → ' + esc( plan.title ) + ' <button type="button" class="ypn-more" data-ypn-ct-back>Pick another design</button></h4>' +
+						( notes.length ? '<ul class="ypn-ct__notes">' + notes.map( function ( n ) { return '<li>' + esc( n ) + '</li>'; } ).join( '' ) + '</ul>' : '' ) +
+						'<div class="ypn-lfe__grid">' +
+							selectHtml( 'data-ypn-ct-size', 'Size', plan.sizes, plan.size_id ) +
+							selectHtml( 'data-ypn-ct-material', 'Material', plan.materials, plan.material_id ) +
+						'</div>' +
+						plan.labels.map( function ( label ) {
+							return '<div class="ypn-lfe__lab">' + ( plan.labels.length > 1 ? 'Label ' + ( label.index + 1 ) + ' · qty ' : 'Qty ' ) + label.quantity + '</div>' +
+								'<div class="ypn-ct__pv" data-ypn-ct-pv="' + label.index + '"></div>' +
+								'<div class="ypn-lfe__grid">' + label.fields.map( function ( field ) {
+									return labelFieldHtml( plan.item_id, label.index, field );
+								} ).join( '' ) + '</div>';
+						} ).join( '' ) +
+					'</div>' +
+					'<div data-ypn-ct-error></div>' +
+					'<div class="ypn-form__acts"><button type="button" class="ypn-btn ypn-btn--primary" data-ypn-ct-save' + ( must.length ? ' disabled' : '' ) + '>Change template</button><button type="button" class="ypn-btn" data-ypn-ct-cancel>Cancel</button></div>' +
+					'<p class="ypn-muted">' + priced + ' Quantities stay the same. Saved as an order note. The customer isn’t emailed.</p>';
+
+				mountLogoBoxes( form, [ { item_id: plan.item_id, labels: plan.labels } ] );
+				form.querySelector( '[data-ypn-ct-cancel]' ).addEventListener( 'click', load );
+				form.querySelector( '[data-ypn-ct-back]' ).addEventListener( 'click', drawSearch );
+				[ 'size', 'material' ].forEach( function ( what ) {
+					form.querySelector( '[data-ypn-ct-' + what + ']' ).addEventListener( 'change', function () {
+						loadPlan( {
+							template_id: plan.template_id,
+							size_id: parseInt( form.querySelector( '[data-ypn-ct-size]' ).value, 10 ) || 0,
+							material_id: parseInt( form.querySelector( '[data-ypn-ct-material]' ).value, 10 ) || 0
+						}, readLabels() );
+					} );
+				} );
+				form.querySelector( '[data-ypn-ct-save]' ).addEventListener( 'click', function ( event ) {
+					var button = event.currentTarget;
+					button.disabled = true;
+					button.textContent = 'Saving…';
+					send( { save: true, template_id: plan.template_id, size_id: plan.size_id, material_id: plan.material_id, labels: readLabels() } ).then( load ).catch( function ( error ) {
+						button.disabled = false;
+						button.textContent = 'Change template';
+						showError( error );
+					} );
+				} );
+
+				var timer = null;
+				form.querySelector( '.ypn-lfe' ).addEventListener( 'input', function () {
+					clearTimeout( timer );
+					timer = setTimeout( drawPictures, 350 );
+				} );
+				drawPictures();
+			}
+
+			/* Each label drawn by the print files' own renderer, so staff see what will print. */
+			function drawPictures() {
+				var plan = state.plan;
+				var art = plan.preview;
+				if ( ! art || ! window.YPLabelPrint ) {
+					return;
+				}
+				var labels = readLabels();
+				plan.labels.slice( 0, 12 ).forEach( function ( label ) {
+					var spot = form.querySelector( '[data-ypn-ct-pv="' + label.index + '"]' );
+					var stamp = String( Date.now() ) + Math.random();
+					spot.setAttribute( 'data-stamp', stamp );
+					window.YPLabelPrint.image( art.svg, labels[ label.index ] || {}, {
+						qrSvgs: plan.qr_svgs || {},
+						trimW: 640,
+						trimH: art.width_in && art.height_in ? Math.round( 640 * art.height_in / art.width_in ) : Math.round( 640 * art.svg.height / art.svg.width )
+					} ).then( function ( canvas ) {
+						if ( stamp === spot.getAttribute( 'data-stamp' ) ) {
+							spot.replaceChildren( canvas );
+						}
+					} ).catch( function () {
+						if ( stamp === spot.getAttribute( 'data-stamp' ) ) {
+							spot.textContent = 'Couldn’t draw the picture.';
+						}
+					} );
+				} );
+			}
+
+			drawSearch();
 		}
 
 		function editDetails( order ) {

@@ -91,7 +91,7 @@ class YeffoPrint_Order_Label_Changes {
 		return in_array( $order->get_status(), self::ADMIN_STATUSES, true ) && ! self::has_shipment( $order );
 	}
 
-	private static function has_shipment( \WC_Order $order ): bool {
+	public static function has_shipment( \WC_Order $order ): bool {
 		return class_exists( 'YeffoPrint_Order_Tracking' ) && ! empty( YeffoPrint_Order_Tracking::get_shipments( $order ) );
 	}
 
@@ -167,7 +167,7 @@ class YeffoPrint_Order_Label_Changes {
 	 * edit labels"). Logo spots are being added to templates a few at a
 	 * time, so most orders were placed before their template had one.
 	 */
-	private static function template_schema( \WC_Order_Item_Product $item ): array {
+	public static function template_schema( \WC_Order_Item_Product $item ): array {
 		$snapshot = json_decode( (string) $item->get_meta( '_yp_template_snapshot' ), true );
 		$schema   = is_array( $snapshot['field_schema'] ?? null ) ? array_values( $snapshot['field_schema'] ) : [];
 		if ( ! $schema || ! self::variants( $item ) ) {
@@ -218,7 +218,7 @@ class YeffoPrint_Order_Label_Changes {
 		}
 	}
 
-	private static function variants( \WC_Order_Item_Product $item ): array {
+	public static function variants( \WC_Order_Item_Product $item ): array {
 		$variants = json_decode( (string) $item->get_meta( '_yp_variants' ), true );
 		return is_array( $variants ) ? array_values( $variants ) : [];
 	}
@@ -355,7 +355,7 @@ class YeffoPrint_Order_Label_Changes {
 		] );
 	}
 
-	private static function field_payload( array $field, string $value ): array {
+	public static function field_payload( array $field, string $value ): array {
 		$type    = (string) ( $field['type'] ?? 'text' );
 		$options = [];
 		if ( 'color_choice' === $type ) {

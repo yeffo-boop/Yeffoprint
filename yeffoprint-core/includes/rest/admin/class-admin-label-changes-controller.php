@@ -2,7 +2,8 @@
 /**
  * Admin app endpoints for label changes on an order that hasn't shipped
  * (class-order-label-changes.php): the Labels card's Edit form, and
- * Approve / Decline on a customer's change request.
+ * Approve / Decline on a customer's change request. Also Change template
+ * (class-order-template-change.php).
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -19,6 +20,13 @@ class YeffoPrint_Admin_Label_Changes_Controller {
 		register_rest_route( self::NAMESPACE, '/admin/order/(?P<id>\d+)/label-details', [
 			'methods'             => \WP_REST_Server::CREATABLE,
 			'callback'            => [ $this, 'save_label_details' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+
+		// Body: { item_id, template_id, size_id, material_id }, plus save: true and labels: { index: { field_id: value } } to apply it.
+		register_rest_route( self::NAMESPACE, '/admin/order/(?P<id>\d+)/change-template', [
+			'methods'             => \WP_REST_Server::CREATABLE,
+			'callback'            => [ $this, 'change_template' ],
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 		] );
 
@@ -95,6 +103,27 @@ class YeffoPrint_Admin_Label_Changes_Controller {
 		}
 
 		return rest_ensure_response( [ 'changed' => array_merge( $applied, $resized ), 'total' => (float) $order->get_total() ] );
+	}
+
+	/** @return \WP_REST_Response|\WP_Error */
+	public function change_template( \WP_REST_Request $request ) {
+		$order = $this->validate_order( (int) $request['id'] );
+		if ( is_wp_error( $order ) ) {
+			return $order;
+		}
+		$ids = [];
+		foreach ( [ 'item_id', 'template_id', 'size_id', 'material_id' ] as $key ) {
+			$ids[ $key ] = absint( $request->get_param( $key ) );
+		}
+
+		if ( ! $request->get_param( 'save' ) ) {
+			$plan = YeffoPrint_Order_Template_Change::plan( $order, $ids['item_id'], $ids['template_id'], $ids['size_id'], $ids['material_id'] );
+			return is_wp_error( $plan ) ? $plan : rest_ensure_response( $plan );
+		}
+
+		$user    = wp_get_current_user();
+		$changed = YeffoPrint_Order_Template_Change::apply( $order, $ids['item_id'], $ids['template_id'], $ids['size_id'], $ids['material_id'], $request->get_param( 'labels' ), $user->display_name ?: __( 'staff', 'yeffoprint-core' ) );
+		return is_wp_error( $changed ) ? $changed : rest_ensure_response( [ 'changed' => $changed, 'total' => (float) $order->get_total() ] );
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */
