@@ -300,6 +300,21 @@ class YeffoPrint_Admin_App {
 			[ 'strategy' => 'defer' ]
 		);
 
+		// Label color picker: Create Order and every Edit labels form.
+		wp_enqueue_style(
+			'yeffoprint-admin-app-color-picker',
+			YEFFOPRINT_CORE_URL . 'assets/admin-app/color-picker.css',
+			[ 'yeffoprint-admin-app-records' ],
+			yeffoprint_core_asset_version( 'assets/admin-app/color-picker.css' )
+		);
+		wp_register_script(
+			'yeffoprint-admin-app-color-picker',
+			YEFFOPRINT_CORE_URL . 'assets/admin-app/color-picker.js',
+			[],
+			yeffoprint_core_asset_version( 'assets/admin-app/color-picker.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+
 		// Each view script registers itself into YPAdminApp.views (see
 		// app.js's own docblock) — every one of them depends on
 		// 'yeffoprint-admin-app' and shares its `defer` strategy, so they
@@ -315,7 +330,7 @@ class YeffoPrint_Admin_App {
 					: ( 'label-fields' === $view
 						? [ 'yeffoprint-admin-app', 'yeffoprint-admin-app-field-schema-editor' ]
 						// Create Order's "Paste a list" for template labels.
-						: ( 'manual-order' === $view ? [ 'yeffoprint-admin-app', 'yeffoprint-label-paste-list' ] : [ 'yeffoprint-admin-app' ] ) ),
+						: ( 'manual-order' === $view ? [ 'yeffoprint-admin-app', 'yeffoprint-label-paste-list', 'yeffoprint-admin-app-color-picker' ] : [ 'yeffoprint-admin-app' ] ) ),
 				yeffoprint_core_asset_version( 'assets/admin-app/views/' . $view . '.js' ),
 				[ 'strategy' => 'defer' ]
 			);
@@ -337,7 +352,7 @@ class YeffoPrint_Admin_App {
 				'yeffoprint-admin-app-next',
 				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/next.js',
 				// logo-upload.js: the customer logo box in Edit labels.
-				[ 'yeffoprint-admin-app', 'yeffoprint-logo-upload' ],
+				[ 'yeffoprint-admin-app', 'yeffoprint-logo-upload', 'yeffoprint-admin-app-color-picker' ],
 				yeffoprint_core_asset_version( 'assets/admin-app/next/next.js' ),
 				[ 'strategy' => 'defer' ]
 			);

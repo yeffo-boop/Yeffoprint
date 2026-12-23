@@ -395,6 +395,8 @@ class YeffoPrint_Order_Label_Changes {
 			'max_chars' => (int) ( $field['max_chars'] ?? 0 ),
 			'options'   => $options,
 			'any_color' => ! empty( $field['any_color'] ),
+			// A color part's own color in the design (color-picker.js); a blank answer prints as it.
+			'default'   => 'color_choice' === $type ? (string) ( $field['default'] ?? '' ) : '',
 			// Logo: the template's spots, for the admin app's upload box (logo-upload.js).
 			'spots'     => 'logo' === $type ? array_values( array_map( static function ( $spot ) {
 				return [ 'key' => (string) ( $spot['key'] ?? '' ), 'label' => (string) ( $spot['label'] ?? '' ) ];

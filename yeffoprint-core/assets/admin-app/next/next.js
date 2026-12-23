@@ -1313,6 +1313,17 @@
 				'<input type="hidden" data-ypn-lf="' + key + '" value="' + escAttr( value ) + '">' +
 				'<div data-ypn-logo-box></div></div>';
 		}
+		if ( 'color_choice' === field.type || 'color' === field.type ) {
+			// Not a <label>: a click anywhere in one would press the picker's button again.
+			return '<div class="yp-field"><span class="yp-field__label">' + esc( field.label ) + '</span>' + window.YPColorPicker.html( {
+				attrs: 'data-ypn-lf="' + key + '"',
+				label: field.label,
+				value: value || ( 'color' === field.type ? '#000000' : '' ),
+				options: ( field.options || [] ).map( function ( option ) { return { hex: option.value, name: option.label }; } ),
+				original: 'color_choice' === field.type ? field[ 'default' ] : '',
+				group: itemId + '|' + field.id
+			} ) + '</div>';
+		}
 		if ( field.options && field.options.length ) {
 			var found = false;
 			control = '<select data-ypn-lf="' + key + '">' + ( field.required ? '' : '<option value="">—</option>' ) +
@@ -1323,8 +1334,6 @@
 				} ).join( '' ) +
 				( ! found && value ? '<option value="' + escAttr( value ) + '" selected>' + esc( field.display || value ) + '</option>' : '' ) +
 				'</select>';
-		} else if ( 'color' === field.type ) {
-			control = '<input type="color" data-ypn-lf="' + key + '" value="' + escAttr( value || '#000000' ) + '">';
 		} else if ( 'textarea' === field.type ) {
 			control = '<textarea rows="2" data-ypn-lf="' + key + '"' + max + '>' + esc( value ) + '</textarea>';
 		} else {

@@ -132,6 +132,7 @@
 					target.value = source.value;
 				}
 			} );
+			window.YPColorPicker.sync( tbody );
 			var label = button.innerHTML;
 			button.classList.add( 'is-done' );
 			button.textContent = '\u2713 Filled';
@@ -1385,8 +1386,14 @@
 			value = value || '';
 			var attr = ' data-field-id="' + YP.escapeAttr( field.id ) + '"';
 
-			if ( 'color' === field.type ) {
-				return '<input type="color"' + attr + ' value="' + YP.escapeAttr( value || '#000000' ) + '" />';
+			if ( 'color_choice' === field.type || 'color' === field.type ) {
+				return window.YPColorPicker.html( {
+					attrs: attr,
+					label: field.label,
+					value: value || ( 'color' === field.type ? '#000000' : '' ),
+					options: field.options || [],
+					original: 'color_choice' === field.type ? field.default : ''
+				} );
 			}
 			if ( 'qr_code' === field.type ) {
 				return '<input type="url" placeholder="https://"' + attr + ' maxlength="' + field.max_chars + '" value="' + YP.escapeAttr( value ) + '" />';
