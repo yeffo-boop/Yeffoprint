@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: short QR links on labels (2026-12-22), branch claude/project-thread-fboj1d, 0.9.77.** See docs/SITE.md "Short QR links on labels". Tested on a throwaway WordPress install (links, forwarding, runs, remakes) and by decoding the drawn label blurred; not on a real print. Next: merge, check live, Jeff prints one remake label and scans it. Then, if he buys a shorter domain, use it in qr_url().
+
 **Open: remake packing slips (2026-12-22), branch claude/project-thread-fpxkpz, 0.9.76, station app 3.3.0.** See docs/SITE.md "Remake packing slips". Next: merge, check release station-v3.3.0 and the live version; Jeff scans a real remake slip.
 
 **Open: shorter Clinical form (2026-12-21), branch claude/project-thread-4r3fvr, 0.9.75.** Jeff's original wording is the default, long boxes are tucked away, strength is typed per mL and the 10 mL total is worked out. See docs/SITE.md "Strength per mL". Tested on a throwaway WordPress install (form, cart, edit from cart, Create Order), not on a placed order. Next: Jeff says merge; once live, replace template 1248's label file with docs/label-templates/2026-12-21-10ml-injectable/10ml-injectable.svg (send its sizes and materials unchanged) and check the live form.

@@ -645,7 +645,7 @@ class YeffoPrint_Order_Item_Meta {
 		if ( '' !== $custom_qr_url ) {
 			foreach ( $formatted_meta as $entry ) {
 				if ( __( 'QR code', 'yeffoprint-core' ) === $entry->key ) {
-					$entry->display_value = self::qr_download_html( $custom_qr_url );
+					$entry->display_value = self::qr_download_html( $custom_qr_url, $item );
 				}
 			}
 			return $formatted_meta;
@@ -688,7 +688,7 @@ class YeffoPrint_Order_Item_Meta {
 				$entry->key          = '_yp_qr_download_' . $suffix;
 				$entry->value        = $url;
 				$entry->display_key  = $label;
-				$entry->display_value = self::qr_download_html( $url );
+				$entry->display_value = self::qr_download_html( $url, $item );
 
 				$formatted_meta[ 'yp_qr_' . $suffix ] = $entry;
 			}
@@ -698,16 +698,22 @@ class YeffoPrint_Order_Item_Meta {
 	}
 
 	/** "<url> — Download PNG / Download PDF" for the order screen. */
-	private static function qr_download_html( string $url ): string {
-		$png_url = add_query_arg( [ 'text' => rawurlencode( $url ), 'format' => 'png', 'download' => 1 ], rest_url( 'yeffoprint-core/v1/qr' ) );
-		$pdf_url = add_query_arg( [ 'text' => rawurlencode( $url ), 'format' => 'pdf', 'download' => 1 ], rest_url( 'yeffoprint-core/v1/qr' ) );
+	private static function qr_download_html( string $url, \WC_Order_Item $item ): string {
+		// Long links download as our short one, the same code Production view
+		// and Print runs print. Finished orders only reuse one already made.
+		$order = $item->get_order();
+		$print = $order instanceof \WC_Order && class_exists( 'YeffoPrint_Short_Links' )
+			? YeffoPrint_Short_Links::for_print( $order, $url, sprintf( /* translators: 1: item name, 2: order number */ __( '%1$s · Order %2$s', 'yeffoprint-core' ), mb_substr( $item->get_name(), 0, 35 ), $order->get_order_number() ), $order->has_status( [ 'processing', 'in-production' ] ) )
+			: $url;
+		$png_url = add_query_arg( [ 'text' => rawurlencode( $print ), 'format' => 'png', 'download' => 1 ], rest_url( 'yeffoprint-core/v1/qr' ) );
+		$pdf_url = add_query_arg( [ 'text' => rawurlencode( $print ), 'format' => 'pdf', 'download' => 1 ], rest_url( 'yeffoprint-core/v1/qr' ) );
 
 		// A COA the customer uploaded (class-coa-links.php): link the file itself too.
 		$coa = class_exists( 'YeffoPrint_Coa_Links' ) ? YeffoPrint_Coa_Links::for_qr_url( $url ) : null;
 
 		return sprintf(
 			'%s &mdash; <a href="%s">%s</a> / <a href="%s">%s</a>%s',
-			esc_html( $url ),
+			esc_html( $url ) . ( $print !== $url && ! $coa ? ' <small>' . esc_html( sprintf( /* translators: %s: short link */ __( '(prints as %s)', 'yeffoprint-core' ), $print ) ) . '</small>' : '' ),
 			esc_url( $png_url ),
 			esc_html__( 'Download PNG', 'yeffoprint-core' ),
 			esc_url( $pdf_url ),

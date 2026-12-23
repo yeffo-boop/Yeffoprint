@@ -63,7 +63,8 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 			return $order;
 		}
 
-		$sheet = YeffoPrint_Order_Design_Sheet::sheet( $order );
+		$sheet           = YeffoPrint_Order_Design_Sheet::sheet( $order );
+		$sheet['labels'] = YeffoPrint_Order_Design_Sheet::shorten_qrs( $order, $sheet['labels'] );
 
 		return rest_ensure_response( array_merge(
 			$sheet,
@@ -90,7 +91,8 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 			if ( ! $order instanceof \WC_Order ) {
 				continue;
 			}
-			$sheet    = YeffoPrint_Order_Design_Sheet::sheet( $order );
+			$sheet = YeffoPrint_Order_Design_Sheet::sheet( $order );
+			$sheet['labels'] = YeffoPrint_Order_Design_Sheet::shorten_qrs( $order, $sheet['labels'] );
 			$all      = array_merge( $all, $sheet['labels'] );
 			$orders[] = [
 				'id'         => $order->get_id(),
