@@ -17,7 +17,7 @@
  * - YP.mountPrintArtCard( host, orderId ) is the order page card: upload,
  *   review (quantity, material, size, which order line it is), save,
  *   then one sheet per material to VersaWorks or as PDFs, laid out like
- *   Print runs (order line, Scan-to-pack barcode, perf panels).
+ *   Print runs (order line, Scan-to-pack QR code, perf panels).
  *
  * Saved labels come back from the server's design sheet as kind "art"
  * (class-order-print-art.php), so the Production view, Print runs and
@@ -796,7 +796,7 @@
 					( mats.order.length ? '<button type="button" class="ypn-btn" data-ypn-pa-pdf' + ( busy ? ' disabled' : '' ) + '>Download PDF' + ( mats.order.length > 1 ? 's' : '' ) + '</button>' : '' ) +
 					'<a class="ypn-btn" href="#/design-sheet/' + orderId + '">Production view</a>' +
 				'</div>' +
-				'<p class="yp-field__hint">One file per material, named by order number and material, with your Production view sheet settings, the order line and Scan-to-pack barcode' + ( panelsOn() ? ', on ship-size perf panels' : '' ) + '. These labels also join Print runs.</p>';
+				'<p class="yp-field__hint">One file per material, named by order number and material, with your Production view sheet settings, the order line and Scan-to-pack QR code' + ( panelsOn() ? ', on ship-size perf panels' : '' ) + '. These labels also join Print runs.</p>';
 			}
 			html += '<p class="ypn-pa__status" data-ypn-pa-status>' + status + '</p>';
 			host.innerHTML = html;

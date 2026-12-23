@@ -104,11 +104,11 @@ namespace YeffoPrintStation
         }
 
         /// <summary>
-        /// Draws the site's slip lines at 4x6. With a barcode, page 1 starts
-        /// with it as Code 128 ("P1188", or "P1188R1" for a remake) so scanning the slip opens the box
+        /// Draws the site's slip lines at 4x6. Page 1 starts with
+        /// its code as a QR code ("P1188", or "P1188R1" for a remake) so scanning the slip opens the box
         /// on the Pack screen.
         /// </summary>
-        public static void PackingSlip(List<Dictionary<string, object>> lines, string printer, string barcode)
+        public static void PackingSlip(List<Dictionary<string, object>> lines, string printer, string barcode, List<string> qr)
         {
             if (!PrinterNames().Contains(printer)) throw new Exception($"Printer '{printer}' isn't on this computer.");
             using (var doc = new PrintDocument())
@@ -131,7 +131,7 @@ namespace YeffoPrintStation
 
                     if (first && barcode != "")
                     {
-                        y = DrawBarcode(g, barcode, b.Right, y);
+                        y = qr.Count > 0 ? DrawQr(g, qr, barcode, b.Right, y) : DrawBarcode(g, barcode, b.Right, y);
                         first = false;
                     }
 
@@ -204,7 +204,41 @@ namespace YeffoPrintStation
         }
 
         /// <summary>
-        /// A Code 128 barcode at the top right, in whole printer dots per
+        /// The slip's QR code at the top right with its text beside it. The
+        /// site sends the squares as rows of 1 and 0, and each one is a whole
+        /// number of printer dots (about 0.025") so a thermal printer prints
+        /// it crisp. Returns the y below it, in the page's 1/100" units.
+        /// </summary>
+        private static float DrawQr(Graphics g, List<string> qr, string text, float right, float top)
+        {
+            float dpi = Math.Max(96f, g.DpiX);
+            int dots = Math.Max(1, (int)(dpi * 0.52 / qr.Count));
+            float module = dots * 100f / dpi;            // in 1/100"
+            float size = qr.Count * module;              // up to 0.52"
+            float left = right - size;
+            var state = g.Save();
+            g.SmoothingMode = SmoothingMode.None;
+            g.PixelOffsetMode = PixelOffsetMode.Half;
+            for (int row = 0; row < qr.Count; row++)
+                for (int x = 0; x < qr[row].Length; x++)
+                {
+                    if (qr[row][x] != '1') continue;
+                    int from = x;
+                    while (x + 1 < qr[row].Length && qr[row][x + 1] == '1') x++;
+                    g.FillRectangle(Brushes.Black, left + from * module, top + row * module, (x + 1 - from) * module, module);
+                }
+            g.Restore(state);
+            using (var f = new Font("Segoe UI", 7f))
+            using (var far = new StringFormat { Alignment = StringAlignment.Far, LineAlignment = StringAlignment.Center })
+                g.DrawString(text, f, Brushes.Black, new RectangleF(left - 160, top, 150, size), far);
+            return top + CodeHeight;
+        }
+
+        /// <summary>Room the slip's code takes at the top, in 1/100" (class-packing-slip-lines.php PAGE_HEIGHT counts on it).</summary>
+        private const float CodeHeight = 56f;
+
+        /// <summary>
+        /// The same as a Code 128 barcode, for a slip that came without squares: in whole printer dots per
         /// module (about 0.015" each) so a thermal printer prints crisp bars.
         /// Returns the y below it, in the page's 1/100" units.
         /// </summary>
@@ -227,7 +261,7 @@ namespace YeffoPrintStation
             using (var f = new Font("Segoe UI", 7f))
             using (var c = new StringFormat { Alignment = StringAlignment.Center })
                 g.DrawString(text, f, Brushes.Black, new RectangleF(left, top + height + 1, width, 14), c);
-            return top + height + 16;
+            return top + CodeHeight;
         }
     }
 }

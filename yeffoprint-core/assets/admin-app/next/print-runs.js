@@ -367,7 +367,7 @@
 				var group = {
 					key: String( row.order.id ),
 					label: ( row.order.remake ? 'Remake #' : 'Order #' ) + row.order.number + ' · ' + ( row.order.customer || 'Guest' ) + ( row.card.express ? ' · EXPRESS' : '' ) + ' · ' + plural( pieces, 'label' ),
-					// Scan-to-pack reads this barcode off the header (next/pack.js).
+					// Scan-to-pack reads this code off the header (next/pack.js).
 					// A remake's reads "P1188R1:MATERI", which opens its own box.
 					code: ! printer.packCode ? '' : ( row.order.remake ? printer.packCode( row.order.order_id + row.order.remake, material ) : printer.packCode( row.order.id, material ) )
 				};

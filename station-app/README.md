@@ -51,3 +51,7 @@ When an order's material takes more than one panel or sheet, each header barcode
 ## Remake packing slips (3.3.0, plugin 0.9.76)
 
 A remake prints its own slip when it's made. The slip job's `/slip` answer carries `barcode` ("P1188", or "P1188R1" for a remake) and the app draws that. Scanning a remake's slip opens the remake's box and ticks its packing slip row. The site holds remake slips back from apps older than 3.3.0, which would draw the original order's barcode.
+
+## QR codes on slips (3.4.0, plugin 0.9.79)
+
+The `/slip` answer also carries `qr`, the code's squares as rows of 1 and 0, and `Printing.cs` DrawQr draws them at the top right (up to 0.52", whole printer dots). The text inside is the same as `barcode`, so `Pack.cs` reads old and new prints alike. Without `qr` (an older site) the slip falls back to Code 128 bars.

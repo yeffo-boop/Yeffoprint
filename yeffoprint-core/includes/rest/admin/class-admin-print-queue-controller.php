@@ -109,7 +109,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	 * <Version>; site-check compares them). The release workflow publishes
 	 * it as tag station-v<version>.
 	 */
-	public const APP_VERSION = '3.3.0';
+	public const APP_VERSION = '3.4.0';
 
 	private const APP_RELEASE_URL = 'https://github.com/yeffo-boop/Yeffoprint/releases/download/station-v%s/YeffoPrintStation.exe';
 
@@ -1043,7 +1043,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		return '' !== $version && version_compare( $version, self::SLIP_STATION_VERSION, '>=' );
 	}
 
-	/** `{ lines, barcode }` for a slip job: what the station draws. */
+	/** `{ lines, barcode, qr }` for a slip job: what the station draws. `qr` is the code's squares; apps before 3.4.0 draw `barcode` as bars. */
 	public function job_slip( \WP_REST_Request $request ) {
 		foreach ( $this->jobs() as $job ) {
 			if ( $job['id'] !== $request['id'] || 'slip' !== ( $job['kind'] ?? '' ) ) {
@@ -1061,12 +1061,14 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 				return rest_ensure_response( [
 					'number'  => YeffoPrint_Order_Remakes::number( $order, $remake ),
 					'barcode' => 'P' . $order->get_id() . $remake['id'],
+					'qr'      => YeffoPrint_Qr_Renderer::rows( 'P' . $order->get_id() . $remake['id'] ),
 					'lines'   => YeffoPrint_Packing_Slip_Lines::for_remake( $order, $remake ),
 				] );
 			}
 			return rest_ensure_response( [
 				'number'  => (string) $order->get_order_number(),
 				'barcode' => 'P' . $order->get_id(),
+				'qr'      => YeffoPrint_Qr_Renderer::rows( 'P' . $order->get_id() ),
 				'lines'   => YeffoPrint_Packing_Slip_Lines::for_order( $order ),
 			] );
 		}

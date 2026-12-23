@@ -167,8 +167,8 @@ namespace YeffoPrintStation
             var p = Parse(code);
             if (p == null)
             {
-                LastScanNote = "That isn't a YeffoPrint barcode.";
-                Warning = $"\"{code}\" isn't a packing slip or print sheet barcode.";
+                LastScanNote = "That isn't a YeffoPrint code.";
+                Warning = $"\"{code}\" isn't a packing slip or print sheet code.";
                 Beep(false);
                 Changed?.Invoke();
                 return;

@@ -40,6 +40,28 @@ class YeffoPrint_Qr_Renderer {
 	}
 
 	/**
+	 * The code as rows of 1 (black) and 0, no quiet zone, for places that
+	 * draw it themselves (pack codes on slips and print sheets).
+	 *
+	 * @return string[] Empty when the text can't be a QR code.
+	 */
+	public static function rows( string $text ): array {
+		$qr = self::encode( $text, YeffoPrint_QrCodeGen_Ecc::MEDIUM );
+		if ( is_wp_error( $qr ) ) {
+			return [];
+		}
+		$rows = [];
+		for ( $y = 0; $y < $qr->size; $y++ ) {
+			$row = '';
+			for ( $x = 0; $x < $qr->size; $x++ ) {
+				$row .= $qr->get_module( $x, $y ) ? '1' : '0';
+			}
+			$rows[] = $row;
+		}
+		return $rows;
+	}
+
+	/**
 	 * @return string|\WP_Error Raw PNG bytes.
 	 */
 	public static function render_png( string $text, int $module_px = 10, int $ecl = YeffoPrint_QrCodeGen_Ecc::MEDIUM ) {

@@ -2,7 +2,7 @@
 /**
  * Packing slip lines for the Windows print station. The station app draws
  * them on a 4x6 slip (station-app/Printing.cs, PackingSlip) under the
- * slip's barcode:
+ * slip's QR code:
  *
  *   YEFFODESIGN                          #1047
  *   PACKING SLIP                   Aug 25, 2026
@@ -31,7 +31,7 @@ class YeffoPrint_Packing_Slip_Lines {
 
 	/**
 	 * Height one page has for these lines, in 1/100": 6" less the 0.18"
-	 * margins and the barcode, with a little to spare for a printer whose
+	 * margins and the QR code, with a little to spare for a printer whose
 	 * text runs taller.
 	 */
 	private const PAGE_HEIGHT = 490;
