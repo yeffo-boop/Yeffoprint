@@ -117,7 +117,7 @@ class YeffoPrint_Order_Design_Sheet {
 					if ( 'qr_code' === $field['type'] ) {
 						$url = trim( (string) $field['value'] );
 						if ( '' !== $url ) {
-							$qr_codes[] = self::qr_entry( (string) $field['label'], $url );
+							$qr_codes[] = [ 'field' => (string) ( $field['id'] ?? '' ) ] + self::qr_entry( (string) $field['label'], $url );
 						}
 						continue;
 					}
@@ -188,6 +188,53 @@ class YeffoPrint_Order_Design_Sheet {
 	}
 
 	/**
+	 * Swaps long QR links for our short ones on labels about to be printed
+	 * (YeffoPrint_Short_Links::for_print()): the code shown and downloaded
+	 * on the screen, and the one drawn in the label's art. The customer's
+	 * own link stays as `opens`.
+	 */
+	public static function shorten_qrs( \WC_Order $order, array $labels ): array {
+		if ( ! class_exists( 'YeffoPrint_Short_Links' ) ) {
+			return $labels;
+		}
+		foreach ( $labels as &$label ) {
+			foreach ( $label['qr_codes'] ?? [] as $i => $qr ) {
+				$short = YeffoPrint_Short_Links::for_print( $order, (string) $qr['url'], self::qr_link_name( $order, $label ) );
+				if ( $short === $qr['url'] ) {
+					continue;
+				}
+				$label['qr_codes'][ $i ]['url'] = $short;
+				if ( empty( $qr['coa'] ) ) {
+					$label['qr_codes'][ $i ]['opens'] = $qr['url'];
+				}
+				$field = (string) ( $qr['field'] ?? '' );
+				if ( '' !== $field && isset( $label['print']['values'] ) ) {
+					$values = (array) $label['print']['values'];
+					if ( isset( $values[ $field ] ) ) {
+						$values[ $field ]          = $short;
+						$label['print']['values'] = (object) $values;
+					}
+				}
+			}
+		}
+		unset( $label );
+		return $labels;
+	}
+
+	/** "Retatrutide · Order YP-799": the link's name in the customer's QR Links. */
+	private static function qr_link_name( \WC_Order $order, array $label ): string {
+		$name = (string) ( $label['name'] ?? '' );
+		foreach ( $label['fields'] ?? [] as $field ) {
+			if ( false !== stripos( (string) $field['label'], 'compound' ) && '' !== trim( (string) $field['display'] ) ) {
+				$name = trim( (string) $field['display'] );
+				break;
+			}
+		}
+		/* translators: 1: what the label is for, 2: order number */
+		return sprintf( __( '%1$s · Order %2$s', 'yeffoprint-core' ), mb_substr( $name, 0, 35 ), $order->get_order_number() );
+	}
+
+	/**
 	 * Each QR link on the sheet drawn once as SVG, for the screen to
 	 * show and download without a request per code.
 	 *
@@ -200,7 +247,7 @@ class YeffoPrint_Order_Design_Sheet {
 				if ( isset( $svgs[ $qr['url'] ] ) ) {
 					continue;
 				}
-				$svg = YeffoPrint_Qr_Renderer::render_svg( $qr['url'] );
+				$svg = YeffoPrint_Qr_Renderer::render_svg( $qr['url'], YeffoPrint_QrCodeGen_Ecc::MEDIUM, YeffoPrint_Qr_Renderer::LABEL_MARGIN );
 				if ( ! is_wp_error( $svg ) ) {
 					$svgs[ $qr['url'] ] = $svg;
 				}

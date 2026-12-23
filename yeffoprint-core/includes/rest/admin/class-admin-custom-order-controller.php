@@ -372,7 +372,9 @@ class YeffoPrint_Admin_Custom_Order_Controller {
 				'instructions'   => (string) $m( YeffoPrint_Custom_Order_Meta::INSTRUCTIONS ),
 			];
 		} else {
-			$batch_rows = array_map( function ( array $row ) {
+			$wc_order   = $wc_order_id && function_exists( 'wc_get_order' ) ? wc_get_order( $wc_order_id ) : null;
+			$batch_rows = array_map( function ( array $row ) use ( $wc_order ) {
+				$qr_url = (string) ( $row['qr_url'] ?? '' );
 				return [
 					'size_id'           => (int) ( $row['size_id'] ?? 0 ),
 					'size_label'        => ! empty( $row['size_id'] ) ? html_entity_decode( get_the_title( (int) $row['size_id'] ), ENT_QUOTES, 'UTF-8' ) : '',
@@ -382,7 +384,9 @@ class YeffoPrint_Admin_Custom_Order_Controller {
 					'compound_strength' => (string) ( $row['compound_strength'] ?? '' ),
 					// Every Label Fields answer (Compound Name, Strength, Batch Number, …) on one line.
 					'details'           => YeffoPrint_Custom_Order_Meta::row_summary( $row ),
-					'qr_url'            => (string) ( $row['qr_url'] ?? '' ),
+					'qr_url'            => $qr_url,
+					// What its QR code holds: the short link Production view printed, once there is one.
+					'qr_print'          => '' !== $qr_url && $wc_order instanceof \WC_Order ? YeffoPrint_Short_Links::for_print( $wc_order, $qr_url, '', false ) : $qr_url,
 				];
 			}, YeffoPrint_Custom_Order_Meta::get_batch_rows( $post->ID ) );
 

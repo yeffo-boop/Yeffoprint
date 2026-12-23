@@ -42,6 +42,9 @@ class YeffoPrint_Short_Links {
 	public const META_ACTIVE   = '_yp_sl_active';    // '1' once tied to a verified account or a paid order
 	public const META_DISABLED = '_yp_sl_disabled';  // '1' when turned off by the shop
 
+	// Order meta: JSON { link the customer typed: our code }, see for_print().
+	public const ORDER_PRINT_CODES = '_yp_qr_short_codes';
+
 	private const MAX_PER_USER = 300;
 
 	public function __construct() {
@@ -282,7 +285,7 @@ class YeffoPrint_Short_Links {
 	 * @return \WP_Post|\WP_Error
 	 */
 	public static function create( int $user_id, array $args ) {
-		if ( $user_id ) {
+		if ( $user_id && empty( $args['for_print'] ) ) {
 			$count = (int) ( new \WP_Query( [
 				'post_type'      => self::POST_TYPE,
 				'post_status'    => 'publish',
@@ -326,6 +329,66 @@ class YeffoPrint_Short_Links {
 		self::save_vial( $id, (array) ( $args['vial'] ?? [] ), [] );
 
 		return get_post( $id );
+	}
+
+	/**
+	 * What to print in a label's QR code for the link the customer typed.
+	 *
+	 * Label QR spots are only 5 to 7 mm, and a lab test link (77 letters)
+	 * makes squares so small they don't scan (direct report: "Some of the
+	 * QR codes don't scan ... the url is too long"). So when one of our
+	 * short links makes a code with fewer squares, that is printed and
+	 * forwards to the customer's link. One link per order and address,
+	 * kept on the order, so a reprint always carries the same code.
+	 *
+	 * Called by staff screens only. The order's customer owns the link, so
+	 * they can point the printed labels somewhere else in My Account › QR
+	 * Links. $create false only looks up a link made earlier.
+	 */
+	public static function for_print( \WC_Order $order, string $url, string $label = '', bool $create = true ): string {
+		$url = trim( $url );
+		$own = self::own_code( $url );
+		if ( '' !== $own ) {
+			return self::qr_url( $own ); // Capitals: the compact kind of QR code, however it was typed.
+		}
+		if ( ! preg_match( '#^(https?://|www\.)\S+$#i', $url ) || ! self::makes_smaller_code( $url ) ) {
+			return $url;
+		}
+
+		$codes = json_decode( (string) $order->get_meta( self::ORDER_PRINT_CODES ), true );
+		$codes = is_array( $codes ) ? $codes : [];
+		if ( isset( $codes[ $url ] ) && self::find( (string) $codes[ $url ] ) ) {
+			return self::qr_url( (string) $codes[ $url ] );
+		}
+		$target = $create ? self::clean_target( $url ) : '';
+		if ( '' === $target ) {
+			return $url;
+		}
+
+		$post = self::create( (int) $order->get_customer_id(), [ 'target' => $target, 'label' => $label, 'for_print' => true ] );
+		if ( is_wp_error( $post ) ) {
+			return $url;
+		}
+		update_post_meta( $post->ID, self::META_ORDER, $order->get_id() );
+		update_post_meta( $post->ID, self::META_ACTIVE, '1' ); // Staff are printing it.
+		$code          = (string) get_post_meta( $post->ID, self::META_CODE, true );
+		$codes[ $url ] = $code;
+		$order->update_meta_data( self::ORDER_PRINT_CODES, wp_json_encode( $codes ) );
+		$order->save_meta_data();
+		return self::qr_url( $code );
+	}
+
+	/** The code in one of our own yeffodesign.com/v/CODE links, or ''. */
+	private static function own_code( string $url ): string {
+		$home = preg_replace( '#^https?://(www\.)?#i', '', untrailingslashit( home_url() ) );
+		return preg_match( '#^https?://(?:www\.)?' . preg_quote( $home, '#' ) . '/v/([A-Za-z0-9]{4,10})/?$#i', $url, $m ) ? $m[1] : '';
+	}
+
+	/** True when our short link needs a smaller grid of squares than the link itself. */
+	private static function makes_smaller_code( string $url ): bool {
+		$ours   = YeffoPrint_Qr_Renderer::modules( self::qr_url( str_repeat( 'A', self::CODE_LENGTH ) ) );
+		$theirs = YeffoPrint_Qr_Renderer::modules( $url );
+		return $ours > 0 && ( 0 === $theirs || $ours < $theirs );
 	}
 
 	/** A full http(s) link that isn't one of our own short links (no loops), or ''. */

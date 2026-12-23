@@ -27,6 +27,19 @@ class YeffoPrint_Qr_Renderer {
 	private const MARGIN_MODULES = 4; // ISO/IEC 18004's recommended "quiet zone" width, in modules.
 
 	/**
+	 * White edge for codes printed on labels. Their spots are only 5 to
+	 * 7 mm, so the space goes to bigger squares; the code still scans on a
+	 * dark label.
+	 */
+	public const LABEL_MARGIN = 2;
+
+	/** Squares along one side of the code for this text, or 0 when it can't be a QR code. */
+	public static function modules( string $text ): int {
+		$qr = self::encode( $text, YeffoPrint_QrCodeGen_Ecc::MEDIUM );
+		return is_wp_error( $qr ) ? 0 : (int) $qr->size;
+	}
+
+	/**
 	 * @return string|\WP_Error Raw PNG bytes.
 	 */
 	public static function render_png( string $text, int $module_px = 10, int $ecl = YeffoPrint_QrCodeGen_Ecc::MEDIUM ) {
@@ -77,18 +90,18 @@ class YeffoPrint_Qr_Renderer {
 	 *
 	 * @return string|\WP_Error SVG markup.
 	 */
-	public static function render_svg( string $text, int $ecl = YeffoPrint_QrCodeGen_Ecc::MEDIUM ) {
+	public static function render_svg( string $text, int $ecl = YeffoPrint_QrCodeGen_Ecc::MEDIUM, int $margin = self::MARGIN_MODULES ) {
 		$qr = self::encode( $text, $ecl );
 		if ( is_wp_error( $qr ) ) {
 			return $qr;
 		}
 
-		$modules = $qr->size + 2 * self::MARGIN_MODULES;
+		$modules = $qr->size + 2 * $margin;
 		$path    = '';
 		for ( $y = 0; $y < $qr->size; $y++ ) {
 			for ( $x = 0; $x < $qr->size; $x++ ) {
 				if ( $qr->get_module( $x, $y ) ) {
-					$path .= 'M' . ( $x + self::MARGIN_MODULES ) . ' ' . ( $y + self::MARGIN_MODULES ) . 'h1v1h-1z';
+					$path .= 'M' . ( $x + $margin ) . ' ' . ( $y + $margin ) . 'h1v1h-1z';
 				}
 			}
 		}

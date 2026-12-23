@@ -604,6 +604,7 @@ class YeffoPrint_Order_Remakes {
 				if ( ! $labels ) {
 					continue;
 				}
+				$labels = YeffoPrint_Order_Design_Sheet::shorten_qrs( $order, $labels );
 				$out[] = [
 					'id'         => 'r-' . $order->get_id() . '-' . strtolower( $remake['id'] ),
 					'order_id'   => $order->get_id(),
