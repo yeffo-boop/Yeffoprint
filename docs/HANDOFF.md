@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: order color picker (2026-12-23), branch claude/project-thread-a7xoxw, 0.9.80.** See docs/SITE.md "Order color picker". Tested on a throwaway WordPress install (Create Order, Edit labels save, Change template, Production view, phone size); the screen dropper needs a real browser and was not tried. Next: Jeff says merge, then check it's live.
+
 **Open: one-page packing slips and QR pack codes (2026-12-22), branch claude/project-thread-fpxkpz, PR #587, 0.9.79, station app 3.4.0.** See docs/SITE.md "One-page packing slips" and "QR pack codes". Tested by decoding the drawn sheets, sticker files and slips; not on a real print or scanner. Next: Jeff says merge, check it's live and station-v3.4.0 is published, then he scans one real sheet.
 
 Closed: remake packing slips (PR #585, 0.9.76, station app 3.3.0), live 2026-12-22; no real printed slip seen yet.

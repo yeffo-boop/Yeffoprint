@@ -1,0 +1,249 @@
+/* The dashboard's label color picker (color-picker.js). */
+
+.yp-cp {
+	min-width: 0;
+}
+
+body.yeffoprint-app .yp-cp__btn {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	width: 100%;
+	min-height: 40px;
+	padding: 6px 10px;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: 10px;
+	background: var(--wp--preset--color--white);
+	color: var(--wp--preset--color--ink);
+	font: inherit;
+	font-size: 14px;
+	text-align: left;
+	cursor: pointer;
+}
+
+body.yeffoprint-app .yp-cp__btn:hover,
+body.yeffoprint-app .yp-cp__btn[aria-expanded="true"] {
+	border-color: var(--wp--preset--color--cyan);
+}
+
+.yp-cp__name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+/* A light and a dark ring, so black and white both show on any background. */
+.yp-cp__dot {
+	flex: none;
+	width: 22px;
+	height: 22px;
+	border-radius: 50%;
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.35);
+}
+
+.yp-cp-pop {
+	position: fixed;
+	z-index: 100100; /* Over the order window and wp.media's own backdrop. */
+	box-sizing: border-box;
+	width: 292px;
+	max-height: calc(100vh - 16px);
+	overflow-y: auto;
+	padding: 14px;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: 14px;
+	background: var(--wp--preset--color--white);
+	color: var(--wp--preset--color--ink);
+	box-shadow: 0 18px 50px rgba(0, 0, 0, 0.45);
+	font-size: 14px;
+}
+
+.yp-cp-pop__top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	margin-bottom: 10px;
+}
+
+.yp-cp-pop__x {
+	width: 32px;
+	height: 32px;
+	margin: -6px -8px -6px 0;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font-size: 22px;
+	line-height: 1;
+	cursor: pointer;
+}
+
+.yp-cp-pop__row {
+	margin-bottom: 12px;
+}
+
+.yp-cp-pop__h {
+	display: block;
+	margin-bottom: 6px;
+	color: var(--wp--preset--color--charcoal);
+	font-size: 12px;
+}
+
+.yp-cp-pop__sws {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 7px;
+}
+
+.yp-cp-sw {
+	width: 26px;
+	height: 26px;
+	padding: 0;
+	border: 0;
+	border-radius: 50%;
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 0 0 1px rgba(255, 255, 255, 0.35);
+	cursor: pointer;
+}
+
+.yp-cp-sw.is-on {
+	box-shadow: inset 0 0 0 1px rgba(0, 0, 0, 0.25), 0 0 0 2px var(--wp--preset--color--white), 0 0 0 4px var(--wp--preset--color--cyan);
+}
+
+.yp-cp__btn:focus-visible,
+.yp-cp-pop button:focus-visible,
+.yp-cp-sv:focus-visible {
+	outline: 2px solid var(--wp--preset--color--cyan);
+	outline-offset: 3px;
+}
+
+.yp-cp-sv {
+	position: relative;
+	height: 140px;
+	border-radius: 10px;
+	background-image: linear-gradient(to top, #000, transparent), linear-gradient(to right, #fff, transparent);
+	cursor: crosshair;
+	touch-action: none;
+}
+
+.yp-cp-sv i {
+	position: absolute;
+	width: 18px;
+	height: 18px;
+	margin: -9px 0 0 -9px;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	box-sizing: border-box;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+	pointer-events: none;
+}
+
+body.yeffoprint-app .yp-cp-pop input.yp-cp-hue {
+	-webkit-appearance: none;
+	appearance: none;
+	display: block;
+	width: 100%;
+	height: 16px;
+	margin: 12px 0;
+	padding: 0;
+	border: 0;
+	border-radius: 8px;
+	background: linear-gradient(to right, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+	cursor: pointer;
+}
+
+.yp-cp-hue::-webkit-slider-thumb {
+	-webkit-appearance: none;
+	width: 22px;
+	height: 22px;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	background: transparent;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.yp-cp-hue::-moz-range-thumb {
+	width: 18px;
+	height: 18px;
+	border: 2px solid #fff;
+	border-radius: 50%;
+	background: transparent;
+	box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6);
+}
+
+.yp-cp-pop__code {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+
+body.yeffoprint-app.wp-core-ui .yp-cp-pop__code input[type="text"] {
+	flex: 1;
+	width: 0;
+	min-width: 0;
+	min-height: 36px;
+	padding: 4px 8px;
+	font-family: var(--wp--preset--font-family--mono, monospace);
+	font-size: 14px;
+}
+
+.yp-cp-pop__btn {
+	min-height: 36px;
+	padding: 4px 12px;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: 999px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	font-size: 13px;
+	font-weight: 600;
+	white-space: nowrap;
+	cursor: pointer;
+}
+
+.yp-cp-pop__btn--done {
+	margin-left: auto;
+	border-color: transparent;
+	background: var(--wp--preset--color--cyan);
+	color: #0b0d18;
+}
+
+.yp-cp-pop__bad {
+	margin: 8px 0 0;
+	color: var(--wp--preset--color--magenta-deep);
+	font-size: 13px;
+}
+
+.yp-cp-pop__acts {
+	display: flex;
+	gap: 8px;
+}
+
+@media (max-width: 600px) {
+	.yp-cp-pop {
+		top: auto !important;
+		bottom: 0;
+		left: 0 !important;
+		width: 100%;
+		max-height: 90vh;
+		padding-bottom: calc(14px + env(safe-area-inset-bottom));
+		border-radius: 18px 18px 0 0;
+	}
+
+	.yp-cp-sv {
+		height: 110px;
+	}
+
+	.yp-cp-sw {
+		width: 38px;
+		height: 38px;
+	}
+
+	/* 16px stops iPhone Safari zooming in on the box. */
+	body.yeffoprint-app.wp-core-ui .yp-cp-pop__code input[type="text"] {
+		min-height: 44px;
+		font-size: 16px;
+	}
+
+	.yp-cp-pop__btn {
+		min-height: 44px;
+	}
+}
