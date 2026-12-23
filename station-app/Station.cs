@@ -240,7 +240,7 @@ namespace YeffoPrintStation
                     var slip = await site.Get("admin/next/print-queue/" + job.Str("id") + "/slip").ConfigureAwait(false);
                     var barcode = slip.Str("barcode");
                     if (barcode == "" && job.Int("order_id") > 0) barcode = "P" + job.Int("order_id");
-                    Printing.PackingSlip(slip.List("lines"), printer, barcode);
+                    Printing.PackingSlip(slip.List("lines"), printer, barcode, slip.Strings("qr"));
                     await SetStatus(job, "printed").ConfigureAwait(false);
                     Log.Info($"Packing slip for order {number} -> {printer}");
                     Remember($"Packing slip · {number}");

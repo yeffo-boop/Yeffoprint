@@ -42,38 +42,199 @@
 	var JOB_STRIP_IN = 0.25;
 	var PPI = 600;
 
-	/* ---------- Code 128 (B) barcode for print run headers (Scan-to-pack) ---------- */
+	/* ---------- QR codes for print run headers (Scan-to-pack) ---------- */
 
-	var C128 = ( '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112' ).split( ' ' );
+	var ALNUM = '0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZ $%*+-./:';
+	// Version 1 and 2 codes, strongest error correction first:
+	// [ data bytes, error correction bytes, level bits ].
+	var QR_LEVELS = {
+		1: [ [ 9, 17, 2 ], [ 13, 13, 3 ], [ 16, 10, 0 ] ],
+		2: [ [ 16, 28, 2 ], [ 22, 22, 3 ], [ 28, 16, 0 ] ]
+	};
 
-	/**
-	 * Bars for text in Code 128 set B, as [ x, w ] in modules from the left
-	 * (quiet zones not included), and the total width in modules.
-	 */
-	function code128( text ) {
-		var codes = [ 104 ];
-		for ( var i = 0; i < text.length; i++ ) {
-			var c = text.charCodeAt( i ) - 32;
-			codes.push( c >= 0 && c < 95 ? c : 0 );
+	function gfMul( a, b ) {
+		var z = 0;
+		for ( var i = 7; i >= 0; i-- ) {
+			z = ( z << 1 ) ^ ( ( z >> 7 ) * 0x11D );
+			z ^= ( ( b >> i ) & 1 ) * a;
 		}
-		var sum = 104;
-		for ( var j = 1; j < codes.length; j++ ) {
-			sum += codes[ j ] * j;
+		return z;
+	}
+
+	/** Reed-Solomon error correction bytes for one block. */
+	function qrEcc( data, count ) {
+		var gen = [];
+		for ( var g = 0; g < count; g++ ) {
+			gen.push( g === count - 1 ? 1 : 0 );
 		}
-		codes.push( sum % 103, 106 );
-		var bars = [];
-		var x = 0;
-		codes.forEach( function ( code ) {
-			var widths = C128[ code ];
-			for ( var k = 0; k < widths.length; k++ ) {
-				var w = parseInt( widths[ k ], 10 );
-				if ( 0 === k % 2 ) {
-					bars.push( [ x, w ] );
+		var root = 1;
+		for ( var i = 0; i < count; i++ ) {
+			for ( var j = 0; j < count; j++ ) {
+				gen[ j ] = gfMul( gen[ j ], root ) ^ ( j + 1 < count ? gen[ j + 1 ] : 0 );
+			}
+			root = gfMul( root, 2 );
+		}
+		var out = gen.map( function () { return 0; } );
+		data.forEach( function ( byte ) {
+			var factor = byte ^ out.shift();
+			out.push( 0 );
+			gen.forEach( function ( c, k ) { out[ k ] ^= gfMul( c, factor ); } );
+		} );
+		return out;
+	}
+
+	var QR_MASKS = [
+		function ( x, y ) { return 0 === ( x + y ) % 2; },
+		function ( x, y ) { return 0 === y % 2; },
+		function ( x ) { return 0 === x % 3; },
+		function ( x, y ) { return 0 === ( x + y ) % 3; },
+		function ( x, y ) { return 0 === ( Math.floor( x / 3 ) + Math.floor( y / 2 ) ) % 2; },
+		function ( x, y ) { return 0 === x * y % 2 + x * y % 3; },
+		function ( x, y ) { return 0 === ( x * y % 2 + x * y % 3 ) % 2; },
+		function ( x, y ) { return 0 === ( ( x + y ) % 2 + x * y % 3 ) % 2; }
+	];
+
+	/** The standard's score for how hard a masked code is to read; lowest wins. */
+	function qrPenalty( grid ) {
+		var n = grid.length, score = 0, dark = 0;
+		var lines = grid.map( function ( row ) { return row.join( '' ); } );
+		for ( var x = 0; x < n; x++ ) {
+			lines.push( grid.map( function ( row ) { return row[ x ]; } ).join( '' ) );
+		}
+		lines.forEach( function ( line ) {
+			( line.match( /0{5,}|1{5,}/g ) || [] ).forEach( function ( run ) { score += run.length - 2; } );
+			for ( var i = 0; i + 11 <= n; i++ ) {
+				var part = line.substr( i, 11 );
+				if ( '10111010000' === part || '00001011101' === part ) {
+					score += 40;
 				}
-				x += w;
 			}
 		} );
-		return { bars: bars, width: x };
+		for ( var r = 0; r < n; r++ ) {
+			for ( var c = 0; c < n; c++ ) {
+				dark += grid[ r ][ c ];
+				if ( r && c && grid[ r ][ c ] === grid[ r - 1 ][ c ] && grid[ r ][ c ] === grid[ r ][ c - 1 ] && grid[ r ][ c ] === grid[ r - 1 ][ c - 1 ] ) {
+					score += 3;
+				}
+			}
+		}
+		return score + 10 * Math.floor( Math.abs( dark * 20 - n * n * 10 ) / ( n * n ) );
+	}
+
+	/**
+	 * Rows of 1 (black) and 0 for a pack code. Only what pack codes need:
+	 * capital letters, digits and $%*+-./: up to 38 characters (21 squares
+	 * a side up to 20, else 25). Null for anything else.
+	 */
+	function qrGrid( text ) {
+		text = String( text );
+		if ( ! text || text.length > 38 || /[^0-9A-Z $%*+\-.\/:]/.test( text ) ) {
+			return null;
+		}
+		var bits = '';
+		function put( value, len ) {
+			bits += ( '00000000000' + value.toString( 2 ) ).slice( -len );
+		}
+		put( 2, 4 );
+		put( text.length, 9 );
+		for ( var i = 0; i < text.length; i += 2 ) {
+			var hi = ALNUM.indexOf( text[ i ] );
+			if ( i + 1 < text.length ) {
+				put( hi * 45 + ALNUM.indexOf( text[ i + 1 ] ), 11 );
+			} else {
+				put( hi, 6 );
+			}
+		}
+		var version = bits.length <= 16 * 8 ? 1 : 2;
+		var level = QR_LEVELS[ version ].filter( function ( l ) { return bits.length <= l[ 0 ] * 8; } )[ 0 ];
+		bits += '0000'.slice( 0, level[ 0 ] * 8 - bits.length );
+		while ( bits.length % 8 ) {
+			bits += '0';
+		}
+		var data = bits.match( /.{8}/g ).map( function ( b ) { return parseInt( b, 2 ); } );
+		for ( var pad = 0xEC; data.length < level[ 0 ]; pad ^= 0xEC ^ 0x11 ) {
+			data.push( pad );
+		}
+		var stream = data.concat( qrEcc( data, level[ 1 ] ) ).map( function ( b ) { return ( '0000000' + b.toString( 2 ) ).slice( -8 ); } ).join( '' );
+
+		var n = 17 + 4 * version;
+		var grid = [], fixed = [];
+		for ( var r = 0; r < n; r++ ) {
+			grid.push( [] );
+			fixed.push( [] );
+			for ( var c = 0; c < n; c++ ) {
+				grid[ r ].push( 0 );
+				fixed[ r ].push( false );
+			}
+		}
+		function set( x, y, on ) {
+			if ( x >= 0 && y >= 0 && x < n && y < n ) {
+				grid[ y ][ x ] = on ? 1 : 0;
+				fixed[ y ][ x ] = true;
+			}
+		}
+		function square( cx, cy, reach, light ) {
+			for ( var dy = -reach; dy <= reach; dy++ ) {
+				for ( var dx = -reach; dx <= reach; dx++ ) {
+					set( cx + dx, cy + dy, light.indexOf( Math.max( Math.abs( dx ), Math.abs( dy ) ) ) < 0 );
+				}
+			}
+		}
+		function format( mask ) {
+			var head = level[ 2 ] << 3 | mask, rem = head;
+			for ( var k = 0; k < 10; k++ ) {
+				rem = ( rem << 1 ) ^ ( ( rem >> 9 ) * 0x537 );
+			}
+			var word = ( head << 10 | rem ) ^ 0x5412;
+			for ( var b = 0; b < 15; b++ ) {
+				var on = ( word >> b ) & 1;
+				set( 8, b < 6 ? b : ( b < 8 ? b + 1 : n - 15 + b ), on );
+				set( b < 8 ? n - 1 - b : ( 8 === b ? 7 : 14 - b ), 8, on );
+			}
+			set( 8, n - 8, 1 );
+		}
+		for ( var t = 0; t < n; t++ ) {
+			set( 6, t, 0 === t % 2 );
+			set( t, 6, 0 === t % 2 );
+		}
+		square( 3, 3, 4, [ 2, 4 ] );
+		square( n - 4, 3, 4, [ 2, 4 ] );
+		square( 3, n - 4, 4, [ 2, 4 ] );
+		if ( 2 === version ) {
+			square( 18, 18, 2, [ 1 ] );
+		}
+		format( 0 );
+
+		// The data zigzags up and down in columns two wide, from the right.
+		var at = 0, up = true;
+		for ( var right = n - 1; right >= 1; right -= 2 ) {
+			if ( 6 === right ) {
+				right = 5;
+			}
+			for ( var v = 0; v < n; v++ ) {
+				for ( var side = 0; side < 2; side++ ) {
+					var px = right - side, py = up ? n - 1 - v : v;
+					if ( ! fixed[ py ][ px ] ) {
+						grid[ py ][ px ] = '1' === stream[ at++ ] ? 1 : 0;
+					}
+				}
+			}
+			up = ! up;
+		}
+
+		var plain = grid, best = null, bestScore = Infinity;
+		QR_MASKS.forEach( function ( flip, mask ) {
+			grid = plain.map( function ( row, y ) {
+				return row.map( function ( on, x ) { return ! fixed[ y ][ x ] && flip( x, y ) ? 1 - on : on; } );
+			} );
+			format( mask );
+			var score = qrPenalty( grid );
+			if ( score < bestScore ) {
+				best = grid;
+				bestScore = score;
+			}
+		} );
+		return best;
 	}
 
 	/** "P<order id>:<MATERIAL>" on print run headers; same rule as the Pack screen's material tag. */
@@ -86,8 +247,31 @@
 	function sheetCode( base, k, total ) {
 		return base && total > 1 ? base + ':' + k + '/' + total : base;
 	}
-	var BAR_MODULE_IN = 0.012;
-	var BAR_H_IN = 0.17;
+
+	// Header codes are this big whatever they say, about 0.0105" a square.
+	// class-cut-pdf.php prints the same size in the same spot.
+	var QR_IN = 0.22;
+	// On a panel the code reaches up into the empty edge above the order
+	// line, so it takes no extra vinyl and has white space all around.
+	var QR_RISE_IN = 0.08;
+	// A plain sheet has no such edge: its order headers are this tall.
+	var GROUP_STRIP_IN = 0.34;
+
+	/** Black boxes of a pack code's QR code, right edge at right, top at top (inches). */
+	function qrRects( code, right, top ) {
+		var grid = qrGrid( code );
+		var rects = [];
+		if ( ! grid ) {
+			return rects;
+		}
+		var m = QR_IN / grid.length;
+		grid.forEach( function ( row, y ) {
+			row.join( '' ).replace( /1+/g, function ( run, x ) {
+				rects.push( { x: right - QR_IN + x * m, y: top + y * m, w: run.length * m, h: m } );
+			} );
+		} );
+		return rects;
+	}
 
 	/* ---------- Fonts (an SVG drawn as an image can't load them itself) ---------- */
 
@@ -763,7 +947,7 @@
 	/**
 	 * Numbers every sheet header of an order's material (direct request
 	 * 2026-12-20: one scan ticked every sheet, so a missed sheet went
-	 * unnoticed). Each panel (or plain-sheet header) gets its own barcode,
+	 * unnoticed). Each panel (or plain-sheet header) gets its own QR code,
 	 * "P1188:WHITEG:2/3", and Scan-to-pack needs every one of them. numbers
 	 * { base code: { start, total } } carries the count across files when
 	 * a big order is split; without it this file is the whole set.
@@ -850,20 +1034,15 @@
 			} );
 			var curGroup = null;
 			function groupHeader( job, cont ) {
-				// Scan-to-pack barcode at the right end of the header line,
+				// Scan-to-pack QR code at the right end of the header line,
 				// its own number on every header (each one must be scanned).
 				var sheet = coder.next( job.groupCode );
 				var text = job.groupLabel + ( sheet.total > 1 ? ' · sheet ' + sheet.k + ' of ' + sheet.total : ( cont ? ' (continued)' : '' ) );
 				page.texts.push( { x: margin, y: y + 0.1, size: JOB_PT, text: text } );
 				if ( sheet.code ) {
-					var bc = code128( sheet.code );
-					var bx = W - margin - ( bc.width + 10 ) * BAR_MODULE_IN;
-					page.rects = page.rects || [];
-					bc.bars.forEach( function ( bar ) {
-						page.rects.push( { x: bx + bar[ 0 ] * BAR_MODULE_IN, y: y + 0.02, w: bar[ 1 ] * BAR_MODULE_IN, h: BAR_H_IN } );
-					} );
+					page.rects = ( page.rects || [] ).concat( qrRects( sheet.code, W - margin - 0.05, y + 0.02 ) );
 				}
-				y += JOB_STRIP_IN;
+				y += GROUP_STRIP_IN;
 			}
 			list.forEach( function ( job ) {
 				var it = job.item, w = job.w, h = job.h;
@@ -873,7 +1052,7 @@
 						y += rowH + gap;
 						rowH = 0;
 					}
-					if ( page.draws.length && y + JOB_STRIP_IN + h > maxLen - margin + 1e-6 ) {
+					if ( page.draws.length && y + GROUP_STRIP_IN + h > maxLen - margin + 1e-6 ) {
 						newPage();
 					}
 					curGroup = job.group;
@@ -1069,7 +1248,7 @@
 	/**
 	 * Print runs on ship-size panels (direct request 2026-12-16, after the
 	 * perf test strip): every order gets its own panel(s) sized to fit Jeff's
-	 * 6x10 bubble mailers, each with its order line and barcode. Panels sit
+	 * 6x10 bubble mailers, each with its order line and QR code. Panels sit
 	 * in a grid; the grid's lines and a box around the whole block are
 	 * PerfCutContour, so a sheet tears out of the roll and apart by order.
 	 * Each line is one straight stroke from box edge to box edge (never a
@@ -1197,19 +1376,14 @@
 				rowsOnPage.push( { top: y, count: row.length } );
 				row.forEach( function ( p, c ) {
 					var px = x0 + c * pw2, py = y;
-					// Every panel has its own barcode ("P1188:WHITEG:2/3") and
+					// Every panel has its own QR code ("P1188:WHITEG:2/3") and
 					// "2/3" up front, so a missed panel shows at the pack table.
 					var sheet = ctx.coder ? ctx.coder.next( p.code ) : { code: p.code, k: 1, total: 1 };
 					var text = sheet.total > 1 ? sheet.k + '/' + sheet.total + ' · ' + p.label.replace( /^Order /, '' ) : p.label;
 					var room = pw2 - 2 * P.innerIn;
 					if ( sheet.code ) {
-						var bc = code128( sheet.code );
-						var bw = ( bc.width + 10 ) * BAR_MODULE_IN;
-						var bx = px + pw2 - P.innerIn - bw;
-						bc.bars.forEach( function ( bar ) {
-							page.rects.push( { x: bx + bar[ 0 ] * BAR_MODULE_IN, y: py + P.innerIn + 0.02, w: bar[ 1 ] * BAR_MODULE_IN, h: BAR_H_IN } );
-						} );
-						room -= bw + 0.05;
+						page.rects = page.rects.concat( qrRects( sheet.code, px + pw2 - P.innerIn, py + P.innerIn - QR_RISE_IN ) );
+						room -= QR_IN + 0.06;
 					}
 					var maxChars = Math.max( 8, Math.floor( room / ( JOB_PT / 72 * 0.56 ) ) );
 					page.texts.push( { x: px + P.innerIn, y: py + P.innerIn + 0.1, size: JOB_PT, text: text.length > maxChars ? text.slice( 0, maxChars - 3 ) + '...' : text } );
@@ -1332,7 +1506,7 @@
 		packCode: packCode,
 		sheetCode: sheetCode,
 		sheetNumbers: sheetNumbers,
-		_code128: code128,
+		_qrGrid: qrGrid,
 		_pdf: pdf,
 		_cutPath: cutPath
 	};

@@ -636,7 +636,7 @@ namespace YeffoPrintStation
             if (box == null)
             {
                 title.Text = "Pack";
-                subtitle.Text = "Scan a packing slip to start. Then scan each print sheet panel header, and tap anything without a barcode.";
+                subtitle.Text = "Scan a packing slip to start. Then scan each print sheet panel header, and tap anything without a code.";
             }
             else
             {
@@ -948,7 +948,7 @@ namespace YeffoPrintStation
             using (var muted = new SolidBrush(Theme.Muted))
             using (var text = new SolidBrush(Theme.Text))
             {
-                g.DrawString("Scan each panel header. Tap items that have no barcode.", Theme.Small, muted, 0, 4);
+                g.DrawString("Scan each panel header. Tap items that have no code.", Theme.Small, muted, 0, 4);
                 var count = $"{done} of {lines.Count} checked";
                 var sz = g.MeasureString(count, Theme.BodyBold);
                 g.DrawString(count, Theme.BodyBold, text, w - sz.Width, 2);

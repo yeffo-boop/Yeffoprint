@@ -21,7 +21,7 @@
  *  - 'panels' — food labels, statement stickers, sticker packs and cap
  *    stickers (preset rounded rectangles or circles): CutContour around
  *    each label, labels filled into ship-size panels (up to 5.5 x 8.5",
- *    like Print runs: order line and Scan-to-pack barcode on each) with
+ *    like Print runs: order line and Scan-to-pack QR code on each) with
  *    a PerfCutContour grid between panels, each line drawn once. A label
  *    too big for a panel prints at its real size in plain rows with no
  *    perf (Jeff: never shrink to fit, he packs those differently).
@@ -89,9 +89,9 @@ class YeffoPrint_Cut_Pdf {
 	private const PANEL_MAX_W_IN = 5.5;
 	private const PANEL_INNER_IN = 0.125;
 
-	/** Code 128 bars on panel headers (same size as Print runs). */
-	private const BAR_MODULE_IN = 0.012;
-	private const BAR_H_IN      = 0.17;
+	/** QR code on panel headers: same size and spot as Print runs (label-print.js QR_IN, QR_RISE_IN). */
+	private const QR_IN      = 0.22;
+	private const QR_RISE_IN = 0.08;
 
 	/** Most copies one PDF lays out. */
 	private const MAX_COPIES = 5000;
@@ -218,7 +218,7 @@ class YeffoPrint_Cut_Pdf {
 		$tag = strtoupper( preg_replace( '/[^A-Za-z0-9]/', '', remove_accents( $material ) ) );
 		return [
 			'line'     => implode( ' · ', $parts ),
-			// Panel headers share their width with the barcode: "#1234 · Jane Doe".
+			// Panel headers share their width with the QR code: "#1234 · Jane Doe".
 			'short'    => implode( ' · ', array_filter( [ $order ? '#' . $order->get_order_number() : $parts[0], $name ], 'strlen' ) ),
 			'code'     => $order ? 'P' . $order->get_id() . ( '' !== $tag ? ':' . substr( $tag, 0, 6 ) : '' ) : '',
 			'material' => $material,
@@ -748,50 +748,22 @@ class YeffoPrint_Cut_Pdf {
 		return 'q 0 g BT /F1 ' . self::JOB_PT . ' Tf ' . self::num( $x * 72 ) . ' ' . self::num( ( $page_h - $y ) * 72 ) . ' Td (' . $enc . ") Tj ET Q\n";
 	}
 
-	/** A Code 128 barcode, right edge at x, top at y. Returns [ ops, width in inches ]. */
-	private static function barcode( string $code, float $right, float $y, float $page_h ): array {
-		$bc  = self::code128( $code );
-		$w   = ( $bc['width'] + 10 ) * self::BAR_MODULE_IN;
-		$x0  = $right - $w + 5 * self::BAR_MODULE_IN;
+	/** A pack code as a QR code, right edge at x, top at y ('' if it can't be made). */
+	private static function qr( string $code, float $right, float $y, float $page_h ): string {
+		$rows = YeffoPrint_Qr_Renderer::rows( $code );
+		if ( ! $rows ) {
+			return '';
+		}
+		$m   = self::QR_IN / count( $rows );
 		$ops = 'q 0 g ';
-		foreach ( $bc['bars'] as $bar ) {
-			$ops .= self::num( ( $x0 + $bar[0] * self::BAR_MODULE_IN ) * 72 ) . ' ' . self::num( ( $page_h - $y - self::BAR_H_IN ) * 72 ) . ' ' .
-				self::num( $bar[1] * self::BAR_MODULE_IN * 72 ) . ' ' . self::num( self::BAR_H_IN * 72 ) . ' re ';
-		}
-		return [ $ops . "f Q\n", $w ];
-	}
-
-	/** Code 128 set B bars as [ x, w ] modules and the total width (as label-print.js code128()). */
-	public static function code128( string $text ): array {
-		static $table = null;
-		if ( null === $table ) {
-			$table = explode( ' ', '212222 222122 222221 121223 121322 131222 122213 122312 132212 221213 221312 231212 112232 122132 122231 113222 123122 123221 223211 221132 221231 213212 223112 312131 311222 321122 321221 312212 322112 322211 212123 212321 232121 111323 131123 131321 112313 132113 132311 211313 231113 231311 112133 112331 132131 113123 113321 133121 313121 211331 231131 213113 213311 213131 311123 311321 331121 312113 312311 332111 314111 221411 431111 111224 111422 121124 121421 141122 141221 112214 112412 122114 122411 142112 142211 241211 221114 413111 241112 134111 111242 121142 121241 114212 124112 124211 411212 421112 421211 212141 214121 412121 111143 111341 131141 114113 114311 411113 411311 113141 114131 311141 411131 211412 211214 211232 2331112' );
-		}
-		$codes = [ 104 ];
-		$len   = strlen( $text );
-		for ( $i = 0; $i < $len; $i++ ) {
-			$c       = ord( $text[ $i ] ) - 32;
-			$codes[] = $c >= 0 && $c < 95 ? $c : 0;
-		}
-		$sum = 104;
-		for ( $j = 1, $n = count( $codes ); $j < $n; $j++ ) {
-			$sum += $codes[ $j ] * $j;
-		}
-		$codes[] = $sum % 103;
-		$codes[] = 106;
-		$bars    = [];
-		$x       = 0;
-		foreach ( $codes as $code ) {
-			$widths = $table[ $code ];
-			for ( $k = 0, $m = strlen( $widths ); $k < $m; $k++ ) {
-				$w = (int) $widths[ $k ];
-				if ( 0 === $k % 2 ) {
-					$bars[] = [ $x, $w ];
-				}
-				$x += $w;
+		foreach ( $rows as $r => $row ) {
+			preg_match_all( '/1+/', $row, $runs, PREG_OFFSET_CAPTURE );
+			foreach ( $runs[0] as $run ) {
+				$ops .= self::num( ( $right - self::QR_IN + $run[1] * $m ) * 72 ) . ' ' . self::num( ( $page_h - $y - ( $r + 1 ) * $m ) * 72 ) . ' ' .
+					self::num( strlen( $run[0] ) * $m * 72 ) . ' ' . self::num( $m * 72 ) . ' re ';
 			}
 		}
-		return [ 'bars' => $bars, 'width' => $x ];
+		return $ops . "f Q\n";
 	}
 
 	/**
@@ -1011,7 +983,7 @@ class YeffoPrint_Cut_Pdf {
 	 * Food labels, statement stickers, sticker packs and cap stickers on
 	 * ship-size panels (direct request 2026-12-16, after Print runs'
 	 * panels): each panel holds the order line, "1 of 3" when the order
-	 * needs more, the Scan-to-pack barcode, and labels in rows below
+	 * needs more, the Scan-to-pack QR code, and labels in rows below
 	 * (CutContour around each). Panels sit in a grid whose lines are
 	 * PerfCutContour, each drawn once, so the run tears apart into
 	 * pieces that fit the 6x10 mailers. Of the panel widths that fit
@@ -1128,9 +1100,8 @@ class YeffoPrint_Cut_Pdf {
 			foreach ( $pg['heads'] as $hd ) {
 				$room = $pw - 2 * $in;
 				if ( '' !== $job['code'] ) {
-					$bar      = self::barcode( $job['code'], $hd[0] + $pw - $in, $hd[1] + $in + 0.02, $ph );
-					$content .= $bar[0];
-					$room    -= $bar[1] + 0.05;
+					$content .= self::qr( $job['code'], $hd[0] + $pw - $in, $hd[1] + $in - self::QR_RISE_IN, $ph );
+					$room    -= self::QR_IN + 0.06;
 				}
 				$label    = $job['short'] . ( $count > 1 ? ' · ' . $hd[2] . ' of ' . $count : '' );
 				$content .= self::text( $hd[0] + $in, $hd[1] + $in + 0.1, $label, $ph, $room );

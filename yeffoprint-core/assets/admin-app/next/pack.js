@@ -2,7 +2,7 @@
  * Scan-to-pack (`#/pack` under Orders; direct request 2026-12-16,
  * mockups/brand-studio-profit/ 4a-4b).
  *
- * Scan a print run sheet's header barcode ("P<order id>:<MATERIAL>",
+ * Scan a print run sheet's header QR code ("P<order id>:<MATERIAL>",
  * drawn by label-print.js) with a USB scanner (it types into the box and
  * presses Enter) or the phone camera where the browser can read
  * barcodes, or type an order number. The order's box opens: every label
@@ -71,6 +71,7 @@
 		var warn = '';
 		var stream = null;
 		var detector = null;
+		var cameraFormats = [];
 		var saveTimer = null;
 
 		viewEl.innerHTML =
@@ -81,7 +82,7 @@
 						'<form data-ypn-pk-form><input type="text" autocomplete="off" inputmode="text" placeholder="Scan a sheet header or type an order number" data-ypn-pk-input aria-label="Scan or type an order number"></form>' +
 						'<div class="ypn-pk__cam" data-ypn-pk-cam hidden><video playsinline muted></video></div>' +
 						'<button type="button" class="ypn-btn" data-ypn-pk-camera hidden>Use the camera</button>' +
-						'<p class="ypn-muted ypn-pk__hint">A USB scanner types into this box. Print runs put a barcode at the right end of each order’s header line.</p>' +
+						'<p class="ypn-muted ypn-pk__hint">A USB scanner types into this box. Print sheets have a QR code at the right end of each order’s header line.</p>' +
 					'</section>' +
 					'<section class="ypn-card"><h3 class="ypn-card__title">Packed today</h3><div data-ypn-pk-today><p class="ypn-muted">Loading&hellip;</p></div></section>' +
 				'</aside>' +
@@ -94,7 +95,9 @@
 
 		if ( 'BarcodeDetector' in window && navigator.mediaDevices && navigator.mediaDevices.getUserMedia ) {
 			window.BarcodeDetector.getSupportedFormats().then( function ( formats ) {
-				if ( formats.indexOf( 'code_128' ) !== -1 ) {
+				// Sheets and slips have QR codes; ones printed before 0.9.79 have bars.
+				cameraFormats = formats.filter( function ( f ) { return 'qr_code' === f || 'code_128' === f; } );
+				if ( cameraFormats.length ) {
 					camBtn.hidden = false;
 				}
 			} ).catch( function () {} );
@@ -174,7 +177,7 @@
 		 */
 		function sheetScan( orderId, tag, remake, sheet ) {
 			if ( sheet.n <= 1 && ! tag ) {
-				// "P1188" (or a remake's "P1188R1") is the packing slip's barcode (the station reads it the same way).
+				// "P1188" (or a remake's "P1188R1") is the packing slip's code (the station reads it the same way).
 				var slip = box.lines.filter( function ( l ) { return 'slip' === l.kind && ( l.remake || '' ) === ( remake || '' ) && ! checked[ l.id ]; } )[ 0 ];
 				if ( slip ) {
 					checked[ slip.id ] = true;
@@ -300,7 +303,7 @@
 				return;
 			}
 			if ( ! box ) {
-				main.innerHTML = '<section class="ypn-card ypn-pk__empty"><h2>Scan to start packing</h2><p class="ypn-muted">Scan the barcode on any sheet header, or type an order number. Every design, item and add-on for that box shows up here to check off.</p>' + ( warn ? '<div class="ypn-pk__warn">' + warn + '</div>' : '' ) + '</section>';
+				main.innerHTML = '<section class="ypn-card ypn-pk__empty"><h2>Scan to start packing</h2><p class="ypn-muted">Scan the QR code on any sheet header or packing slip, or type an order number. Every design, item and add-on for that box shows up here to check off.</p>' + ( warn ? '<div class="ypn-pk__warn">' + warn + '</div>' : '' ) + '</section>';
 				return;
 			}
 			var total = box.lines.length;
@@ -414,7 +417,7 @@
 				stopCamera();
 				return;
 			}
-			detector = detector || new window.BarcodeDetector( { formats: [ 'code_128' ] } );
+			detector = detector || new window.BarcodeDetector( { formats: cameraFormats } );
 			navigator.mediaDevices.getUserMedia( { video: { facingMode: 'environment' } } ).then( function ( s ) {
 				stream = s;
 				video.srcObject = s;
@@ -429,7 +432,9 @@
 						return;
 					}
 					detector.detect( video ).then( function ( codes ) {
-						var value = codes.length ? codes[ 0 ].rawValue : '';
+						// Labels can have QR codes of their own: prefer ours.
+						var ours = codes.filter( function ( c ) { return parse( c.rawValue ); } )[ 0 ] || codes[ 0 ];
+						var value = ours ? ours.rawValue : '';
 						// The same code stays in view: read it once every 2 s.
 						if ( value && ( value !== last || Date.now() - lastAt > 2000 ) ) {
 							last = value;

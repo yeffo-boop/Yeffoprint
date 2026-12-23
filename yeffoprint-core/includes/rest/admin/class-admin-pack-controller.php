@@ -5,7 +5,7 @@
  * shipping"; mockups/brand-studio-profit/4a-4b).
  *
  * Orders › Pack (next/pack.js). Every print run sheet block starts with a
- * Code 128 barcode in its header line (label-print.js) that reads
+ * QR code in its header line (label-print.js) that reads
  * "P<order id>:<MATERIAL>" (material upper-case letters and digits, first
  * 6). Scanning one, with a USB scanner or the phone camera, opens that
  * order's checklist and ticks its labels on that material. Typing an

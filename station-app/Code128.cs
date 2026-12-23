@@ -3,9 +3,8 @@ using System.Collections.Generic;
 namespace YeffoPrintStation
 {
     /// <summary>
-    /// Code 128 set B, the same encoder as label-print.js code128() on print
-    /// run sheets. Packing slips carry "P&lt;order id&gt;" so scanning a slip
-    /// opens its box (the Pack screen reads "P1188" as order 1188).
+    /// Code 128 set B. Only for a packing slip the site sent without its QR
+    /// code (a site older than 0.9.79).
     /// </summary>
     internal static class Code128
     {
