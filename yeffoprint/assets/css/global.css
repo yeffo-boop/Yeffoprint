@@ -1351,6 +1351,14 @@ fieldset {
 	font-weight: 600;
 }
 
+.yp-cart-drawer__saving {
+	display: flex;
+	justify-content: space-between;
+	margin: 0.25rem 0 0;
+	font-weight: 600;
+	color: #0A7A4B;
+}
+
 .yp-cart-drawer__actions {
 	display: flex;
 	flex-direction: column;

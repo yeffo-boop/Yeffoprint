@@ -2,7 +2,8 @@
  * My Account › Brand Studio (class-brand-studio.php; mockups
  * brand-studio-profit/ 1a-1c): the brand list and the brand editor
  * (name, logo via YPLogoUpload, colors, QR link, batch prefix, usual
- * material) with a small live label preview.
+ * material) with a small live label preview. The Sets tab (#sets) lists
+ * saved brand bundles, drawn by brand-set-art.js.
  */
 ( function () {
 	'use strict';
@@ -19,6 +20,9 @@
 	var brands = cfg.brands || [];
 	var editing = null; // brand being edited (copy), or null for the list
 	var logoPanel = null;
+	var sets = Array.isArray( cfg.sets ) && window.YPBrandSet ? cfg.sets : null;
+	var tab = sets && '#sets' === window.location.hash ? 'sets' : 'brands';
+	var art = sets ? window.YPBrandSet.create( cfg ) : null;
 
 	function esc( s ) {
 		return String( s == null ? '' : s ).replace( /[&<>"']/g, function ( c ) {
@@ -81,6 +85,54 @@
 			'<p class="yp-bs__safe"><b>Safe:</b> your past orders and the designs we made for you stay exactly as they were. Editing a brand only changes new labels you start after the edit.</p>';
 	}
 
+	function tabsHtml() {
+		return ! sets ? '' : '<div class="yp-bs__tabs" role="group" aria-label="Brand Studio">' +
+			[ [ 'brands', 'Brands' ], [ 'sets', 'Sets' ] ].map( function ( t ) {
+				return '<button type="button" data-yp-bs-tab="' + t[ 0 ] + '" aria-pressed="' + ( tab === t[ 0 ] ) + '">' + t[ 1 ] + '</button>';
+			} ).join( '' ) + '</div>';
+	}
+
+	function setsHtml() {
+		return '<p class="yp-bs__lede">A set is one design with matching vial labels, box labels, caps and thank-you stickers. Open a saved one to order it again.</p>' +
+			'<div class="yp-bs__grid yp-bs__grid--sets">' +
+			sets.map( function ( s ) {
+				var names = s.labels.map( function ( l ) { return l.compound; } );
+				var url = esc( s.url );
+				return '<article class="yp-bs__card">' +
+					'<div class="yp-bs__setart" data-yp-bs-set-art="' + esc( s.id ) + '" aria-hidden="true"></div>' +
+					'<h3>' + esc( s.name ) + '</h3>' +
+					'<p class="yp-bs__meta">' + esc( names.slice( 0, 4 ).join( ', ' ) + ( names.length > 4 ? ' and ' + ( names.length - 4 ) + ' more' : '' ) ) + '</p>' +
+					'<p class="yp-bs__meta">' + s.pieces.length + ( 1 === s.pieces.length ? ' piece, ' : ' pieces, ' ) + Number( s.kits ).toLocaleString( 'en-US' ) + ( 1 === s.kits ? ' kit' : ' kits' ) + '</p>' +
+					'<p class="yp-bs__meta">' + ( s.available ? ( s.last_ordered ? 'Last ordered ' + esc( s.last_ordered ) : 'Not ordered yet' ) : 'Its design isn’t available anymore. Open the set to pick another.' ) + '</p>' +
+					'<div class="yp-bs__acts"><a class="button" href="' + url + '">' + ( s.last_ordered ? 'Reorder' : 'Open set' ) + '</a><a class="button yp-bs__ghost" href="' + url + '&amp;lots=new">New LOT and EXP</a>' +
+						'<button type="button" class="yp-bs__link yp-bs__danger" data-yp-bs-remove-set="' + esc( s.id ) + '">Remove</button></div>' +
+				'</article>';
+			} ).join( '' ) +
+			'<a class="yp-bs__add" href="' + esc( cfg.bundlesUrl ) + '"><span>+</span><b>Start a new set</b><small>Pick a template and list your compounds.</small></a>' +
+			'</div><p class="yp-bs__msg" role="status"></p>';
+	}
+
+	/** Each card's vial label, box label and cap, for the set's first compound. */
+	function drawSetArt() {
+		sets.forEach( function ( s ) {
+			var el = root.querySelector( '[data-yp-bs-set-art="' + s.id + '"]' );
+			if ( ! el || ! s.available || ! s.labels.length ) {
+				return;
+			}
+			art.schema( s.template_id ).then( function ( schema ) {
+				var brand = brands.filter( function ( b ) { return b.id === s.brand_id; } )[ 0 ] || null;
+				var look = art.look( schema, brand, { own: s.own_design, qr: s.qr_url, ruo: s.ruo, name: brand ? brand.name : s.brand_name } );
+				var values = art.values( schema, look, s.labels[ 0 ] );
+				el.innerHTML = '<div></div><div></div><canvas></canvas>';
+				art.mount( el.children[ 0 ], schema, 'vial', s.size_id, values, true );
+				if ( art.sizeOf( schema, 'box' ) ) {
+					art.mount( el.children[ 1 ], schema, 'box', 0, values, true );
+				}
+				art.cap( el.children[ 2 ], look, s.labels[ 0 ], false, 300 );
+			} ).catch( function () {} ); // The card still works without its picture.
+		} );
+	}
+
 	function colorPicker( key, label ) {
 		var value = editing[ key ] || '';
 		return '<div class="yp-bs__color"><span>' + esc( label ) + '</span><div class="yp-bs__swatches">' +
@@ -131,8 +183,11 @@
 	}
 
 	function draw() {
-		root.innerHTML = editing ? editHtml() : listHtml();
+		root.innerHTML = editing ? editHtml() : tabsHtml() + ( 'sets' === tab ? setsHtml() : listHtml() );
 		logoPanel = null;
+		if ( ! editing && 'sets' === tab ) {
+			drawSetArt();
+		}
 		if ( editing ) {
 			var box = root.querySelector( '[data-yp-bs-logo]' );
 			if ( window.YPLogoUpload && box ) {
@@ -192,7 +247,22 @@
 		if ( ! t ) {
 			return;
 		}
-		if ( t.hasAttribute( 'data-yp-bs-new' ) ) {
+		if ( t.hasAttribute( 'data-yp-bs-tab' ) ) {
+			tab = t.getAttribute( 'data-yp-bs-tab' );
+			window.history.replaceState( null, '', 'sets' === tab ? '#sets' : window.location.pathname + window.location.search );
+			draw();
+		} else if ( t.hasAttribute( 'data-yp-bs-remove-set' ) ) {
+			var gone = sets.filter( function ( s ) { return s.id === t.getAttribute( 'data-yp-bs-remove-set' ); } )[ 0 ];
+			if ( ! gone || ! window.confirm( 'Remove the set ' + gone.name + '? Past orders stay as they were.' ) ) {
+				return;
+			}
+			request( 'brand-sets/' + gone.id, 'DELETE' ).then( function ( d ) {
+				sets = d.sets;
+				draw();
+			} ).catch( function ( err ) {
+				message( err.message, true );
+			} );
+		} else if ( t.hasAttribute( 'data-yp-bs-new' ) ) {
 			editing = { id: '', name: '', logo: '', bg: '', text: '', accent: '', qr_url: '', lot_prefix: '', material_id: 0 };
 			draw();
 		} else if ( t.getAttribute( 'data-yp-bs-edit' ) ) {

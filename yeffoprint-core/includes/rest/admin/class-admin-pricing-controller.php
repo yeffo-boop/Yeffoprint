@@ -115,6 +115,10 @@ class YeffoPrint_Admin_Pricing_Controller {
 			YeffoPrint_Window_Decals::save_settings( $params['window_decals'] );
 		}
 
+		if ( isset( $params['brand_bundles'] ) && is_array( $params['brand_bundles'] ) && class_exists( 'YeffoPrint_Brand_Bundles' ) ) {
+			YeffoPrint_Brand_Bundles::save_settings( $params['brand_bundles'] );
+		}
+
 		if ( isset( $params['phone_skins'] ) && is_array( $params['phone_skins'] ) && class_exists( 'YeffoPrint_Phone_Skins' ) ) {
 			YeffoPrint_Phone_Skins::save_settings( $params['phone_skins'] );
 		}
@@ -164,6 +168,10 @@ class YeffoPrint_Admin_Pricing_Controller {
 			] ) : null,
 			'window_decals'     => class_exists( 'YeffoPrint_Window_Decals' ) ? array_merge( YeffoPrint_Window_Decals::settings(), [
 				'page_url' => ( $window_page = get_page_by_path( YeffoPrint_Window_Decals::PAGE_SLUG ) ) ? (string) get_permalink( $window_page ) : '',
+			] ) : null,
+			'brand_bundles'     => class_exists( 'YeffoPrint_Brand_Bundles' ) ? array_merge( YeffoPrint_Brand_Bundles::settings(), [
+				'page_url' => ( $bundle_page = get_page_by_path( YeffoPrint_Brand_Bundles::PAGE_SLUG ) ) ? (string) get_permalink( $bundle_page ) : '',
+				'pieces'   => count( YeffoPrint_Brand_Bundles::PIECES ),
 			] ) : null,
 			'phone_skins'       => class_exists( 'YeffoPrint_Phone_Skins' ) ? array_merge( YeffoPrint_Phone_Skins::settings(), [
 				'page_url'   => ( $skin_page = get_page_by_path( YeffoPrint_Phone_Skins::PAGE_SLUG ) ) ? (string) get_permalink( $skin_page ) : '',

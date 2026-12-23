@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: brand bundles (2026-12-23), branch claude/project-thread-olmlbg, 0.9.81.** See docs/SITE.md "Brand bundles". No insert or dosing cards for now (Jeff 2026-12-22). Tested on a throwaway WordPress install: signed in and out, desktop and phone, paste a list, own design, saved sets, Edit customization keeping the discount, dropping below 3 pieces, a COD order, order page, Production view, cap and thank-you print PDFs, Pricing save, Coming soon and blocked add. Not tested: a real print or cut, card checkout, a real phone. Next: Jeff says merge, check it's live; the page stays Coming soon until he opens it in Pricing.
+
 **Open: order color picker (2026-12-23), branch claude/project-thread-a7xoxw, 0.9.80.** See docs/SITE.md "Order color picker". Tested on a throwaway WordPress install (Create Order, Edit labels save, Change template, Production view, phone size); the screen dropper needs a real browser and was not tried. Next: Jeff says merge, then check it's live.
 
 **Open: one-page packing slips and QR pack codes (2026-12-22), branch claude/project-thread-fpxkpz, PR #587, 0.9.79, station app 3.4.0.** See docs/SITE.md "One-page packing slips" and "QR pack codes". Tested by decoding the drawn sheets, sticker files and slips; not on a real print or scanner. Next: Jeff says merge, check it's live and station-v3.4.0 is published, then he scans one real sheet.

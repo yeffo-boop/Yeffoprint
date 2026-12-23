@@ -93,6 +93,15 @@ switch ( $yp_page ) {
 		] );
 		break;
 
+	case 'brand-bundles':
+		$strip = array_merge( $strip, [
+			'eb'   => __( 'Brand bundles', 'yeffoprint' ),
+			'h1'   => __( 'One brand,', 'yeffoprint' ),
+			'em'   => __( 'every piece.', 'yeffoprint' ),
+			'lede' => __( 'Enter your compounds once. Your vial labels, boxes, caps and thank-you stickers all come out matching.', 'yeffoprint' ),
+		] );
+		break;
+
 	case 'phone-skins':
 		$strip = array_merge( $strip, [
 			'eb'   => __( 'Phone skins', 'yeffoprint' ),

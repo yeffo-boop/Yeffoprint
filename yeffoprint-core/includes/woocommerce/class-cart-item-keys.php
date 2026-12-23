@@ -77,6 +77,9 @@ class YeffoPrint_Cart_Item_Keys {
 	/** Window decal (store hours, or a logo/lettering): { kind, width_in, height_in, side, style, lines, rows, color... } (class-window-decals.php). Priced by its own formula, no tiers. */
 	public const WINDOW_DECAL     = 'yp_window_decal';
 
+	/** Brand bundle: { uid (one per Add set to cart), piece, name, id (saved set), qty } on every line of the set (class-brand-bundles.php). The set discount counts these. */
+	public const BRAND_SET        = 'yp_brand_set';
+
 	/** Phone skin: { model, model_name, coverage, design, pattern, text } (class-phone-skins.php). Priced per skin with its own tiers, not the sticker ones. */
 	public const PHONE_SKIN       = 'yp_phone_skin';
 
