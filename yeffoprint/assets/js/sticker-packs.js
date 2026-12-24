@@ -862,7 +862,60 @@
 
 	function shortLabel( l ) {
 		var name = l.label || ( l.vial && l.vial.name ) || '';
-		return l.display + ( name ? ' \u2014 ' + name : '' ) + ( 'link' === l.mode ? '' : ' (vial page)' );
+		return l.display + ( name ? ' \u2014 ' + name : '' ) + ( 'link' === l.mode ? '' : 'file' === l.mode ? ' (your COA)' : ' (vial page)' );
+	}
+
+	/* Test reports picked while ordering. The file uploads on "Add to cart" (class-coa-links.php). */
+	var REPORT_ACCEPT = '.pdf,.png,.jpg,.jpeg,application/pdf,image/png,image/jpeg';
+	var ownReport = null;
+
+	/** Why a picked file can't be a test report, or ''. */
+	function reportProblem( file ) {
+		if ( ! /\.(pdf|png|jpe?g)$/i.test( file.name || '' ) ) { return 'Test reports can be a PDF, PNG or JPG file.'; }
+		return file.size > 10 * 1024 * 1024 ? 'That file is over 10 MB. Please use a smaller PDF.' : '';
+	}
+
+	/** Uploads a test report. Resolves to its new link: a vial page with the report on it. */
+	function uploadReport( file, label, name, batch ) {
+		var fd = new FormData();
+		fd.append( 'file', file );
+		fd.append( 'page', 'vial' );
+		fd.append( 'label', label || name );
+		fd.append( 'vial_name', name );
+		fd.append( 'vial_batch', batch );
+		return fetch( cfg.restUrl + 'coa-files', { method: 'POST', credentials: 'same-origin', headers: { 'X-WP-Nonce': cfg.nonce }, body: fd } )
+			.then( function ( r ) {
+				return r.json().catch( function () { return {}; } ).then( function ( d ) {
+					if ( ! r.ok || ! d.link ) { throw new Error( file.name + ': ' + ( ( d && d.message ) || 'Couldn\u2019t upload it. Please try again.' ) ); }
+					return d.link;
+				} );
+			} );
+	}
+
+	function drawReport( error ) {
+		var box = $( '[data-sp-report]' );
+		$( '[data-sp-short-link]' ).hidden = !! ownReport;
+		box.innerHTML = ( ownReport
+			? '<p class="yp-sp__report"><b>Test report:</b> <span>' + esc( ownReport.name ) + '</span> <button type="button" data-sp-report-remove>Remove</button></p>'
+			: '<button type="button" class="yp-coa__upload" data-sp-report-pick>Upload your test report</button>' ) +
+			( error ? '<p class="yp-coa__error" role="alert">' + esc( error ) + '</p>' : '' ) +
+			'<input type="file" accept="' + REPORT_ACCEPT + '" hidden>';
+	}
+
+	function bindReport() {
+		var box = $( '[data-sp-report]' );
+		box.addEventListener( 'click', function ( e ) {
+			if ( e.target.closest( '[data-sp-report-pick]' ) ) { box.querySelector( 'input[type="file"]' ).click(); }
+			if ( e.target.closest( '[data-sp-report-remove]' ) ) { ownReport = null; drawReport(); }
+		} );
+		box.addEventListener( 'change', function ( e ) {
+			var file = e.target.files && e.target.files[ 0 ];
+			if ( ! file ) { return; }
+			var problem = reportProblem( file );
+			ownReport = problem ? null : file;
+			drawReport( problem );
+		} );
+		drawReport();
 	}
 
 	function syncShort() {
@@ -886,7 +939,7 @@
 	 * "Match a label order" (vial tab): caps made from a past label order
 	 * ------------------------------------------------------------- */
 
-	var match = { orders: null, loading: false, order: 0, pick: {}, mode: 'qr', busy: false };
+	var match = { orders: null, loading: false, order: 0, pick: {}, mode: 'qr', busy: false, reports: {} }; // reports: label index => { file, code }
 
 	function matchParams() {
 		var q = new URLSearchParams( window.location.search );
@@ -914,6 +967,7 @@
 
 	function pickAll() {
 		match.pick = {};
+		match.reports = {};
 		var o = matchOrder();
 		if ( o ) { o.matches.forEach( function ( m ) { match.pick[ m.index ] = true; } ); }
 	}
@@ -944,9 +998,10 @@
 			'<p class="yp-cap-match__text">One cap sticker for every label, in the same color, with the peptide name or a QR code filled in from your order.</p>' +
 			select +
 			'<div class="yp-sp__match-rows" role="group" aria-label="Labels on this order">' + o.matches.map( function ( m ) {
-				return '<label class="yp-sp__match-row"><input type="checkbox" data-sp-match-row="' + m.index + '"' + ( match.pick[ m.index ] ? ' checked' : '' ) + ' />' +
-					capDot( m, match.mode ) + '<span><b>' + esc( m.label ) + '</b><small>' + m.qty + ' caps · ' + ( m.large ? '0.75"' : '0.5"' ) + ' · ' + money( m[ match.mode ] || 0 ) + '</small></span></label>';
+				return '<div class="yp-sp__match-item"><label class="yp-sp__match-row"><input type="checkbox" data-sp-match-row="' + m.index + '"' + ( match.pick[ m.index ] ? ' checked' : '' ) + ' />' +
+					capDot( m, match.mode ) + '<span><b>' + esc( m.label ) + '</b><small>' + m.qty + ' caps · ' + ( m.large ? '0.75"' : '0.5"' ) + ' · ' + money( m[ match.mode ] || 0 ) + '</small></span></label>' + matchReport( m ) + '</div>';
 			} ).join( '' ) + '</div>' +
+			( 'qr' === match.mode ? '<p class="yp-sp__hint yp-sp__match-hint">Add a test report to each one now (PDF, PNG or JPG up to 10 MB), or later in My Account \u203a QR Links. The printed code stays the same.</p><input type="file" data-sp-match-file accept="' + REPORT_ACCEPT + '" hidden>' : '' ) +
 			'<div class="yp-cap-match__opts yp-sp__match-modes" role="radiogroup" aria-label="Cap style">' +
 				'<button type="button" role="radio" data-sp-match-mode="qr" aria-checked="' + ( 'qr' === match.mode ) + '">QR code<small>Opens a vial page with batch, test report and vials left</small></button>' +
 				'<button type="button" role="radio" data-sp-match-mode="dot" aria-checked="' + ( 'dot' === match.mode ) + '">Color dot<small>Peptide name on its label color</small></button>' +
@@ -955,6 +1010,27 @@
 			'<button type="button" class="wp-block-button__link is-style-accent" data-sp-match-add' + ( picked.length && ! match.busy ? '' : ' disabled' ) + '>' + ( match.busy ? 'Adding…' : 'Add matching caps' ) + '</button>' +
 			'<p class="yp-sp__match-note" data-sp-match-note role="status" aria-live="polite"></p>';
 		box.hidden = false;
+	}
+
+	/** "Add test report" under a label in the match list (QR caps only). */
+	function matchReport( m ) {
+		if ( 'qr' !== match.mode || ! match.pick[ m.index ] ) { return ''; }
+		var r = match.reports[ m.index ];
+		return r
+			? '<p class="yp-sp__report"><span>' + esc( r.file.name ) + '</span> <button type="button" data-sp-match-unreport="' + m.index + '" aria-label="Remove the test report for ' + esc( m.label ) + '">Remove</button></p>'
+			: '<button type="button" class="yp-sp__report-add" data-sp-match-report="' + m.index + '" aria-label="Add a test report for ' + esc( m.label ) + '">+ Add test report</button>';
+	}
+
+	/** Uploads the picked reports one by one. Resolves to { label index: code }. */
+	function uploadMatchReports( matches ) {
+		var codes = {};
+		return matches.reduce( function ( wait, m ) {
+			var r = match.reports[ m.index ];
+			if ( ! r ) { return wait; }
+			return wait.then( function () {
+				return r.code || uploadReport( r.file, m.label, m.label, '' ).then( function ( link ) { r.code = link.code; return link.code; } );
+			} ).then( function ( code ) { codes[ m.index ] = code; } );
+		}, Promise.resolve() ).then( function () { return codes; } );
 	}
 
 	function matchNote( html, bad ) {
@@ -970,24 +1046,30 @@
 		if ( ! indexes.length ) { return; }
 		match.busy = true;
 		drawMatch();
-		fetch( cfg.restUrl + 'sticker-packs/match', {
-			method: 'POST',
-			credentials: 'same-origin',
-			headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
-			body: JSON.stringify( { order: o.id, key: String( o.id ) === p.order ? p.key : '', mode: match.mode, indexes: indexes } )
+		var picked = 'qr' === match.mode ? o.matches.filter( function ( m ) { return match.pick[ m.index ]; } ) : [];
+		uploadMatchReports( picked ).then( function ( reports ) {
+			return fetch( cfg.restUrl + 'sticker-packs/match', {
+				method: 'POST',
+				credentials: 'same-origin',
+				headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': cfg.nonce },
+				body: JSON.stringify( { order: o.id, key: String( o.id ) === p.order ? p.key : '', mode: match.mode, indexes: indexes, reports: reports } )
+			} );
 		} ).then( function ( r ) { return r.json().then( function ( d ) { return { ok: r.ok, data: d }; } ); } )
 			.then( function ( res ) {
 				match.busy = false;
+				if ( res.ok ) { match.reports = {}; }
+				// A report link the server can't use any more is uploaded again on the next try.
+				if ( ! res.ok ) { Object.keys( match.reports ).forEach( function ( i ) { match.reports[ i ].code = ''; } ); }
 				drawMatch();
 				if ( ! res.ok ) { matchNote( esc( ( res.data && res.data.message ) || 'Couldn’t add your caps. Please try again.' ), true ); return; }
 				var more = 'qr' === match.mode && opts.signed_in && opts.account_links_url ? ' Fill in each vial page anytime in <a href="' + esc( opts.account_links_url ) + '">My Account</a>.' : '';
-				matchNote( 'Added ' + res.data.added + ' cap sticker ' + ( 1 === res.data.added ? 'line' : 'lines' ) + ' to your cart.' + more + ' <a href="' + esc( res.data.checkout_url ) + '">Go to checkout</a>.' );
+				matchNote( 'Added ' + res.data.added + ' cap stickers to your cart.' + more + ' <a href="' + esc( res.data.checkout_url ) + '">Go to checkout</a>.' );
 				document.dispatchEvent( new CustomEvent( 'yp:cart-updated', { detail: { count: res.data.cart_count, drawerHtml: res.data.drawer_html } } ) );
 			} )
-			.catch( function () {
+			.catch( function ( err ) {
 				match.busy = false;
 				drawMatch();
-				matchNote( 'Couldn’t reach the server. Please try again.', true );
+				matchNote( esc( err && err.message && ! ( err instanceof TypeError ) ? err.message : 'Couldn’t reach the server. Please try again.' ), true );
 			} );
 	}
 
@@ -1002,11 +1084,22 @@
 			} else if ( e.target.matches( '[data-sp-match-row]' ) ) {
 				match.pick[ e.target.getAttribute( 'data-sp-match-row' ) ] = e.target.checked;
 				drawMatch();
+			} else if ( e.target.matches( '[data-sp-match-file]' ) && e.target.files[ 0 ] ) {
+				var file = e.target.files[ 0 ];
+				var problem = reportProblem( file );
+				if ( ! problem ) { match.reports[ match.reportFor ] = { file: file, code: '' }; }
+				drawMatch();
+				if ( problem ) { matchNote( esc( problem ), true ); }
 			}
 		} );
 		box.addEventListener( 'click', function ( e ) {
 			var b = e.target.closest( '[data-sp-match-mode]' );
 			if ( b ) { match.mode = b.getAttribute( 'data-sp-match-mode' ); drawMatch(); return; }
+			if ( match.busy ) { return; }
+			var add = e.target.closest( '[data-sp-match-report]' );
+			if ( add ) { match.reportFor = add.getAttribute( 'data-sp-match-report' ); box.querySelector( '[data-sp-match-file]' ).click(); return; }
+			var remove = e.target.closest( '[data-sp-match-unreport]' );
+			if ( remove ) { delete match.reports[ remove.getAttribute( 'data-sp-match-unreport' ) ]; drawMatch(); return; }
 			if ( e.target.closest( '[data-sp-match-add]' ) ) { addMatches(); }
 		} );
 	}
@@ -1137,6 +1230,7 @@
 			drawPreview();
 		} );
 		$( '#yp-sp-short-url' ).addEventListener( 'input', function () { state.shortUrl = this.value; } );
+		bindReport();
 		var wordTimer = 0;
 		$( '#yp-sp-words' ).addEventListener( 'input', function () {
 			state.words = this.value;
@@ -1287,6 +1381,15 @@
 		}
 		var target = cleanUrl( state.shortUrl );
 		var name = [ state.line.trim(), state.handle.trim() ].filter( Boolean ).join( ' \u00b7 ' );
+		if ( ownReport ) {
+			return uploadReport( ownReport, name, state.line.trim(), state.handle.trim() ).then( function ( link ) {
+				opts.short_links.unshift( link );
+				state.shortCode = link.code;
+				ownReport = null;
+				drawReport();
+				return link;
+			} );
+		}
 		return fetch( cfg.restUrl + 'short-links', {
 			method: 'POST',
 			credentials: 'same-origin',
@@ -1319,7 +1422,7 @@
 		}
 		if ( has( 'qr' ) && ! isShort() && state.qr.trim() && ! qrUrl ) { note( 'That QR code link doesn\u2019t look right. Use a full link like https://g.page/r/yourshop/review', true ); $( '#yp-sp-qr' ).focus(); return; }
 		if ( 'required' === f.qr && ! qrUrl ) { note( 'Please add the link for your QR code.', true ); $( '#yp-sp-qr' ).focus(); return; }
-		if ( isShort() && ! state.shortCode && state.shortUrl.trim() && ! cleanUrl( state.shortUrl ) ) { note( 'That link doesn\u2019t look right. Use a full link starting with https://, or leave it blank for a vial page.', true ); $( '#yp-sp-short-url' ).focus(); return; }
+		if ( isShort() && ! state.shortCode && ! ownReport && state.shortUrl.trim() && ! cleanUrl( state.shortUrl ) ) { note( 'That link doesn\u2019t look right. Use a full link starting with https://, or leave it blank for a vial page.', true ); $( '#yp-sp-short-url' ).focus(); return; }
 		if ( has( 'logo' ) && $( '#yp-sp-logo' ).files.length && ! state.logoId ) { note( 'Your logo is still uploading. Try again in a moment.', true ); return; }
 		if ( ! state.material ) { note( 'Please pick a material.', true ); return; }
 		var words = isList() ? wordList() : [];

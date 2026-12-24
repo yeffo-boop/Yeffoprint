@@ -169,6 +169,8 @@ class YeffoPrint_Short_Links {
 		$data['report_url']    = isset( $saved['report_url'] ) ? (string) $saved['report_url'] : '';
 		$data['report_id']     = isset( $saved['report_id'] ) ? (int) $saved['report_id'] : 0;
 		$data['report_label']  = isset( $saved['report_label'] ) ? (string) $saved['report_label'] : '';
+		// The report was uploaded while ordering: a private file served at /v/CODE?report=1 (class-coa-links.php).
+		$data['report_upload'] = ! empty( $saved['report_upload'] );
 		$data['total']         = isset( $saved['total'] ) ? max( 0, (int) $saved['total'] ) : 0;
 		$data['left']          = isset( $saved['left'] ) ? max( 0, (int) $saved['left'] ) : 0;
 		$data['hide_supplier'] = ! isset( $saved['hide_supplier'] ) || ! empty( $saved['hide_supplier'] );
@@ -452,6 +454,55 @@ class YeffoPrint_Short_Links {
 	 * Orders: a paid order turns its stickers' links on and gives them to its customer.
 	 * ---------------------------------------------------------------- */
 
+	/** Marks (or unmarks) the link's own uploaded file as the test report on its vial page. */
+	public static function set_report_upload( int $post_id, bool $on ): void {
+		$data                  = self::vial_data( get_post( $post_id ) );
+		$data['report_upload'] = $on;
+		update_post_meta( $post_id, self::META_VIAL, wp_json_encode( $data ) );
+	}
+
+	/** Where a vial page's test report opens, or '' when it has none. */
+	public static function report_url( \WP_Post $post ): string {
+		$file = self::report_file_url( $post );
+		return '' !== $file ? $file : self::vial_data( $post )['report_url'];
+	}
+
+	/** The uploaded test report's file name, or ''. */
+	public static function report_name( \WP_Post $post ): string {
+		$v = self::vial_data( $post );
+		if ( $v['report_id'] ) {
+			return basename( (string) get_attached_file( $v['report_id'] ) );
+		}
+		$info = $v['report_upload'] ? YeffoPrint_Coa_Links::file_info( $post->ID ) : null;
+		return $info ? $info['name'] : '';
+	}
+
+	/** The uploaded test report's address, or ''. */
+	private static function report_file_url( \WP_Post $post ): string {
+		$v   = self::vial_data( $post );
+		$url = $v['report_id'] ? (string) wp_get_attachment_url( $v['report_id'] ) : '';
+		if ( '' === $url && $v['report_upload'] && YeffoPrint_Coa_Links::file_info( $post->ID ) ) {
+			$url = home_url( '/v/' . get_post_meta( $post->ID, self::META_CODE, true ) . '?report=1' );
+		}
+		return $url;
+	}
+
+	/**
+	 * A vial page made by a test report upload on the sticker page, filled in
+	 * for the cap it's printed on. Only the uploader's own, not yet ordered.
+	 *
+	 * @return \WP_Post|\WP_Error
+	 */
+	public static function claim_upload( string $code, int $user_id, string $label, array $vial ) {
+		$post = self::find( $code );
+		if ( ! $post || (int) $post->post_author !== $user_id || (int) get_post_meta( $post->ID, self::META_ORDER, true ) || ! self::vial_data( $post )['report_upload'] ) {
+			return new \WP_Error( 'yeffoprint_report_gone', __( 'We couldn’t find one of your test reports. Please pick the file again.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		wp_update_post( [ 'ID' => $post->ID, 'post_title' => mb_substr( sanitize_text_field( $label ), 0, 60 ) ] );
+		self::save_vial( $post->ID, $vial, self::vial_data( $post ) );
+		return get_post( $post->ID );
+	}
+
 	/** Ties a link to the cart line's order once the order exists (called from the order line meta). */
 	public static function attach_to_order( string $code, \WC_Order $order ): void {
 		$post = self::find( $code );
@@ -509,6 +560,11 @@ class YeffoPrint_Short_Links {
 			$this->page( __( 'Almost ready', 'yeffoprint-core' ), '<p class="lede">' . esc_html__( 'This QR code starts working once its order is paid.', 'yeffoprint-core' ) . '</p>', 200 );
 		}
 
+		// The test report on a vial page (a tap, not another scan).
+		if ( isset( $_GET['report'] ) && self::vial_data( $post )['report_upload'] && YeffoPrint_Coa_Links::serve( $post ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended
+			exit;
+		}
+
 		if ( ! $owner ) {
 			update_post_meta( $post->ID, self::META_SCANS, (int) get_post_meta( $post->ID, self::META_SCANS, true ) + 1 );
 		}
@@ -525,6 +581,11 @@ class YeffoPrint_Short_Links {
 		}
 
 		$this->vial_page( $post, $code, $owner );
+	}
+
+	/** My Account › QR Links with this link's editor open (asks to sign in first when needed). */
+	public static function edit_url( string $code ): string {
+		return function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( self::ENDPOINT ) . '?edit=' . rawurlencode( $code ) : home_url( '/my-account/' );
 	}
 
 	private function vial_page( \WP_Post $post, string $code, bool $owner ): void {
@@ -556,8 +617,7 @@ class YeffoPrint_Short_Links {
 			$html .= '<section class="sec">' . implode( '', $rows ) . '</section>';
 		}
 
-		$report = $v['report_id'] ? wp_get_attachment_url( $v['report_id'] ) : '';
-		$report = $report ? $report : $v['report_url'];
+		$report = self::report_url( $post );
 		if ( $report ) {
 			$html .= '<section class="sec"><b>' . esc_html__( 'Test report', 'yeffoprint-core' ) . '</b>';
 			$html .= '' !== $v['report_label'] ? '<p class="muted">' . esc_html( $v['report_label'] ) . '</p>' : '';
@@ -593,11 +653,15 @@ class YeffoPrint_Short_Links {
 		}
 
 		if ( ! $rows && ! $report && '' === $v['note'] && ! $v['total'] && ! $stock ) {
-			$html .= '<section class="sec"><p class="muted">' . esc_html__( 'Nothing has been added to this vial page yet.', 'yeffoprint-core' ) . '</p></section>';
+			$html .= '<section class="sec"><p class="muted">' . esc_html__( 'Nothing has been added to this vial page yet.', 'yeffoprint-core' ) . '</p>';
+			if ( ! is_user_logged_in() ) {
+				$html .= '<p class="muted">' . esc_html__( 'Is this your QR code?', 'yeffoprint-core' ) . ' <a href="' . esc_url( self::edit_url( $code ) ) . '">' . esc_html__( 'Sign in to add your test report', 'yeffoprint-core' ) . '</a></p>';
+			}
+			$html .= '</section>';
 		}
 
 		if ( $owner ) {
-			$edit  = function_exists( 'wc_get_account_endpoint_url' ) ? wc_get_account_endpoint_url( self::ENDPOINT ) . '?edit=' . rawurlencode( $code ) : home_url( '/my-account/' );
+			$edit  = self::edit_url( $code );
 			$html .= '<p class="owner">' . esc_html__( 'Only you see the edit link and the "Used one" button.', 'yeffoprint-core' ) . ' <a href="' . esc_url( $edit ) . '">' . esc_html__( 'Edit this page', 'yeffoprint-core' ) . '</a></p>';
 			$html .= '<script>(function(){var b=document.querySelector("[data-used]");if(!b)return;b.addEventListener("click",function(){b.disabled=true;fetch(' . wp_json_encode( rest_url( self::NAMESPACE . '/short-links/' . $code . '/used' ) ) . ',{method:"POST",credentials:"same-origin",headers:{"X-WP-Nonce":' . wp_json_encode( wp_create_nonce( 'wp_rest' ) ) . '}}).then(function(r){return r.json()}).then(function(d){if(d&&d.vial){var v=d.vial,l=document.querySelector("[data-left]"),s=document.querySelector("[data-supply-left]");if(l){l.textContent=v.left+" of "+v.total;document.querySelector("[data-bar]").style.width=Math.round(100*v.left/Math.max(1,v.total))+"%";}if(s&&d.supply_left!=null){s.textContent=d.supply_left;}b.disabled=l?v.left<1&&!s:false;}else{b.disabled=false;}}).catch(function(){b.disabled=false;});});})();</script>';
 		}
@@ -705,7 +769,7 @@ class YeffoPrint_Short_Links {
 			'active'      => self::is_active( $post ),
 			'disabled'    => '1' === get_post_meta( $post->ID, self::META_DISABLED, true ),
 			'printed'     => (int) get_post_meta( $post->ID, self::META_ORDER, true ) > 0,
-			'vial'        => array_merge( $v, [ 'report_file' => $v['report_id'] ? (string) wp_get_attachment_url( $v['report_id'] ) : '' ] ),
+			'vial'        => array_merge( $v, [ 'report_file' => self::report_file_url( $post ) ] ),
 			'file'        => class_exists( 'YeffoPrint_Coa_Links' ) ? YeffoPrint_Coa_Links::public_info( $post->ID ) : null,
 			'created'     => get_post_time( 'c', true, $post ),
 		];
@@ -818,6 +882,10 @@ class YeffoPrint_Short_Links {
 			}
 			if ( ! empty( $vial['remove_report_file'] ) ) {
 				$current['report_id'] = 0;
+				if ( $current['report_upload'] ) {
+					$current['report_upload'] = false;
+					YeffoPrint_Coa_Links::remove_file( $post->ID );
+				}
 			}
 			self::save_vial( $post->ID, $vial, $current );
 		}
@@ -878,6 +946,10 @@ class YeffoPrint_Short_Links {
 
 		$v              = self::vial_data( $post );
 		$v['report_id'] = (int) $attachment_id;
+		if ( $v['report_upload'] ) { // The new file replaces the one uploaded while ordering.
+			$v['report_upload'] = false;
+			YeffoPrint_Coa_Links::remove_file( $post->ID );
+		}
 		update_post_meta( $post->ID, self::META_VIAL, wp_json_encode( $v ) );
 
 		return rest_ensure_response( [ 'link' => self::to_array( get_post( $post->ID ) ) ] );
@@ -892,7 +964,9 @@ class YeffoPrint_Short_Links {
 	}
 
 	public function enqueue_account(): void {
-		if ( ! function_exists( 'is_wc_endpoint_url' ) || ! is_wc_endpoint_url( self::ENDPOINT ) || ! is_user_logged_in() ) {
+		// Not is_wc_endpoint_url(): WooCommerce only knows its own endpoints, so it's always false
+		// for this one and the page sat on "Loading your QR links…".
+		if ( ! function_exists( 'is_account_page' ) || ! is_account_page() || ! isset( $GLOBALS['wp']->query_vars[ self::ENDPOINT ] ) || ! is_user_logged_in() ) {
 			return;
 		}
 		$js  = 'assets/frontend/qr-links.js';

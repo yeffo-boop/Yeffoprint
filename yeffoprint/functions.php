@@ -896,6 +896,13 @@ add_action( 'wp_enqueue_scripts', function () {
 			[ 'yeffoprint-configurator' ],
 			yeffoprint_asset_version( 'assets/css/sticker-packs.css' )
 		);
+		// "Upload your test report" button and messages.
+		wp_enqueue_style(
+			'yeffoprint-coa-upload',
+			get_theme_file_uri( 'assets/css/coa-upload.css' ),
+			[ 'yeffoprint-global' ],
+			yeffoprint_asset_version( 'assets/css/coa-upload.css' )
+		);
 		// Candle & jar designs preview in 3D with the label Vial View's renderer (three.js loads only when shown).
 		if ( ! wp_script_is( 'yeffoprint-vial-3d', 'registered' ) ) {
 			wp_register_script(

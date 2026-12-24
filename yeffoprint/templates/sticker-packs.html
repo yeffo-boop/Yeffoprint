@@ -39,9 +39,12 @@
 						<label for="yp-sp-short">QR code</label>
 						<select id="yp-sp-short" data-sp-short-select></select>
 						<div class="yp-sp__short-new" data-sp-short-new>
-							<label for="yp-sp-short-url">Where should it go? (optional)</label>
-							<input type="url" id="yp-sp-short-url" inputmode="url" placeholder="https://" />
-							<p class="yp-sp__hint">Paste a test report or any link. Leave it blank to get a vial page you fill in later: batch, dates, test report and vials left.</p>
+							<div data-sp-report></div>
+							<div data-sp-short-link>
+								<label for="yp-sp-short-url">Or paste a link (optional)</label>
+								<input type="url" id="yp-sp-short-url" inputmode="url" placeholder="https://" />
+							</div>
+							<p class="yp-sp__hint">Upload a PDF, PNG or JPG up to 10 MB and your QR code opens a vial page with the report on it. No report yet? Leave both blank and add it later, along with batch, dates and vials left.</p>
 						</div>
 						<p class="yp-sp__hint" data-sp-short-hint></p>
 					</div>
