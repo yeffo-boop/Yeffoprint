@@ -273,8 +273,10 @@ class YeffoPrint_Admin_Next_Controller {
 			'items'          => $first_name . ( $more ? sprintf( ' + %d more', $more ) : '' ),
 			// "120 labels · 20 stickers" (class-order-label-count.php); '' for orders with no labels.
 			'label_summary'  => YeffoPrint_Order_Label_Count::summary( $order ),
-			// {labels, stickers}: orders with labels print from Print runs, the rest are marked by hand.
+			// {labels, stickers}: orders with labels (or sticker_files) print from Print runs, the rest are marked by hand.
 			'label_totals'   => YeffoPrint_Order_Label_Count::totals( $order ),
+			// Stickers with a site-made print file: they print from Print runs too.
+			'sticker_files'  => count( YeffoPrint_Order_Print_Progress::sticker_lines( $order ) ),
 			'total'          => (float) $order->get_total(),
 			'express'        => YeffoPrint_Express_Order::is_express( $order ),
 			// Holographic, not Express: ships a day later (24h cure), so it's due a day later too.

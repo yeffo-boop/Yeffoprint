@@ -13,6 +13,11 @@
  *   as the Production view, design-sheet.js): each order's labels stay
  *   together under a printed "Order #N · name · N labels" header line.
  *   Never mixes materials.
+ * - Stickers, food labels, packs, decals and skins the site has a print
+ *   file for sit in the same lanes (direct request 2026-12-23). Ones cut
+ *   as a plain rectangle or circle go on the sheet with the labels
+ *   (`print`); the rest (`own_file`: die-cut outlines, sheets, decals,
+ *   skins, too big for a panel) go to VersaWorks as their own file.
  * - Orders still waiting on a proof are shown greyed out, not printable.
  *
  * Data: /admin/next/board (which orders, in board order: Express first)
@@ -62,6 +67,13 @@
 		return n.toLocaleString() + ' ' + ( 1 === n ? one : ( many || one + 's' ) );
 	}
 
+	/** "120 labels · 50 stickers" for a list of labels or sheet items. */
+	function countText( list ) {
+		var n = { label: 0, sticker: 0 };
+		list.forEach( function ( l ) { n[ 'sticker' === l.kind ? 'sticker' : 'label' ] += l.quantity || 0; } );
+		return ( n.label || ! n.sticker ? plural( n.label, 'label' ) : '' ) + ( n.label && n.sticker ? ' · ' : '' ) + ( n.sticker ? plural( n.sticker, 'sticker' ) : '' );
+	}
+
 	YP.views[ 'print-runs' ] = function ( viewEl ) {
 		var tools = YP.sheetTools;
 		var printer = window.YPLabelPrint && window.YPLabelSvg ? window.YPLabelPrint : null;
@@ -72,7 +84,7 @@
 		viewEl.innerHTML = '<div class="ypn-pr"><p class="yp-field__hint" style="padding:20px">Loading ready orders&hellip;</p></div>';
 
 		function printable( label ) {
-			return !! ( printer && label.print && label.print.width_in && ( label.print.file || state.labelSvgs[ label.print.svg ] ) );
+			return !! label.own_file || !! ( printer && label.print && label.print.width_in && ( label.print.file || state.labelSvgs[ label.print.svg ] ) );
 		}
 
 		function noteSpot( label ) {
@@ -91,6 +103,7 @@
 		function printItem( order, label, group ) {
 			var p = label.print;
 			return {
+				kind: label.kind,
 				svgData: state.labelSvgs[ p.svg ] || null,
 				file: tools.fileOf( label ),
 				values: p.values,
@@ -209,7 +222,7 @@
 		function chipsHtml( row ) {
 			return row.labels.slice( 0, 3 ).map( function ( l ) {
 				var name = ( l.fields || [] ).filter( function ( f ) { return f.display && 'color_choice' !== f.type; } )[ 0 ];
-				return '<span class="ypn-pr__chip">' + esc( name ? String( name.display ).slice( 0, 18 ) : l.name ) + '</span>';
+				return '<span class="ypn-pr__chip">' + esc( name ? String( name.display ).slice( 0, 18 ) : ( 'sticker' === l.kind ? String( l.name ).slice( 0, 32 ) : l.name ) ) + '</span>';
 			} ).join( '' ) + ( row.labels.length > 3 ? '<span class="ypn-pr__chip">+' + ( row.labels.length - 3 ) + '</span>' : '' );
 		}
 
@@ -217,6 +230,7 @@
 			var rows = lane.rows.filter( function ( r ) { return picked( lane, r ); } );
 			return {
 				rows: rows,
+				text: countText( rows.reduce( function ( a, r ) { return a.concat( r.labels ); }, [] ) ),
 				pieces: rows.reduce( function ( a, r ) { return a + r.pieces; }, 0 )
 			};
 		}
@@ -236,6 +250,7 @@
 				changesBefore += Object.keys( seen ).length;
 			} );
 			var activeLanes = list.filter( function ( l ) { return l.ready; } );
+			var anyStickers = activeLanes.some( function ( l ) { return l.rows.some( function ( r ) { return r.ready && r.labels.some( function ( x ) { return 'sticker' === x.kind; } ); } ); } );
 			var totalPieces = activeLanes.reduce( function ( a, l ) { return a + l.pieces; }, 0 );
 
 			viewEl.innerHTML = '<div class="ypn-pr">' +
@@ -246,7 +261,7 @@
 					'<p class="ypn-pr__lede">Every paid order that’s ready to print, grouped by material. Untick an order to leave it out, send the run, then move to the next roll.</p>' +
 					'<div class="ypn-pr__stats">' +
 						'<div class="ypn-pr__stat"><b>' + activeLanes.length + ( changesBefore > activeLanes.length ? ' <s>was ' + changesBefore + '</s>' : '' ) + '</b><span>vinyl changes</span></div>' +
-						'<div class="ypn-pr__stat"><b>' + totalPieces.toLocaleString() + '</b><span>labels ready</span></div>' +
+						'<div class="ypn-pr__stat"><b>' + totalPieces.toLocaleString() + '</b><span>labels' + ( anyStickers ? ' + stickers' : '' ) + ' ready</span></div>' +
 						'<div class="ypn-pr__stat"><b>' + readyCards.length + '</b><span>orders ready' + ( waiting ? ' · ' + waiting + ' waiting on proof' : '' ) + '</span></div>' +
 					'</div>' +
 				'</header>' +
@@ -289,18 +304,19 @@
 					'<span class="ypn-pr__num">' + ( i + 1 ) + '</span>' +
 					'<span class="ypn-pr__sw ypn-pr__sw--' + swatchClass( lane.material ) + '"></span>' +
 					'<div class="ypn-pr__lanename"><h3>' + esc( lane.material ) + '</h3>' +
-						'<p>' + plural( t.rows.length, 'order' ) + ' · ' + plural( t.pieces, 'label' ) + '</p></div>' +
+						'<p>' + plural( t.rows.length, 'order' ) + ' · ' + t.text + '</p></div>' +
 					'<div class="ypn-pr__actions">' +
 						'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-pr-send="' + key + '"' + ( t.rows.length ? '' : ' disabled' ) + '>Send run to VersaWorks</button>' +
 						'<button type="button" class="ypn-btn" data-ypn-pr-pdf="' + key + '"' + ( t.rows.length ? '' : ' disabled' ) + '>Download PDF</button>' +
 					'</div>' +
 				'</div>' +
 				lane.rows.map( function ( row ) {
+					var own = row.labels.filter( function ( l ) { return l.own_file; } ).length;
 					var on = picked( lane, row );
 					return '<label class="ypn-pr__row' + ( row.ready ? '' : ' is-off' ) + '">' +
 						'<input type="checkbox" data-ypn-pr-pick="' + escAttr( lane.material + '|' + row.card.id ) + '"' + ( on ? ' checked' : '' ) + ( row.ready ? '' : ' disabled' ) + '>' +
 						'<span class="ypn-pr__who"><b>#' + esc( row.order.number ) + ' · ' + esc( row.order.customer || '' ) + '</b>' +
-							'<small>' + plural( row.labels.length, 'design' ) + ( row.others.length ? ' · also on ' + esc( row.others.join( ', ' ) ) : '' ) + '</small></span>' +
+							'<small>' + plural( row.labels.length, 'design' ) + ( own ? ' · ' + ( own === row.labels.length ? '' : own + ' ' ) + 'sent as ' + ( 1 === own ? 'its own file' : 'their own files' ) : '' ) + ( row.others.length ? ' · also on ' + esc( row.others.join( ', ' ) ) : '' ) + '</small></span>' +
 						'<span class="ypn-pr__chips">' + chipsHtml( row ) + '</span>' +
 						'<span class="ypn-pr__count">' + row.pieces.toLocaleString() + '</span>' +
 						tagHtml( row ) +
@@ -314,7 +330,7 @@
 				'<p class="ypn-pr__eyebrow">Tonight’s order</p><h3>Print plan</h3>' +
 				'<ol>' + active.map( function ( lane ) {
 					var t = laneTotals( lane );
-					return '<li><span class="ypn-pr__sw ypn-pr__sw--' + swatchClass( lane.material ) + '"></span><span><b>' + esc( lane.material ) + '</b><small>' + plural( t.rows.length, 'order' ) + ' · ' + plural( t.pieces, 'label' ) + '</small></span></li>';
+					return '<li><span class="ypn-pr__sw ypn-pr__sw--' + swatchClass( lane.material ) + '"></span><span><b>' + esc( lane.material ) + '</b><small>' + plural( t.rows.length, 'order' ) + ' · ' + t.text + '</small></span></li>';
 				} ).join( '' ) + '</ol>' +
 				'<p class="ypn-pr__note">Holographic goes <b>last</b> so it can cure overnight. Express orders sit at the top of each run.</p>' +
 				'<label class="ypn-pr__panels"><input type="checkbox" data-ypn-pr-panels' + ( panelsOn() ? ' checked' : '' ) + '> <span><b>Ship-size perf panels</b><small>Each order gets its own panel, up to 5.5 × 8.5" to fit the 6×10 mailers, with a perf box around the sheet and perf lines between panels so it tears apart by order.</small></span></label>' +
@@ -358,15 +374,21 @@
 			// Express first, then board order (oldest first).
 			rows.sort( function ( a, b ) { return ( b.card.express - a.card.express ) || ( state.cards.indexOf( a.card ) - state.cards.indexOf( b.card ) ); } );
 			var items = [];
+			var ownFiles = []; // Stickers with their own print file: [ { row, label } ].
 			var skipped = 0;
 			var noted = [];
 			rows.forEach( function ( row ) {
 				var ok = row.labels.filter( printable );
 				skipped += row.labels.length - ok.length;
-				var pieces = ok.reduce( function ( a, l ) { return a + l.quantity; }, 0 );
+				ok = ok.filter( function ( l ) {
+					if ( l.own_file ) {
+						ownFiles.push( { row: row, label: l } );
+					}
+					return ! l.own_file;
+				} );
 				var group = {
 					key: String( row.order.id ),
-					label: ( row.order.remake ? 'Remake #' : 'Order #' ) + row.order.number + ' · ' + ( row.order.customer || 'Guest' ) + ( row.card.express ? ' · EXPRESS' : '' ) + ' · ' + plural( pieces, 'label' ),
+					label: ( row.order.remake ? 'Remake #' : 'Order #' ) + row.order.number + ' · ' + ( row.order.customer || 'Guest' ) + ( row.card.express ? ' · EXPRESS' : '' ) + ' · ' + countText( ok ),
 					// Scan-to-pack reads this code off the header (next/pack.js).
 					// A remake's reads "P1188R1:MATERI", which opens its own box.
 					code: ! printer.packCode ? '' : ( row.order.remake ? printer.packCode( row.order.order_id + row.order.remake, material ) : printer.packCode( row.order.id, material ) )
@@ -378,7 +400,7 @@
 					items.push( Object.assign( printItem( row.order, l, group ), { labelKey: l.key, sentOrder: row.order.order_id || row.order.id, sentRemake: row.order.remake || '' } ) );
 				} );
 			} );
-			if ( ! items.length ) {
+			if ( ! items.length && ! ownFiles.length ) {
 				toast( 'None of these labels has an SVG template file and a measured size, so there’s nothing to lay out.', 6000 );
 				return;
 			}
@@ -392,10 +414,10 @@
 			}
 			var s = tools.printSettings();
 			var baseName = 'run-' + rows.map( function ( r ) { return tools.slug( r.order.number ); } ).slice( 0, 6 ).join( '-' ) + ( rows.length > 6 ? '-and-more' : '' ) + '-' + tools.slug( material );
-			var pieces = items.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
+			var everything = countText( items.concat( ownFiles.map( function ( f ) { return f.label; } ) ) );
 			// About 200 labels a file (direct request 2026-12-17; Sheet setup
 			// "Labels per file"); an order stays in one file when it fits.
-			var parts = printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
+			var parts = ! items.length ? [] : printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
 			// Each order's sheets numbered across every file (Scan-to-pack needs them all).
 			var numbers = parts.length > 1 && printer.sheetNumbers ? printer.sheetNumbers( parts, { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.length, panels: panelsOn(), jobName: 'x' } ) : [];
 			state.busy = true;
@@ -432,7 +454,6 @@
 					}
 				} );
 				var filename = baseName + ( parts.length > 1 ? '-part-' + ( j + 1 ) + '-of-' + parts.length : '' ) + '-sheet.pdf';
-				var n = part.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
 				chain = chain.then( function () {
 					return printer.sheetPdf( part, {
 						sheetWidthIn: s.width,
@@ -448,7 +469,7 @@
 							toast( 'Drawing ' + esc( material ) + esc( partName ) + '… ' + done + ' of ' + total, 600000 );
 						}
 					} ).then( function ( result ) {
-						var line = n.toLocaleString() + ' labels from ' + plural( groups.length, 'order' ) + ' on ' + result.length.toFixed( 1 ) + '" of ' + esc( material ) + ( result.pages > 1 ? ' (' + result.pages + ' pages)' : '' ) +
+						var line = countText( part ) + ' from ' + plural( groups.length, 'order' ) + ' on ' + result.length.toFixed( 1 ) + '" of ' + esc( material ) + ( result.pages > 1 ? ' (' + result.pages + ' pages)' : '' ) +
 							( result.panels ? ', ' + plural( result.panels.count, 'perf panel' ) + ' ' + result.panels.width + '" wide, ' + result.panels.across + ' across' : '' ) +
 							( result.panelMiss ? ' as a plain sheet (' + esc( result.panelMiss ) + ')' : '' );
 						if ( ! send ) {
@@ -466,13 +487,37 @@
 					} );
 				} );
 			} );
+			// Then the stickers that print as their own file, one at a time.
+			ownFiles.forEach( function ( f, j ) {
+				var line = countText( [ f.label ] ) + ' (' + esc( f.label.name ) + ', #' + esc( f.row.order.number ) + ') as ' + ( 1 === ownFiles.length ? 'its' : 'their' ) + ' own file';
+				chain = chain.then( function () {
+					toast( ( send ? 'Sending' : 'Making' ) + ' sticker file ' + ( j + 1 ) + ' of ' + ownFiles.length + '…', 600000 );
+					if ( send ) {
+						return tools.sendSticker( f.label.custom_order_id ).then( function ( res ) {
+							lines.push( line );
+							stationUp = !! ( res && res.script_online );
+						} );
+					}
+					return fetch( f.label.pdf_url, { credentials: 'same-origin' } ).then( function ( r ) {
+						if ( ! r.ok ) {
+							throw new Error( 'The print file for ' + f.label.name + ' couldn’t be made.' );
+						}
+						return r.blob();
+					} ).then( function ( blob ) {
+						saveBlob( blob, f.label.filename );
+						lines.push( line );
+						return new Promise( function ( r ) { setTimeout( r, 400 ); } );
+					} );
+				} );
+			} );
+			var files = parts.length + ownFiles.length;
 			chain.then( function () {
 				var left = skipped ? ' ' + plural( skipped, 'design' ) + ' left off (no SVG file or no size); print ' + ( 1 === skipped ? 'it' : 'them' ) + ' from the order’s Production view.' : '';
-				var what = parts.length > 1 ? pieces.toLocaleString() + ' labels in ' + parts.length + ' files: ' + lines.join( '; ' ) : lines[ 0 ];
+				var what = files > 1 ? everything + ' in ' + files + ' files: ' + lines.join( '; ' ) : lines[ 0 ];
 				if ( ! send ) {
 					return what + '.' + left;
 				}
-				return what + ( parts.length > 1 ? '. Sent to VersaWorks.' : ' sent to VersaWorks.' ) + ( stationUp ? ' The print station is dropping ' + ( parts.length > 1 ? 'them' : 'it' ) + ' in the hot folder now.' : ' <b>The print station on the print computer isn’t on</b>, so ' + ( parts.length > 1 ? 'they’ll' : 'it’ll' ) + ' go in when it starts.' ) + left;
+				return what + ( files > 1 ? '. Sent to VersaWorks.' : ' sent to VersaWorks.' ) + ( stationUp ? ' The print station is dropping ' + ( files > 1 ? 'them' : 'it' ) + ' in the hot folder now.' : ' <b>The print station on the print computer isn’t on</b>, so ' + ( files > 1 ? 'they’ll' : 'it’ll' ) + ' go in when it starts.' ) + left;
 			} ).then( function ( msg ) {
 				if ( ! send ) {
 					toast( msg, 10000 );
@@ -483,7 +528,10 @@
 					toast( msg, 10000 );
 				} );
 			} ).catch( function ( error ) {
-				toast( 'Couldn’t make the run: ' + esc( error.message ), 8000 );
+				// Files sent before it failed drop off the lanes, so they aren't sent twice.
+				return ( send && lines.length ? load().then( draw ).catch( function () {} ) : Promise.resolve() ).then( function () {
+					toast( ( send && lines.length ? 'Sent ' + lines.length + ' of ' + files + ' files, then stopped: ' : 'Couldn’t make the run: ' ) + esc( error.message ), 8000 );
+				} );
 			} ).then( function () {
 				state.busy = false;
 			} );

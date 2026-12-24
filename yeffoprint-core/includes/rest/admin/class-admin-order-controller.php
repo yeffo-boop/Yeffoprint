@@ -634,6 +634,8 @@ class YeffoPrint_Admin_Order_Controller {
 			'items'                => array_values( array_filter( array_map( [ $this, 'item_payload' ], $order->get_items() ) ) ),
 			// Total labels and stickers on the order (class-order-label-count.php).
 			'label_totals'         => YeffoPrint_Order_Label_Count::totals( $order ),
+			// Stickers with a site-made print file: they print from Print runs too.
+			'sticker_files'  => count( YeffoPrint_Order_Print_Progress::sticker_lines( $order ) ),
 			'label_summary'        => YeffoPrint_Order_Label_Count::summary( $order ),
 			// {done, total} labels checked off on the production screen, or null.
 			'designed'             => YeffoPrint_Order_Design_Sheet::progress( $order ),

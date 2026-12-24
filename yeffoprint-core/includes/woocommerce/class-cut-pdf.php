@@ -163,6 +163,10 @@ class YeffoPrint_Cut_Pdf {
 			return self::cells_pdf( $source, $image, $job, $layout );
 		}
 
+		if ( self::needs_browser( $custom_order_id ) ) {
+			return new \WP_Error( 'yeffoprint_cut_pdf_svg', __( 'This cap sticker’s file is made in the dashboard: use Print runs (Send run to VersaWorks or Download PDF).', 'yeffoprint-core' ), [ 'status' => 409 ] );
+		}
+
 		// Exact shape: smear a bleed around the trim-size print PNG.
 		$image = self::jpeg_with_bleed( $source['file'], $source['w'], self::BLEED_IN );
 		if ( is_wp_error( $image ) ) {
@@ -199,7 +203,7 @@ class YeffoPrint_Cut_Pdf {
 	 * White Glossy", the Scan-to-pack code ("P<order id>:<MATERIAL>", as
 	 * label-print.js packCode()), the material and how many copies.
 	 *
-	 * @return array{line:string, short:string, code:string, material:string, copies:int, order_id:int}
+	 * @return array{line:string, short:string, code:string, material:string, customer:string, copies:int, order_id:int}
 	 */
 	public static function job( int $custom_order_id ): array {
 		$wc       = (int) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::WC_ORDER_ID, true );
@@ -222,9 +226,62 @@ class YeffoPrint_Cut_Pdf {
 			'short'    => implode( ' · ', array_filter( [ $order ? '#' . $order->get_order_number() : $parts[0], $name ], 'strlen' ) ),
 			'code'     => $order ? 'P' . $order->get_id() . ( '' !== $tag ? ':' . substr( $tag, 0, 6 ) : '' ) : '',
 			'material' => $material,
+			'customer' => $name,
 			'copies'   => max( 1, min( self::MAX_COPIES, (int) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::QUANTITY, true ) ) ),
 			'order_id' => $order ? $order->get_id() : 0,
 		];
+	}
+
+	/**
+	 * This item for Print runs (class-order-design-sheet.php run_stickers()).
+	 * `print`: a food label, sticker pack or cap sticker small enough for a
+	 * ship panel, as label-print.js draws it, so it shares the run's sheet
+	 * with the labels. null: it prints as its own file (build()).
+	 *
+	 * @return array{layout:string, print:?array}|null null when the item has no print file.
+	 */
+	public static function run_item( int $custom_order_id ): ?array {
+		$s = self::source( $custom_order_id );
+		if ( is_wp_error( $s ) ) {
+			return null;
+		}
+		$layout = self::layout( $custom_order_id, $s );
+		$fits   = 'panels' === $layout
+			&& $s['w'] <= self::PANEL_MAX_W_IN - 2 * self::PANEL_INNER_IN + 1e-6
+			&& $s['h'] <= self::PANEL_H_IN - 2 * self::PANEL_INNER_IN - self::JOB_STRIP_IN + 1e-6;
+		if ( ! $fits ) {
+			return [ 'layout' => $layout, 'print' => null ];
+		}
+		$uploads = array_values( array_filter( array_map( 'intval', (array) get_post_meta( $custom_order_id, YeffoPrint_Custom_Order_Meta::ARTWORK_UPLOADS, true ) ) ) );
+		return [
+			'layout' => $layout,
+			'print'  => [
+				'svg'       => '',
+				'width_in'  => $s['w'],
+				'height_in' => $s['h'],
+				'shape'     => $s['shape'],
+				'corner'    => '',
+				'corner_in' => $s['corner_in'],
+				'values'    => (object) [],
+				'file'      => [
+					'url'   => (string) wp_get_attachment_url( $uploads[0] ),
+					'mime'  => (string) get_post_mime_type( $uploads[0] ),
+					'exact' => true,
+					// See-through corners take the art's edge color, not white.
+					'grow'  => true,
+				],
+			],
+		];
+	}
+
+	/**
+	 * Caps made from label rows (class-cap-stickers.php) keep their art as
+	 * an SVG, which GD can't read: the dashboard's browser draws those
+	 * (design-sheet.js drawSticker(), Print runs), not build().
+	 */
+	public static function needs_browser( int $custom_order_id ): bool {
+		$s = self::source( $custom_order_id );
+		return ! is_wp_error( $s ) && 'shape' === $s['kind'] && 'svg' === strtolower( (string) pathinfo( $s['file'], PATHINFO_EXTENSION ) );
 	}
 
 	/** Page width the layouts fill: Jeff keeps prints to about 17.75" of his 20" roll (2026-12-16). */

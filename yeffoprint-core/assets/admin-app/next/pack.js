@@ -185,8 +185,13 @@
 				}
 				return { warn: slip || ! box.lines.some( function ( l ) { return 'slip' === l.kind; } ) ? '' : 'Already checked.' };
 			}
+			// Stickers print on panels too, but they're ticked by hand: they can
+			// be on another sheet than the labels.
+			var done = box.lines.some( function ( l ) {
+				return 'label' === l.kind && l.order_id === orderId && ( l.remake || '' ) === ( remake || '' ) && ( ! tag || l.tag === tag );
+			} ) ? 'Already checked.' : 'Right box. This sheet has stickers: tap them below to check them off.';
 			if ( sheet.n <= 1 ) {
-				return { warn: tick( orderId, tag, remake ) ? '' : 'Already checked.' };
+				return { warn: tick( orderId, tag, remake ) ? '' : done };
 			}
 			var key = setKey( orderId, remake, tag, sheet.n );
 			scanned[ key ] = scanned[ key ] || {};
@@ -201,7 +206,7 @@
 			if ( ! n ) {
 				save( false );
 			}
-			return { warn: n ? '' : ( again ? 'Sheet ' + sheet.k + ' of ' + sheet.n + ' was already scanned.' : 'Already checked.' ) };
+			return { warn: n ? '' : ( again ? 'Sheet ' + sheet.k + ' of ' + sheet.n + ' was already scanned.' : done ) };
 		}
 
 		/** "Sheet 1 of 3 scanned" for a label line whose material is part way. */
