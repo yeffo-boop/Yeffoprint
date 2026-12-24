@@ -1714,6 +1714,7 @@
 								[ 'Shipping', esc( money( order.shipping_total ) ) ],
 								discount > 0 ? [ 'Discount', '−' + esc( money( discount ) ) ] : null,
 								other > 0 ? [ 'Fees', esc( money( other ) ) ] : null,
+								other < 0 ? [ 'Set discount', '−' + esc( money( -other ) ) ] : null,
 								tax > 0 ? [ 'Tax', esc( money( tax ) ) ] : null,
 								[ 'Total', '<b>' + esc( money( order.total ) ) + '</b>' ],
 								paid

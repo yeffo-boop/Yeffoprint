@@ -199,6 +199,11 @@
 			"postTypes": [ "page" ]
 		},
 		{
+			"name": "brand-bundles",
+			"title": "Brand Bundles",
+			"postTypes": [ "page" ]
+		},
+		{
 			"name": "yeffowraps",
 			"title": "YeffoWraps (pen wraps)",
 			"postTypes": [ "page" ]

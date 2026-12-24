@@ -1,0 +1,93 @@
+<!-- wp:template-part {"slug":"header","tagName":"header"} /-->
+
+<!-- wp:yeffoprint/work-strip {"page":"brand-bundles"} /-->
+
+<!-- wp:group {"tagName":"main","layout":{"type":"constrained","contentSize":"1360px"}} -->
+<main class="wp-block-group">
+
+	<!-- wp:html -->
+	<div class="yp-decals yp-bb-page">
+		<section class="yp-decals__soon" aria-labelledby="yp-bb-soon-h">
+			<span class="yp-decals__soon-tag">Coming soon</span>
+			<h2 id="yp-bb-soon-h">Brand bundles are almost here.</h2>
+			<p>Enter your compounds once and get matching vial labels, box labels, cap stickers and thank-you stickers, all in your brand.</p>
+			<ul>
+				<li><b>One list, every piece</b> Names, strengths, LOT and EXP go on everything at once.</li>
+				<li><b>Save on the set</b> Take three pieces or more and the whole set costs less.</li>
+			</ul>
+			<p class="yp-decals__soon-cta"><a class="yp-decals__soon-btn" href="/shop-labels/">Shop label templates</a> <a href="/contact/">Or ask about a bundle</a></p>
+		</section>
+
+		<div id="yp-brand-bundles" class="yp-bb" data-decal-panel="bundle">
+			<div class="yp-bb__status" role="status" aria-live="polite" data-bb-status>Loading&hellip;</div>
+
+			<form class="yp-bb__layout" data-bb-form hidden novalidate>
+				<section class="yp-bb__card yp-bb__set" aria-labelledby="yp-bb-set-h">
+					<h2 class="yp-bb__h" id="yp-bb-set-h">Your set <small data-bb-count></small><span class="yp-bb__scale">True to scale</span></h2>
+					<div class="yp-bb__stage" data-bb-stage></div>
+					<p class="yp-bb__cap" data-bb-more></p>
+				</section>
+
+				<section class="yp-bb__card yp-bb__steps" aria-label="Build your set">
+					<h2 class="yp-bb__h"><i>1</i>Design and brand</h2>
+					<div class="yp-bb__seg" role="group" aria-label="Where the design comes from" data-bb-tabs hidden>
+						<button type="button" data-bb-tab="templates" aria-pressed="true">Templates</button>
+						<button type="button" data-bb-tab="mine" aria-pressed="false">My designs</button>
+					</div>
+					<div class="yp-bb__tpls" data-bb-templates></div>
+					<div data-bb-brand></div>
+					<label class="yp-bb__field">Label material <select data-bb-material></select></label>
+					<label class="yp-bb__tick" data-bb-ruo-row hidden><input type="checkbox" data-bb-ruo /> Print &ldquo;Research use only&rdquo; on the labels</label>
+
+					<hr />
+					<h2 class="yp-bb__h"><i>2</i>What goes in the kit <button type="button" class="yp-bb__link yp-bb__paste" data-bb-paste>Paste a list</button></h2>
+					<div class="yp-bb__rowhead" aria-hidden="true"><span>Compound</span><span>Strength</span><span>LOT</span><span>EXP</span></div>
+					<div data-bb-rows></div>
+					<div class="yp-bb__under">
+						<button type="button" class="yp-bb__link" data-bb-add-row>+ Add compound</button>
+						<label class="yp-bb__kits">How many kits <input type="number" inputmode="numeric" min="1" step="1" data-bb-kits /></label>
+					</div>
+					<p class="yp-bb__mu">One vial of each compound goes in every kit.</p>
+
+					<hr />
+					<h2 class="yp-bb__h"><i>3</i>Pick your pieces</h2>
+					<p class="yp-bb__mu yp-bb__deal" data-bb-deal></p>
+					<div data-bb-pieces></div>
+
+					<hr />
+					<div class="yp-bb__sum" aria-live="polite" data-bb-sum></div>
+					<div class="yp-bb__confirm" data-bb-confirm></div>
+					<p class="yp-bb__msg" role="alert" data-bb-msg hidden></p>
+					<button type="submit" class="yp-bb__cta" data-bb-submit>Add set to cart</button>
+					<div data-bb-save></div>
+				</section>
+
+				<section class="yp-bb__card yp-bb__close" aria-labelledby="yp-bb-close-h">
+					<h2 class="yp-bb__h" id="yp-bb-close-h">Look closer</h2>
+					<div class="yp-bb__seg" role="group" aria-label="Compound" data-bb-look></div>
+					<div class="yp-bb__zoom" data-bb-zoom></div>
+				</section>
+
+				<section class="yp-bb__card yp-bb__alts" aria-labelledby="yp-bb-alt-h" data-bb-alts-card hidden>
+					<h2 class="yp-bb__h" id="yp-bb-alt-h">Try the set in another template</h2>
+					<div class="yp-bb__altgrid" data-bb-alts></div>
+				</section>
+
+				<div class="yp-bb__bar">
+					<div><b data-bb-bar-total>&mdash;</b><small data-bb-bar-note></small></div>
+					<button type="submit" class="yp-bb__cta" data-bb-submit>Add set to cart</button>
+				</div>
+			</form>
+		</div>
+
+		<dialog class="yp-bb__all" data-bb-all aria-labelledby="yp-bb-all-h">
+			<div class="yp-bb__allhead"><h2 id="yp-bb-all-h">Pick a template</h2><button type="button" data-bb-all-close aria-label="Close">&times;</button></div>
+			<div class="yp-bb__allgrid" data-bb-all-grid></div>
+		</dialog>
+	</div>
+	<!-- /wp:html -->
+
+</main>
+<!-- /wp:group -->
+
+<!-- wp:template-part {"slug":"footer","tagName":"footer"} /-->

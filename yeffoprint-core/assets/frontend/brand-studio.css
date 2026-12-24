@@ -14,11 +14,20 @@
 .yp-bs__mini i { position: absolute; left: 0; right: 0; bottom: 0; height: 6px; }
 .yp-bs__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 0.5rem; margin-top: auto; padding-top: 0.75rem; }
 .yp-bs__acts .button { margin: 0; font-size: 0.875rem; padding: 0.5rem 0.9rem; line-height: 1.2; }
-.yp-brand-studio .yp-bs__ghost { background: #fff !important; color: var(--bs-ink) !important; border: 2px solid var(--bs-line) !important; }
+.yp-brand-studio .yp-bs__ghost, .yp-brand-studio .yp-bs__acts a.button.yp-bs__ghost { background: #fff !important; color: var(--bs-ink) !important; border: 2px solid var(--bs-line) !important; }
 .yp-bs__add { border: 2px dashed #C9CEDB; border-radius: 14px; background: #FAFBFD; color: var(--bs-ink); font: inherit; padding: 1.25rem; cursor: pointer; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 0.25rem; text-align: center; min-height: 220px; }
 .yp-bs__add span { font-size: 2rem; line-height: 1; color: var(--bs-accent); }
 .yp-bs__add small { color: var(--bs-muted); max-width: 16rem; }
 .yp-bs__add:hover { border-color: var(--bs-accent); }
+.yp-bs__tabs { display: inline-flex; gap: 0.25rem; padding: 0.25rem; margin: 0 0 1rem; border-radius: 99px; background: #EEF0F5; }
+.yp-bs__tabs button { border: 0; border-radius: 99px; background: none; padding: 0.45rem 1.1rem; font: inherit; font-size: 0.9375rem; font-weight: 600; color: var(--bs-ink); cursor: pointer; }
+.yp-bs__tabs button[aria-pressed="true"] { background: var(--bs-ink); color: #fff; }
+.yp-bs__grid--sets { grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); }
+.yp-bs__grid--sets .yp-bs__danger { font-size: 0.875rem; margin-left: 0; }
+a.yp-bs__add { text-decoration: none; }
+.yp-bs__setart { display: grid; grid-template-columns: minmax(0, 1fr) 48px 48px; gap: 0.875rem; align-items: center; min-height: 148px; padding: 0.75rem 1rem; border-radius: 10px; background: #F3F1ED; box-sizing: border-box; }
+.yp-bs__setart > div { position: relative; }
+.yp-bs__setart svg, .yp-bs__setart canvas { display: block; width: 100%; height: auto; }
 .yp-bs__safe { margin: 1rem 0 0; padding: 0.75rem 1rem; border-radius: 12px; background: #F3F6FF; color: var(--bs-ink); font-size: 0.875rem; }
 .yp-bs__link { background: none; border: 0; padding: 0; font: inherit; color: var(--bs-accent); cursor: pointer; text-decoration: underline; }
 .yp-bs__danger { color: #B42318; margin-left: auto; }

@@ -14,8 +14,9 @@
  *    the label (optionally linked to the customer's YeffoHealth Supply line),
  *  - one cap sticker per label.
  *
- * The print file is drawn here as an SVG (vector, so it prints sharp at
- * any size) and saved as an attachment, so cap lines can be added
+ * The print file is drawn here as a PNG (png(); the print PDF builder,
+ * class-cut-pdf.php, reads pictures with GD, which can't open an SVG) and
+ * saved as an attachment, so cap lines can be added
  * server-side from the label page, the cart drawer, the sticker page's
  * "Match a label order" picker, the email links and the YeffoHealth
  * label reorder, without a browser canvas.
@@ -252,18 +253,111 @@ class YeffoPrint_Cap_Stickers {
 		return '<text x="50" y="' . $y . '" text-anchor="middle" ' . $font . ' font-weight="' . $weight . '" font-size="' . $size . '" fill="#FFFFFF"' . $fit . '>' . esc_html( $text ) . '</text>';
 	}
 
-	/** Saves an SVG as a media attachment. Returns its id, or 0. */
-	private static function save_svg( string $svg, string $name ): int {
+	/** Side of the PNG print file: 1200 dpi at 0.5", 800 dpi at 0.75". */
+	private const PNG_PX = 600;
+
+	/**
+	 * The same sticker as svg(), as PNG bytes ('' when GD or its font
+	 * support is missing). Transparent outside the circle.
+	 */
+	public static function png( string $mode, array $match, string $qr_text = '' ): string {
+		if ( ! function_exists( 'imagettftext' ) || ! function_exists( 'imagecreatetruecolor' ) ) {
+			return '';
+		}
+		// Drawn at twice the size and scaled down, so the circles come out smooth.
+		$px    = self::PNG_PX * 2;
+		$unit  = $px / 100; // Same 100-unit square as svg().
+		$img   = self::clear_image( $px, $px );
+		$rgb   = array_map( 'hexdec', str_split( substr( self::cap_color( (string) $match['color'] ), 1 ), 2 ) );
+		$color = imagecolorallocate( $img, ...$rgb );
+		$white = imagecolorallocate( $img, 255, 255, 255 );
+		$disc  = static function ( float $r, int $fill ) use ( $img, $px, $unit ) {
+			imagefilledellipse( $img, (int) ( $px / 2 ), (int) ( $px / 2 ), (int) round( 2 * $r * $unit ), (int) round( 2 * $r * $unit ), $fill );
+		};
+
+		if ( 'qr' === $mode ) {
+			$rows = '' !== $qr_text && class_exists( 'YeffoPrint_Qr_Renderer' ) ? YeffoPrint_Qr_Renderer::rows( $qr_text, YeffoPrint_QrCodeGen_Ecc::LOW ) : [];
+			if ( ! $rows ) {
+				return '';
+			}
+			$disc( 50, $color );
+			$disc( 46.6, $white );
+			// One white module around the code, like svg().
+			$cell  = ( 50 - 3.4 - 0.8 ) * M_SQRT2 / ( count( $rows ) + 2 ) * $unit;
+			$at    = $px / 2 - $cell * count( $rows ) / 2;
+			$black = imagecolorallocate( $img, 0, 0, 0 );
+			foreach ( $rows as $y => $row ) {
+				foreach ( str_split( $row ) as $x => $on ) {
+					if ( '1' === $on ) {
+						imagefilledrectangle( $img, (int) round( $at + $x * $cell ), (int) round( $at + $y * $cell ), (int) round( $at + ( $x + 1 ) * $cell ) - 1, (int) round( $at + ( $y + 1 ) * $cell ) - 1, $black );
+					}
+				}
+			}
+		} else {
+			$disc( 50, $color );
+			// The thin ring: white at 45% over the color.
+			$ring = array_map( static function ( $c ) { return (int) round( $c + ( 255 - $c ) * 0.45 ); }, $rgb );
+			$disc( 44, imagecolorallocate( $img, ...$ring ) );
+			$disc( 42, $color );
+			$second = mb_substr( (string) $match['strength'], 0, $match['large'] ? 12 : 10 );
+			$drawn  = self::png_text( $img, self::short_name( (string) $match['compound'] ), '' !== $second ? 52 : 60, 30, 'geist-800.ttf', 74, $unit )
+				&& ( '' === $second || self::png_text( $img, $second, 74, 13, 'geist-600.ttf', 66, $unit ) );
+			if ( ! $drawn ) {
+				return '';
+			}
+		}
+
+		$out = self::clear_image( self::PNG_PX, self::PNG_PX );
+		imagecopyresampled( $out, $img, 0, 0, 0, 0, self::PNG_PX, self::PNG_PX, $px, $px );
+		imagedestroy( $img );
+		ob_start();
+		imagepng( $out );
+		imagedestroy( $out );
+		return (string) ob_get_clean();
+	}
+
+	private static function clear_image( int $w, int $h ) {
+		$img = imagecreatetruecolor( $w, $h );
+		imagealphablending( $img, false );
+		imagefill( $img, 0, 0, imagecolorallocatealpha( $img, 255, 255, 255, 127 ) );
+		imagesavealpha( $img, true );
+		return $img;
+	}
+
+	/** Centered white text on its baseline $y, squeezed to $max_w when it runs wider. All but $unit in svg() units. */
+	private static function png_text( $img, string $text, float $y, float $size, string $font, float $max_w, float $unit ): bool {
+		$file = YEFFOPRINT_CORE_PATH . 'assets/fonts/' . $font;
+		$pt   = $size * $unit * 0.75; // GD sizes text in points at 96 per inch.
+		$box  = @imagettfbbox( $pt, 0, $file, $text ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- a font it can't read falls back to the SVG.
+		if ( ! $box ) {
+			return false;
+		}
+		$w     = max( 1, $box[2] - $box[0] );
+		$h     = (int) ceil( $size * $unit * 1.5 );
+		$base  = (int) round( $size * $unit * 1.1 );
+		$layer = self::clear_image( $w, $h );
+		imagealphablending( $layer, true );
+		imagettftext( $layer, $pt, 0, -$box[0], $base, imagecolorallocate( $layer, 255, 255, 255 ), $file, $text );
+		$to = (int) min( $w, round( $max_w * $unit ) );
+		imagealphablending( $img, true );
+		imagecopyresampled( $img, $layer, (int) round( 50 * $unit - $to / 2 ), (int) round( $y * $unit ) - $base, 0, 0, $to, $h, $w, $h );
+		imagealphablending( $img, false );
+		imagedestroy( $layer );
+		return true;
+	}
+
+	/** Saves the print file as a media attachment. Returns its id, or 0. */
+	private static function save_art( string $data, string $name, string $ext ): int {
 		$dir = wp_upload_dir();
 		if ( ! empty( $dir['error'] ) || ! wp_mkdir_p( $dir['path'] ) ) {
 			return 0;
 		}
-		$file = trailingslashit( $dir['path'] ) . wp_unique_filename( $dir['path'], sanitize_file_name( $name ) . '.svg' );
-		if ( false === file_put_contents( $file, $svg ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
+		$file = trailingslashit( $dir['path'] ) . wp_unique_filename( $dir['path'], sanitize_file_name( $name ) . '.' . $ext );
+		if ( false === file_put_contents( $file, $data ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents
 			return 0;
 		}
 		$id = wp_insert_attachment( [
-			'post_mime_type' => 'image/svg+xml',
+			'post_mime_type' => 'png' === $ext ? 'image/png' : 'image/svg+xml',
 			'post_title'     => $name,
 			'post_status'    => 'inherit',
 			'post_author'    => get_current_user_id(),
@@ -344,8 +438,9 @@ class YeffoPrint_Cap_Stickers {
 				$qr   = YeffoPrint_Short_Links::qr_url( $code );
 			}
 
-			$svg = self::svg( $mode, $match, $qr );
-			$art = '' !== $svg ? self::save_svg( $svg, 'cap-sticker-' . sanitize_title( $label ) ) : 0;
+			$png  = self::png( $mode, $match, $qr );
+			$file = '' !== $png ? $png : self::svg( $mode, $match, $qr );
+			$art  = '' !== $file ? self::save_art( $file, 'cap-sticker-' . sanitize_title( $label ), '' !== $png ? 'png' : 'svg' ) : 0;
 			if ( ! $art ) {
 				return new \WP_Error( 'yeffoprint_caps_art', __( 'Couldn’t make the cap sticker file. Please try again.', 'yeffoprint-core' ), [ 'status' => 500 ] );
 			}

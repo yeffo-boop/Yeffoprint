@@ -108,6 +108,14 @@ class YeffoPrint_Pages_Setup_Command {
 			'window-decals.html'
 		);
 
+		// Brand bundles: one brand on every piece of a kit (class-brand-bundles.php); Coming soon until opened.
+		$this->create_page(
+			'brand-bundles',
+			__( 'Brand Bundles', 'yeffoprint-core' ),
+			'',
+			'brand-bundles.html'
+		);
+
 		// Phone skins (class-phone-skins.php); Coming soon until opened.
 		$this->create_page(
 			'phone-skins',
