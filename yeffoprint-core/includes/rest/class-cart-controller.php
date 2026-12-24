@@ -231,6 +231,10 @@ class YeffoPrint_Cart_Controller {
 			if ( '' === $brand_name && ! empty( $original[ YeffoPrint_Cart_Item_Keys::BRAND_NAME ] ) ) {
 				$cart_item_data[ YeffoPrint_Cart_Item_Keys::BRAND_NAME ] = (string) $original[ YeffoPrint_Cart_Item_Keys::BRAND_NAME ];
 			}
+			// ...and stays in its brand bundle, so the set keeps its discount.
+			if ( ! empty( $original[ YeffoPrint_Cart_Item_Keys::BRAND_SET ] ) ) {
+				$cart_item_data[ YeffoPrint_Cart_Item_Keys::BRAND_SET ] = $original[ YeffoPrint_Cart_Item_Keys::BRAND_SET ];
+			}
 		}
 
 		// Keep the old quantity out of stock and tier checks, but roll back
@@ -470,6 +474,11 @@ class YeffoPrint_Cart_Controller {
 			<?php esc_html_e( 'Subtotal', 'yeffoprint-core' ); ?>
 			<strong><?php echo wp_kses_post( WC()->cart->get_cart_subtotal() ); ?></strong>
 		</p>
+		<?php foreach ( WC()->cart->get_fees() as $fee ) : // Set discounts come off after the subtotal; show them so the totals add up. ?>
+			<?php if ( $fee->total < 0 ) : ?>
+				<p class="yp-cart-drawer__saving"><?php echo esc_html( $fee->name ); ?> <span><?php echo wp_kses_post( wc_price( $fee->total ) ); ?></span></p>
+			<?php endif; ?>
+		<?php endforeach; ?>
 		<div class="yp-cart-drawer__actions">
 			<a class="wp-block-button__link" href="<?php echo esc_url( wc_get_checkout_url() ); ?>"><?php esc_html_e( 'Checkout', 'yeffoprint-core' ); ?></a>
 			<a class="wp-block-button__link is-style-outline" href="<?php echo esc_url( wc_get_cart_url() ); ?>"><?php esc_html_e( 'View Cart', 'yeffoprint-core' ); ?></a>

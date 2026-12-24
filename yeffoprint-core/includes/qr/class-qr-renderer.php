@@ -45,8 +45,8 @@ class YeffoPrint_Qr_Renderer {
 	 *
 	 * @return string[] Empty when the text can't be a QR code.
 	 */
-	public static function rows( string $text ): array {
-		$qr = self::encode( $text, YeffoPrint_QrCodeGen_Ecc::MEDIUM );
+	public static function rows( string $text, int $ecl = YeffoPrint_QrCodeGen_Ecc::MEDIUM ): array {
+		$qr = self::encode( $text, $ecl );
 		if ( is_wp_error( $qr ) ) {
 			return [];
 		}

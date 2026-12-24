@@ -94,6 +94,9 @@ class YeffoPrint_Sticker_Packs {
 		'seal'        => [ 'name' => 'Box Seal',                   'w' => 1, 'h' => 3, 'shape' => 'rounded_square', 'fields' => [ 'line' => 'optional' ] ],
 		'fragile'     => [ 'name' => 'Fragile',                    'w' => 3, 'h' => 2, 'shape' => 'rounded_square', 'fields' => [ 'line' => 'optional' ] ],
 
+		// Brand bundles only (class-brand-bundles.php): 'hidden' keeps it off /sticker-packs/, 'any_quantity' sells one per kit.
+		'brand-thanks' => [ 'name' => 'Brand Thank-You',           'w' => 2, 'h' => 2, 'shape' => 'circle',         'fields' => [ 'line' => 'required', 'qr' => 'optional' ], 'personal' => true, 'hidden' => true, 'any_quantity' => true ],
+
 		// Vial tops. 'qr' => 'short' = a short link QR (yeffodesign.com/v/CODE), required.
 		'vial-qr'     => [ 'collection' => 'vial', 'name' => 'QR Only',            'w' => 0.5,  'h' => 0.5,  'shape' => 'circle', 'fits' => '2mL & 3mL caps', 'fields' => [ 'qr' => 'short', 'color' => 'optional' ] ],
 		'vial-qr-lg'  => [ 'collection' => 'vial', 'name' => 'QR Only (large)',    'w' => 0.75, 'h' => 0.75, 'shape' => 'circle', 'fits' => '10mL caps',      'fields' => [ 'qr' => 'short', 'color' => 'optional' ] ],
@@ -377,7 +380,8 @@ class YeffoPrint_Sticker_Packs {
 			return $quantity >= self::min_quantity() && $quantity <= self::MAX_WORDS * max( self::COPIES );
 		}
 		$collection = self::collection_of( $design_key );
-		if ( ! empty( self::COLLECTIONS[ $collection ]['any_quantity'] ) && $quantity >= self::min_quantity() && $quantity <= 10000 ) {
+		$any        = ! empty( self::COLLECTIONS[ $collection ]['any_quantity'] ) || ! empty( self::DESIGNS[ $design_key ]['any_quantity'] );
+		if ( $any && $quantity >= self::min_quantity() && $quantity <= 10000 ) {
 			return true;
 		}
 		return in_array( $quantity, self::pack_sizes( $collection ), true );
@@ -490,6 +494,9 @@ class YeffoPrint_Sticker_Packs {
 
 		$designs = [];
 		foreach ( self::DESIGNS as $key => $design ) {
+			if ( ! empty( $design['hidden'] ) ) {
+				continue;
+			}
 			$collection = self::collection_of( $key );
 			$designs[]  = array_merge( [ 'key' => $key, 'personal' => ! empty( self::COLLECTIONS[ $collection ]['personal_only'] ) ], $design, [ 'collection' => $collection, 'formula' => self::is_formula( $collection ), 'min_area' => self::COLLECTIONS[ $collection ]['min_area'] ?? null ] );
 		}

@@ -152,6 +152,7 @@
 				foodPanelHtml( schema.food_labels ) +
 				decalPanelHtml( schema.car_decals ) +
 				windowPanelHtml( schema.window_decals ) +
+				bundlePanelHtml( schema.brand_bundles ) +
 				wrapPanelHtml( schema.pen_wraps ) +
 				skinPanelHtml( schema.phone_skins ) +
 				cardSkinPanelHtml( schema.card_skins ) +
@@ -367,6 +368,36 @@
 				set_discount: num( '#yp-window-set' ),
 				max_short: num( '#yp-window-max-short' ),
 				max_long: num( '#yp-window-max-long' )
+			};
+		}
+
+		// Brand bundles (/brand-bundles/): open switch and the set discount (class-brand-bundles.php).
+		function bundlePanelHtml( d ) {
+			if ( ! d ) {
+				return '';
+			}
+			return '<div class="yp-panel">' +
+				'<div class="yp-panel__head"><h2>Brand Bundles</h2></div>' +
+				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-bundle-open"' + ( d.enabled ? ' checked' : '' ) + ' /><label for="yp-bundle-open">Brand bundles open for orders</label></div>' +
+				'<p class="yp-panel__hint">Matching vial labels, box labels, cap stickers and thank-you stickers from one list of compounds. While this is off, shoppers see a “Coming soon” page; you (signed in as an admin) see the full page and can order to test. ' +
+					( d.page_url ? '<a href="' + YP.escapeAttr( d.page_url ) + '" target="_blank" rel="noopener">Open the Brand Bundles page</a>' : 'The Brand Bundles page hasn’t been created yet' ) + '. Add it to the menu when you open it.</p>' +
+				'<div class="yp-form__row">' +
+					'<div class="yp-field"><label for="yp-bundle-percent">Set discount (%)</label><input type="number" step="1" min="0" max="50" id="yp-bundle-percent" value="' + YP.escapeAttr( d.percent ) + '" /></div>' +
+					'<div class="yp-field"><label for="yp-bundle-min">Pieces needed for the discount</label><input type="number" step="1" min="2" max="' + YP.escapeAttr( d.pieces ) + '" id="yp-bundle-min" value="' + YP.escapeAttr( d.min_pieces ) + '" /></div>' +
+				'</div>' +
+				'<p class="yp-panel__hint">Each piece costs what it costs on its own page, bulk discounts included. The set discount comes off after that. Set it to 0 to turn it off.</p>' +
+			'</div>';
+		}
+
+		function readBrandBundles() {
+			var open = viewEl.querySelector( '#yp-bundle-open' );
+			if ( ! open ) {
+				return null;
+			}
+			return {
+				enabled: open.checked,
+				percent: parseFloat( viewEl.querySelector( '#yp-bundle-percent' ).value ) || 0,
+				min_pieces: parseInt( viewEl.querySelector( '#yp-bundle-min' ).value, 10 ) || 3
 			};
 		}
 
@@ -592,6 +623,10 @@
 			var decals = readDecals();
 			if ( decals ) {
 				body.car_decals = decals;
+			}
+			var brandBundles = readBrandBundles();
+			if ( brandBundles ) {
+				body.brand_bundles = brandBundles;
 			}
 			var windowDecals = readWindowDecals();
 			if ( windowDecals ) {

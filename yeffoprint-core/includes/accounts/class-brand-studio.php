@@ -19,6 +19,9 @@
  *
  * User meta META: [ { id b1, name, logo CODE|spot|size|color, bg, text,
  * accent, qr_url, lot_prefix, material_id, default, updated } ].
+ * The Sets tab lists the brand bundles saved on /brand-bundles/
+ * (YeffoPrint_Brand_Bundles).
+ *
  * REST (signed in, nonce): GET/POST brands, POST brands/{id}, DELETE brands/{id}.
  */
 
@@ -261,6 +264,9 @@ class YeffoPrint_Brand_Studio {
 			'colors'    => $colors,
 			'shopUrl'   => home_url( '/shop-labels/' ),
 			'brands'    => $this->payload( get_current_user_id() )['brands'],
+			// Saved brand bundles (YeffoPrint_Brand_Bundles); null hides the Sets tab while bundles are Coming soon.
+			'sets'       => YeffoPrint_Brand_Bundles::can_order() ? YeffoPrint_Brand_Bundles::sets_payload( get_current_user_id() ) : null,
+			'bundlesUrl' => YeffoPrint_Brand_Bundles::page_url(),
 		];
 		echo '<div class="yp-brand-studio" data-yp-brand-studio="' . esc_attr( (string) wp_json_encode( $config ) ) . '"><p>' . esc_html__( 'Loading…', 'yeffoprint-core' ) . '</p></div>';
 	}
@@ -269,7 +275,7 @@ class YeffoPrint_Brand_Studio {
 		wp_register_script(
 			'yeffoprint-brand-studio',
 			YEFFOPRINT_CORE_URL . 'assets/frontend/brand-studio.js',
-			[ 'yeffoprint-logo-upload' ],
+			[ 'yeffoprint-logo-upload', 'yeffoprint-brand-set-art' ],
 			yeffoprint_core_asset_version( 'assets/frontend/brand-studio.js' ),
 			[ 'strategy' => 'defer' ]
 		);

@@ -814,6 +814,35 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
+	// Brand bundles (/brand-bundles/): matching labels, boxes, caps and
+	// thank-you stickers (class-brand-bundles.php). The Coming soon card is
+	// car decals' (car-decals.css).
+	if ( is_page() && in_array( get_page_template_slug(), [ 'brand-bundles', 'brand-bundles.html' ], true ) ) {
+		foreach ( [ 'car-decals', 'brand-bundles' ] as $sheet ) {
+			wp_enqueue_style(
+				'yeffoprint-' . $sheet,
+				get_theme_file_uri( 'assets/css/' . $sheet . '.css' ),
+				[ 'yeffoprint-global' ],
+				yeffoprint_asset_version( 'assets/css/' . $sheet . '.css' )
+			);
+		}
+		yeffoprint_register_label_proofing();
+		wp_enqueue_script(
+			'yeffoprint-brand-bundles',
+			get_theme_file_uri( 'assets/js/brand-bundles.js' ),
+			[ 'yeffoprint-brand-set-art', 'yeffoprint-label-paste-list', 'yeffoprint-label-proofing' ],
+			yeffoprint_asset_version( 'assets/js/brand-bundles.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		if ( is_user_logged_in() ) {
+			nocache_headers();
+		}
+		wp_localize_script( 'yeffoprint-brand-bundles', 'yeffoprintBrandBundles', [
+			'restUrl' => esc_url_raw( rest_url( 'yeffoprint-core/v1/' ) ),
+			'nonce'   => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
+		] );
+	}
+
 	// Phone skins and card skins (/phone-skins/, /card-skins/): one skin designer, on a drawing of the phone or card (class-phone-skins.php, class-card-skins.php).
 	$skin_page = is_page() ? preg_replace( '/\.html$/', '', (string) get_page_template_slug() ) : '';
 	if ( in_array( $skin_page, [ 'phone-skins', 'card-skins' ], true ) ) {
