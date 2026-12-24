@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: stickers in Print runs (2026-12-23), branch claude/project-thread-xnqxg7, 0.9.82.** See docs/SITE.md "Stickers in Print runs". Tested on a throwaway WordPress install (downloads, sends, statuses, Pack, QR codes decoded from the sheet); not on a real print. Next: Jeff says merge, check live, he prints YP-1300 from Print runs. After that: test report upload in the sticker order flow plus a "your QR codes" block in the order email and thank-you page.
+**Open: test reports for QR stickers (2026-12-23), branch claude/project-thread-xnqxg7, 0.9.83.** See docs/SITE.md "Test reports for QR stickers". Includes the fix for My Account › QR Links, which was stuck on Loading. Tested on a throwaway WordPress install (match and single sticker, signed-in COD order, email, thank-you page, account upload and remove); not tested: a guest checkout, a real phone, a sent email. Next: Jeff says merge, then check it's live.
+
+Closed: stickers in Print runs (PR #590, 0.9.82), live 2026-12-23; not yet printed for real.
 
 **Open: brand bundles (2026-12-23), branch claude/project-thread-olmlbg, 0.9.81.** See docs/SITE.md "Brand bundles". No insert or dosing cards for now (Jeff 2026-12-22). Tested on a throwaway WordPress install: signed in and out, desktop and phone, paste a list, own design, saved sets, Edit customization keeping the discount, dropping below 3 pieces, a COD order, order page, Production view, cap and thank-you print PDFs, Pricing save, Coming soon and blocked add. Not tested: a real print or cut, card checkout, a real phone. Next: Jeff says merge, check it's live; the page stays Coming soon until he opens it in Pricing.
 

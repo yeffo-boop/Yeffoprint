@@ -500,6 +500,49 @@
 	cursor: pointer;
 }
 
+.yp-sp__match-item {
+	min-width: 0;
+}
+
+.yp-sp__report,
+.yp-sp__report-add {
+	margin: 0.3rem 0 0;
+	font-size: 0.8125rem;
+}
+
+.yp-sp__report {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.15rem 0.5rem;
+	align-items: baseline;
+}
+
+.yp-sp__report span {
+	min-width: 0;
+	overflow-wrap: anywhere;
+}
+
+.yp-sp__report button,
+.yp-sp__report-add {
+	padding: 0.35rem 0.25rem;
+	border: 0;
+	background: none;
+	color: var(--wp--preset--color--cyan-deep, #0a7ea4);
+	font-family: inherit;
+	font-size: 0.8125rem;
+	font-weight: 600;
+	text-decoration: underline;
+	cursor: pointer;
+}
+
+.yp-sp__match-hint {
+	margin-bottom: 0.75rem;
+}
+
+[data-sp-report] {
+	margin: 0.35rem 0 0.6rem;
+}
+
 .yp-sp__match-row svg {
 	flex: none;
 }

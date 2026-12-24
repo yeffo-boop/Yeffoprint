@@ -24,6 +24,8 @@
  *    away for staff). Until then only its owner can open it.
  *  - The customer can swap the file later in My Account › QR Links and
  *    the printed code keeps working (same link, new file).
+ *  - Vial-top QR stickers (/sticker-packs/) upload here too, with
+ *    page=vial: the code then opens a vial page with the file on it.
  *  - Uploads never ordered are cleaned up after 45 days.
  */
 
@@ -208,9 +210,15 @@ class YeffoPrint_Coa_Links {
 		if ( YeffoPrint_Short_Links::POST_TYPE !== get_post_type( $post_id ) ) {
 			return;
 		}
-		$info = self::file_info( (int) $post_id );
+		self::remove_file( (int) $post_id );
+	}
+
+	/** Deletes a link's file and forgets it. */
+	public static function remove_file( int $post_id ): void {
+		$info = self::file_info( $post_id );
 		if ( $info ) {
 			wp_delete_file( self::dir() . '/' . $info['file'] );
+			delete_post_meta( $post_id, self::META_FILE );
 		}
 	}
 
@@ -248,11 +256,18 @@ class YeffoPrint_Coa_Links {
 			return $checked;
 		}
 
+		// From the sticker page: the QR code opens a vial page with the file on it, not the file itself.
+		$vial_page = 'vial' === (string) $request->get_param( 'page' );
+
 		$label = trim( sanitize_text_field( (string) $request->get_param( 'label' ) ) );
 		$label = '' !== $label ? $label : (string) pathinfo( (string) $file['name'], PATHINFO_FILENAME );
 		$post  = YeffoPrint_Short_Links::create( $user_id, [
 			'target' => '',
-			'label'  => 'COA · ' . mb_substr( $label, 0, 50 ),
+			'label'  => $vial_page ? $label : 'COA · ' . mb_substr( $label, 0, 50 ),
+			'vial'   => $vial_page ? [
+				'name'  => (string) $request->get_param( 'vial_name' ),
+				'batch' => (string) $request->get_param( 'vial_batch' ),
+			] : [],
 		] );
 		if ( is_wp_error( $post ) ) {
 			return $post;
@@ -262,6 +277,11 @@ class YeffoPrint_Coa_Links {
 		if ( is_wp_error( $saved ) ) {
 			wp_delete_post( $post->ID, true );
 			return $saved;
+		}
+
+		if ( $vial_page ) {
+			update_post_meta( $post->ID, YeffoPrint_Short_Links::META_MODE, 'vial' );
+			YeffoPrint_Short_Links::set_report_upload( $post->ID, true );
 		}
 
 		// A customer's COA link starts working once its label order is paid
@@ -375,7 +395,7 @@ class YeffoPrint_Coa_Links {
 			'fields'         => 'ids',
 			'date_query'     => [ [ 'before' => self::CLEANUP_DAYS . ' days ago' ] ],
 			'meta_query'     => [ // phpcs:ignore WordPress.DB.SlowDBQuery.slow_query_meta_query
-				[ 'key' => YeffoPrint_Short_Links::META_MODE, 'value' => self::MODE ],
+				[ 'key' => self::META_FILE, 'compare' => 'EXISTS' ],
 				[ 'key' => YeffoPrint_Short_Links::META_ACTIVE, 'value' => '0' ],
 				[ 'key' => YeffoPrint_Short_Links::META_ORDER, 'compare' => 'NOT EXISTS' ],
 			],

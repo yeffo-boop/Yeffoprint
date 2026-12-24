@@ -158,6 +158,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-pen-wraps.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-short-links.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-coa-links.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-qr-report-prompt.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-cap-stickers.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-product.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-print-controller.php';
@@ -398,6 +399,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Pen_Wraps();
 		new YeffoPrint_Short_Links();
 		new YeffoPrint_Coa_Links();
+		new YeffoPrint_Qr_Report_Prompt();
 		new YeffoPrint_Cap_Stickers();
 		new YeffoPrint_Art_Enhancer();
 		new YeffoPrint_Logo_Files();

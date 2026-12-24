@@ -400,7 +400,7 @@ class YeffoPrint_Cap_Stickers {
 	 * @param array $supply Label row index → the customer's YeffoHealth Supply record id (QR mode only).
 	 * @return array{keys: string[], count: int}|\WP_Error
 	 */
-	public static function add( array $matches, string $mode, int $material_id = 0, array $supply = [] ) {
+	public static function add( array $matches, string $mode, int $material_id = 0, array $supply = [], array $reports = [] ) {
 		$mode = in_array( $mode, self::MODES, true ) ? $mode : 'dot';
 		if ( ! $matches ) {
 			return new \WP_Error( 'yeffoprint_caps_nothing', __( 'These labels have no peptide name to match.', 'yeffoprint-core' ), [ 'status' => 400 ] );
@@ -430,7 +430,9 @@ class YeffoPrint_Cap_Stickers {
 				if ( ! empty( $supply[ $match['index'] ] ) ) {
 					$vial['supply'] = (string) $supply[ $match['index'] ];
 				}
-				$link = YeffoPrint_Short_Links::create( get_current_user_id(), [ 'target' => '', 'label' => $label, 'vial' => $vial ] );
+				$link = ! empty( $reports[ $match['index'] ] )
+					? YeffoPrint_Short_Links::claim_upload( (string) $reports[ $match['index'] ], get_current_user_id(), $label, $vial )
+					: YeffoPrint_Short_Links::create( get_current_user_id(), [ 'target' => '', 'label' => $label, 'vial' => $vial ] );
 				if ( is_wp_error( $link ) ) {
 					return $link;
 				}
@@ -678,7 +680,7 @@ class YeffoPrint_Cap_Stickers {
 		if ( function_exists( 'wc_load_cart' ) ) {
 			wc_load_cart();
 		}
-		$added = self::add( $matches, (string) $request->get_param( 'mode' ), $material_id );
+		$added = self::add( $matches, (string) $request->get_param( 'mode' ), $material_id, [], array_filter( (array) $request->get_param( 'reports' ), 'is_string' ) );
 		if ( is_wp_error( $added ) ) {
 			return $added;
 		}
