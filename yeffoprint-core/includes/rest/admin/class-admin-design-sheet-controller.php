@@ -99,7 +99,8 @@ class YeffoPrint_Admin_Design_Sheet_Controller {
 				'number'     => (string) $order->get_order_number(),
 				'customer'   => trim( $order->get_formatted_shipping_full_name() ) ?: ( trim( $order->get_formatted_billing_full_name() ) ?: $order->get_billing_email() ),
 				'express'    => class_exists( 'YeffoPrint_Express_Order' ) && YeffoPrint_Express_Order::is_express( $order ),
-				'labels'     => $sheet['labels'],
+				// Stickers with a site-made print file join their vinyl's lane.
+				'labels'     => array_merge( $sheet['labels'], YeffoPrint_Order_Design_Sheet::run_stickers( $order ) ),
 				'print_note' => $sheet['print_note'],
 				// Labels already sent to VersaWorks (class-order-print-progress.php): the run leaves them off.
 				'sent'       => (object) YeffoPrint_Order_Print_Progress::sent( $order ),

@@ -955,9 +955,10 @@
 		}
 	}
 
-	// Orders with labels on them print from Print runs (board and order payloads carry label_totals).
+	// Orders with labels, or stickers the site makes a print file for, print from
+	// Print runs (board and order payloads carry label_totals and sticker_files).
 	function hasLabels( order ) {
-		return !! ( order && order.label_totals && order.label_totals.labels > 0 );
+		return !! ( order && ( ( order.label_totals && order.label_totals.labels > 0 ) || order.sticker_files > 0 ) );
 	}
 
 	// Moves a paid order to In production by hand (3D prints, web design:

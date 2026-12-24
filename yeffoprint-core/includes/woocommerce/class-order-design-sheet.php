@@ -494,6 +494,42 @@ class YeffoPrint_Order_Design_Sheet {
 		return $colors;
 	}
 
+	/**
+	 * The order's stickers, food labels, packs, decals and skins for Print
+	 * runs, shaped like sheet() labels so they sit in the same vinyl lanes
+	 * (direct request 2026-12-23: a sticker-only order never showed there).
+	 * `print` set: laid out on the run's sheet with the labels. `own_file`:
+	 * sent as its own site-made file, as from the Production view.
+	 */
+	public static function run_stickers( \WC_Order $order ): array {
+		$out = [];
+		foreach ( YeffoPrint_Order_Print_Progress::sticker_lines( $order ) as $key => $custom_order_id ) {
+			$run = YeffoPrint_Cut_Pdf::run_item( $custom_order_id );
+			if ( ! $run ) {
+				continue;
+			}
+			$item  = $order->get_item( (int) substr( $key, strlen( 'sticker:' ) ) );
+			$job   = YeffoPrint_Cut_Pdf::job( $custom_order_id );
+			$title = trim( preg_replace( '/\s+—\s+.*$/u', '', html_entity_decode( (string) get_post_field( 'post_title', $custom_order_id ), ENT_QUOTES, 'UTF-8' ) ) );
+			$match = $item instanceof \WC_Order_Item_Product ? self::meta_text( $item, __( 'Matches labels', 'yeffoprint-core' ) ) : '';
+			$out[] = [
+				'key'             => $key,
+				'kind'            => 'sticker',
+				'custom_order_id' => $custom_order_id,
+				'name'            => $match ?: ( $title ?: __( 'Sticker', 'yeffoprint-core' ) ),
+				'material'        => $job['material'],
+				'quantity'        => $job['copies'],
+				'fields'          => [],
+				'qr_codes'        => [],
+				'print'           => $run['print'],
+				'own_file'        => null === $run['print'],
+				'pdf_url'         => null === $run['print'] ? YeffoPrint_Cut_Pdf::admin_url( $custom_order_id ) : '',
+				'filename'        => YeffoPrint_Cut_Pdf::filename( $custom_order_id ),
+			];
+		}
+		return $out;
+	}
+
 	/** Everything else on the order (stickers, Label Designer artwork, 3D prints), as name, quantity and plain-text details. */
 	private static function other_items( \WC_Order $order, array $covered ): array {
 		$fee_product = class_exists( 'YeffoPrint_Custom_Design_Fee_Product' ) ? (int) YeffoPrint_Custom_Design_Fee_Product::get_product_id() : 0;

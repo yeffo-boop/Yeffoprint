@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: stickers in Print runs (2026-12-23), branch claude/project-thread-xnqxg7, 0.9.82.** See docs/SITE.md "Stickers in Print runs". Tested on a throwaway WordPress install (downloads, sends, statuses, Pack, QR codes decoded from the sheet); not on a real print. Next: Jeff says merge, check live, he prints YP-1300 from Print runs. After that: test report upload in the sticker order flow plus a "your QR codes" block in the order email and thank-you page.
+
 **Open: brand bundles (2026-12-23), branch claude/project-thread-olmlbg, 0.9.81.** See docs/SITE.md "Brand bundles". No insert or dosing cards for now (Jeff 2026-12-22). Tested on a throwaway WordPress install: signed in and out, desktop and phone, paste a list, own design, saved sets, Edit customization keeping the discount, dropping below 3 pieces, a COD order, order page, Production view, cap and thank-you print PDFs, Pricing save, Coming soon and blocked add. Not tested: a real print or cut, card checkout, a real phone. Next: Jeff says merge, check it's live; the page stays Coming soon until he opens it in Pricing.
 
 **Open: order color picker (2026-12-23), branch claude/project-thread-a7xoxw, 0.9.80.** See docs/SITE.md "Order color picker". Tested on a throwaway WordPress install (Create Order, Edit labels save, Change template, Production view, phone size); the screen dropper needs a real browser and was not tried. Next: Jeff says merge, then check it's live.

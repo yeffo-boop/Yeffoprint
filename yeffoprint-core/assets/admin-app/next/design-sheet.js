@@ -391,7 +391,7 @@
 		if ( ! p || ! p.file ) {
 			return null;
 		}
-		return { url: p.file.url, mime: p.file.mime, exact: !! p.file.exact, widthMm: ( p.width_in || 0 ) * 25.4, heightMm: ( p.height_in || 0 ) * 25.4 };
+		return { url: p.file.url, mime: p.file.mime, exact: !! p.file.exact, grow: !! p.file.grow, widthMm: ( p.width_in || 0 ) * 25.4, heightMm: ( p.height_in || 0 ) * 25.4 };
 	}
 
 	function fileHtml( label ) {
@@ -699,6 +699,45 @@
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
 			body: JSON.stringify( { custom_order_id: customOrderId } )
+		} ).then( function ( res ) {
+			return res && res.draw ? drawSticker( res ) : res;
+		} );
+	}
+
+	/** A cap sticker whose art is an SVG: its panels drawn here, then uploaded like a Print runs sheet. */
+	function drawSticker( res ) {
+		var printer = window.YPLabelPrint;
+		var l = res.draw;
+		var p = l.print;
+		if ( ! printer ) {
+			return Promise.reject( new Error( 'The label printer code didn’t load. Reload the page.' ) );
+		}
+		var s = printSettings();
+		return printer.sheetPdf( [ {
+			file: fileOf( l ),
+			values: p.values,
+			width_in: p.width_in,
+			height_in: p.height_in,
+			shape: p.shape,
+			cornerIn: p.corner_in,
+			quantity: l.quantity,
+			group: {
+				key: String( res.order.id ),
+				label: 'Order #' + res.order.number + ' · ' + ( res.order.customer || 'Guest' ) + ' · ' + l.quantity.toLocaleString() + ' stickers',
+				code: printer.packCode ? printer.packCode( res.order.id, l.material ) : ''
+			}
+		} ], {
+			sheetWidthIn: s.width,
+			marginIn: s.margin,
+			gapIn: s.gapMm / 25.4,
+			maxLengthIn: s.length,
+			cornerIn: cornerIn( s ),
+			panels: true,
+			jobName: 'Order #' + res.order.number + ' · ' + l.name + ' · ' + l.material
+		} ).then( function ( result ) {
+			return uploadSheetJob( { order_id: res.order.id, keys: [ l.key ], material: l.material, filename: l.filename }, result.blob, result );
+		} ).then( function ( sent ) {
+			return Object.assign( {}, sent, { copies: res.copies } );
 		} );
 	}
 
@@ -769,6 +808,7 @@
 		fileOf: fileOf,
 		copiesFor: copiesFor,
 		upload: uploadSheetJob,
+		sendSticker: sendStickerJob,
 		stickerSendHtml: stickerSendHtml,
 		onStickerSend: onStickerSend
 	};

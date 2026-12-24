@@ -646,6 +646,17 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		if ( ! $order instanceof \WC_Order ) {
 			return new \WP_Error( 'yeffoprint_order_not_found', __( 'That order could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 		}
+		// SVG art: the page draws the file and uploads it like any sheet.
+		if ( YeffoPrint_Cut_Pdf::needs_browser( $id ) ) {
+			$draw = array_values( array_filter( YeffoPrint_Order_Design_Sheet::run_stickers( $order ), static fn( array $s ): bool => $s['custom_order_id'] === $id && ! $s['own_file'] ) );
+			if ( $draw ) {
+				return rest_ensure_response( [
+					'draw'   => $draw[0],
+					'order'  => [ 'id' => $order->get_id(), 'number' => (string) $order->get_order_number(), 'customer' => $info['customer'] ],
+					'copies' => $info['copies'],
+				] );
+			}
+		}
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 120 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- best effort on big orders.
 		}

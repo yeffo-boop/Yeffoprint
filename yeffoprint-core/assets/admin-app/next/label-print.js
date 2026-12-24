@@ -681,6 +681,40 @@
 		return c;
 	}
 
+	/**
+	 * Stickers (file.grow): the art's own edge grown outward under it, see-through
+	 * corners included, so a round sticker's cut never shows a white sliver
+	 * (the same bleed class-cut-pdf.php jpeg_with_bleed() makes).
+	 */
+	function grownBleed( trim, b ) {
+		var W = trim.width + 2 * b, H = trim.height + 2 * b;
+		function blank() {
+			var c = document.createElement( 'canvas' );
+			c.width = W;
+			c.height = H;
+			return c;
+		}
+		var acc = blank();
+		acc.getContext( '2d' ).drawImage( trim, b, b );
+		for ( var grown = 0; grown < b; ) {
+			var step = Math.max( 1, Math.min( grown || 1, b - grown ) );
+			var next = blank();
+			var ctx = next.getContext( '2d' );
+			[ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ], [ 1, 1 ], [ 1, -1 ], [ -1, 1 ], [ -1, -1 ] ].forEach( function ( d ) {
+				ctx.drawImage( acc, d[ 0 ] * step, d[ 1 ] * step );
+			} );
+			ctx.drawImage( acc, 0, 0 );
+			acc = next;
+			grown += step;
+		}
+		var out = blank();
+		var octx = out.getContext( '2d' );
+		octx.fillStyle = '#fff';
+		octx.fillRect( 0, 0, W, H );
+		octx.drawImage( acc, 0, 0 );
+		return out;
+	}
+
 	function jpeg( canvas ) {
 		return new Promise( function ( resolve, reject ) {
 			canvas.toBlob( function ( blob ) {
@@ -717,8 +751,9 @@
 	function printArt( item, opts ) {
 		var tw = Math.max( 1, Math.round( item.width_in * PPI ) );
 		var th = Math.max( 1, Math.round( item.height_in * PPI ) );
-		return image( item.svgData, item.values, { trimW: tw, trimH: th, qrSvgs: opts.qrSvgs, note: null != item.note ? item.note : opts.note, background: bgOf( item.svgData, item.values ), border: holoBorder( item, opts ), file: item.file || null } ).then( function ( trim ) {
-			return jpeg( withBleed( trim, Math.round( BLEED_IN * PPI ) ) );
+		return image( item.svgData, item.values, { trimW: tw, trimH: th, qrSvgs: opts.qrSvgs, note: null != item.note ? item.note : opts.note, background: item.file && item.file.grow ? '' : bgOf( item.svgData, item.values ), border: holoBorder( item, opts ), file: item.file || null } ).then( function ( trim ) {
+			var bleed = Math.round( BLEED_IN * PPI );
+			return jpeg( item.file && item.file.grow ? grownBleed( trim, bleed ) : withBleed( trim, bleed ) );
 		} );
 	}
 
