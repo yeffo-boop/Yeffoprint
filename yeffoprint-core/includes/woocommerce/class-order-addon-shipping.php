@@ -71,6 +71,36 @@ class YeffoPrint_Order_Addon_Shipping {
 		return array_values( array_unique( $ids ) );
 	}
 
+	/**
+	 * The orders that go in one box with $order, root first: linked orders
+	 * still being made (the ones ship_linked() ships with it) or, once
+	 * $order has shipped, the ones that went out with it. Not is_paid():
+	 * WooCommerce says no for In Production, Curing and Preparing, so
+	 * linked orders used to open as separate boxes (2026-12-25).
+	 *
+	 * @return int[]
+	 */
+	public static function box_ids( \WC_Order $order ): array {
+		$ids = self::group_ids( $order );
+		if ( count( $ids ) < 2 ) {
+			return [ $order->get_id() ];
+		}
+		$active  = YeffoPrint_Order_Addon::active_statuses();
+		$shipped = in_array( $order->get_status(), [ YeffoPrint_Order_Shipment_Status::STATUS, 'completed' ], true )
+			? array_map( static fn( \WC_Order $o ): int => $o->get_id(), self::shipped_together( $order ) )
+			: null;
+		return array_values( array_filter( $ids, static function ( int $id ) use ( $order, $active, $shipped ): bool {
+			if ( $id === $order->get_id() ) {
+				return true;
+			}
+			if ( null !== $shipped ) {
+				return in_array( $id, $shipped, true );
+			}
+			$other = wc_get_order( $id );
+			return $other instanceof \WC_Order && in_array( $other->get_status(), $active, true );
+		} ) );
+	}
+
 	/** Statuses where an order in a group no longer counts: it won't be made or shipped. */
 	private const DEAD_STATUSES = [ 'cancelled', 'refunded', 'failed', 'trash', 'checkout-draft' ];
 

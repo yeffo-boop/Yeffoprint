@@ -36,6 +36,9 @@ class YeffoPrint_Order_Print_Progress {
 	/** Order meta: { "itemId:index": unix time it was sent to VersaWorks }. */
 	public const META = '_yp_sent_labels';
 
+	/** Order meta: sticker keys last sent as their own file, not on a run's sheet. */
+	public const ALONE_META = '_yp_sent_alone';
+
 	/** true: stickers/3D prints/other items keep the order In Production. */
 	public const ONLY_WHEN_NOTHING_ELSE = true;
 
@@ -43,6 +46,11 @@ class YeffoPrint_Order_Print_Progress {
 	public static function sent( \WC_Order $order ): array {
 		$sent = json_decode( (string) $order->get_meta( self::META ), true );
 		return is_array( $sent ) ? array_map( 'intval', $sent ) : [];
+	}
+
+	/** @return string[] "sticker:<item id>" keys whose panels carry their own pack code. */
+	public static function sent_alone( \WC_Order $order ): array {
+		return array_map( 'strval', (array) json_decode( (string) $order->get_meta( self::ALONE_META ), true ) );
 	}
 
 	/** Keys the sheet accepts: "123:0", "art:a1", or "sticker:456" (an order line's whole print file). */
@@ -60,8 +68,11 @@ class YeffoPrint_Order_Print_Progress {
 	/**
 	 * A sheet for this order reached the print station. keys: the labels
 	 * on it; empty (an older page) means every label on that material.
+	 *
+	 * alone: a sticker sent as its own file (Send to VersaWorks), with its
+	 * own pack code instead of the material's.
 	 */
-	public static function record( \WC_Order $order, array $keys, string $material ): void {
+	public static function record( \WC_Order $order, array $keys, string $material, bool $alone = false ): void {
 		$labels = YeffoPrint_Order_Design_Sheet::sheet( $order )['labels'];
 		if ( ! $keys ) {
 			foreach ( $labels as $label ) {
@@ -78,6 +89,8 @@ class YeffoPrint_Order_Print_Progress {
 		}
 		if ( $keys ) {
 			$order->update_meta_data( self::META, wp_json_encode( $sent ) );
+			$solo = array_values( array_diff( self::sent_alone( $order ), $keys ) );
+			$order->update_meta_data( self::ALONE_META, wp_json_encode( $alone ? array_merge( $solo, $keys ) : $solo ) );
 			$order->save_meta_data();
 		}
 

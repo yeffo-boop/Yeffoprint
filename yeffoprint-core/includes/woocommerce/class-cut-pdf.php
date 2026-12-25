@@ -126,16 +126,20 @@ class YeffoPrint_Cut_Pdf {
 	}
 
 	/**
-	 * Builds the PDF bytes.
+	 * Builds the PDF bytes. $solo_item_id: the order line this file is for
+	 * when it's sent on its own, so its panels check off only that line.
 	 *
 	 * @return string|\WP_Error
 	 */
-	public static function build( int $custom_order_id ) {
+	public static function build( int $custom_order_id, int $solo_item_id = 0 ) {
 		$source = self::source( $custom_order_id );
 		if ( is_wp_error( $source ) ) {
 			return $source;
 		}
 		$job    = self::job( $custom_order_id );
+		if ( $solo_item_id && $job['order_id'] ) {
+			$job['code'] = 'P' . $job['order_id'] . ':' . self::solo_tag( $solo_item_id );
+		}
 		$layout = self::layout( $custom_order_id, $source );
 
 		if ( 'lettering' === $layout ) {
@@ -173,6 +177,11 @@ class YeffoPrint_Cut_Pdf {
 			return $image;
 		}
 		return self::panels_pdf( $source, $image, $job );
+	}
+
+	/** In place of the material in a pack code: just this order line ("P1188:S975"). */
+	public static function solo_tag( int $item_id ): string {
+		return 'S' . $item_id;
 	}
 
 	/**
