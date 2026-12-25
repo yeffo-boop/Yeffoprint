@@ -660,7 +660,13 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		if ( function_exists( 'set_time_limit' ) ) {
 			@set_time_limit( 120 ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- best effort on big orders.
 		}
-		$pdf = YeffoPrint_Cut_Pdf::build( $id );
+		$keys = [];
+		foreach ( $order->get_items() as $item ) {
+			if ( (int) $item->get_meta( '_yp_custom_order_id' ) === $id ) {
+				$keys[] = 'sticker:' . $item->get_id();
+			}
+		}
+		$pdf = YeffoPrint_Cut_Pdf::build( $id, 1 === count( $keys ) ? (int) substr( $keys[0], strlen( 'sticker:' ) ) : 0 );
 		if ( is_wp_error( $pdf ) ) {
 			return $pdf;
 		}
@@ -668,12 +674,6 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			return new \WP_Error( 'yeffoprint_sheet_size', __( 'That print file is too big to send.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
-		$keys = [];
-		foreach ( $order->get_items() as $item ) {
-			if ( (int) $item->get_meta( '_yp_custom_order_id' ) === $id ) {
-				$keys[] = 'sticker:' . $item->get_id();
-			}
-		}
 		$pages = preg_match_all( '#/Type /Page /Parent#', $pdf );
 		$job   = [
 			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
@@ -694,6 +694,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'created'         => gmdate( 'c' ),
 			'updated'         => gmdate( 'c' ),
 			'sent_keys'       => [ (string) $order->get_id() => YeffoPrint_Order_Print_Progress::clean_keys( $keys ) ],
+			'alone'           => 1 === count( $keys ),
 		];
 		if ( false === file_put_contents( $this->sheet_path( $job ), $pdf ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
 			return new \WP_Error( 'yeffoprint_sheet_copy', __( 'The print file couldn’t be saved for the station.', 'yeffoprint-core' ), [ 'status' => 500 ] );
@@ -757,7 +758,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		foreach ( (array) ( $job['sent_keys'] ?? [] ) as $id => $keys ) {
 			$order = wc_get_order( (int) $id );
 			if ( $order instanceof \WC_Order ) {
-				YeffoPrint_Order_Print_Progress::record( $order, (array) $keys, (string) ( $job['material'] ?? '' ) );
+				YeffoPrint_Order_Print_Progress::record( $order, (array) $keys, (string) ( $job['material'] ?? '' ), ! empty( $job['alone'] ) );
 			}
 		}
 	}

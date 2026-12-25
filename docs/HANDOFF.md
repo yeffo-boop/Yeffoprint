@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: test reports for QR stickers (2026-12-23), branch claude/project-thread-xnqxg7, 0.9.83.** See docs/SITE.md "Test reports for QR stickers". Includes the fix for My Account › QR Links, which was stuck on Loading. Tested on a throwaway WordPress install (match and single sticker, signed-in COD order, email, thank-you page, account upload and remove); not tested: a guest checkout, a real phone, a sent email. Next: Jeff says merge, then check it's live.
+**Open: sticker panel scans and linked boxes on Pack (2026-12-25), branch claude/project-thread-xnqxg7, 0.9.84.** See docs/SITE.md "Sticker panels on Pack and linked boxes". Tested on a throwaway WordPress install (box data, dashboard scans, decoded solo code); not on the real station app or with a bought label. Next: Jeff says merge, check it's live, he rescans the panel that failed.
+
+Closed: test reports for QR stickers (PR #591, 0.9.83), live 2026-12-23.
 
 Closed: stickers in Print runs (PR #590, 0.9.82), live 2026-12-23; not yet printed for real.
 

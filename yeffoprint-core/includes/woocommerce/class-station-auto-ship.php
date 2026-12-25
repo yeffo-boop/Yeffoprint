@@ -100,7 +100,7 @@ class YeffoPrint_Station_Auto_Ship {
 		}
 		$customs = null;
 		if ( 'international' === YeffoPrint_Shippo_Settings::region_for_country( (string) $address['country'] ) ) {
-			$customs = self::customs( $root );
+			$customs = self::customs( $root, ! $remake );
 			if ( is_string( $customs ) ) {
 				return $hold( 'customs', $customs );
 			}
@@ -273,11 +273,18 @@ class YeffoPrint_Station_Auto_Ship {
 	 * prefills it (YeffoPrint_Admin_Shippo_Controller::customs_payload()),
 	 * or why it can't be filled in automatically.
 	 *
+	 * $whole_box: count the linked orders packed in the same box too.
+	 *
 	 * @return array{description:string,value:float,currency:string,tariff_number:string,signer:string}|string
 	 */
-	public static function customs( \WC_Order $order ) {
+	public static function customs( \WC_Order $order, bool $whole_box = false ) {
 		$payload = YeffoPrint_Admin_Shippo_Controller::customs_payload( $order );
 		$value   = (float) $payload['value'];
+		foreach ( $whole_box ? array_diff( YeffoPrint_Order_Addon_Shipping::box_ids( $order ), [ $order->get_id() ] ) : [] as $id ) {
+			$linked = wc_get_order( $id );
+			$value += $linked instanceof \WC_Order ? YeffoPrint_Order_Value::merchandise_value( $linked ) : 0;
+		}
+		$value = round( $value, 2 );
 		if ( $value <= 0 ) {
 			return __( 'International: the order has no item value for the customs form. Enter it on the Ship screen.', 'yeffoprint-core' );
 		}

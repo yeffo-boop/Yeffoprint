@@ -152,7 +152,7 @@ class YeffoPrint_Admin_Pack_Controller {
 		if ( is_wp_error( $root ) ) {
 			return $root;
 		}
-		return rest_ensure_response( array_merge( [ 'id' => $root->get_id() ], YeffoPrint_Station_Auto_Ship::quote( $root, self::pack_state( $root ) ) ) );
+		return rest_ensure_response( array_merge( [ 'id' => $root->get_id() ], YeffoPrint_Station_Auto_Ship::quote( $root, self::order_box( $root ) ) ) );
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */
@@ -205,7 +205,7 @@ class YeffoPrint_Admin_Pack_Controller {
 		}
 		$result = YeffoPrint_Station_Auto_Ship::buy(
 			$root,
-			self::pack_state( $root ),
+			self::order_box( $root ),
 			sanitize_text_field( (string) $request->get_param( 'rate_id' ) ),
 			(bool) $request->get_param( 'confirm' )
 		);
@@ -224,16 +224,34 @@ class YeffoPrint_Admin_Pack_Controller {
 		return trim( $order->get_formatted_shipping_full_name() ) ?: ( trim( $order->get_formatted_billing_full_name() ) ?: (string) $order->get_billing_email() );
 	}
 
-	/** @return int[] the box: root first, then live paid add-ons. */
+	/** @return int[] the box: root first, then the linked orders that ship with it. */
 	private static function box_ids( \WC_Order $order ): array {
-		$ids = class_exists( 'YeffoPrint_Order_Addon_Shipping' ) ? YeffoPrint_Order_Addon_Shipping::group_ids( $order ) : [ $order->get_id() ];
-		return array_values( array_filter( $ids, static function ( int $id ) use ( $order ): bool {
-			if ( $id === $order->get_id() ) {
-				return true;
+		return class_exists( 'YeffoPrint_Order_Addon_Shipping' ) ? YeffoPrint_Order_Addon_Shipping::box_ids( $order ) : [ $order->get_id() ];
+	}
+
+	/**
+	 * Stickers printed on ship panels, whose header code ticks them like
+	 * labels: item id => [ material, tag ]. One sent to VersaWorks on its
+	 * own has its own code (YeffoPrint_Cut_Pdf::solo_tag()). Die-cut
+	 * outlines, sheets, decals and skins print without a code, so they
+	 * stay a tap.
+	 *
+	 * @return array<int, array{material:string, tag:string}>
+	 */
+	private static function sticker_tags( \WC_Order $order ): array {
+		$solo = YeffoPrint_Order_Print_Progress::sent_alone( $order );
+		$tags = [];
+		foreach ( YeffoPrint_Order_Design_Sheet::run_stickers( $order ) as $sticker ) {
+			if ( ! empty( $sticker['own_file'] ) ) {
+				continue;
 			}
-			$o = wc_get_order( $id );
-			return $o instanceof \WC_Order && $o->is_paid() && ! in_array( $o->get_status(), [ 'cancelled', 'refunded', 'failed', 'trash', 'checkout-draft' ], true );
-		} ) );
+			$item_id          = (int) substr( (string) $sticker['key'], strlen( 'sticker:' ) );
+			$tags[ $item_id ] = [
+				'material' => (string) $sticker['material'],
+				'tag'      => in_array( $sticker['key'], $solo, true ) ? YeffoPrint_Cut_Pdf::solo_tag( $item_id ) : self::material_tag( (string) $sticker['material'] ),
+			];
+		}
+		return $tags;
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */
@@ -249,8 +267,14 @@ class YeffoPrint_Admin_Pack_Controller {
 		if ( ! $order instanceof \WC_Order ) {
 			return new \WP_Error( 'yeffoprint_order_not_found', __( 'No order with that number.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 		}
-		$ids  = self::box_ids( $order );
-		$root = wc_get_order( $ids[0] ) ?: $order;
+		return rest_ensure_response( self::order_box( $order ) );
+	}
+
+	/** An order's box: every order that ships with it and what goes in. */
+	private static function order_box( \WC_Order $order ): array {
+		$ids    = self::box_ids( $order );
+		$root   = wc_get_order( $ids[0] ) ?: $order;
+		$saved  = self::pack_state( $root );
 		$lines  = [];
 		$orders = [];
 		foreach ( $ids as $id ) {
@@ -278,15 +302,23 @@ class YeffoPrint_Admin_Pack_Controller {
 					'quantity' => (int) $label['quantity'],
 				];
 			}
+			if ( $o->get_id() !== $root->get_id() ) {
+				// Checked before it joined this box (save_box() moves it to the root).
+				$own              = self::pack_state( $o );
+				$saved['checked'] = array_merge( (array) ( $saved['checked'] ?? [] ), (array) ( $own['checked'] ?? [] ) );
+				$saved['scanned'] = array_merge( (array) ( $saved['scanned'] ?? [] ), (array) ( $own['scanned'] ?? [] ) );
+			}
+			$stickers = self::sticker_tags( $o );
 			foreach ( $sheet['other_items'] as $i => $item ) {
+				$panel   = $stickers[ (int) $item['item_id'] ] ?? null;
 				$lines[] = [
 					'id'       => 'O:' . $o->get_id() . ':' . $i,
 					'order_id' => $o->get_id(),
-					'kind'     => 'other',
+					'kind'     => $panel ? 'label' : 'other',
 					'title'    => (string) $item['name'],
 					'detail'   => implode( ' · ', array_slice( array_map( static fn( array $d ): string => $d['value'], (array) $item['details'] ), 0, 3 ) ),
-					'material' => '',
-					'tag'      => '',
+					'material' => $panel['material'] ?? '',
+					'tag'      => $panel['tag'] ?? '',
 					'quantity' => (int) $item['quantity'],
 				];
 			}
@@ -319,9 +351,10 @@ class YeffoPrint_Admin_Pack_Controller {
 			'quantity' => 1,
 		];
 
-		$saved = $root->get_meta( self::META, true );
-		$saved = is_array( $saved ) ? $saved : [];
-		return rest_ensure_response( [
+		$checked   = array_values( array_unique( array_intersect( (array) ( $saved['checked'] ?? [] ), array_column( $lines, 'id' ) ) ) );
+		$shippable = in_array( $root->get_status(), [ 'processing', 'in-production', 'curing', 'preparing', 'on-hold' ], true );
+		$short     = (string) ( $saved['short'] ?? '' );
+		return [
 			'id'              => $root->get_id(),
 			'path'            => (string) $root->get_id(),
 			'remake'          => '',
@@ -333,12 +366,13 @@ class YeffoPrint_Admin_Pack_Controller {
 			'shipping_method' => $root->get_shipping_method(),
 			'orders'          => $orders,
 			'lines'           => $lines,
-			'checked'         => array_values( array_intersect( (array) ( $saved['checked'] ?? [] ), array_column( $lines, 'id' ) ) ),
+			'checked'         => $checked,
 			'scanned'         => self::clean_scanned( $saved['scanned'] ?? [] ),
-			'done'            => ! empty( $saved['done'] ),
-			'short'           => (string) ( $saved['short'] ?? '' ),
-			'shippable'       => in_array( $root->get_status(), [ 'processing', 'in-production', 'curing', 'preparing', 'on-hold' ], true ),
-		] );
+			// Packed before a linked order joined the box: there's more to check.
+			'done'            => ! empty( $saved['done'] ) && ( ! $shippable || '' !== $short || count( $checked ) === count( $lines ) ),
+			'short'           => $short,
+			'shippable'       => $shippable,
+		];
 	}
 
 	/** @return \WP_REST_Response|\WP_Error */
@@ -357,16 +391,25 @@ class YeffoPrint_Admin_Pack_Controller {
 		} else {
 			$ids  = self::box_ids( $order );
 			$root = wc_get_order( $ids[0] ) ?: $order;
-			$prev = $root->get_meta( self::META, true );
-			$prev = is_array( $prev ) ? $prev : [];
+			$prev = self::pack_state( $root );
 		}
 
 		$checked = array_values( array_unique( array_filter( array_map( static fn( $v ): string => preg_replace( '/[^A-Za-z0-9:]/', '', (string) $v ), (array) $request->get_param( 'checked' ) ) ) ) );
 		$done    = (bool) $request->get_param( 'done' );
 		$short   = mb_substr( sanitize_text_field( (string) $request->get_param( 'short' ) ), 0, 300 );
+		$scanned = (array) $request->get_param( 'scanned' );
+		if ( ! $rm ) {
+			$box = self::order_box( $order );
+			if ( $order->get_id() !== $root->get_id() ) {
+				// A screen opened before this order joined the root's box only knows its own lines.
+				$checked = array_values( array_unique( array_merge( $box['checked'], $checked ) ) );
+				$scanned = array_merge( $box['scanned'], $scanned );
+			}
+			$done = $done && ( '' !== $short || ! array_diff( array_column( $box['lines'], 'id' ), $checked ) );
+		}
 		$row     = [
 			'checked' => array_slice( $checked, 0, 500 ),
-			'scanned' => self::clean_scanned( $request->get_param( 'scanned' ) ),
+			'scanned' => self::clean_scanned( $scanned ),
 			'at'      => time(),
 			'done'    => $done,
 			'short'   => $short,
@@ -377,6 +420,13 @@ class YeffoPrint_Admin_Pack_Controller {
 			$what = 'Remake ' . YeffoPrint_Order_Remakes::number( $root, $rm[1] ) . ' ';
 		} else {
 			$root->update_meta_data( self::META, $row );
+			foreach ( array_slice( $ids, 1 ) as $id ) {
+				$linked = wc_get_order( $id );
+				if ( $linked instanceof \WC_Order && self::pack_state( $linked ) ) {
+					$linked->delete_meta_data( self::META );
+					$linked->save_meta_data();
+				}
+			}
 		}
 		if ( $done && empty( $prev['done'] ) ) {
 			$root->add_order_note( $what . ( '' !== $short
