@@ -178,7 +178,7 @@ class YeffoPrint_Order_Pay_Address {
 			'orderId'         => $order->get_id(),
 			'nonce'           => wp_create_nonce( 'yeffoprint_pay_order_shipping' ),
 			'domesticCountry' => YeffoPrint_Shippo_Settings::domestic_country(),
-			'missingTitle'    => __( 'Before you send the payment, please finish this above:', 'yeffoprint-core' ),
+			'missingTitle'    => __( 'Before you send the payment, please finish your details:', 'yeffoprint-core' ),
 		] );
 	}
 
