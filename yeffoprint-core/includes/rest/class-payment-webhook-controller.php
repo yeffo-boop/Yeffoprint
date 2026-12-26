@@ -27,6 +27,9 @@
  *      recorded and the customer is emailed the balance
  *      (class-partial-payments.php). Every amount is compared against
  *      what's still owed, so the follow-up payment matches too.
+ *   4. Unpaid pay link orders count as open too, for an exact amount or
+ *      an order number in the note, because the pay page shows the Venmo
+ *      button before the customer submits it (open_orders_for_gateway()).
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -188,6 +191,11 @@ class YeffoPrint_Payment_Webhook_Controller {
 	/** @return \WC_Order[] Open orders owing a little more than $amount (see SHORT_TOLERANCE_*). */
 	private function orders_slightly_over( string $gateway_id, float $amount ): array {
 		return array_values( array_filter( YeffoPrint_Partial_Payments::open_orders_for_gateway( $gateway_id ), static function ( \WC_Order $order ) use ( $amount ) {
+			// Nobody said a pay link order is being paid this way, so only
+			// its exact amount (or its number in the note) counts.
+			if ( YeffoPrint_Partial_Payments::is_open_pay_link( $order ) ) {
+				return false;
+			}
 			$balance   = YeffoPrint_Partial_Payments::balance_due( $order );
 			$shortfall = $balance - $amount;
 			return $shortfall >= 0.01
