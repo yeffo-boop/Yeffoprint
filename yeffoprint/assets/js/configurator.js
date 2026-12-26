@@ -2949,8 +2949,8 @@
 		var svg = '<svg viewBox="0 0 100 100" width="' + size + '" height="' + size + '" aria-hidden="true">';
 		if ( 'qr' === mode ) {
 			var qr = yeffoprintConfigurator.restUrl + 'qr?format=svg&text=' + encodeURIComponent( schema.caps.sample || 'HTTPS://YEFFODESIGN.COM/V/SAMPLE' );
-			return svg + '<circle cx="50" cy="50" r="50" fill="#fff"/><circle cx="50" cy="50" r="48.3" fill="none" stroke="' + color + '" stroke-width="3.4"/>' +
-				'<svg x="17.5" y="17.5" width="65" height="65" viewBox="3 3 23 23"><image href="' + escapeHtml( qr ) + '" x="0" y="0" width="29" height="29"/></svg></svg>';
+			return svg + '<circle cx="50" cy="50" r="50" fill="' + color + '"/><rect x="13" y="13" width="74" height="74" rx="18" fill="#fff"/>' +
+				'<svg x="20.4" y="20.4" width="59.2" height="59.2" viewBox="4 4 21 21"><image href="' + escapeHtml( qr ) + '" x="0" y="0" width="29" height="29"/></svg></svg>';
 		}
 		var name = escapeHtml( capShortName( row ? row.compound : 'BPC' ) );
 		var second = escapeHtml( row ? row.strength : '10 mg' );

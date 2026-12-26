@@ -381,14 +381,15 @@
 		}
 	};
 
-	/** QR-only vial top: a white circle, a thin color ring, the code as big as the circle allows. d = diameter in units. */
+	/** QR-only vial top: solid color with a white rounded square for the code, as class-cap-stickers.php (no thin ring: cut drift made it lopsided). d = diameter in units. */
 	function vialQr( ctx, f, d ) {
 		var r = d / 2;
-		ctx.fillStyle = '#FFFFFF'; circle( ctx, r, r, r ); ctx.fill();
-		ctx.lineWidth = d * 0.034; ctx.strokeStyle = f.color || '#E6007E';
-		circle( ctx, r, r, r - ctx.lineWidth / 2 ); ctx.stroke();
-		var side = ( r - ctx.lineWidth - d * 0.008 ) * Math.SQRT2;
+		ctx.fillStyle = f.color || '#E6007E'; circle( ctx, r, r, r ); ctx.fill();
+		ctx.fillStyle = '#FFFFFF'; roundRect( ctx, d * 0.13, d * 0.13, d * 0.74, d * 0.74, d * 0.18 ); ctx.fill();
+		var side = d * 0.64771;
+		ctx.save(); ctx.clip(); // The code image's white corners stay inside the panel.
 		qrBare( ctx, f.qrImg, r - side / 2, r - side / 2, side );
+		ctx.restore();
 	}
 
 	function vialDot( ctx, f, d ) {

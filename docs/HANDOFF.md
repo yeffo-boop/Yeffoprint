@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: QR cap stickers without the thin ring (2026-12-26), branch claude/project-thread-3zmaz3, 0.9.85.** See docs/SITE.md "QR cap stickers without a thin ring". Tested by drawing the print files both ways and decoding the code at small sizes; not on a real print. Next: Jeff picks the look, merge, check it's live.
+
 **Open: sticker panel scans and linked boxes on Pack (2026-12-25), branch claude/project-thread-xnqxg7, 0.9.84.** See docs/SITE.md "Sticker panels on Pack and linked boxes". Tested on a throwaway WordPress install (box data, dashboard scans, decoded solo code); not on the real station app or with a bought label. Next: Jeff says merge, check it's live, he rescans the panel that failed.
 
 Closed: test reports for QR stickers (PR #591, 0.9.83), live 2026-12-23.
