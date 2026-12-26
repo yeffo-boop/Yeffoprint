@@ -1,7 +1,7 @@
 <?php
 /**
- * My Account › Orders › view order: "Something wrong with your labels?"
- * (Remakes, mockup 3c). The customer ticks the labels that came out
+ * My Account › Orders › view order: "Something wrong with your order?"
+ * (Remakes, mockup 3c). The customer ticks the items that came out
  * wrong, says how many, picks what happened and can add up to three
  * photos. It lands on the order as a remake request (class-order-remakes.php)
  * and pushes an owner alert. Shown for shipped/completed orders, for
@@ -37,14 +37,14 @@ class YeffoPrint_Remake_Request_Account {
 		if ( (int) $order->get_customer_id() !== get_current_user_id() ) {
 			return;
 		}
-		$labels = YeffoPrint_Order_Remakes::labels( $order );
+		$labels = YeffoPrint_Order_Remakes::pickable( $order );
 		if ( ! $labels ) {
 			return;
 		}
 		$open = array_filter( YeffoPrint_Order_Remakes::requests( $order ), static fn( array $r ): bool => 'new' === ( $r['status'] ?? '' ) );
 		?>
 		<section class="yp-remake-request" data-yp-remake="<?php echo esc_attr( (string) $order->get_id() ); ?>">
-			<h2><?php esc_html_e( 'Something wrong with your labels?', 'yeffoprint-core' ); ?></h2>
+			<h2><?php esc_html_e( 'Something wrong with your order?', 'yeffoprint-core' ); ?></h2>
 			<?php if ( $open ) : ?>
 				<p class="yp-remake-request__done"><?php esc_html_e( 'We have your request and will be in touch soon, usually within 2 business days.', 'yeffoprint-core' ); ?></p>
 			<?php else : ?>
@@ -52,11 +52,11 @@ class YeffoPrint_Remake_Request_Account {
 				<button type="button" class="button" data-yp-remake-open><?php esc_html_e( 'Report a problem', 'yeffoprint-core' ); ?></button>
 				<form class="yp-remake-request__form" hidden>
 					<fieldset>
-						<legend><?php esc_html_e( 'Which labels', 'yeffoprint-core' ); ?></legend>
+						<legend><?php esc_html_e( 'Which items', 'yeffoprint-core' ); ?></legend>
 						<?php foreach ( $labels as $label ) : ?>
 							<label class="yp-remake-request__row">
 								<input type="checkbox" data-yp-remake-key="<?php echo esc_attr( $label['key'] ); ?>">
-								<span><b><?php echo esc_html( $label['title'] ); ?></b><small><?php echo esc_html( trim( $label['material'] . ' · ' . sprintf( /* translators: %d: label count */ _n( '%d label', '%d labels', $label['quantity'], 'yeffoprint-core' ), $label['quantity'] ), ' ·' ) ); ?></small></span>
+								<span><b><?php echo esc_html( $label['title'] ); ?></b><small><?php echo esc_html( trim( $label['material'] . ' · ' . sprintf( /* translators: %s: how many were ordered */ __( '%s ordered', 'yeffoprint-core' ), number_format_i18n( $label['quantity'] ) ), ' ·' ) ); ?></small></span>
 								<input type="number" min="1" max="<?php echo esc_attr( (string) max( 1, $label['quantity'] ) ); ?>" placeholder="<?php esc_attr_e( 'Qty', 'yeffoprint-core' ); ?>" aria-label="<?php esc_attr_e( 'How many', 'yeffoprint-core' ); ?>" data-yp-remake-qty>
 							</label>
 						<?php endforeach; ?>
@@ -107,7 +107,7 @@ class YeffoPrint_Remake_Request_Account {
 					var qty = parseInt( box.closest( 'label' ).querySelector( '[data-yp-remake-qty]' ).value, 10 );
 					if ( box.checked ) { items.push( { key: box.getAttribute( 'data-yp-remake-key' ), qty: qty > 0 ? qty : 1 } ); }
 				} );
-				if ( ! items.length ) { msg.textContent = <?php echo wp_json_encode( __( 'Tick the labels that came out wrong.', 'yeffoprint-core' ) ); ?>; return; }
+				if ( ! items.length ) { msg.textContent = <?php echo wp_json_encode( __( 'Tick what came out wrong.', 'yeffoprint-core' ) ); ?>; return; }
 				var files = form.querySelector( 'input[type=file]' ).files;
 				if ( files.length > <?php echo (int) YeffoPrint_Order_Remakes::MAX_PHOTOS; ?> ) { msg.textContent = <?php echo wp_json_encode( __( 'Up to 3 photos, please.', 'yeffoprint-core' ) ); ?>; return; }
 				var data = new FormData( form );

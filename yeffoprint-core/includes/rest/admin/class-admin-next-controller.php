@@ -173,6 +173,9 @@ class YeffoPrint_Admin_Next_Controller {
 					'status'   => $status,
 					'ship'     => (string) ( $remake['ship'] ?? 'new' ),
 					'pieces'   => (int) ( $remake['pieces'] ?? 0 ),
+					'noun'     => YeffoPrint_Order_Remakes::noun( (array) $remake['items'] ),
+					// false: only things made by hand are left (3D prints).
+					'runs'     => YeffoPrint_Order_Remakes::in_print_runs( $remake ),
 					'customer' => trim( $order->get_formatted_shipping_full_name() ) ?: ( trim( $order->get_formatted_billing_full_name() ) ?: $order->get_billing_email() ),
 					'created'  => gmdate( 'c', (int) ( $remake['created'] ?? time() ) ),
 					'note'     => (string) ( $remake['note'] ?? '' ),

@@ -510,7 +510,9 @@
 			var box = r.order_id + '-' + r.id;
 			// Print → Pack → Ship (its own label), or into the next order's box, or pickup.
 			var step = 'print' === r.status
-				? { href: '#/print-runs', title: 'Print remake ' + label, action: 'Print runs' }
+				? ( false === r.runs
+					? { href: '#/order/' + r.order_id + '-remake', title: 'Make remake ' + label, action: 'Open' }
+					: { href: '#/print-runs', title: 'Print remake ' + label, action: 'Print runs' } )
 				: 'next' === r.ship
 					? { href: '#/order/' + r.order_id, title: 'Remake ' + label + ' goes in their next order’s box', action: 'Open' }
 					: 'pickup' === r.ship
@@ -523,7 +525,7 @@
 				id: r.order_id,
 				href: step.href,
 				title: step.title,
-				meta: ( r.customer || 'Customer' ) + ' · ' + r.pieces + ( 1 === r.pieces ? ' label' : ' labels' ) + ( r.note ? ' · ' + r.note : '' ) + ' · ' + ago( r.created ),
+				meta: ( r.customer || 'Customer' ) + ' · ' + r.pieces + ' ' + ( 1 === r.pieces ? String( r.noun || 'labels' ).replace( /s$/, '' ) : ( r.noun || 'labels' ) ) + ( r.note ? ' · ' + r.note : '' ) + ' · ' + ago( r.created ),
 				action: step.action,
 				date: r.created
 			} );
@@ -1503,6 +1505,9 @@
 
 	YP.views.order = function ( viewEl, subId ) {
 		var id = parseInt( subId, 10 );
+		// "#/order/1188-remake" opens with the remake form ready (next/remakes.js).
+		var startRemake = /-remake$/.test( String( subId || '' ) );
+		var remakesCard = null;
 		var titleEl = document.querySelector( '[data-yp-title]' );
 		if ( ! id ) {
 			window.location.hash = '#/production';
@@ -1593,6 +1598,12 @@
 			}
 			if ( order.customer_email ) {
 				actions.push( '<a class="ypn-act" href="mailto:' + escAttr( order.customer_email ) + '?subject=' + encodeURIComponent( 'Your YeffoDesign order #' + order.number ) + '">Message customer <span>›</span></a>' );
+			}
+			// Direct request 2026-12-25: remakes were only at the bottom of the page on a phone.
+			var canRemake = paid && ! website && !! YP.mountRemakesCard;
+			var isOut     = 'shipped' === order.status || 'completed' === order.status;
+			if ( canRemake ) {
+				( isOut ? actions : moreActs ).push( '<button type="button" class="ypn-act" data-ypn-act="remake">Remake items <span>↻</span></button>' );
 			}
 			moreActs.push( '<button type="button" class="ypn-act" data-ypn-act="status">Change status <span>' + esc( order.status_label ) + '</span></button>' );
 			if ( order.customer_email && 'trash' !== order.status ) {
@@ -1723,7 +1734,7 @@
 								! paid && balance > 0 && Number( order.amount_received || 0 ) > 0 ? [ 'Still owed', '<b class="ypn-bad">' + esc( money( balance ) ) + '</b>' ] : null,
 								Number( order.total_refunded || 0 ) > 0 ? [ 'Refunded', esc( money( order.total_refunded ) ) ] : null
 							] ) + '</section>' +
-							( paid && YP.mountRemakesCard ? '<section class="ypn-card ypn-rm-card" data-ypn-remakes></section>' : '' ) +
+							( canRemake ? '<section class="ypn-card ypn-rm-card" data-ypn-remakes></section>' : '' ) +
 							( paid && YP.mountProfitCard ? '<section class="ypn-card ypn-profit-card" data-ypn-profit></section>' : '' ) +
 							'<p class="ypn-op__woo"><a href="' + escAttr( order.edit_url ) + '" target="_blank" rel="noopener noreferrer">Open in WooCommerce &rarr;</a></p>' +
 						'</aside>' +
@@ -1731,6 +1742,7 @@
 					// Phone: the main step stays under your thumb.
 					'<div class="ypn-op__sticky">' +
 						( shipStage ? '<button type="button" class="ypn-btn" data-ypn-act="label">Label</button>' : '' ) +
+						( canRemake && isOut ? '<button type="button" class="ypn-btn" data-ypn-act="remake">Remake</button>' : '' ) +
 						( needsProofFor
 							? '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-act="proof">Upload proof</button>'
 							: ( printable
@@ -1762,7 +1774,8 @@
 				} );
 			} );
 			if ( YP.mountRemakesCard ) {
-				YP.mountRemakesCard( viewEl.querySelector( '[data-ypn-remakes]' ), order.id );
+				remakesCard = YP.mountRemakesCard( viewEl.querySelector( '[data-ypn-remakes]' ), order.id, startRemake );
+				startRemake = false;
 			}
 			if ( YP.mountProfitCard ) {
 				YP.mountProfitCard( viewEl.querySelector( '[data-ypn-profit]' ), order.id );
@@ -1855,6 +1868,10 @@
 						} );
 					} else if ( 'pay' === act ) {
 						copyText( order.payment_url, button );
+					} else if ( 'remake' === act ) {
+						if ( remakesCard ) {
+							remakesCard.open();
+						}
 					} else if ( 'label' === act ) {
 						window.location.hash = '#/ship/' + order.id;
 					} else if ( 'record' === act ) {

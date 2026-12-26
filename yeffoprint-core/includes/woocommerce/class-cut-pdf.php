@@ -128,10 +128,11 @@ class YeffoPrint_Cut_Pdf {
 	/**
 	 * Builds the PDF bytes. $solo_item_id: the order line this file is for
 	 * when it's sent on its own, so its panels check off only that line.
+	 * $remake: only a remake's copies (YeffoPrint_Order_Remakes::sticker_job()).
 	 *
 	 * @return string|\WP_Error
 	 */
-	public static function build( int $custom_order_id, int $solo_item_id = 0 ) {
+	public static function build( int $custom_order_id, int $solo_item_id = 0, ?array $remake = null ) {
 		$source = self::source( $custom_order_id );
 		if ( is_wp_error( $source ) ) {
 			return $source;
@@ -139,6 +140,16 @@ class YeffoPrint_Cut_Pdf {
 		$job    = self::job( $custom_order_id );
 		if ( $solo_item_id && $job['order_id'] ) {
 			$job['code'] = 'P' . $job['order_id'] . ':' . self::solo_tag( $solo_item_id );
+		}
+		if ( $remake ) {
+			$job['copies'] = max( 1, min( self::MAX_COPIES, (int) $remake['qty'] ) );
+			$job['line']   = 'Remake #' . $remake['number'] . preg_replace( '/^[^·]*(?= · |$)/u', '', $job['line'] );
+			$job['short']  = implode( ' · ', array_filter( [ '#' . $remake['number'], $job['customer'] ], 'strlen' ) );
+			// Its own box: "P1188R1:WHITEG", as Print runs' remake rows.
+			$job['code']   = preg_replace( '/^P\d+/', '$0' . $remake['id'], $job['code'] );
+			if ( isset( $source['copies'] ) ) {
+				$source['copies'] = min( self::MAX_SHEETS, $job['copies'] );
+			}
 		}
 		$layout = self::layout( $custom_order_id, $source );
 

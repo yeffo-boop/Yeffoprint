@@ -78,7 +78,17 @@ class YeffoPrint_Admin_Custom_Order_Controller {
 	/** Streams the cut-line PDF as a download. */
 	public function print_pdf( \WP_REST_Request $request ) {
 		$id  = (int) $request['id'];
-		$pdf = YeffoPrint_Cut_Pdf::build( $id );
+		// `remake=R1`: just the copies that remake needs (Print runs).
+		$rid    = strtoupper( sanitize_key( (string) $request->get_param( 'remake' ) ) );
+		$remake = null;
+		if ( '' !== $rid ) {
+			$order  = wc_get_order( YeffoPrint_Cut_Pdf::job( $id )['order_id'] );
+			$remake = $order instanceof \WC_Order ? YeffoPrint_Order_Remakes::sticker_job( $order, $rid, $id ) : null;
+			if ( ! $remake ) {
+				return new \WP_Error( 'yeffoprint_remake_missing', __( 'That remake could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+			}
+		}
+		$pdf = YeffoPrint_Cut_Pdf::build( $id, 0, $remake );
 		if ( is_wp_error( $pdf ) ) {
 			return $pdf;
 		}
