@@ -144,6 +144,8 @@ class YeffoPrint_Admin_Customer_Controller {
 				'billing'       => $this->address_payload( $user->ID, 'billing' ),
 				'shipping'      => $this->address_payload( $user->ID, 'shipping' ),
 				'notes'         => YeffoPrint_Customer_Notes::get_notes( $user->user_email ),
+				// How the order reader (Telegram, Email Orders, paste box) should read this customer's lists.
+				'order_rules'   => YeffoPrint_Email_Order_Reader::rules( $user->ID ),
 				// Customer designs: private templates only this customer sees.
 				'designs'       => array_map( static function ( int $template_id ) use ( $user ): array {
 					$owner = YeffoPrint_Customer_Template::owner( $template_id );
@@ -226,6 +228,10 @@ class YeffoPrint_Admin_Customer_Controller {
 				$value = 'email' === $field ? sanitize_email( (string) $params[ $type ][ $field ] ) : sanitize_text_field( (string) $params[ $type ][ $field ] );
 				$customer->{"set_{$type}_{$field}"}( $value );
 			}
+		}
+
+		if ( array_key_exists( 'order_rules', $params ) ) {
+			YeffoPrint_Email_Order_Reader::save_rules( $user->ID, (string) $params['order_rules'] );
 		}
 
 		if ( array_key_exists( 'first_name', $params ) || array_key_exists( 'last_name', $params ) ) {

@@ -62,4 +62,33 @@ if ( $got['values'] !== $expected || 3 !== count( $got['notes'] ) || ! str_conta
 	fwrite( STDERR, "FAIL template change\n" . var_export( $got, true ) . "\n" );
 	exit( 1 );
 }
+// A custom line read as a template: its count and strength find their own fields, blank picks take the design's default.
+class WC_Order_Item_Product {
+	public $meta;
+	public function __construct( $meta ) { $this->meta = $meta; }
+	public function get_meta( $key ) { return $this->meta[ $key ] ?? ''; }
+}
+require dirname( __DIR__ ) . '/yeffoprint-core/includes/woocommerce/class-order-label-changes.php';
+$form = [ field( 'corners', 'Corner Finish', 'corner_style' ), field( 'name', 'Compound Name' ), field( 'mg', 'Strength' ), field( 'brand', 'Brand Name' ) ];
+$bag  = array_merge( $form, [ field( 'count', 'Count', 'text', [ 'default' => '25 Tablets' ] ) ] );
+foreach ( [
+	[ [ 'name' => 'Sample', 'mg' => '10mg x 50 Tablets' ], [ 'Sample', '10mg', '50 Tablets' ] ],
+	[ [ 'name' => 'Sample 10mg x 50 Tablets' ], [ 'Sample', '10mg', '50 Tablets' ] ],
+	[ [ 'name' => 'Sample 10mg/30 caps' ], [ 'Sample', '10mg', '30 caps' ] ],
+	[ [ 'name' => 'Sample 10mg' ], [ 'Sample', '10mg', null ] ],
+	[ [ 'name' => 'BPC-157', 'mg' => '5mg' ], [ 'BPC-157', '5mg', null ] ],
+	[ [ 'name' => 'Sample' ], [ 'Sample', null, null ] ],
+] as [ $typed, $want ] ) {
+	$read   = YeffoPrint_Order_Label_Changes::custom_as_template( new WC_Order_Item_Product( [
+		'_yp_row_fields'     => json_encode( $form ),
+		'_yp_row_values'     => json_encode( $typed ),
+		'_yp_batch_quantity' => 5,
+		'_yp_brand_name'     => 'House',
+	] ), $bag );
+	$values = $read['variants'][0]['values'];
+	if ( [ $values['name'] ?? null, $values['mg'] ?? null, $values['count'] ?? null ] !== $want || 'House' !== $values['brand'] || in_array( 'corners', array_column( $read['schema'], 'id' ), true ) ) {
+		fwrite( STDERR, "FAIL custom line as template\n" . var_export( $read, true ) . "\n" );
+		exit( 1 );
+	}
+}
 echo "template change test passed\n";
