@@ -388,6 +388,14 @@ class YeffoPrint_Admin_App {
 				yeffoprint_core_asset_version( 'assets/admin-app/next/remakes.js' ),
 				[ 'strategy' => 'defer' ]
 			);
+			// The weekly YeffoVault giveaway (Customers › Giveaway).
+			wp_enqueue_script(
+				'yeffoprint-admin-app-giveaway',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/giveaway.js',
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/giveaway.js' ),
+				[ 'strategy' => 'defer' ]
+			);
 			// Scan-to-pack (Orders › Pack).
 			wp_enqueue_script(
 				'yeffoprint-admin-app-pack',

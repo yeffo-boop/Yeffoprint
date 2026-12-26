@@ -3205,7 +3205,8 @@
 			[ 'reviews', 'Reviews', 'Approve new reviews and photos.', YEL ],
 			[ 'tracker-feedback', 'Tracker Feedback', 'Help requests and ideas from the Dose Tracker.', GRN ],
 			[ 'rewards', 'Rewards', 'Points and reward settings.', MAG ],
-			[ 'coupons', 'Coupons', 'Discount codes.', MAG ]
+			[ 'coupons', 'Coupons', 'Discount codes.', MAG ],
+			[ 'giveaway', 'Giveaway', 'Entries, weekly draws and winners.', YEL ]
 		] );
 	};
 

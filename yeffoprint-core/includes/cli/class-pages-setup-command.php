@@ -108,6 +108,14 @@ class YeffoPrint_Pages_Setup_Command {
 			'window-decals.html'
 		);
 
+		// The weekly YeffoVault giveaway (class-giveaway.php); hidden from shoppers until opened.
+		$this->create_page(
+			'giveaway',
+			__( 'YeffoVault Giveaway', 'yeffoprint-core' ),
+			'',
+			'giveaway.html'
+		);
+
 		// Brand bundles: one brand on every piece of a kit (class-brand-bundles.php); Coming soon until opened.
 		$this->create_page(
 			'brand-bundles',
