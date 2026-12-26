@@ -814,6 +814,27 @@ add_action( 'wp_enqueue_scripts', function () {
 		] );
 	}
 
+	// The weekly giveaway (/giveaway/, blocks/giveaway, class-giveaway.php).
+	if ( is_page() && in_array( get_page_template_slug(), [ 'giveaway', 'giveaway.html' ], true ) ) {
+		wp_enqueue_style(
+			'yeffoprint-giveaway',
+			get_theme_file_uri( 'assets/css/giveaway.css' ),
+			[ 'yeffoprint-global' ],
+			yeffoprint_asset_version( 'assets/css/giveaway.css' )
+		);
+		wp_enqueue_script(
+			'yeffoprint-giveaway',
+			get_theme_file_uri( 'assets/js/giveaway.js' ),
+			[],
+			yeffoprint_asset_version( 'assets/js/giveaway.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+		wp_localize_script( 'yeffoprint-giveaway', 'yeffoprintGiveaway', [
+			'enterUrl' => esc_url_raw( rest_url( 'yeffoprint-core/v1/giveaway/enter' ) ),
+			'nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
+		] );
+	}
+
 	// Brand bundles (/brand-bundles/): matching labels, boxes, caps and
 	// thank-you stickers (class-brand-bundles.php). The Coming soon card is
 	// car decals' (car-decals.css).
@@ -1465,6 +1486,7 @@ add_action( 'init', function () {
 	register_block_type( get_theme_file_path( 'blocks/page-band' ) );
 	register_block_type( get_theme_file_path( 'blocks/work-strip' ) );
 	register_block_type( get_theme_file_path( 'blocks/pen-wraps' ) );
+	register_block_type( get_theme_file_path( 'blocks/giveaway' ) );
 } );
 
 /**

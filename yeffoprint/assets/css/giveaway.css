@@ -1,0 +1,102 @@
+/* The weekly giveaway page (/giveaway/, blocks/giveaway). Colors, serif
+   and buttons come from dark-pages.css. */
+
+.yp-gw { padding-bottom: 4rem; }
+.yp-gw *, .yp-gw *::before { box-sizing: border-box; }
+.yp-gw [hidden] { display: none !important; }
+.yp-gw p { margin: 0; }
+.yp-gw a:not(.yp-ph__btn) { color: #fff; text-decoration: underline; text-underline-offset: 3px; }
+.yp-gw__wrap { max-width: calc(1200px + 7rem); margin: 0 auto; padding-inline: 3.5rem; }
+.yp-gw__mu { font-size: 0.875rem; line-height: 1.5; color: var(--yp-dk-muted); }
+.yp-gw__eb { font-size: 0.75rem; font-weight: 600; letter-spacing: 0.22em; text-transform: uppercase; color: var(--yp-dk-yellow); }
+.yp-dark-main .yp-gw :is(h1, h2, h3) { margin: 0; font-family: var(--yp-dk-serif); font-weight: 400; color: #fff; }
+
+.yp-gw__staff { position: relative; z-index: 2; padding: calc(var(--yp-header-height, 90px) + 0.5rem) 1.5rem 0.75rem; text-align: center; font-size: 0.875rem; background: #1c2144; }
+.yp-gw__staff a { margin-left: 0.75rem; }
+.yp-gw__staff a[aria-current] { font-weight: 700; text-decoration: none !important; }
+
+/* Hero */
+.yp-gw__hero { position: relative; isolation: isolate; padding: calc(var(--yp-header-height, 90px) + 3.5rem) 0 4rem; }
+.yp-gw__staff + .yp-gw__hero { padding-top: 3.5rem; }
+.yp-gw__hero::before {
+	content: "";
+	position: absolute;
+	inset: 0;
+	z-index: -1;
+	background:
+		linear-gradient(90deg, rgba(6, 8, 22, 0.93), rgba(6, 8, 22, 0.6) 60%, rgba(6, 8, 22, 0.75)),
+		linear-gradient(0deg, var(--yp-dk-ink), rgba(6, 8, 22, 0) 45%),
+		var(--yp-gw-bg) center 100% / cover;
+}
+.yp-gw__heroin { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 560px); gap: 4rem; align-items: center; }
+.yp-dark-main .yp-gw h1 { margin: 1rem 0 1.25rem; font-size: clamp(2.9rem, 5.6vw, 5rem); line-height: 0.98; letter-spacing: -0.025em; }
+.yp-gw h1 em {
+	display: block;
+	width: fit-content;
+	padding: 0 0.08em 0.08em 0;
+	background: linear-gradient(90deg, #00aeef, #ec008c 55%, #ffe600);
+	-webkit-background-clip: text;
+	background-clip: text;
+	color: transparent;
+}
+.yp-gw .yp-gw__lede { max-width: 540px; margin-bottom: 1.5rem; font-size: 1.125rem; line-height: 1.5; color: rgba(255, 255, 255, 0.86); }
+.yp-gw__pic { overflow: hidden; border-radius: 24px; border: 1px solid rgba(255, 255, 255, 0.14); }
+.yp-gw__pic img { display: block; width: 100%; height: auto; max-height: 560px; object-fit: cover; }
+.yp-gw__cd { display: flex; gap: 0.6rem; margin-bottom: 0.75rem; }
+.yp-gw__cd div { min-width: 78px; padding: 0.75rem 0.6rem; border-radius: 16px; text-align: center; background: rgba(16, 18, 34, 0.6); border: 1px solid rgba(255, 255, 255, 0.16); }
+.yp-gw__cd b { display: block; font: 400 1.875rem/1.05 var(--yp-dk-serif); font-variant-numeric: tabular-nums; }
+.yp-gw__cd small { font-size: 0.8125rem; color: var(--yp-dk-muted); }
+
+/* Entry form */
+.yp-gw__form { display: grid; grid-template-columns: 1fr 1.3fr auto; gap: 0.9rem 0.75rem; align-items: end; }
+.yp-gw__form, .yp-gw__result, .yp-gw__rules { padding: 1.5rem 1.75rem; border-radius: 24px; background: var(--yp-dk-card); border: 1px solid rgba(255, 255, 255, 0.14); }
+/* Beats the site-wide form styles in global.css. */
+.yp-dark-main .yp-gw .yp-gw__f { margin: 0; }
+.yp-gw__f span { display: block; margin-bottom: 0.4rem; font-size: 0.875rem; font-weight: 600; }
+.yp-dark-main .yp-gw .yp-gw__f input { width: 100%; height: 48px; margin: 0; padding: 0 0.9rem; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.28); background: var(--yp-dk-ink); color: #fff; font: 400 1rem/1.4 Inter, sans-serif; }
+.yp-gw__form .yp-ph__btn { justify-content: center; height: 48px; border: 0; cursor: pointer; font-family: inherit; }
+.yp-gw__form .yp-ph__btn:disabled { opacity: 0.6; cursor: default; }
+.yp-gw__ticks, .yp-gw__form > p { grid-column: 1 / -1; }
+.yp-gw__ticks { display: flex; flex-wrap: wrap; gap: 0.6rem 1.75rem; }
+.yp-gw__ticks label { display: flex; gap: 0.6rem; font-size: 0.9375rem; line-height: 1.4; cursor: pointer; }
+.yp-gw__ticks input { flex: none; width: 20px; height: 20px; margin: 0; accent-color: #ec008c; }
+.yp-gw__error { font-weight: 600; color: #ffb4a8; }
+.yp-gw__hp { position: absolute; left: -9999px; }
+.yp-gw :is(input, button, a):focus-visible { outline: 2px solid #00aeef; outline-offset: 2px; }
+
+.yp-gw__result + *, .yp-gw__wrap + .yp-gw__wrap:not(.yp-gw__sec) { margin-top: 1rem; }
+.yp-gw__result { border-color: var(--yp-dk-yellow); }
+.yp-gw__result:focus { outline: none; }
+.yp-dark-main .yp-gw__result h2 { margin-bottom: 0.4rem; font-size: 1.75rem; line-height: 1.15; }
+.yp-gw__link { margin-top: 0.75rem; padding: 0; border: 0; background: none; color: #fff; font: 600 0.9375rem/1.4 Inter, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
+
+/* Line-up and rules */
+.yp-gw__sec { padding-top: 3.5rem; scroll-margin-top: 3rem; }
+.yp-dark-main .yp-gw__sec > h2 { margin: 0.6rem 0 1.5rem; font-size: clamp(2rem, 3.4vw, 2.9rem); line-height: 1; letter-spacing: -0.03em; }
+.yp-gw__weeks { display: grid; grid-template-columns: repeat(3, 1fr); gap: 1rem; }
+.yp-gw__week { display: flex; gap: 1rem; align-items: center; padding: 0.9rem; border-radius: 20px; background: var(--yp-dk-card); border: 1px solid var(--yp-dk-line); }
+.yp-gw__week.is-now { border-color: var(--yp-dk-yellow); }
+.yp-gw__thumb { flex: none; display: grid; place-items: center; width: 112px; height: 84px; overflow: hidden; border-radius: 12px; background: #1c2144; font: 400 2.4rem/1 var(--yp-dk-serif); }
+.yp-gw__thumb img { width: 100%; height: 100%; object-fit: cover; }
+.yp-dark-main .yp-gw__week h3 { font-size: 1.3rem; line-height: 1.2; }
+.yp-gw__rules { font-size: 0.9375rem; line-height: 1.6; color: rgba(255, 255, 255, 0.82); }
+.yp-gw__rules > * { max-width: 760px; }
+.yp-dark-main .yp-gw__rules h3 { margin: 1.5rem 0 0.35rem; font: 600 1.0625rem/1.3 Inter, sans-serif; }
+.yp-dark-main .yp-gw__rules h3:first-child { margin-top: 0; }
+.yp-gw__rules :is(p, ul) + p, .yp-gw__rules ul { margin: 0.6rem 0 0; }
+.yp-gw__rules ul { padding-left: 1.2rem; }
+
+@media (max-width: 900px) {
+	.yp-gw__wrap { padding-inline: 1.25rem; }
+	.yp-gw__heroin, .yp-gw__form, .yp-gw__weeks { grid-template-columns: minmax(0, 1fr); }
+	.yp-gw__heroin { gap: 1.75rem; }
+	.yp-gw__hero { padding: calc(var(--yp-header-height, 80px) + 1.75rem) 0 1.75rem; }
+	.yp-gw__staff + .yp-gw__hero { padding-top: 1.75rem; }
+	.yp-gw__hero::before { background: linear-gradient(180deg, var(--yp-dk-ink) 90px, rgba(6, 8, 22, 0.72) 40%, var(--yp-dk-ink)), var(--yp-gw-bg) center 100% / cover; }
+	.yp-gw__cd div { flex: 1; min-width: 0; }
+	.yp-gw__form, .yp-gw__result, .yp-gw__rules { padding: 1.25rem; }
+	/* The boxes to tick come before the button once it's one column. */
+	.yp-gw__form .yp-ph__btn { order: 1; }
+	.yp-gw__form > p { order: 2; }
+	.yp-gw__ticks { flex-direction: column; }
+}

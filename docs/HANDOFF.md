@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: weekly giveaway page (2026-12-26), branch claude/project-thread-l4elvm, 0.9.89.** See docs/SITE.md "Weekly giveaway". Tested on a throwaway WordPress install with the clock moved (photos, open, enter, confirm, each week, late link, draw, winner email, draw again, end, phone size); no real email was sent. Next: Jeff says merge, check the page exists and is hidden, then he adds real photos and dates and opens it.
+
 **Open: phone numbers checked at checkout (2026-12-26), branch claude/project-thread-hu9lh0, 0.9.88.** See docs/SITE.md "Phone numbers". Tested on a throwaway WordPress install (block checkout, Venmo pay link, order edit, the data sent to Shippo); not with a bought label, a card payment or Apple Pay. Next: Jeff says merge, check it's live.
 
 **Open: Venmo/Zelle matching for pay link orders (2026-12-26), branch claude/project-thread-q1f4jk, 0.9.87.** See docs/SITE.md "Venmo/Zelle sent from a pay link". Tested on a throwaway WordPress install by posting payments to the webhook; not with a real payment. Next: Jeff says merge, check it's live.

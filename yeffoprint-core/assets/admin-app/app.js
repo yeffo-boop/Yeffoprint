@@ -463,7 +463,7 @@
 		{ id: 'dashboard', label: 'Home', icon: 'sun', sections: [ 'dashboard' ] },
 		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'order-history', 'shipped', 'orders', 'email-orders', 'remakes', 'web-design-orders', 'abandoned-carts', 'disputes', 'manual-order' ] },
 		{ id: 'print-runs', label: 'Print floor', icon: 'printer', sections: [ 'print-runs', 'pack', 'print-station' ] },
-		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'retention', 'reviews', 'rewards', 'coupons', 'tracker-feedback' ] },
+		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'retention', 'reviews', 'rewards', 'coupons', 'giveaway', 'tracker-feedback' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'filament-colors', 'pricing' ] },
 		{ id: 'sales', label: 'Money', icon: 'coin', sections: [ 'sales', 'payouts', 'profit', 'costs', 'dose-tracker' ] },
 		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
@@ -504,6 +504,7 @@
 		labelsById[ 'dose-tracker' ] = 'Dose Tracker';
 		labelsById.shipped = 'Shipped';
 		labelsById.payouts = 'Payouts';
+		labelsById.giveaway = 'Giveaway';
 		// `#/design-sheet/{id}`: that order's labels to keep open beside the design app (next/design-sheet.js).
 		labelsById[ 'design-sheet' ] = 'Production view';
 		// `#/print-runs`: ready orders batched by vinyl, one sheet per material (next/print-runs.js).

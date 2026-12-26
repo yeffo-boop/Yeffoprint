@@ -1,0 +1,13 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "yeffoprint/giveaway",
+	"title": "Weekly giveaway",
+	"category": "theme",
+	"description": "This week's prize, the entry form, the line-up and the Official Rules.",
+	"supports": {
+		"html": false
+	},
+	"render": "file:./render.php",
+	"textdomain": "yeffoprint"
+}

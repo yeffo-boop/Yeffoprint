@@ -5423,3 +5423,28 @@ a.ypn-floor__step:focus {
 	letter-spacing: 0.08em;
 	text-transform: uppercase;
 }
+
+/* ---------- Customers › Giveaway (giveaway.js) ---------- */
+
+.ypn-gw__top { display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px; margin-bottom: 14px; }
+.ypn-gw__top > div:first-child { flex: 1 1 320px; }
+.ypn-gw__acts { display: flex; flex-wrap: wrap; gap: 8px; }
+.ypn-kpis.ypn-gw__kpis { grid-template-columns: repeat(3, 1fr); }
+.ypn-gw__rounds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
+.ypn-gw__rounds p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.ypn-gw__rounds + .ypn-card { margin-bottom: 14px; }
+.ypn-gw__set { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; margin: 0; padding: 14px 0 18px; border: 0; border-top: 1px solid var(--ypn-line); }
+.ypn-gw__set legend { float: left; grid-column: 1 / -1; padding: 0; font-weight: 700; }
+.ypn-gw__photo { display: grid; gap: 8px; align-content: start; justify-items: start; }
+.ypn-gw__photo img { width: 150px; height: 112px; object-fit: cover; border-radius: 10px; }
+.ypn-gw__fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-content: start; }
+.ypn-gw__f span { display: block; margin-bottom: 4px; font-size: 12.5px; color: var(--ypn-mute); }
+.ypn-gw__f input { width: 100%; }
+.ypn-gw__f--wide { grid-column: 1 / -1; }
+.ypn-gw__coupon { display: block; max-width: 320px; }
+.ypn-gw__scroll { overflow-x: auto; }
+
+@media (max-width: 800px) {
+	.ypn-gw__rounds, .ypn-gw__set { grid-template-columns: minmax(0, 1fr); }
+	.ypn-kpis.ypn-gw__kpis, .ypn-gw__fields { grid-template-columns: 1fr 1fr; }
+}
