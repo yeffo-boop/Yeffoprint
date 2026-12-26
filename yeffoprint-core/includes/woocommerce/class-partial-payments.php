@@ -35,6 +35,9 @@ class YeffoPrint_Partial_Payments {
 	/** Statuses an order can still take a payment in. */
 	private const OPEN_STATUSES = [ 'pending', 'on-hold', 'failed' ];
 
+	/** How long an unpaid pay link order still counts when matching a Venmo/Zelle payment. */
+	private const PAY_LINK_DAYS = 30;
+
 	/** Payment methods staff can pick when recording one by hand. */
 	public const METHODS = [
 		'venmo' => 'Venmo',
@@ -69,8 +72,9 @@ class YeffoPrint_Partial_Payments {
 
 	/**
 	 * Orders a Venmo/Zelle payment could belong to: On hold on that
-	 * gateway (the normal "waiting for the money" state), plus Pending/
-	 * Failed ones that already have part of their payment recorded.
+	 * gateway (the normal "waiting for the money" state), Pending/Failed
+	 * ones that already have part of their payment recorded, and pay
+	 * link orders (open_pay_link_orders()).
 	 *
 	 * @return \WC_Order[] Oldest first.
 	 */
@@ -84,11 +88,56 @@ class YeffoPrint_Partial_Payments {
 			'order'          => 'ASC',
 		] );
 
+		$open = [];
+		foreach ( $orders as $order ) {
+			if ( $order instanceof \WC_Order
+				&& ! $order->get_date_paid()
+				&& ( $order->has_status( 'on-hold' ) || self::received( $order ) > 0 ) ) {
+				$open[ $order->get_id() ] = $order;
+			}
+		}
+
+		foreach ( self::open_pay_link_orders() as $order ) {
+			$open[ $order->get_id() ] = $order;
+		}
+
+		return array_values( $open );
+	}
+
+	/**
+	 * Recent staff-created orders whose customer hasn't finished the pay
+	 * page. That page shows the Venmo button and Zelle details before
+	 * "Pay for order" is pressed, so customers send the money and leave
+	 * (YP-1313): the order stays Pending with no payment method, or with
+	 * the one they tried first. Left out until shipping is picked, since
+	 * the total isn't final before that.
+	 *
+	 * @return \WC_Order[] Oldest first.
+	 */
+	private static function open_pay_link_orders(): array {
+		$orders = wc_get_orders( [
+			'type'         => 'shop_order',
+			'status'       => [ 'pending', 'failed' ],
+			'created_via'  => 'yeffoprint-admin',
+			'date_created' => '>' . ( time() - self::PAY_LINK_DAYS * DAY_IN_SECONDS ),
+			'limit'        => -1,
+			'orderby'      => 'date',
+			'order'        => 'ASC',
+		] );
+
 		return array_values( array_filter( $orders, static function ( $order ) {
 			return $order instanceof \WC_Order
-				&& ! $order->get_date_paid()
-				&& ( $order->has_status( 'on-hold' ) || self::received( $order ) > 0 );
+				&& self::is_open_pay_link( $order )
+				&& ! YeffoPrint_Order_Pay_Address::shipping_not_chosen_yet( $order );
 		} ) );
+	}
+
+	/** True for a staff-created order still waiting on its pay page, with nothing received yet. */
+	public static function is_open_pay_link( \WC_Order $order ): bool {
+		return 'yeffoprint-admin' === $order->get_created_via()
+			&& $order->has_status( [ 'pending', 'failed' ] )
+			&& ! $order->get_date_paid()
+			&& self::received( $order ) <= 0;
 	}
 
 	/**

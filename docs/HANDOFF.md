@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: Venmo/Zelle matching for pay link orders (2026-12-26), branch claude/project-thread-q1f4jk, 0.9.87.** See docs/SITE.md "Venmo/Zelle sent from a pay link". Tested on a throwaway WordPress install by posting payments to the webhook; not with a real payment. Next: Jeff says merge, check it's live.
+
 **Open: remake any item (2026-12-25), branch claude/project-thread-cmr17r, 0.9.86.** See docs/SITE.md "Remake any item". Tested on a throwaway WordPress install at phone size (panel stickers, die-cut, older sticker, 3D print, labels; create, Print runs send, print files, Pack box, slip). Not tested: a real print, a bought label. Next: Jeff says merge, check it's live, he retries the sticker order.
 
 **Open: QR cap stickers without the thin ring (2026-12-26), branch claude/project-thread-3zmaz3, 0.9.85.** See docs/SITE.md "QR cap stickers without a thin ring". Tested by drawing the print files both ways and decoding the code at small sizes; not on a real print. Next: Jeff picks the look, merge, check it's live.
