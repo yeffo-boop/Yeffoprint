@@ -548,7 +548,11 @@ class YeffoPrint_Cut_Pdf {
 		$W   = $sw + 2 * $b;
 		$H   = $sh + 2 * $b;
 		$acc = self::clear( $W, $H );
-		imagecopy( $acc, $src, $b, $b, 0, 0, $sw, $sh );
+		// Drawn a few times so a round edge's half-clear pixels turn solid;
+		// grown as they are, they leave light streaks in the bleed.
+		for ( $i = 0; $i < 8; $i++ ) {
+			imagecopy( $acc, $src, $b, $b, 0, 0, $sw, $sh );
+		}
 		imagedestroy( $src );
 
 		$dirs = [ [ 1, 0 ], [ -1, 0 ], [ 0, 1 ], [ 0, -1 ], [ 1, 1 ], [ 1, -1 ], [ -1, 1 ], [ -1, -1 ] ];

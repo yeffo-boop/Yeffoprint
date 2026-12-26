@@ -208,6 +208,20 @@ class YeffoPrint_Cap_Stickers {
 	 * Artwork
 	 * ---------------------------------------------------------------- */
 
+	/**
+	 * The QR cap's white panel: a rounded square on the solid color, half
+	 * its side and its corner radius in the 100-unit square. Its corners
+	 * end 0.026" inside a 0.5" cut. It replaced a white circle with a
+	 * 0.017" color ring, where the printer's normal cut drift showed as a
+	 * lopsided ring. Same numbers in sticker-packs.js vialQr() and
+	 * configurator.js capSvg().
+	 */
+	private const QR_PANEL   = 37;
+	private const QR_PANEL_R = 18;
+
+	/** Width of the QR code with one white module around it. */
+	private const QR_SIDE = 64.771;
+
 	/** The cap sticker as SVG, sized in inches (vector print file). */
 	public static function svg( string $mode, array $match, string $qr_text = '' ): string {
 		$d     = $match['large'] ? 0.75 : 0.5;
@@ -219,16 +233,16 @@ class YeffoPrint_Cap_Stickers {
 			if ( ! is_string( $qr ) || ! preg_match( '/viewBox="0 0 (\d+) (\d+)"/', $qr, $m ) ) {
 				return '';
 			}
-			// Trim the 4-module quiet zone to 1: the white sticker is the border.
+			// Trim the quiet zone off: the white panel is the border.
 			$n    = (int) $m[1];
-			$qr   = preg_replace( '/viewBox="0 0 \d+ \d+"/', 'viewBox="3 3 ' . ( $n - 6 ) . ' ' . ( $n - 6 ) . '"', $qr );
-			$side = ( 50 - 3.4 - 0.8 ) * M_SQRT2;
+			$qr   = preg_replace( '/viewBox="0 0 \d+ \d+"/', 'viewBox="4 4 ' . ( $n - 8 ) . ' ' . ( $n - 8 ) . '"', $qr );
+			$side = self::QR_SIDE * ( $n - 8 ) / ( $n - 6 );
 			$at   = round( 50 - $side / 2, 3 );
 			$qr   = preg_replace( '/ width="\d+" height="\d+"/', ' x="' . $at . '" y="' . $at . '" width="' . round( $side, 3 ) . '" height="' . round( $side, 3 ) . '"', $qr, 1 );
 			$qr   = str_replace( ' xmlns="http://www.w3.org/2000/svg"', '', $qr );
 			return $head
-				. '<circle cx="50" cy="50" r="50" fill="#FFFFFF"/>'
-				. '<circle cx="50" cy="50" r="48.3" fill="none" stroke="' . esc_attr( $color ) . '" stroke-width="3.4"/>'
+				. '<circle cx="50" cy="50" r="50" fill="' . esc_attr( $color ) . '"/>'
+				. '<rect x="' . ( 50 - self::QR_PANEL ) . '" y="' . ( 50 - self::QR_PANEL ) . '" width="' . 2 * self::QR_PANEL . '" height="' . 2 * self::QR_PANEL . '" rx="' . self::QR_PANEL_R . '" fill="#FFFFFF"/>'
 				. $qr
 				. '</svg>';
 		}
@@ -281,9 +295,18 @@ class YeffoPrint_Cap_Stickers {
 				return '';
 			}
 			$disc( 50, $color );
-			$disc( 46.6, $white );
+			$from  = ( 50 - self::QR_PANEL ) * $unit;
+			$to    = $px - $from - 1;
+			$round = self::QR_PANEL_R * $unit;
+			imagefilledrectangle( $img, (int) ( $from + $round ), (int) $from, (int) ( $to - $round ), (int) $to, $white );
+			imagefilledrectangle( $img, (int) $from, (int) ( $from + $round ), (int) $to, (int) ( $to - $round ), $white );
+			foreach ( [ $from + $round, $to - $round ] as $cx ) {
+				foreach ( [ $from + $round, $to - $round ] as $cy ) {
+					imagefilledellipse( $img, (int) $cx, (int) $cy, (int) ( 2 * $round ), (int) ( 2 * $round ), $white );
+				}
+			}
 			// One white module around the code, like svg().
-			$cell  = ( 50 - 3.4 - 0.8 ) * M_SQRT2 / ( count( $rows ) + 2 ) * $unit;
+			$cell  = self::QR_SIDE / ( count( $rows ) + 2 ) * $unit;
 			$at    = $px / 2 - $cell * count( $rows ) / 2;
 			$black = imagecolorallocate( $img, 0, 0, 0 );
 			foreach ( $rows as $y => $row ) {

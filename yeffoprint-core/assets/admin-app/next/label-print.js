@@ -695,7 +695,11 @@
 			return c;
 		}
 		var acc = blank();
-		acc.getContext( '2d' ).drawImage( trim, b, b );
+		// Drawn a few times so the round edge's half-clear pixels turn solid;
+		// grown as they are, they leave light streaks in the bleed.
+		for ( var i = 0; i < 8; i++ ) {
+			acc.getContext( '2d' ).drawImage( trim, b, b );
+		}
 		for ( var grown = 0; grown < b; ) {
 			var step = Math.max( 1, Math.min( grown || 1, b - grown ) );
 			var next = blank();
