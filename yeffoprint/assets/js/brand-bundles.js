@@ -166,7 +166,78 @@
 
 	function tileHtml( t ) {
 		return '<button type="button" class="yp-bb__tpl' + ( t.id === state.templateId ? ' is-on' : '' ) + '" data-bb-template="' + t.id + '" aria-pressed="' + ( t.id === state.templateId ) + '">' +
-			'<span>' + ( t.image ? '<img src="' + esc( t.image ) + '" alt="" loading="lazy">' : '' ) + '</span>' + esc( t.title ) + '</button>';
+			'<span class="yp-bb__tplart is-loading" data-bb-tile="' + t.id + '"></span>' + esc( t.title ) + '</button>';
+	}
+
+	/** Loads a few drawings at a time, so a long list of tiles doesn't flood the server. */
+	var waiting = [];
+	var loading = 0;
+	function nextTile() {
+		while ( loading < 4 && waiting.length ) {
+			loading++;
+			drawTile( waiting.shift() ).then( function () {
+				loading--;
+				nextTile();
+			} );
+		}
+	}
+
+	/** A template as its whole vial label, drawn live with this brand and first compound like the rest of the page. */
+	function drawTile( el ) {
+		if ( ! el.isConnected ) { return Promise.resolve(); }
+		var id = Number( el.getAttribute( 'data-bb-tile' ) );
+		return art.schema( id, state.sizeId ).then( function ( s ) {
+			var sized = art.sizeOf( s, 'vial', state.sizeId ) || s.sizes.filter( function ( x ) { return 'box' !== x.layout && x.print_width_mm > 0; } )[ 0 ];
+			var label = document.createElement( 'span' );
+			el.innerHTML = '';
+			el.appendChild( label );
+			if ( ! sized || ! art.mount( label, s, 'vial', sized.id, art.values( s, lookFor( s, isOwn( id ) ), shownLabels()[ 0 ] ), true ) ) {
+				throw new Error( 'drawing' );
+			}
+			// Some drawings are a little narrower than the label; the tile takes the drawing's shape, so no blank strips show beside it.
+			var view = label.querySelector( 'svg' ).viewBox.baseVal;
+			if ( view && view.width && view.height ) {
+				label.style.aspectRatio = view.width + ' / ' + view.height;
+				label.classList.toggle( 'is-narrow', view.width / view.height < 45 / 21 );
+			}
+		} ).catch( function () {
+			var t = allDesigns().filter( function ( x ) { return x.id === id; } )[ 0 ];
+			el.innerHTML = t && t.image ? '<img src="' + esc( t.image ) + '" alt="">' : '';
+		} ).then( function () { el.classList.remove( 'is-loading' ); } );
+	}
+
+	/** Draws the tiles in `box`, each once it's near the screen. `scroller` = the dialog they scroll in. */
+	function drawTiles( box, scroller ) {
+		if ( box.ypWatch ) { box.ypWatch.disconnect(); }
+		var tiles = box.querySelectorAll( '[data-bb-tile]' );
+		var start = function ( el ) {
+			if ( -1 === waiting.indexOf( el ) ) { waiting.push( el ); }
+			nextTile();
+		};
+		if ( ! window.IntersectionObserver ) {
+			tiles.forEach( start );
+			return;
+		}
+		box.ypWatch = new IntersectionObserver( function ( entries, watch ) {
+			entries.forEach( function ( x ) {
+				if ( x.isIntersecting ) {
+					watch.unobserve( x.target );
+					start( x.target );
+				}
+			} );
+		}, { root: scroller || null, rootMargin: '250px' } );
+		tiles.forEach( function ( el ) { box.ypWatch.observe( el ); } );
+	}
+
+	function seeAll() {
+		var grid = dialog.querySelector( '[data-bb-all-grid]' );
+		var b = brand();
+		grid.innerHTML = opts.templates.map( tileHtml ).join( '' );
+		var note = dialog.querySelector( '[data-bb-all-note]' );
+		if ( note ) { note.textContent = b ? 'Shown in ' + b.name + '\u2019s colors' : ''; } // Missing on a page cached before it was added.
+		dialog.showModal();
+		dialog.scrollTop = 0;
+		drawTiles( grid, dialog );
 	}
 
 	function renderTemplates() {
@@ -473,6 +544,7 @@
 		drawStage( look, labels );
 		drawClose( look, labels );
 		drawThumbs( look, labels );
+		drawTiles( $( '[data-bb-templates]' ) );
 		drawAlts();
 	}
 
@@ -720,9 +792,9 @@
 		if ( t.hasAttribute( 'data-bb-tab' ) ) {
 			state.tab = t.getAttribute( 'data-bb-tab' );
 			renderTemplates();
+			drawTiles( $( '[data-bb-templates]' ) );
 		} else if ( t.hasAttribute( 'data-bb-see-all' ) ) {
-			dialog.querySelector( '[data-bb-all-grid]' ).innerHTML = opts.templates.map( tileHtml ).join( '' );
-			dialog.showModal();
+			seeAll();
 		} else if ( t.hasAttribute( 'data-bb-add-row' ) ) {
 			state.labels.push( blankLabel() );
 			renderRows();

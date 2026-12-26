@@ -47,10 +47,15 @@
 .yp-bb__altart { display: grid; grid-template-columns: minmax(0, 1fr) 62px; gap: 16px; align-items: center; margin-bottom: 12px; }
 
 /* Design and brand */
-.yp-bb__tpls { display: grid; grid-template-columns: repeat(4, 1fr); gap: 8px; margin: 12px 0; }
-.yp-bb__tpl { display: flex; flex-direction: column; justify-content: space-between; gap: 6px; border: 1.5px solid var(--bb-field); border-radius: 12px; background: #fff; padding: 6px 6px 8px; font: 500 12.5px/1.25 Inter, sans-serif; color: var(--bb-ink); text-align: center; cursor: pointer; }
-.yp-bb__tpl span { display: block; aspect-ratio: 1; border-radius: 8px; overflow: hidden; background: #F3F1ED; }
-.yp-bb__tpl img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.yp-bb__tpls { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin: 12px 0; }
+.yp-bb__tpl { display: flex; flex-direction: column; justify-content: space-between; gap: 9px; min-width: 0; border: 1.5px solid var(--bb-field); border-radius: 12px; background: #fff; padding: 10px 10px 9px; font: 500 13px/1.25 Inter, sans-serif; color: var(--bb-ink); text-align: center; cursor: pointer; }
+/* The whole label at its own shape; the outline and shadow keep a white label visible on the white tile. */
+.yp-bb__tplart { display: flex; align-items: center; justify-content: center; aspect-ratio: 45 / 21; }
+.yp-bb__tplart > span { display: block; width: 100%; min-width: 0; border-radius: 4px; overflow: hidden; background: #fff; box-shadow: 0 0 0 1px rgba(20, 20, 20, .1), 0 2px 6px rgba(20, 20, 20, .14); }
+.yp-bb__tplart > span.is-narrow { width: auto; height: 100%; }
+.yp-bb__tplart > img { display: block; width: 100%; height: 100%; min-height: 0; object-fit: contain; }
+.yp-bb__tplart.is-loading { border-radius: 4px; background: #F0EEEA; }
+@media (hover: hover) { .yp-bb__tpl:hover { border-color: var(--bb-ink); } }
 .yp-bb__tpl.is-on { border-color: var(--bb-ink); box-shadow: inset 0 0 0 1px var(--bb-ink); font-weight: 700; }
 .yp-bb__tpl--all { justify-content: center; background: #F7F6F3; font-weight: 600; }
 .yp-bb__brand { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; background: #F7F6F3; border-radius: 12px; padding: 11px 14px; }
@@ -114,12 +119,13 @@
 .yp-bb__bar { display: none; }
 
 /* All templates */
-.yp-bb__all { width: min(920px, 94vw); max-height: 86vh; border: 0; border-radius: 18px; padding: 0; color: #141414; }
+.yp-bb__all { width: min(1080px, 94vw); max-height: 86vh; border: 0; border-radius: 18px; padding: 0; color: #141414; }
 .yp-bb__all::backdrop { background: rgba(10, 11, 22, .6); }
 .yp-bb__allhead { position: sticky; top: 0; z-index: 1; display: flex; justify-content: space-between; align-items: center; background: #fff; padding: 16px 20px; border-bottom: 1px solid #E7E5E1; }
 .yp-bb__allhead h2 { margin: 0; font-size: 18px; }
+.yp-bb__allhead small { margin-left: 8px; font: 400 13px/1.3 Inter, sans-serif; color: #6B675F; }
 .yp-bb__allhead button { border: 0; background: none; font-size: 28px; line-height: 1; cursor: pointer; color: inherit; }
-.yp-bb__allgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 12px; padding: 20px; --bb-ink: #141414; --bb-field: #DDD9D2; }
+.yp-bb__allgrid { display: grid; grid-template-columns: repeat(auto-fill, minmax(220px, 1fr)); gap: 14px; padding: 20px; --bb-ink: #141414; --bb-field: #DDD9D2; }
 
 @media (max-width: 1080px) {
 	.yp-bb__layout { grid-template-columns: minmax(0, 1fr); grid-template-rows: none; }
@@ -135,7 +141,8 @@
 	.yp-bb__zoom { grid-template-columns: 84px 84px minmax(0, 1fr); gap: 18px; }
 	.yp-bb__zoom .yp-bb__item--vial { grid-column: 1 / -1; }
 	.yp-bb__altgrid { grid-template-columns: 1fr; }
-	.yp-bb__tpl { font-size: 11.5px; padding: 4px 4px 7px; }
+	.yp-bb__allgrid { grid-template-columns: 1fr 1fr; gap: 10px; padding: 14px; }
+	.yp-bb__tpl { font-size: 12.5px; padding: 7px 7px 8px; }
 	.yp-bb__rowhead { display: none; }
 	.yp-bb__row { padding: 12px 0; margin: 0; border-top: 1px solid #EFEDE8; }
 	.yp-bb__row:first-child { border-top: 0; padding-top: 0; }
