@@ -60,6 +60,8 @@ class YeffoPrint_Order_Pay_Address {
 		add_action( 'wp_enqueue_scripts', [ $this, 'enqueue_script' ] );
 		add_action( 'wp_ajax_yeffoprint_pay_order_shipping', [ $this, 'ajax_select_shipping' ] );
 		add_action( 'wp_ajax_nopriv_yeffoprint_pay_order_shipping', [ $this, 'ajax_select_shipping' ] );
+		add_action( 'wp_ajax_yeffoprint_pay_order_address', [ $this, 'ajax_save_address' ] );
+		add_action( 'wp_ajax_nopriv_yeffoprint_pay_order_address', [ $this, 'ajax_save_address' ] );
 
 		// Invoice email for an order still waiting on the customer's
 		// shipping pick: say so, and that the total excludes it.
@@ -176,6 +178,7 @@ class YeffoPrint_Order_Pay_Address {
 			'orderId'         => $order->get_id(),
 			'nonce'           => wp_create_nonce( 'yeffoprint_pay_order_shipping' ),
 			'domesticCountry' => YeffoPrint_Shippo_Settings::domestic_country(),
+			'missingTitle'    => __( 'Before you send the payment, please finish your details:', 'yeffoprint-core' ),
 		] );
 	}
 
@@ -397,6 +400,54 @@ class YeffoPrint_Order_Pay_Address {
 			return;
 		}
 
+		[ 'errors' => $errors, 'shipping' => $shipping, 'billing' => $billing, 'picked' => $picked ] = $this->check_posted( $order );
+
+		if ( $errors ) {
+			foreach ( $errors as $error ) {
+				wc_add_notice( $error, 'error' );
+			}
+			return;
+		}
+
+		$this->save_addresses( $order, $shipping, $billing );
+
+		if ( $picked ) {
+			self::set_chosen_shipping( $order, $picked );
+		}
+
+		$express = ! empty( $_POST['yp_pay_express'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- covered by pay_action()'s own woocommerce-pay nonce.
+		if ( $express !== YeffoPrint_Express_Order::is_express( $order ) ) {
+			YeffoPrint_Express_Order::set_on_order( $order, $express );
+			if ( YeffoPrint_Express_Order::is_express( $order ) ) {
+				$order->add_order_note( __( 'Customer added Express production on the payment page.', 'yeffoprint' ) );
+			}
+		}
+
+		if ( $picked ) {
+			$order->add_order_note( sprintf(
+				/* translators: %s: shipping method name */
+				__( 'Customer chose %s on the payment page.', 'yeffoprint' ),
+				$picked['label']
+			) );
+		}
+
+		// Also fills a customer account's own saved address when it has
+		// none — same "never overwrite an existing one" rule as
+		// class-manual-order-creator.php's own maybe_save_address_to_profile().
+		if ( $order->get_customer_id() ) {
+			$this->maybe_save_to_profile( $order->get_customer_id(), $shipping );
+		}
+
+		$order->calculate_totals();
+		$order->save();
+	}
+
+	/**
+	 * Reads and checks the posted addresses and shipping pick. Saves nothing.
+	 *
+	 * @return array{errors:string[],shipping:array,billing:array,picked:?array}
+	 */
+	private function check_posted( \WC_Order $order ): array {
 		$errors = [];
 
 		$shipping = $this->posted_address( 'shipping' );
@@ -441,72 +492,54 @@ class YeffoPrint_Order_Pay_Address {
 			}
 		}
 
-		if ( $errors ) {
-			foreach ( $errors as $error ) {
-				wc_add_notice( $error, 'error' );
-			}
-			return;
-		}
-
 		if ( ! $billing_differs ) {
 			$billing = $shipping;
 		} elseif ( '' === $billing['phone'] ) {
 			$billing['phone'] = $shipping['phone'];
 		}
 
-		$before = self::order_address( $order, 'shipping' ) + [ 'billing' => self::order_address( $order, 'billing' ) ];
+		return compact( 'errors', 'shipping', 'billing', 'picked' );
+	}
+
+	/** Puts checked addresses on the order (without saving it) and notes what the customer changed. */
+	private function save_addresses( \WC_Order $order, array $shipping, array $billing ): bool {
+		$before = [ self::order_address( $order, 'shipping' ), self::order_address( $order, 'billing' ) ];
 
 		self::apply_address( $order, 'shipping', $shipping );
 		self::apply_address( $order, 'billing', $billing );
 
-		if ( $picked ) {
-			self::set_chosen_shipping( $order, $picked );
-		}
+		$changed = $before !== [ self::order_address( $order, 'shipping' ), self::order_address( $order, 'billing' ) ];
 
-		$after = self::order_address( $order, 'shipping' ) + [ 'billing' => self::order_address( $order, 'billing' ) ];
-
-		if ( self::needs_address( $order ) || $order->get_meta( self::NEEDS_ADDRESS_META ) ) {
+		if ( $order->get_meta( self::NEEDS_ADDRESS_META ) ) {
 			$order->update_meta_data( self::NEEDS_ADDRESS_META, '' );
 			$order->add_order_note( __( 'Customer provided their shipping address on the payment page.', 'yeffoprint' ) );
-		} elseif ( $before !== $after ) {
+			$changed = true;
+		} elseif ( $changed ) {
 			$order->add_order_note( __( 'Customer updated their address on the payment page.', 'yeffoprint' ) );
 		}
 
-		$express = ! empty( $_POST['yp_pay_express'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- covered by pay_action()'s own woocommerce-pay nonce.
-		if ( $express !== YeffoPrint_Express_Order::is_express( $order ) ) {
-			YeffoPrint_Express_Order::set_on_order( $order, $express );
-			if ( YeffoPrint_Express_Order::is_express( $order ) ) {
-				$order->add_order_note( __( 'Customer added Express production on the payment page.', 'yeffoprint' ) );
-			}
-		}
-
-		if ( $picked ) {
-			$order->add_order_note( sprintf(
-				/* translators: %s: shipping method name */
-				__( 'Customer chose %s on the payment page.', 'yeffoprint' ),
-				$picked['label']
-			) );
-		}
-
-		// Also fills a customer account's own saved address when it has
-		// none — same "never overwrite an existing one" rule as
-		// class-manual-order-creator.php's own maybe_save_address_to_profile().
-		if ( $order->get_customer_id() ) {
-			$this->maybe_save_to_profile( $order->get_customer_id(), $shipping );
-		}
-
-		$order->calculate_totals();
-		$order->save();
+		return $changed;
 	}
 
 	/**
-	 * Live totals as the customer picks a shipping method or ticks
-	 * Express, before they
-	 * submit — same order-key ownership check as class-card-surcharge.php's
-	 * own AJAX handler, which pay-order-address.js re-runs right after this
-	 * so the card fee is sized from the new total.
+	 * Saves the address and phone as soon as they're complete. Venmo and
+	 * Zelle customers can pay from this page without ever pressing "Pay for
+	 * order", and their phone and address were lost. Answers with what's
+	 * still missing, which the page shows above the Venmo and Zelle details.
 	 */
-	public function ajax_select_shipping(): void {
+	public function ajax_save_address(): void {
+		$order = self::ajax_order();
+		$check = $this->check_posted( $order );
+
+		if ( ! $check['errors'] && $this->save_addresses( $order, $check['shipping'], $check['billing'] ) ) {
+			$order->save();
+		}
+
+		wp_send_json_success( [ 'errors' => array_map( 'wp_strip_all_tags', $check['errors'] ) ] );
+	}
+
+	/** The order a page request is about, once its nonce and order key check out. */
+	private static function ajax_order(): \WC_Order {
 		check_ajax_referer( 'yeffoprint_pay_order_shipping', 'nonce' );
 
 		$order_id  = isset( $_POST['order_id'] ) ? absint( $_POST['order_id'] ) : 0;
@@ -520,6 +553,19 @@ class YeffoPrint_Order_Pay_Address {
 		if ( ! self::is_editable( $order ) ) {
 			wp_send_json_error( [ 'message' => __( 'This order no longer needs payment.', 'yeffoprint-core' ) ], 400 );
 		}
+
+		return $order;
+	}
+
+	/**
+	 * Live totals as the customer picks a shipping method or ticks
+	 * Express, before they
+	 * submit — same order-key ownership check as class-card-surcharge.php's
+	 * own AJAX handler, which pay-order-address.js re-runs right after this
+	 * so the card fee is sized from the new total.
+	 */
+	public function ajax_select_shipping(): void {
+		$order = self::ajax_order();
 
 		// Shipping pick — only sent (and only honored) on a "customer picks" order.
 		if ( isset( $_POST['option'] ) && self::customer_picks_shipping( $order ) ) {
@@ -627,6 +673,13 @@ class YeffoPrint_Order_Pay_Address {
 		if ( $is_shipping && '' === $address['phone'] ) {
 			/* translators: %s: Shipping */
 			$errors[] = sprintf( __( '%s address: Phone is required.', 'yeffoprint' ), $which );
+		} elseif ( '' !== $address['phone'] ) {
+			$phone = YeffoPrint_Phone_Number::format( $address['phone'], $address['country'] );
+			if ( null === $phone ) {
+				$errors[] = YeffoPrint_Phone_Number::error_message( $address['country'], $is_shipping ? 'shipping' : 'billing' );
+			} else {
+				$address['phone'] = $phone;
+			}
 		}
 
 		foreach ( $fields as $key => $field ) {

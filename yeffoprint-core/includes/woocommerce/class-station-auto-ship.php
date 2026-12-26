@@ -100,6 +100,12 @@ class YeffoPrint_Station_Auto_Ship {
 		}
 		$customs = null;
 		if ( 'international' === YeffoPrint_Shippo_Settings::region_for_country( (string) $address['country'] ) ) {
+			// Carriers refuse a label abroad over a bad phone number: say so first.
+			if ( null === YeffoPrint_Phone_Number::format( (string) $address['phone'], (string) $address['country'] ) ) {
+				return $hold( 'phone', '' === trim( (string) $address['phone'] )
+					? __( 'International labels need the customer’s phone number. Add it on the order page.', 'yeffoprint-core' )
+					: __( 'The customer’s phone number doesn’t look right. Fix it on the order page.', 'yeffoprint-core' ) );
+			}
 			$customs = self::customs( $root, ! $remake );
 			if ( is_string( $customs ) ) {
 				return $hold( 'customs', $customs );

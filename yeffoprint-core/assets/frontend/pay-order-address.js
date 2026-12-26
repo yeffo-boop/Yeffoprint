@@ -7,6 +7,9 @@
  * ticked. The card-surcharge
  * script (pay-order-surcharge.js) is then re-run by re-firing the checked
  * payment radio's change event, so its fee is sized from the new total.
+ * Also saves the address and phone once they're complete, and keeps the
+ * Venmo and Zelle details hidden until then: those customers can pay from
+ * here without pressing "Pay for order".
  * No build step, matching the rest of this codebase's JS.
  */
 ( function ( $ ) {
@@ -28,6 +31,86 @@
 		} );
 	}
 
+	var orderKey = new URLSearchParams( window.location.search ).get( 'key' ) || '';
+	var saves    = 0;
+
+	/** Shows what's missing in place of the Venmo and Zelle details, or the details when nothing is. */
+	function showMissing( errors ) {
+		document.querySelectorAll( '.yp-blocks-payment-handle' ).forEach( function ( details ) {
+			var box  = details.parentNode;
+			var note = box.querySelector( '[data-yp-pay-missing]' );
+			if ( ! note ) {
+				note = document.createElement( 'div' );
+				note.className = 'yp-pay-missing';
+				note.setAttribute( 'data-yp-pay-missing', '' );
+				note.setAttribute( 'role', 'status' );
+				box.insertBefore( note, details );
+			}
+			note.textContent = '';
+			if ( errors.length ) {
+				var title = document.createElement( 'strong' );
+				title.textContent = settings.missingTitle;
+				note.appendChild( title );
+				errors.forEach( function ( error ) {
+					var line = document.createElement( 'p' );
+					line.textContent = error;
+					note.appendChild( line );
+				} );
+			}
+			note.hidden = ! errors.length;
+			box.classList.toggle( 'yp-pay-waiting', errors.length > 0 );
+		} );
+	}
+
+	function saveAddress() {
+		var turn = ++saves;
+		var body = new URLSearchParams( {
+			action: 'yeffoprint_pay_order_address',
+			nonce: settings.nonce,
+			order_id: settings.orderId,
+			order_key: orderKey
+		} );
+		root.querySelectorAll( 'input[name], select[name]' ).forEach( function ( field ) {
+			if ( ( 'checkbox' !== field.type && 'radio' !== field.type ) || field.checked ) {
+				body.append( field.name, field.value );
+			}
+		} );
+
+		window.fetch( settings.ajaxUrl, {
+			method: 'POST',
+			credentials: 'same-origin',
+			headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
+			body: body.toString()
+		} )
+			.then( function ( response ) { return response.json(); } )
+			.then( function ( json ) {
+				if ( turn === saves ) {
+					showMissing( json && json.success && json.data && json.data.errors ? json.data.errors : [] );
+				}
+			} )
+			.catch( function () {
+				// Never keep the payment details from them over a lost request.
+				if ( turn === saves ) {
+					showMissing( [] );
+				}
+			} );
+	}
+
+	var saveTimer = null;
+	function saveSoon() {
+		window.clearTimeout( saveTimer );
+		// Autofill changes many boxes at once.
+		saveTimer = window.setTimeout( saveAddress, 400 );
+	}
+	// jQuery's change event also covers WooCommerce's country and state dropdowns.
+	if ( $ ) {
+		$( root ).on( 'change', 'input, select', saveSoon );
+	} else {
+		root.addEventListener( 'change', saveSoon );
+	}
+	// After the shipping options below have settled on a pick.
+	saveSoon();
+
 	var shippingBlock = root.querySelector( '[data-yp-pay-shipping]' );
 	var expressBox    = root.querySelector( 'input[name="yp_pay_express"]' );
 	if ( ! shippingBlock && ! expressBox ) {
@@ -36,7 +119,6 @@
 
 	var emptyNote = shippingBlock ? shippingBlock.querySelector( '[data-yp-shipping-empty]' ) : null;
 	var tfoot     = document.querySelector( 'table.shop_table tfoot' );
-	var orderKey  = new URLSearchParams( window.location.search ).get( 'key' ) || '';
 
 	function country() {
 		var field = document.getElementById( 'shipping_country' );

@@ -483,7 +483,10 @@ class YeffoPrint_Shippo_Client {
 			'zip'     => $address['zip'] ?? '',
 			'country' => $address['country'] ?? '',
 			'email'   => $address['email'] ?? '',
-			'phone'   => $address['phone'] ?? '',
+			// Orders from before checkout checked phone numbers, and ones staff
+			// or Telegram typed, may hold it as dialed at home: carriers refuse
+			// that abroad.
+			'phone'   => YeffoPrint_Phone_Number::for_label( (string) ( $address['phone'] ?? '' ), (string) ( $address['country'] ?? '' ) ),
 		], static fn( $value, $key ) => '' !== $value || ! in_array( $key, [ 'email', 'phone' ], true ), ARRAY_FILTER_USE_BOTH );
 	}
 

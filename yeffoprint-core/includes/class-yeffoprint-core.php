@@ -112,6 +112,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-card-surcharge.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-card-surcharge-blocks-integration.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-pay-address.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-phone-number.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-checkout-phone-required.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-away-mode-checkout-notice.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-international-duties-notice.php';

@@ -417,7 +417,10 @@ class YeffoPrint_Admin_Shippo_Controller {
 			// Direct report: UPS wasn't offered for an international
 			// customer. Carriers like UPS need the recipient's phone (and
 			// often email) for international shipments, and neither was sent.
-			'phone'   => $order->get_shipping_phone() ?: $order->get_billing_phone(),
+			// Each number is read by its own address's country.
+			'phone'   => $order->get_shipping_phone()
+				? YeffoPrint_Phone_Number::for_label( $order->get_shipping_phone(), $has_shipping ? $order->get_shipping_country() : $order->get_billing_country() )
+				: YeffoPrint_Phone_Number::for_label( $order->get_billing_phone(), $order->get_billing_country() ),
 			'email'   => $order->get_billing_email(),
 		];
 	}
