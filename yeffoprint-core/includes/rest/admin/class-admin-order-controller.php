@@ -518,6 +518,14 @@ class YeffoPrint_Admin_Order_Controller {
 				if ( (string) $order->{$getter}() === $value ) {
 					continue;
 				}
+				// Country is saved before phone, so this reads the new one.
+				if ( 'phone' === $field && '' !== $value ) {
+					$country = (string) $order->{"get_{$type}_country"}();
+					$value   = YeffoPrint_Phone_Number::format( $value, $country );
+					if ( null === $value ) {
+						return new \WP_Error( 'yeffoprint_invalid_phone', YeffoPrint_Phone_Number::error_message( $country, $type ), [ 'status' => 400 ] );
+					}
+				}
 				$order->{"set_{$type}_{$field}"}( $value );
 				$changed[ $type ] = true;
 			}

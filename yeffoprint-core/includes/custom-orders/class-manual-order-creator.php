@@ -1646,6 +1646,9 @@ class YeffoPrint_Manual_Order_Creator {
 			return null;
 		}
 
+		// One that can't be read stays as typed: the payment page asks the customer to fix it.
+		$fields['phone'] = YeffoPrint_Phone_Number::for_label( $fields['phone'], $fields['country'] );
+
 		foreach ( [ 'address_1', 'city', 'state', 'postcode', 'country' ] as $required_key ) {
 			if ( '' === $fields[ $required_key ] ) {
 				return new \WP_Error( 'yeffoprint_incomplete_address', __( 'Please fill in a complete address (street, city, state, ZIP/postal code, country) or leave every address field blank.', 'yeffoprint-core' ), [ 'status' => 400 ] );
