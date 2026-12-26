@@ -235,6 +235,13 @@
 					'<textarea class="yp-customer-note-input" data-yp-note-input placeholder="Add a note&hellip;" rows="2"></textarea>' +
 					'<button type="button" class="wp-block-button__link is-style-accent" data-yp-add-note>Add Note</button>' +
 					'<div data-yp-note-error></div>' +
+				'</div>' +
+				'<div class="yp-panel">' +
+					'<div class="yp-panel__head"><h2>How to read their orders</h2></div>' +
+					'<p class="yp-panel__hint">Followed whenever the order reader takes an order from them: Telegram chats and screenshots, Email Orders and Create Order’s paste box. Say what their headings mean, the sizes and materials they leave out, and which design goes with which brand. They never see this.</p>' +
+					'<textarea class="yp-customer-note-input" data-yp-order-rules rows="6" maxlength="4000" aria-label="How to read their orders" placeholder="e.g. “Peptide Labels” are always 3mL. Material is Prism unless they say otherwise."></textarea>' +
+					'<button type="button" class="wp-block-button__link is-style-accent" data-yp-save-rules>Save</button>' +
+					'<div data-yp-rules-status role="status"></div>' +
 				'</div>';
 
 			bodyEl.querySelectorAll( '[data-yp-open-order]' ).forEach( function ( button ) {
@@ -245,6 +252,7 @@
 
 			bindNoteActions( customer, bodyEl );
 			bindDesignActions( customer, drawer, bodyEl );
+			bindOrderRules( customer, bodyEl );
 
 			var statusEl = bodyEl.querySelector( '[data-yp-customer-status]' );
 
@@ -392,6 +400,27 @@
 						window.prompt( 'Copy this link:', text );
 					} );
 				} );
+			} );
+		}
+
+		function bindOrderRules( customer, bodyEl ) {
+			var input    = bodyEl.querySelector( '[data-yp-order-rules]' );
+			var button   = bodyEl.querySelector( '[data-yp-save-rules]' );
+			var statusEl = bodyEl.querySelector( '[data-yp-rules-status]' );
+			input.value = customer.order_rules || '';
+			input.addEventListener( 'input', function () { statusEl.innerHTML = ''; } );
+			button.addEventListener( 'click', function () {
+				button.disabled = true;
+				YP.request( endpoint( 'customer/' + customer.id ), {
+					method: 'PUT',
+					headers: { 'Content-Type': 'application/json' },
+					body: JSON.stringify( { order_rules: input.value } )
+				} ).then( function ( saved ) {
+					customer.order_rules = saved.order_rules || '';
+					statusEl.innerHTML = '<p class="yp-field__hint">Saved. It applies from their next order.</p>';
+				} ).catch( function ( error ) {
+					statusEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+				} ).then( function () { button.disabled = false; } );
 			} );
 		}
 

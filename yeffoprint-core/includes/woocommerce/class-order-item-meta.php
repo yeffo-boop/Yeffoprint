@@ -345,6 +345,35 @@ class YeffoPrint_Order_Item_Meta {
 	}
 
 	/**
+	 * Takes a Custom Labels row's own details off a line that "Change
+	 * template" is moving onto a design, before the batch's details are
+	 * written. Size, material, price, quantity and brand stay, and so
+	 * does a link to a proof request.
+	 */
+	public static function clear_custom_row( \WC_Order_Item_Product $item ): void {
+		$fields = json_decode( (string) $item->get_meta( '_yp_row_fields' ), true );
+		foreach ( is_array( $fields ) ? $fields : [] as $field ) {
+			$item->delete_meta_data( (string) ( $field['label'] ?? '' ) );
+		}
+		foreach ( [
+			'_yp_row_fields',
+			'_yp_row_values',
+			'_yp_batch_row_index',
+			'_yp_compound_strength_snapshot',
+			'_yp_qr_url_snapshot',
+			__( 'Compound/Strength', 'yeffoprint-core' ),
+			__( 'Quantity', 'yeffoprint-core' ),
+			__( 'QR code', 'yeffoprint-core' ),
+		] as $key ) {
+			$item->delete_meta_data( $key );
+		}
+		if ( ! (int) $item->get_meta( '_yp_custom_order_id' ) ) {
+			$item->delete_meta_data( '_yp_custom_order_id' );
+		}
+		$item->update_meta_data( __( 'Labels in this batch', 'yeffoprint-core' ), 1 );
+	}
+
+	/**
 	 * A 3D print line: the item and every color pick frozen as JSON (so
 	 * a later rename or price change never rewrites a past order), plus
 	 * one readable "Part: Color" row each (plus any lid text/image) for

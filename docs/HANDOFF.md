@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: per-customer order reading rules, mg/mL hormone names, custom lines to templates (2026-12-26), branch claude/project-thread-5rwyjr, 0.9.90.** See docs/SITE.md "Order reading rules and custom lines on templates". Tested on a throwaway WordPress install with a stand-in for Claude's answer (bot chat to order, Change template on paid and unpaid orders, Production view, phone size); the real reading of a screenshot was not tried, there is no API key here. Next: Jeff says merge, check it's live, save the customer's rules in the dashboard, try their last screenshot in Create Order's paste box.
+
 **Open: weekly giveaway page (2026-12-26), branch claude/project-thread-l4elvm, 0.9.89.** See docs/SITE.md "Weekly giveaway". Tested on a throwaway WordPress install with the clock moved (photos, open, enter, confirm, each week, late link, draw, winner email, draw again, end, phone size); no real email was sent. Next: Jeff says merge, check the page exists and is hidden, then he adds real photos and dates and opens it.
 
 **Open: phone numbers checked at checkout (2026-12-26), branch claude/project-thread-hu9lh0, 0.9.88.** See docs/SITE.md "Phone numbers". Tested on a throwaway WordPress install (block checkout, Venmo pay link, order edit, the data sent to Shippo); not with a bought label, a card payment or Apple Pay. Next: Jeff says merge, check it's live.

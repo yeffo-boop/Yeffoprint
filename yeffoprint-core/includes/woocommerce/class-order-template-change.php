@@ -17,6 +17,10 @@
  *   packed", so Production view, Print runs and Pack show them again. An
  *   order already in Curing or Preparing returns to In Production.
  *
+ * Custom label lines (no design behind them, so Production view has
+ * nothing to draw) can move onto a design too, and every custom line of
+ * one size and material can move together (direct request 2026-12-26).
+ *
  * plan() works out the new line for the order page's form without saving;
  * apply() checks the submitted answers like checkout does and saves.
  */
@@ -33,40 +37,64 @@ class YeffoPrint_Order_Template_Change {
 			|| ( in_array( $order->get_status(), self::PRINTED_STATUSES, true ) && ! YeffoPrint_Order_Label_Changes::has_shipment( $order ) );
 	}
 
-	/** The order's Template batches, for the order page's picker. */
+	/** The order's label lines, for the order page's picker. Custom lines that match come together first, as one choice. */
 	public static function lines( \WC_Order $order ): array {
 		if ( ! self::can_change( $order ) ) {
 			return [];
 		}
-		$out = [];
+		$out    = [];
+		$groups = [];
 		foreach ( YeffoPrint_Order_Label_Changes::editable_lines( $order ) as $line ) {
 			$item = $order->get_item( (int) $line['item_id'] );
-			if ( 'template' !== $line['kind'] || self::is_wrap( $item ) ) {
+			if ( self::is_wrap( $item ) ) {
 				continue;
 			}
-			$out[] = [
-				'item_id'     => (int) $line['item_id'],
+			$row = [
+				'item_ids'    => [ (int) $line['item_id'] ],
 				'template_id' => self::template_id( $item ),
 				'name'        => (string) $line['name'],
 				'details'     => (string) $line['details'],
 				'quantity'    => (int) array_sum( array_column( $line['labels'], 'quantity' ) ),
 			];
+			if ( 'custom' === $line['kind'] ) {
+				// They're all named "Custom Order Labels", so the picker says what each one is.
+				$text = trim( (string) $item->get_meta( '_yp_compound_strength_snapshot' ) );
+				if ( '' !== $text ) {
+					$row['name'] = $text;
+				}
+				$groups[ self::match_key( $item ) ][] = $row;
+			}
+			$out[] = $row;
+		}
+		foreach ( array_reverse( $groups ) as $rows ) {
+			if ( count( $rows ) > 1 ) {
+				array_unshift( $out, [
+					'item_ids'    => array_merge( ...array_column( $rows, 'item_ids' ) ),
+					'template_id' => 0,
+					/* translators: %d: how many order lines */
+					'name'        => sprintf( __( 'All %d custom lines', 'yeffoprint-core' ), count( $rows ) ),
+					'details'     => $rows[0]['details'],
+					'quantity'    => (int) array_sum( array_column( $rows, 'quantity' ) ),
+				] );
+			}
 		}
 		return $out;
 	}
 
 	/**
-	 * The line as it would be on $template_id.
+	 * The line as it would be on $template_id. Several custom lines come
+	 * back as one list of labels, numbered through in line order.
 	 *
+	 * @param int[] $item_ids
 	 * @return array|\WP_Error
 	 */
-	public static function plan( \WC_Order $order, int $item_id, int $template_id, int $size_id = 0, int $material_id = 0 ) {
-		$item = self::check( $order, $item_id, $template_id );
-		if ( is_wp_error( $item ) ) {
-			return $item;
+	public static function plan( \WC_Order $order, array $item_ids, int $template_id, int $size_id = 0, int $material_id = 0 ) {
+		$items = self::check( $order, $item_ids, $template_id );
+		if ( is_wp_error( $items ) ) {
+			return $items;
 		}
+		$item = $items[0];
 
-		$old_schema = YeffoPrint_Order_Label_Changes::template_schema( $item );
 		$new_schema = YeffoPrint_Field_Schema::get_with_colors( $template_id );
 		$old_size   = self::snapshot_id( $item, '_yp_size_snapshot' );
 		$old_mat    = self::snapshot_id( $item, '_yp_material_snapshot' );
@@ -78,35 +106,43 @@ class YeffoPrint_Order_Template_Change {
 		$labels = [];
 		$notes  = [];
 		$links  = [];
-		foreach ( YeffoPrint_Order_Label_Changes::variants( $item ) as $index => $variant ) {
-			$carried  = self::carry( $old_schema, $new_schema, (array) ( $variant['values'] ?? [] ) );
-			$notes    = array_merge( $notes, $carried['notes'] );
-			foreach ( $new_schema as $field ) {
-				if ( 'qr_code' === ( $field['type'] ?? '' ) && '' !== $carried['values'][ $field['id'] ] ) {
-					$links[] = [ 'url' => $carried['values'][ $field['id'] ] ];
+		foreach ( $items as $line ) {
+			$source = self::source( $line, $new_schema );
+			foreach ( $source['variants'] as $variant ) {
+				$carried = self::carry( $source['schema'], $new_schema, (array) ( $variant['values'] ?? [] ) );
+				foreach ( $carried['notes'] as $note ) {
+					$notes[ $note ][] = count( $labels ) + 1;
 				}
+				foreach ( $new_schema as $field ) {
+					if ( 'qr_code' === ( $field['type'] ?? '' ) && '' !== $carried['values'][ $field['id'] ] ) {
+						$links[] = [ 'url' => $carried['values'][ $field['id'] ] ];
+					}
+				}
+				$labels[] = [
+					'index'    => count( $labels ),
+					'quantity' => (int) ( $variant['quantity'] ?? 0 ),
+					'fields'   => array_values( array_map( static function ( array $field ) use ( $carried ): array {
+						return YeffoPrint_Order_Label_Changes::field_payload( $field, $carried['values'][ $field['id'] ] );
+					}, $new_schema ) ),
+				];
 			}
-			$labels[] = [
-				'index'    => $index,
-				'quantity' => (int) ( $variant['quantity'] ?? 0 ),
-				'fields'   => array_values( array_map( static function ( array $field ) use ( $carried ): array {
-					return YeffoPrint_Order_Label_Changes::field_payload( $field, $carried['values'][ $field['id'] ] );
-				}, $new_schema ) ),
-			];
 		}
 
 		return [
-			'item_id'     => $item_id,
+			'item_id'     => $item->get_id(),
 			'template_id' => $template_id,
 			'title'       => self::title( $template_id ),
-			'from'        => $item->get_name(),
+			'from'        => count( $items ) > 1
+				/* translators: %d: how many order lines */
+				? sprintf( __( '%d custom lines', 'yeffoprint-core' ), count( $items ) )
+				: $item->get_name(),
 			'sizes'       => $sizes,
 			'size_id'     => $size_id,
 			'materials'   => $materials,
 			'material_id' => $mat_id,
 			'labels'      => $labels,
-			'notes'       => array_values( array_unique( $notes ) ),
-			'warnings'    => self::warnings( $order, $item ),
+			'notes'       => self::numbered( $notes, count( $labels ) ),
+			'warnings'    => self::warnings( $order, $items ),
 			'reprices'    => YeffoPrint_Order_Label_Changes::can_edit_quantities( $order ),
 			'qr_svgs'     => (object) YeffoPrint_Order_Design_Sheet::qr_svgs( [ [ 'qr_codes' => $links ] ] ),
 			'preview'     => $size_id ? self::preview( $item, $template_id, $size_id, $size_id !== $old_size ) : null,
@@ -114,14 +150,16 @@ class YeffoPrint_Order_Template_Change {
 	}
 
 	/**
+	 * @param int[] $item_ids
 	 * @param mixed $raw {label_index: {field_id: value}}
 	 * @return string[]|\WP_Error What changed, one line each.
 	 */
-	public static function apply( \WC_Order $order, int $item_id, int $template_id, int $size_id, int $material_id, $raw, string $who ) {
-		$item = self::check( $order, $item_id, $template_id );
-		if ( is_wp_error( $item ) ) {
-			return $item;
+	public static function apply( \WC_Order $order, array $item_ids, int $template_id, int $size_id, int $material_id, $raw, string $who ) {
+		$items = self::check( $order, $item_ids, $template_id );
+		if ( is_wp_error( $items ) ) {
+			return $items;
 		}
+		$item = $items[0];
 
 		$old_size = self::snapshot_id( $item, '_yp_size_snapshot' );
 		$old_mat  = self::snapshot_id( $item, '_yp_material_snapshot' );
@@ -137,33 +175,89 @@ class YeffoPrint_Order_Template_Change {
 			return new \WP_Error( 'yeffoprint_no_template_product', __( 'This design is not orderable yet.', 'yeffoprint-core' ), [ 'status' => 503 ] );
 		}
 
-		$old_schema   = YeffoPrint_Order_Label_Changes::template_schema( $item );
-		$old_variants = YeffoPrint_Order_Label_Changes::variants( $item );
-		$new_schema   = YeffoPrint_Field_Schema::get_with_colors( $template_id );
-		$raw          = is_array( $raw ) ? $raw : [];
-		$variants     = [];
-		foreach ( $old_variants as $index => $variant ) {
-			$submitted = $raw[ $index ] ?? $raw[ (string) $index ] ?? null;
-			if ( ! is_array( $submitted ) ) {
-				return new \WP_Error( 'yeffoprint_missing_label', __( 'The order changed while this was open. Reload it and try again.', 'yeffoprint-core' ), [ 'status' => 409 ] );
+		// Every label is checked before any line is written.
+		$new_schema = YeffoPrint_Field_Schema::get_with_colors( $template_id );
+		$raw        = is_array( $raw ) ? $raw : [];
+		$sources    = [];
+		foreach ( $items as $line ) {
+			$sources[ $line->get_id() ] = self::source( $line, $new_schema );
+		}
+		$total = array_sum( array_map( static function ( array $source ): int {
+			return count( $source['variants'] );
+		}, $sources ) );
+		if ( count( $raw ) !== $total ) {
+			return new \WP_Error( 'yeffoprint_missing_label', __( 'The order changed while this was open. Reload it and try again.', 'yeffoprint-core' ), [ 'status' => 409 ] );
+		}
+		$number  = 0;
+		$cleaned = [];
+		foreach ( $sources as $line_id => $source ) {
+			foreach ( $source['variants'] as $variant ) {
+				$submitted = $raw[ $number ] ?? $raw[ (string) $number ] ?? null;
+				$number++;
+				if ( ! is_array( $submitted ) ) {
+					return new \WP_Error( 'yeffoprint_missing_label', __( 'The order changed while this was open. Reload it and try again.', 'yeffoprint-core' ), [ 'status' => 409 ] );
+				}
+				$clean = YeffoPrint_Field_Schema::sanitize_variants(
+					[ [ 'quantity' => max( 1, (int) ( $variant['quantity'] ?? 0 ) ), 'values' => array_filter( $submitted, 'is_scalar' ) ] ],
+					self::relax_required( $source['schema'], $new_schema, (array) ( $variant['values'] ?? [] ) )
+				);
+				if ( is_wp_error( $clean ) ) {
+					return $total > 1
+						/* translators: 1: label number, 2: what's wrong */
+						? new \WP_Error( $clean->get_error_code(), sprintf( __( 'Label %1$d: %2$s', 'yeffoprint-core' ), $number, $clean->get_error_message() ), [ 'status' => 400 ] )
+						: $clean;
+				}
+				$cleaned[ $line_id ][] = $clean[0];
 			}
-			$clean = YeffoPrint_Field_Schema::sanitize_variants(
-				[ [ 'quantity' => max( 1, (int) ( $variant['quantity'] ?? 0 ) ), 'values' => array_filter( $submitted, 'is_scalar' ) ] ],
-				self::relax_required( $old_schema, $new_schema, (array) ( $variant['values'] ?? [] ) )
-			);
-			if ( is_wp_error( $clean ) ) {
-				return count( $old_variants ) > 1
-					/* translators: 1: label number, 2: what's wrong */
-					? new \WP_Error( $clean->get_error_code(), sprintf( __( 'Label %1$d: %2$s', 'yeffoprint-core' ), $index + 1, $clean->get_error_message() ), [ 'status' => 400 ] )
-					: $clean;
-			}
-			$variants[ $index ] = $clean[0];
 		}
 
-		$old_name     = $item->get_name();
-		$old_material = (string) $item->get_meta( __( 'Material', 'yeffoprint-core' ) );
-		$changed  = [ sprintf( '%s → %s', $old_name, self::title( $template_id ) ) ];
+		$changed   = [];
+		$can_price = YeffoPrint_Order_Label_Changes::can_edit_quantities( $order );
+		$reprice   = false;
+		foreach ( $items as $line ) {
+			$lines   = self::write( $order, $line, $template_id, $product_id, $size_id, $material_id, $cleaned[ $line->get_id() ], $new_schema, $can_price );
+			$reprice = $reprice || ( $can_price && count( $lines ) > 1 );
+			$changed = array_merge( $changed, $lines );
+		}
 
+		if ( $reprice && YeffoPrint_Order_Label_Changes::reprice_unpaid_labels( $order ) ) {
+			if ( $order->get_coupon_codes() ) {
+				$order->recalculate_coupons();
+			} else {
+				$order->calculate_totals();
+			}
+			/* translators: %s: order total */
+			$changed[] = sprintf( __( 'New total: %s', 'yeffoprint-core' ), html_entity_decode( wp_strip_all_tags( wc_price( (float) $order->get_total() ) ) ) );
+		}
+
+		$order->add_order_note( sprintf(
+			/* translators: 1: who made the change, 2: one line per change */
+			__( "Template changed (%1\$s):\n%2\$s", 'yeffoprint-core' ),
+			$who,
+			implode( "\n", $changed )
+		) );
+		if ( in_array( $order->get_status(), self::PRINTED_STATUSES, true ) ) {
+			$order->set_status( YeffoPrint_Order_Production_Status::STATUS, __( 'Its new design still has to print.', 'yeffoprint-core' ) );
+		}
+		$order->save();
+
+		return $changed;
+	}
+
+	/** Moves one checked line onto the design. @return string[] What changed, the design first. */
+	private static function write( \WC_Order $order, \WC_Order_Item_Product $item, int $template_id, int $product_id, int $size_id, int $material_id, array $variants, array $new_schema, bool $can_price ): array {
+		$old_size     = self::snapshot_id( $item, '_yp_size_snapshot' );
+		$old_mat      = self::snapshot_id( $item, '_yp_material_snapshot' );
+		$old_material = (string) $item->get_meta( __( 'Material', 'yeffoprint-core' ) );
+		$changed      = [ sprintf( '%s → %s', $item->get_name(), self::title( $template_id ) ) ];
+
+		if ( YeffoPrint_Order_Label_Changes::is_custom_labels_row( $item ) ) {
+			$summary = YeffoPrint_Field_Schema::format_variant_summary( $variants[0], $new_schema );
+			if ( '' !== $summary ) {
+				$changed[0] .= ' (' . $summary . ')';
+			}
+			YeffoPrint_Order_Item_Meta::clear_custom_row( $item );
+		}
 		$item->set_product_id( $product_id );
 		$item->set_name( self::title( $template_id ) );
 		$item->update_meta_data( '_yp_template_snapshot', wp_json_encode( [
@@ -199,35 +293,13 @@ class YeffoPrint_Order_Template_Change {
 		}
 
 		// Paid: the line keeps its price and its record of how it was priced.
-		$reprice = count( $changed ) > 1 && is_array( $pricing ) && YeffoPrint_Order_Label_Changes::can_edit_quantities( $order );
-		if ( $reprice ) {
+		if ( $can_price && count( $changed ) > 1 && is_array( $pricing ) ) {
 			$item->update_meta_data( '_yp_pricing_snapshot', wp_json_encode( $pricing ) );
 		}
 		$item->save();
 
 		self::update_proof_request( (int) $item->get_meta( '_yp_custom_order_id' ), $template_id, $size_id, $material_id, $variants, $new_schema );
-		self::reset_progress( $order, $item_id, $old_material );
-
-		if ( $reprice && YeffoPrint_Order_Label_Changes::reprice_unpaid_labels( $order ) ) {
-			if ( $order->get_coupon_codes() ) {
-				$order->recalculate_coupons();
-			} else {
-				$order->calculate_totals();
-			}
-			/* translators: %s: order total */
-			$changed[] = sprintf( __( 'New total: %s', 'yeffoprint-core' ), html_entity_decode( wp_strip_all_tags( wc_price( (float) $order->get_total() ) ) ) );
-		}
-
-		$order->add_order_note( sprintf(
-			/* translators: 1: who made the change, 2: one line per change */
-			__( "Template changed (%1\$s):\n%2\$s", 'yeffoprint-core' ),
-			$who,
-			implode( "\n", $changed )
-		) );
-		if ( in_array( $order->get_status(), self::PRINTED_STATUSES, true ) ) {
-			$order->set_status( YeffoPrint_Order_Production_Status::STATUS, __( 'Its new design still has to print.', 'yeffoprint-core' ) );
-		}
-		$order->save();
+		self::reset_progress( $order, $item->get_id(), $old_material );
 
 		return $changed;
 	}
@@ -412,16 +484,30 @@ class YeffoPrint_Order_Template_Change {
 
 	/* ---------- Checks and bookkeeping ---------- */
 
-	/** @return \WC_Order_Item_Product|\WP_Error */
-	private static function check( \WC_Order $order, int $item_id, int $template_id ) {
+	/** @return \WC_Order_Item_Product[]|\WP_Error */
+	private static function check( \WC_Order $order, array $item_ids, int $template_id ) {
 		if ( ! self::can_change( $order ) ) {
 			return new \WP_Error( 'yeffoprint_order_locked', __( 'This order has shipped or is closed, so its template can no longer be changed.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 		// From the order's own list, not get_item(): that one loads any order's item, and a separate copy of it.
-		$item = $order->get_items()[ $item_id ] ?? null;
-		if ( ! $item instanceof \WC_Order_Item_Product || ! YeffoPrint_Order_Label_Changes::template_schema( $item ) ) {
-			return new \WP_Error( 'yeffoprint_not_a_template_line', __( 'That line isn’t a template label.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		$all      = $order->get_items();
+		$items    = [];
+		$item_ids = array_values( array_unique( array_map( 'intval', $item_ids ) ) );
+		foreach ( $item_ids as $item_id ) {
+			$item   = $all[ $item_id ] ?? null;
+			$custom = $item instanceof \WC_Order_Item_Product && YeffoPrint_Order_Label_Changes::is_custom_labels_row( $item );
+			if ( ! $custom && ( ! $item instanceof \WC_Order_Item_Product || ! YeffoPrint_Order_Label_Changes::template_schema( $item ) ) ) {
+				return new \WP_Error( 'yeffoprint_not_a_template_line', __( 'That line isn’t a label.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			if ( $items && ( ! $custom || self::match_key( $item ) !== self::match_key( $items[0] ) ) ) {
+				return new \WP_Error( 'yeffoprint_lines_differ', __( 'Those lines aren’t the same size and material. Change them one at a time.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			$items[] = $item;
 		}
+		if ( ! $items || ( count( $items ) > 1 && ! YeffoPrint_Order_Label_Changes::is_custom_labels_row( $items[0] ) ) ) {
+			return new \WP_Error( 'yeffoprint_not_a_template_line', __( 'That line isn’t a label.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		$item = $items[0];
 		if ( 'yp_template' !== get_post_type( $template_id ) || 'publish' !== get_post_status( $template_id ) ) {
 			return new \WP_Error( 'yeffoprint_invalid_template', __( 'Please choose a valid design.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
@@ -431,7 +517,40 @@ class YeffoPrint_Order_Template_Change {
 		if ( self::is_wrap( $item ) || ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_template( $template_id ) ) ) {
 			return new \WP_Error( 'yeffoprint_pen_wrap', __( 'Pen wraps have their own sizes and prices, so they can’t be swapped with a label.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
-		return $item;
+		return $items;
+	}
+
+	/** Lines that can move together: same size (typed ones by their inches) and material. */
+	private static function match_key( \WC_Order_Item_Product $item ): string {
+		return implode( '|', [
+			self::snapshot_id( $item, '_yp_size_snapshot' ),
+			(string) $item->get_meta( '_yp_custom_width_in' ),
+			(string) $item->get_meta( '_yp_custom_height_in' ),
+			self::snapshot_id( $item, '_yp_material_snapshot' ),
+		] );
+	}
+
+	/** @param array<string,int[]> $notes Note => label numbers. Says which labels when it isn't all of them. */
+	private static function numbered( array $notes, int $total ): array {
+		$out = [];
+		foreach ( $notes as $note => $numbers ) {
+			$out[] = count( $numbers ) < $total
+				/* translators: 1: label numbers, 2: the note */
+				? sprintf( _n( 'Label %1$s: %2$s', 'Labels %1$s: %2$s', count( $numbers ), 'yeffoprint-core' ), implode( ', ', $numbers ), $note )
+				: $note;
+		}
+		return $out;
+	}
+
+	/** The line's fields and labels as they are now, a custom one read like a Template batch. */
+	private static function source( \WC_Order_Item_Product $item, array $new_schema ): array {
+		if ( YeffoPrint_Order_Label_Changes::is_custom_labels_row( $item ) ) {
+			return YeffoPrint_Order_Label_Changes::custom_as_template( $item, $new_schema );
+		}
+		return [
+			'schema'   => YeffoPrint_Order_Label_Changes::template_schema( $item ),
+			'variants' => YeffoPrint_Order_Label_Changes::variants( $item ),
+		];
 	}
 
 	private static function is_wrap( $item ): bool {
@@ -451,13 +570,19 @@ class YeffoPrint_Order_Template_Change {
 		return html_entity_decode( get_the_title( $post_id ), ENT_QUOTES, 'UTF-8' );
 	}
 
-	private static function warnings( \WC_Order $order, \WC_Order_Item_Product $item ): array {
-		$out  = [];
-		$sent = count( self::keys_of( array_keys( YeffoPrint_Order_Print_Progress::sent( $order ) ), $item->get_id() ) );
+	/** @param \WC_Order_Item_Product[] $items */
+	private static function warnings( \WC_Order $order, array $items ): array {
+		$out   = [];
+		$sent  = false;
+		$proof = false;
+		foreach ( $items as $item ) {
+			$sent  = $sent || self::keys_of( array_keys( YeffoPrint_Order_Print_Progress::sent( $order ) ), $item->get_id() );
+			$proof = $proof || (int) $item->get_meta( '_yp_custom_order_id' );
+		}
 		if ( $sent ) {
 			$out[] = __( 'Labels from this line already went to VersaWorks with the old design. Delete that job if it hasn’t printed. The new ones will show in Print runs.', 'yeffoprint-core' );
 		}
-		if ( (int) $item->get_meta( '_yp_custom_order_id' ) ) {
+		if ( $proof ) {
 			$out[] = __( 'This line has a proof request. Upload a new proof if the customer should approve the new design.', 'yeffoprint-core' );
 		}
 		if ( class_exists( 'YeffoPrint_Order_Print_Art' ) && YeffoPrint_Order_Print_Art::replaces_form( $order ) && YeffoPrint_Order_Print_Art::sheet_labels( $order ) ) {

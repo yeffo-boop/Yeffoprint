@@ -2174,6 +2174,11 @@ body.yp-next .ypn-acts .ypn-card__title {
 		padding: 16px 16px calc(110px + env(safe-area-inset-bottom));
 	}
 
+	/* The bottom bar floats over an open drawer: its last button has to scroll clear of it. */
+	body.yp-next .yp-drawer__body {
+		padding-bottom: calc(110px + env(safe-area-inset-bottom));
+	}
+
 	body.yp-next .ypn-title {
 		font-size: 28px;
 	}

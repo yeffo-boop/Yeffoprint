@@ -228,7 +228,7 @@ class YeffoPrint_Order_Label_Changes {
 	 * fee line, not stickers, and not a Label Designer canvas, where the
 	 * text lives in the drawn design instead.
 	 */
-	private static function is_custom_labels_row( \WC_Order_Item_Product $item ): bool {
+	public static function is_custom_labels_row( \WC_Order_Item_Product $item ): bool {
 		// _yp_custom_order_id is 0 on a Create Order row made without
 		// proof approval (no design request behind it), but still there.
 		return '' !== (string) $item->get_meta( '_yp_custom_order_id' )
@@ -333,6 +333,74 @@ class YeffoPrint_Order_Label_Changes {
 			return [ $compound => $match[1], $strength => $match[2] ];
 		}
 		return [ $compound => $text ];
+	}
+
+	/**
+	 * A Custom Labels row the way a Template batch is stored: its fields
+	 * and one label's answers, for "Change template" moving it onto a
+	 * design ($new_schema, that design's fields). Blank picks (Corner
+	 * Finish and the like) are left out, since the custom form never
+	 * asked them, so the design's own defaults apply. When the design has
+	 * a Count of its own, "Name 10mg x 25 Tablets" is split into it.
+	 *
+	 * @return array{schema: array, variants: array}
+	 */
+	public static function custom_as_template( \WC_Order_Item_Product $item, array $new_schema ): array {
+		$schema = self::custom_edit_fields( $item );
+		$values = $schema ? self::custom_edit_values( $item ) : [];
+		if ( ! $schema ) {
+			$values = self::legacy_values( $new_schema, (string) $item->get_meta( '_yp_compound_strength_snapshot' ) );
+			$schema = $new_schema;
+		}
+
+		foreach ( $new_schema as $field ) {
+			if ( 'text' !== ( $field['type'] ?? '' ) || ! preg_match( '/^(tablet |capsule )?count$/i', trim( (string) ( $field['label'] ?? '' ) ) ) || in_array( $field['id'], array_keys( array_filter( $values, 'strlen' ) ), true ) ) {
+				continue;
+			}
+			foreach ( $schema as $old ) {
+				$text = trim( (string) ( $values[ $old['id'] ] ?? '' ) );
+				if ( preg_match( '/compound|peptide|strength|dose|dosage/i', (string) ( $old['label'] ?? '' ) ) && preg_match( '/^(.*?)\s*[x×,\/·-]?\s*(\d+\s*(?:tablets?|tabs?|capsules?|caps?|pills?|softgels?|gummies|ct|count))\.?$/iu', $text, $match ) ) {
+					$values[ $old['id'] ]   = trim( $match[1] );
+					$values[ $field['id'] ] = $match[2];
+					$schema[]               = $field;
+					break 2;
+				}
+			}
+		}
+
+		// A strength left in the name box moves to its own field.
+		foreach ( $schema as $field ) {
+			$text  = (string) ( $values[ $field['id'] ] ?? '' );
+			$split = self::legacy_values( $schema, $text );
+			if ( 2 === count( $split ) && isset( $split[ $field['id'] ] ) ) {
+				$other = (string) current( array_diff( array_keys( $split ), [ $field['id'] ] ) );
+				if ( '' === trim( (string) ( $values[ $other ] ?? '' ) ) ) {
+					$values = array_merge( $values, $split );
+				}
+				break;
+			}
+		}
+
+		$brand = trim( (string) $item->get_meta( '_yp_brand_name' ) );
+		$qr    = trim( (string) $item->get_meta( '_yp_qr_url_snapshot' ) );
+		foreach ( $schema as $field ) {
+			if ( '' !== trim( (string) ( $values[ $field['id'] ] ?? '' ) ) ) {
+				continue;
+			}
+			if ( '' !== $brand && 'text' === ( $field['type'] ?? '' ) && preg_match( '/^brand/i', (string) ( $field['label'] ?? '' ) ) ) {
+				$values[ $field['id'] ] = $brand;
+			} elseif ( '' !== $qr && 'qr_code' === ( $field['type'] ?? '' ) ) {
+				$values[ $field['id'] ] = $qr;
+				$qr                     = '';
+			}
+		}
+
+		return [
+			'schema'   => array_values( array_filter( $schema, static function ( array $field ) use ( $values ): bool {
+				return ! in_array( $field['type'] ?? '', [ 'choice', 'color_choice', 'corner_style', 'yes_no' ], true ) || '' !== (string) ( $values[ $field['id'] ] ?? '' );
+			} ) ),
+			'variants' => [ [ 'quantity' => (int) $item->get_meta( '_yp_batch_quantity' ), 'values' => $values ] ],
+		];
 	}
 
 	private static function custom_fields_payload( \WC_Order_Item_Product $item ): array {

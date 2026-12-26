@@ -2115,7 +2115,7 @@
 			} );
 		}
 
-		// Labels card › Change template: move a template line to another
+		// Labels card › Change template: move a label line to another
 		// design (class-order-template-change.php). Pick the line, find
 		// the design, check the carried-over details, save.
 		function changeTemplate( order ) {
@@ -2137,7 +2137,7 @@
 				return YP.request( api( 'admin/order/' + order.id + '/change-template' ), {
 					method: 'POST',
 					headers: { 'Content-Type': 'application/json' },
-					body: JSON.stringify( Object.assign( { item_id: state.line.item_id }, body ) )
+					body: JSON.stringify( Object.assign( { item_ids: state.line.item_ids }, body ) )
 				} );
 			}
 
