@@ -51,8 +51,9 @@ class YeffoPrint_Template_Schema_Controller {
 						return is_numeric( $value );
 					},
 				],
-				// A size's ID: leaves out the drawings of the box and the other
-				// sizes, for pages that only show a small picture of the label.
+				// A size's ID, for pages that only show a small picture of the
+				// label: the box and the other sizes come without their fonts
+				// and pictures, enough for label-colors.js to read their colors.
 				'drawing_size' => [
 					'sanitize_callback' => 'absint',
 				],
@@ -75,7 +76,7 @@ class YeffoPrint_Template_Schema_Controller {
 
 		$field_schema = YeffoPrint_Field_Schema::get_with_colors( $template->ID );
 		$one_size     = absint( $request->get_param( 'drawing_size' ) );
-		$svg_box      = $one_size ? null : YeffoPrint_Label_Svg::customer_payload( $template->ID, $field_schema, 'box' );
+		$svg_box      = self::outline( YeffoPrint_Label_Svg::customer_payload( $template->ID, $field_schema, 'box' ), (bool) $one_size );
 		$sizes        = $this->records( YeffoPrint_Template_Meta::COMPATIBLE_SIZES, $template->ID, [ $this, 'format_size' ] );
 		if ( ! $svg_box ) {
 			// A box size without its box layout would print the vial
@@ -231,16 +232,21 @@ class YeffoPrint_Template_Schema_Controller {
 	}
 
 	/** @return array<string, array>|null Size ID => SVG payload, or null when no size has its own file. */
+	/** The drawing without its embedded fonts and pictures, which are most of its size. */
+	private static function outline( ?array $payload, bool $strip ): ?array {
+		if ( $payload && $strip ) {
+			$payload['markup'] = preg_replace( [ '/@font-face\s*\{[^}]*\}/', '/data:image\/[a-z+]+;base64,[^"\')]*+/' ], [ '', 'data:,' ], $payload['markup'] ) ?? '';
+		}
+		return $payload;
+	}
+
 	private function size_svgs( int $template_id, array $field_schema, int $one_size = 0 ): ?array {
 		$out = [];
 		$ids = (array) get_post_meta( $template_id, YeffoPrint_Template_Meta::COMPATIBLE_SIZES, true );
-		if ( $one_size ) {
-			$ids = array_intersect( array_map( 'absint', $ids ), [ $one_size ] );
-		}
 		foreach ( YeffoPrint_Label_Svg::size_file_ids( $template_id, $ids ) as $size_id ) {
 			$payload = YeffoPrint_Label_Svg::customer_payload( $template_id, $field_schema, YeffoPrint_Label_Svg::size_variant( $size_id ) );
 			if ( $payload ) {
-				$out[ (string) $size_id ] = $payload;
+				$out[ (string) $size_id ] = self::outline( $payload, $one_size && $size_id !== $one_size );
 			}
 		}
 		return $out ? $out : null;

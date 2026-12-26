@@ -322,6 +322,25 @@
 				sets[ field.id ] = String( hex ).toUpperCase();
 			}
 		} );
+		// Colors that would hide this template's text are swapped for ones that read (label-colors.js).
+		if ( window.YPLabelColors && Object.keys( sets ).length ) {
+			var parts = {};
+			var brandParts = [];
+			colorChoiceFields().forEach( function ( field ) {
+				if ( field.part ) {
+					parts[ field.part ] = sets[ field.id ] || String( field.default || '' ).toUpperCase();
+					if ( sets[ field.id ] ) {
+						brandParts.push( field.part );
+					}
+				}
+			} );
+			var fitted = window.YPLabelColors.fit( schema, parts, brandParts );
+			colorChoiceFields().forEach( function ( field ) {
+				if ( field.part && fitted[ field.part ] !== parts[ field.part ] ) {
+					sets[ field.id ] = fitted[ field.part ];
+				}
+			} );
+		}
 		var logo = logoField();
 		var spots = logo && schema.svg && schema.svg.logos ? schema.svg.logos : [];
 		var parsed = brand.logo && window.YPLogoUpload ? window.YPLogoUpload.parse( brand.logo ) : null;

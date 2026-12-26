@@ -210,8 +210,24 @@
 					colors[ f.id ] = hex6( key ? b[ key ] : '' ) || hex6( f.default ) || f.default;
 					if ( key && ! by[ key ] ) {
 						by[ key ] = colors[ f.id ];
+						by[ key + 'Id' ] = f.id;
 					}
 				} );
+				// Colors that would hide this template's text are swapped for ones that read (label-colors.js).
+				if ( window.YPLabelColors && ( b.bg || b.text || b.accent ) ) {
+					var parts = {};
+					var brandParts = [];
+					colorFields( schema ).forEach( function ( f ) {
+						if ( ! f.part ) { return; }
+						parts[ f.part ] = colors[ f.id ];
+						var hex = hex6( 'background' === f.target ? b.bg : ( 'text' === f.target ? b.text : ( by.accentId === f.id ? b.accent : '' ) ) );
+						if ( hex ) { brandParts.push( f.part ); }
+					} );
+					var fitted = window.YPLabelColors.fit( schema, parts, brandParts );
+					colorFields( schema ).forEach( function ( f ) {
+						if ( f.part && fitted[ f.part ] ) { colors[ f.id ] = fitted[ f.part ]; }
+					} );
+				}
 				// The stickers wear the brand's own colors, also beside a design that keeps its artwork.
 				var worn = brand || {};
 				var bg = hex6( worn.bg ) || hex6( by.bg );
