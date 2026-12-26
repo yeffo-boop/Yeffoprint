@@ -6,6 +6,7 @@
  *
  *   var art = YPBrandSet.create( { restUrl, nonce } );
  *   art.schema( templateId )                       Promise of the configurator payload (kept)
+ *   art.schema( templateId, sizeId )               The same with only that size's drawing, for small pictures
  *   art.values( schema, look, label )              { fieldId: value } for one compound
  *   art.mount( el, schema, 'vial'|'box', sizeId, values )
  *   art.cap( canvas, look, label, large, dpi )
@@ -173,8 +174,14 @@
 		}
 
 		return {
-			schema: function ( id ) {
-				schemas[ id ] = schemas[ id ] || fetch( cfg.restUrl + 'templates/' + id + '/configurator', {
+			schema: function ( id, onlySize ) {
+				// The whole payload, when it's here already, serves both.
+				var key = onlySize && ! schemas[ id ] ? id + ':' + onlySize : id;
+				var path = 'templates/' + id + '/configurator';
+				if ( key !== id ) {
+					path += ( -1 === cfg.restUrl.indexOf( '?' ) ? '?' : '&' ) + 'drawing_size=' + onlySize;
+				}
+				schemas[ key ] = schemas[ key ] || fetch( cfg.restUrl + path, {
 					credentials: 'same-origin',
 					headers: cfg.nonce ? { 'X-WP-Nonce': cfg.nonce } : {}
 				} ).then( function ( r ) {
@@ -183,10 +190,10 @@
 					}
 					return r.json();
 				} ).catch( function ( e ) {
-					delete schemas[ id ];
+					delete schemas[ key ];
 					throw e;
 				} );
-				return schemas[ id ];
+				return schemas[ key ];
 			},
 
 			/**

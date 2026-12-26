@@ -51,6 +51,11 @@ class YeffoPrint_Template_Schema_Controller {
 						return is_numeric( $value );
 					},
 				],
+				// A size's ID: leaves out the drawings of the box and the other
+				// sizes, for pages that only show a small picture of the label.
+				'drawing_size' => [
+					'sanitize_callback' => 'absint',
+				],
 			],
 		] );
 	}
@@ -69,7 +74,8 @@ class YeffoPrint_Template_Schema_Controller {
 		}
 
 		$field_schema = YeffoPrint_Field_Schema::get_with_colors( $template->ID );
-		$svg_box      = YeffoPrint_Label_Svg::customer_payload( $template->ID, $field_schema, 'box' );
+		$one_size     = absint( $request->get_param( 'drawing_size' ) );
+		$svg_box      = $one_size ? null : YeffoPrint_Label_Svg::customer_payload( $template->ID, $field_schema, 'box' );
 		$sizes        = $this->records( YeffoPrint_Template_Meta::COMPATIBLE_SIZES, $template->ID, [ $this, 'format_size' ] );
 		if ( ! $svg_box ) {
 			// A box size without its box layout would print the vial
@@ -113,7 +119,7 @@ class YeffoPrint_Template_Schema_Controller {
 			'svg_tall'              => YeffoPrint_Label_Svg::customer_payload( $template->ID, $field_schema, 'tall' ),
 			// A Size's own file, keyed by size ID (e.g. a 60x30 10mL layout
 			// of a 3mL design); drawn instead of any other copy on that size.
-			'svg_sizes'             => $this->size_svgs( $template->ID, $field_schema ),
+			'svg_sizes'             => $this->size_svgs( $template->ID, $field_schema, $one_size ),
 			// Product Type slugs (e.g. "peptide-vial-labels") —
 			// configurator.js shows its reconstitution/dose tip only on
 			// peptide templates, not on the cosmetics/skincare ones.
@@ -225,9 +231,12 @@ class YeffoPrint_Template_Schema_Controller {
 	}
 
 	/** @return array<string, array>|null Size ID => SVG payload, or null when no size has its own file. */
-	private function size_svgs( int $template_id, array $field_schema ): ?array {
+	private function size_svgs( int $template_id, array $field_schema, int $one_size = 0 ): ?array {
 		$out = [];
 		$ids = (array) get_post_meta( $template_id, YeffoPrint_Template_Meta::COMPATIBLE_SIZES, true );
+		if ( $one_size ) {
+			$ids = array_intersect( array_map( 'absint', $ids ), [ $one_size ] );
+		}
 		foreach ( YeffoPrint_Label_Svg::size_file_ids( $template_id, $ids ) as $size_id ) {
 			$payload = YeffoPrint_Label_Svg::customer_payload( $template_id, $field_schema, YeffoPrint_Label_Svg::size_variant( $size_id ) );
 			if ( $payload ) {

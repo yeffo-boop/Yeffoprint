@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: brand bundle template tiles (2026-12-26), branch claude/project-thread-ob0trk, 0.9.90.** See docs/SITE.md "Brand bundle template tiles". Tested on the live page's data with the changed files swapped in (39 templates, desktop, phone, with a brand) and the smaller payload on a throwaway WordPress install. Next: Jeff says merge, check it's live.
+
 **Open: weekly giveaway page (2026-12-26), branch claude/project-thread-l4elvm, 0.9.89.** See docs/SITE.md "Weekly giveaway". Tested on a throwaway WordPress install with the clock moved (photos, open, enter, confirm, each week, late link, draw, winner email, draw again, end, phone size); no real email was sent. Next: Jeff says merge, check the page exists and is hidden, then he adds real photos and dates and opens it.
 
 **Open: phone numbers checked at checkout (2026-12-26), branch claude/project-thread-hu9lh0, 0.9.88.** See docs/SITE.md "Phone numbers". Tested on a throwaway WordPress install (block checkout, Venmo pay link, order edit, the data sent to Shippo); not with a bought label, a card payment or Apple Pay. Next: Jeff says merge, check it's live.
