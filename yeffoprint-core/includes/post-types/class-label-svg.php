@@ -190,8 +190,53 @@ class YeffoPrint_Label_Svg {
 	/** Bumped when stored part colors need repairing again (see maybe_repair_part_colors()). */
 	private const REPAIR_OPTION = 'yeffoprint_label_svg_part_colors_repaired';
 
+	/** Set once repair_fixed_words() has run. */
+	private const FIXED_WORDS_OPTION = 'yeffoprint_label_svg_fixed_words_repaired';
+
+	/**
+	 * Words in these templates' files that had a color of their own, so
+	 * they stayed white or black on any background a brand picked (owner
+	 * report 2026-12-26). Template ID => [ variant => [ [ from, to ] ] ];
+	 * '*' = the main file and every size's own file. A '#HEX' from means
+	 * every <text> with that fill, and to is the color part it follows.
+	 * Every swap keeps the template's original look.
+	 */
+	private const FIXED_WORDS = [
+		83   => [ '*' => [ [ '#FFFFFF', 'text' ] ], 'box' => [ [ '#FFFFFF', 'text' ], [ '#17A398', 'accent-2' ] ] ], // Rainbow.
+		95   => [ 'box' => [ [ '#3E8EDE', 'accent' ] ] ], // Deep Blue.
+		97   => [ '*' => [ [ '#333333', 'text' ] ], 'box' => [ // Modern: its box also drew the name and strength in the dark text color on the dark panel.
+			[ '<g id="text" style="fill:var(--yp-text,#FFFFFF)">', '<g data-name="color-panel-text" style="fill:var(--yp-color-panel-text,#FFFFFF)">' ],
+			[ 'style="fill:var(--yp-text,#FFFFFF)"', 'style="fill:var(--yp-color-panel-text,#FFFFFF)"' ],
+			[ '<g fill="#222"><text', '<g data-name="text" style="fill:var(--yp-text,#171A37)"><text' ],
+		] ],
+		109  => [ 'box' => [ [ '#00ADEF', 'accent' ] ] ], // Dark.
+		267  => [ 'box' => [ [ '<g fill="#6B1F26"><text', '<g data-name="accent" style="fill:var(--yp-accent,#681D27)"><text' ] ] ], // Apothecary.
+		390  => [ 'box' => [ // Evergreen: a nearly solid green over the background, now the same shading in white and black.
+			[ '<stop offset="0" stop-color="#2d3e31"/><stop offset="1" stop-color="#121a14"/>', '<stop offset="0" stop-color="#ffffff" stop-opacity=".07"/><stop offset=".25" stop-color="#ffffff" stop-opacity="0"/><stop offset=".25" stop-color="#000000" stop-opacity="0"/><stop offset="1" stop-color="#000000" stop-opacity=".3"/>' ],
+			[ 'fill="url(#eg)" opacity=".8"', 'fill="url(#eg)"' ],
+		] ],
+		684  => [ 'box' => [ [ '#C4C4C8', 'accent' ] ] ], // Core.
+		686  => [ // Clarity: its white sheen washed out every background but white.
+			'*'   => [ [ '<stop offset="0" stop-color="#FFFFFF" stop-opacity="0.6"/><stop offset="1" stop-color="#DCE6F7" stop-opacity="0.5"/>', '<stop offset="0" stop-color="#2E66C2" stop-opacity="0"/><stop offset="1" stop-color="#2E66C2" stop-opacity="0.085"/>' ] ],
+			'box' => [ [ '#2E66C2', 'accent' ] ],
+		],
+		688  => [ 'box' => [ [ '#00AEEF', 'accent' ] ] ], // Spectra.
+		993  => [ 'box' => [ [ '#FFFFFF', 'text' ] ] ], // Apex.
+		996  => [ '*' => [ [ '#0B0B0B', 'text' ] ], 'box' => [ [ '#0B0B0B', 'text' ] ] ], // Paddock.
+		999  => [ 'box' => [ // Summit: LOT and EXP were navy on the navy band, now white like the band's other words.
+			[ '<g id="color-band-text" style="fill:var(--yp-color-band-text,#FFFFFF)">', '<g fill="#FFFFFF">' ],
+			[ 'style="fill:var(--yp-color-band-text,#FFFFFF)"', 'fill="#FFFFFF"' ],
+		] ],
+		1002 => [ '*' => [ [ '#FFFFFF', 'text' ] ], 'box' => [ [ '#FFFFFF', 'text' ] ] ], // Ember.
+		1213 => [ 'box' => [ // Tide Mark: the strength ran off its light wave onto the dark background.
+			[ '<rect id="box-strength" x="40" y="629.4"', '<rect id="box-strength" x="40" y="687.4"' ],
+			[ '<text x="175" y="690"', '<text x="175" y="748"' ],
+		] ],
+	];
+
 	public function __construct() {
 		add_action( 'init', [ $this, 'register_script' ] );
+		add_action( 'init', [ $this, 'maybe_repair_fixed_words' ], 31 );
 		add_action( 'init', [ $this, 'maybe_repair_part_colors' ], 30 );
 	}
 
@@ -244,6 +289,55 @@ class YeffoPrint_Label_Svg {
 		return $changed;
 	}
 
+	/** One-time repair of the templates in FIXED_WORDS. */
+	public function maybe_repair_fixed_words(): void {
+		if ( get_option( self::FIXED_WORDS_OPTION ) ) {
+			return;
+		}
+		update_option( self::FIXED_WORDS_OPTION, 1, true );
+		foreach ( self::FIXED_WORDS as $template_id => $files ) {
+			if ( 'yp_template' === get_post_type( $template_id ) ) {
+				self::repair_fixed_words( $template_id, $files );
+			}
+		}
+	}
+
+	/** @param array<string, array> $files One FIXED_WORDS entry. Returns the variants that changed. */
+	private static function repair_fixed_words( int $template_id, array $files ): array {
+		if ( isset( $files['*'] ) ) {
+			$sizes = self::size_file_ids( $template_id, (array) get_post_meta( $template_id, YeffoPrint_Template_Meta::COMPATIBLE_SIZES, true ) );
+			foreach ( array_merge( [ '' ], array_map( [ self::class, 'size_variant' ], $sizes ) ) as $variant ) {
+				$files[ $variant ] = $files['*'];
+			}
+			unset( $files['*'] );
+		}
+		$main     = self::get( $template_id );
+		$defaults = array_column( $main['parts'] ?? [], 'default', 'key' );
+		$changed  = [];
+		foreach ( $files as $variant => $swaps ) {
+			$data = self::get( $template_id, $variant );
+			if ( ! $data ) {
+				continue;
+			}
+			$markup = (string) $data['markup'];
+			foreach ( $swaps as [ $from, $to ] ) {
+				if ( '#' !== $from[0] ) {
+					$markup = str_replace( $from, $to, $markup );
+				} elseif ( ! empty( $defaults[ $to ] ) ) {
+					$markup = (string) preg_replace( '/(<text\b(?![^>]*\sstyle=)[^>]*?)\sfill="' . $from . '"/i', '$1 data-name="' . $to . '" style="fill:var(--yp-' . $to . ',' . $defaults[ $to ] . ')"', $markup );
+				}
+			}
+			if ( '' === $markup || $markup === $data['markup'] ) {
+				continue;
+			}
+			// Read again, so a color part the file didn't have before is listed.
+			if ( true === self::save( $template_id, $markup, $variant ) ) {
+				$changed[] = $variant;
+			}
+		}
+		return $changed;
+	}
+
 	/** Every var(--yp-<key>,#HEX) fallback in the markup, as #RRGGBB. */
 	private static function markup_fallbacks( string $markup, string $key ): array {
 		if ( ! preg_match_all( '/var\(\s*--yp-' . preg_quote( $key, '/' ) . '\s*,\s*(#[0-9a-f]{3,6})\s*\)/i', $markup, $m ) ) {
@@ -259,6 +353,15 @@ class YeffoPrint_Label_Svg {
 			YEFFOPRINT_CORE_URL . 'assets/frontend/label-svg.js',
 			[],
 			yeffoprint_core_asset_version( 'assets/frontend/label-svg.js' ),
+			[ 'strategy' => 'defer' ]
+		);
+
+		// Keeps a label readable in a brand's colors (template page + brand bundles).
+		wp_register_script(
+			'yeffoprint-label-colors',
+			YEFFOPRINT_CORE_URL . 'assets/frontend/label-colors.js',
+			[ 'yeffoprint-label-svg' ],
+			yeffoprint_core_asset_version( 'assets/frontend/label-colors.js' ),
 			[ 'strategy' => 'defer' ]
 		);
 
@@ -294,7 +397,7 @@ class YeffoPrint_Label_Svg {
 		wp_register_script(
 			'yeffoprint-brand-set-art',
 			YEFFOPRINT_CORE_URL . 'assets/frontend/brand-set-art.js',
-			[ 'yeffoprint-label-svg', 'yeffoprint-logo-upload' ],
+			[ 'yeffoprint-label-svg', 'yeffoprint-label-colors', 'yeffoprint-logo-upload' ],
 			yeffoprint_core_asset_version( 'assets/frontend/brand-set-art.js' ),
 			[ 'strategy' => 'defer' ]
 		);

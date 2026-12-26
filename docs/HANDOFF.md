@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: brand bundle template tiles (2026-12-26), branch claude/project-thread-ob0trk, 0.9.91.** See docs/SITE.md "Brand bundle template tiles". Tested on the live page's data with the changed files swapped in (39 templates, desktop, phone, with a brand) and the smaller payload on a throwaway WordPress install. Next: Jeff says merge, check it's live.
+**Open: readable brand colors (2026-12-26), branch claude/project-thread-ob0trk, 0.9.92.** See docs/SITE.md "Readable brand colors". Tested on 39 live templates with 8 sets of brand colors, on the live brand bundle and template pages with the changed files swapped in, and the stored file repair on a throwaway WordPress install; not on a real print. Next: merge, check it's live and that template 97's box file changed.
+
+Closed: brand bundle template tiles (PR #600, 0.9.91), live 2026-12-26.
 
 **Open: per-customer order reading rules, mg/mL hormone names, custom lines to templates (2026-12-26), branch claude/project-thread-5rwyjr, 0.9.90.** See docs/SITE.md "Order reading rules and custom lines on templates". Tested on a throwaway WordPress install with a stand-in for Claude's answer (bot chat to order, Change template on paid and unpaid orders, Production view, phone size); the real reading of a screenshot was not tried, there is no API key here. Next: Jeff says merge, check it's live, save the customer's rules in the dashboard, try their last screenshot in Create Order's paste box.
 

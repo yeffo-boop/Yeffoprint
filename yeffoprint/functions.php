@@ -388,7 +388,7 @@ add_action( 'wp_enqueue_scripts', function () {
 			// the theme still loads against an older plugin.
 			array_merge(
 				[ 'yeffoprint-label-pickers', 'yeffoprint-label-proofing', 'yeffoprint-vial-3d' ],
-				wp_script_is( 'yeffoprint-label-svg', 'registered' ) ? [ 'yeffoprint-label-svg' ] : [],
+				wp_script_is( 'yeffoprint-label-svg', 'registered' ) ? [ 'yeffoprint-label-svg', 'yeffoprint-label-colors' ] : [],
 				wp_script_is( 'yeffoprint-label-paste-list', 'registered' ) ? [ 'yeffoprint-label-paste-list' ] : [],
 				wp_script_is( 'yeffoprint-logo-upload', 'registered' ) ? [ 'yeffoprint-logo-upload' ] : []
 			),
