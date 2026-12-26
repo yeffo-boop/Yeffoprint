@@ -35,8 +35,7 @@
  *      edit the address and pick shipping. Anything else is read as a
  *      change and goes back to step 1.
  *   4. Jeff gets a push alert for each order. When something can't be
- *      done automatically (a second template design with a different
- *      size, a sticker, the bot ran out of questions, sales are paused),
+ *      done automatically (a sticker, the bot ran out of questions, sales are paused),
  *      the draft waits in Orders › Email Orders instead and the customer
  *      is told Jeff will send the link. Pressing Create Order on that
  *      draft sends the pay link into the chat.
@@ -1163,7 +1162,8 @@ class YeffoPrint_Telegram_Chat_Orders {
 
 		$proof = false;
 		foreach ( $order->get_items() as $item ) {
-			if ( (int) $item->get_meta( '_yp_custom_order_id', true ) ) {
+			$custom_id = (int) $item->get_meta( '_yp_custom_order_id', true );
+			if ( $custom_id && ! YeffoPrint_Custom_Order_Meta::skips_proof( $custom_id ) ) {
 				$proof = true;
 			}
 		}
@@ -1304,12 +1304,11 @@ class YeffoPrint_Telegram_Chat_Orders {
 		if ( ! $picks ) {
 			return $result;
 		}
-		$templates = array_column( YeffoPrint_Email_Order_Reader::catalog()['templates'], null, 'id' );
 		foreach ( $result['items'] as &$item ) {
 			if ( 'unclear' === $item['kind'] ) {
 				continue;
 			}
-			$template = 'template' === $item['kind'] ? ( $templates[ $item['template_id'] ] ?? null ) : null;
+			$template = 'template' === $item['kind'] ? self::template_choices( (int) $item['template_id'] ) : null;
 			if ( ! $item['size_id'] && ! empty( $picks['size'] ) && ( ! $template || in_array( $picks['size'], $template['size_ids'], true ) ) ) {
 				$item['size_id'] = (int) $picks['size'];
 				$item['flags']   = array_values( array_diff( $item['flags'], [ 'Pick a size' ] ) );
@@ -1321,6 +1320,33 @@ class YeffoPrint_Telegram_Chat_Orders {
 		}
 		unset( $item );
 		return $result;
+	}
+
+	/** The sizes and materials a design comes in. Read from the design itself: the reader's catalog leaves out customers' private designs. */
+	private static function template_choices( int $template_id ): array {
+		$ids = static function ( string $key ) use ( $template_id ): array {
+			return array_map( 'absint', array_filter( (array) get_post_meta( $template_id, $key, true ) ) );
+		};
+		return [ 'size_ids' => $ids( YeffoPrint_Template_Meta::COMPATIBLE_SIZES ), 'material_ids' => $ids( YeffoPrint_Template_Meta::COMPATIBLE_MATERIALS ) ];
+	}
+
+	/**
+	 * What a customer's own design falls back to for a field the chat can't
+	 * settle (its corner style): the design's default, as on its order form.
+	 * Shop templates still ask.
+	 *
+	 * @return array<string,string> field id => value
+	 */
+	private static function design_defaults( int $template_id ): array {
+		$out = [];
+		if ( YeffoPrint_Customer_Template::is_customer_design( $template_id ) ) {
+			foreach ( YeffoPrint_Field_Schema::get_with_colors( $template_id ) as $field ) {
+				if ( '' !== trim( (string) ( $field['default'] ?? '' ) ) ) {
+					$out[ (string) $field['id'] ] = (string) $field['default'];
+				}
+			}
+		}
+		return $out;
 	}
 
 	/** Two buttons per row. @param array<int,string> $options id => name */
@@ -1640,20 +1666,15 @@ class YeffoPrint_Telegram_Chat_Orders {
 				return sprintf( __( 'The chat also asks for something that isn’t a label: “%s”.', 'yeffoprint-core' ), $item['source_text'] ?: $item['note'] );
 			}
 		}
-		foreach ( self::template_groups( $result ) as $group ) {
-			if ( count( array_unique( array_column( $group, 'size_id' ) ) ) > 1 || count( array_unique( array_column( $group, 'material_id' ) ) ) > 1 ) {
-				return sprintf( __( '%s is asked for in more than one size or material.', 'yeffoprint-core' ), $group[0]['template_title'] );
-			}
-		}
 		return '';
 	}
 
-	/** @return array<int, array> template items grouped by template id. */
+	/** @return array<int, array> template items grouped by design, size and material: one batch each, like Create Order. */
 	private static function template_groups( array $result ): array {
 		$groups = [];
 		foreach ( $result['items'] as $item ) {
 			if ( 'template' === $item['kind'] ) {
-				$groups[ $item['template_id'] ][] = $item;
+				$groups[ $item['template_id'] . '|' . $item['size_id'] . '|' . $item['material_id'] ][] = $item;
 			}
 		}
 		return array_values( $groups );
@@ -1665,14 +1686,15 @@ class YeffoPrint_Telegram_Chat_Orders {
 		$groups = self::template_groups( $result );
 
 		$template_payload = static function ( array $group ): array {
+			$defaults = self::design_defaults( (int) $group[0]['template_id'] );
 			return [
 				'template_id' => $group[0]['template_id'],
 				'size_id'     => $group[0]['size_id'],
 				'material_id' => $group[0]['material_id'],
 				// Direct feedback: "When using a template order, we don't need a brand name."
 				'optional_field_ids' => self::brand_field_ids( (int) $group[0]['template_id'] ),
-				'variants'    => array_map( static function ( $item ) {
-					return [ 'quantity' => $item['quantity'], 'values' => $item['fields'] ];
+				'variants'    => array_map( static function ( $item ) use ( $defaults ) {
+					return [ 'quantity' => $item['quantity'], 'values' => $item['fields'] + $defaults ];
 				}, $group ),
 			];
 		};
@@ -1725,10 +1747,12 @@ class YeffoPrint_Telegram_Chat_Orders {
 			];
 		}
 
-		// Template-only order: the first template makes the order. With custom labels, every template
-		// goes on afterwards with Add items, so none of them gets the custom design's proof.
-		if ( $groups && ! $custom ) {
-			$payload['template'] = $template_payload( array_shift( $groups ) );
+		// Template-only order: every batch goes on at once. With custom labels, the templates
+		// go on afterwards with Add items, so none of them gets the custom design's proof.
+		$batches = array_map( $template_payload, $groups );
+		if ( ! $custom ) {
+			$payload['templates'] = $batches;
+			$batches              = [];
 		}
 		if ( ! empty( $result['prints'] ) ) {
 			$payload['prints'] = array_map( [ self::class, 'print_payload' ], (array) $result['prints'] );
@@ -1740,9 +1764,8 @@ class YeffoPrint_Telegram_Chat_Orders {
 		}
 		$order = $created['order'];
 
-		// Create Order takes one template design per order; the others go on with Add items, as Jeff would.
-		foreach ( $groups as $group ) {
-			$added = YeffoPrint_Manual_Order_Creator::add_items( $order, [ 'template' => $template_payload( $group ), 'requires_proof' => false ] );
+		if ( $batches ) {
+			$added = YeffoPrint_Manual_Order_Creator::add_items( $order, [ 'templates' => $batches, 'requires_proof' => false ] );
 			if ( is_wp_error( $added ) ) {
 				$order->delete( true );
 				return $added;
@@ -1783,7 +1806,8 @@ class YeffoPrint_Telegram_Chat_Orders {
 		$labels = YeffoPrint_Order_Label_Count::summary( $order );
 		$proof  = false;
 		foreach ( $order->get_items() as $item ) {
-			$proof = $proof || (int) $item->get_meta( '_yp_custom_order_id', true ) > 0;
+			$custom_id = (int) $item->get_meta( '_yp_custom_order_id', true );
+			$proof     = $proof || ( $custom_id && ! YeffoPrint_Custom_Order_Meta::skips_proof( $custom_id ) );
 		}
 		$text   = sprintf(
 			/* translators: 1: order number, 2: label count and order total, e.g. "120 labels, $54.00", 3: pay link, 4: proof note */
@@ -1913,9 +1937,10 @@ class YeffoPrint_Telegram_Chat_Orders {
 			if ( 'template' !== $item['kind'] || ! $item['template_id'] ) {
 				continue;
 			}
-			$blank = [];
+			$blank    = [];
+			$defaults = self::design_defaults( (int) $item['template_id'] );
 			foreach ( YeffoPrint_Field_Schema::get_with_colors( $item['template_id'] ) as $field ) {
-				if ( ! empty( $field['required'] ) && ! in_array( $field['type'] ?? '', [ 'color', 'color_choice' ], true ) && ! self::is_brand_field( $field ) && '' === trim( (string) ( $item['fields'][ $field['id'] ] ?? '' ) ) ) {
+				if ( ! empty( $field['required'] ) && ! in_array( $field['type'] ?? '', [ 'color', 'color_choice' ], true ) && ! self::is_brand_field( $field ) && ! isset( $defaults[ $field['id'] ] ) && '' === trim( (string) ( $item['fields'][ $field['id'] ] ?? '' ) ) ) {
 					$blank[] = (string) $field['label'];
 				}
 			}
@@ -1939,7 +1964,6 @@ class YeffoPrint_Telegram_Chat_Orders {
 		$catalog = YeffoPrint_Email_Order_Reader::catalog();
 		$sizes   = array_column( $catalog['sizes'], 'name', 'id' );
 		$stocked = array_column( array_filter( $catalog['materials'], static function ( $m ) { return $m['in_stock']; } ), 'name', 'id' );
-		$templates = array_column( $catalog['templates'], null, 'id' );
 
 		$needs = [ 'size' => [], 'material' => [], 'quantity' => [] ];
 		foreach ( $labels as $item ) {
@@ -1947,13 +1971,13 @@ class YeffoPrint_Telegram_Chat_Orders {
 				? $item['template_title'] . ( $item['fields'] ? ' (' . implode( ', ', $item['fields'] ) . ')' : '' )
 				: ( $item['compound_strength'] ?: $item['source_text'] );
 			if ( ! $item['size_id'] ) {
-				$needs['size'][ $label ] = 'template' === $item['kind'] && isset( $templates[ $item['template_id'] ] )
-					? array_intersect_key( $sizes, array_flip( $templates[ $item['template_id'] ]['size_ids'] ) )
+				$needs['size'][ $label ] = 'template' === $item['kind'] && $item['template_id']
+					? array_intersect_key( $sizes, array_flip( self::template_choices( (int) $item['template_id'] )['size_ids'] ) )
 					: $sizes;
 			}
 			if ( ! $item['material_id'] ) {
-				$needs['material'][ $label ] = 'template' === $item['kind'] && isset( $templates[ $item['template_id'] ] )
-					? array_intersect_key( $stocked, array_flip( $templates[ $item['template_id'] ]['material_ids'] ) )
+				$needs['material'][ $label ] = 'template' === $item['kind'] && $item['template_id']
+					? array_intersect_key( $stocked, array_flip( self::template_choices( (int) $item['template_id'] )['material_ids'] ) )
 					: $stocked;
 			}
 			if ( ! $item['quantity'] ) {

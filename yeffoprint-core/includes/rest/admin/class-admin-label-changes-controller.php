@@ -112,17 +112,19 @@ class YeffoPrint_Admin_Label_Changes_Controller {
 			return $order;
 		}
 		$ids = [];
-		foreach ( [ 'item_id', 'template_id', 'size_id', 'material_id' ] as $key ) {
+		foreach ( [ 'template_id', 'size_id', 'material_id' ] as $key ) {
 			$ids[ $key ] = absint( $request->get_param( $key ) );
 		}
+		// A page left open across an update still sends the one line's item_id.
+		$item_ids = array_map( 'absint', (array) ( $request->get_param( 'item_ids' ) ?: $request->get_param( 'item_id' ) ) );
 
 		if ( ! $request->get_param( 'save' ) ) {
-			$plan = YeffoPrint_Order_Template_Change::plan( $order, $ids['item_id'], $ids['template_id'], $ids['size_id'], $ids['material_id'] );
+			$plan = YeffoPrint_Order_Template_Change::plan( $order, $item_ids, $ids['template_id'], $ids['size_id'], $ids['material_id'] );
 			return is_wp_error( $plan ) ? $plan : rest_ensure_response( $plan );
 		}
 
 		$user    = wp_get_current_user();
-		$changed = YeffoPrint_Order_Template_Change::apply( $order, $ids['item_id'], $ids['template_id'], $ids['size_id'], $ids['material_id'], $request->get_param( 'labels' ), $user->display_name ?: __( 'staff', 'yeffoprint-core' ) );
+		$changed = YeffoPrint_Order_Template_Change::apply( $order, $item_ids, $ids['template_id'], $ids['size_id'], $ids['material_id'], $request->get_param( 'labels' ), $user->display_name ?: __( 'staff', 'yeffoprint-core' ) );
 		return is_wp_error( $changed ) ? $changed : rest_ensure_response( [ 'changed' => $changed, 'total' => (float) $order->get_total() ] );
 	}
 

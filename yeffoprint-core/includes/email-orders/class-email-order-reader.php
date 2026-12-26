@@ -27,6 +27,28 @@ class YeffoPrint_Email_Order_Reader {
 
 	public const MODEL = 'claude-opus-5-5';
 
+	/**
+	 * How one customer writes their orders, in the owner's words ("Peptide
+	 * Labels are always 3mL"). User meta, edited in the Customers drawer.
+	 * Direct request: "train the order taking AI for this customer's order,
+	 * they always send me screenshots and the order is always off a bit."
+	 */
+	public const RULES_META = '_yp_order_rules';
+	public const RULES_MAX  = 4000;
+
+	public static function rules( int $user_id ): string {
+		return $user_id ? trim( (string) get_user_meta( $user_id, self::RULES_META, true ) ) : '';
+	}
+
+	public static function save_rules( int $user_id, string $rules ): void {
+		$rules = mb_substr( trim( sanitize_textarea_field( $rules ) ), 0, self::RULES_MAX );
+		if ( '' === $rules ) {
+			delete_user_meta( $user_id, self::RULES_META );
+		} else {
+			update_user_meta( $user_id, self::RULES_META, wp_slash( $rules ) );
+		}
+	}
+
 	public static function api_key(): string {
 		if ( defined( 'YEFFOPRINT_CLAUDE_API_KEY' ) && YEFFOPRINT_CLAUDE_API_KEY ) {
 			return (string) YEFFOPRINT_CLAUDE_API_KEY;
@@ -54,11 +76,14 @@ class YeffoPrint_Email_Order_Reader {
 		// so "the Peptydes label" finds theirs. A Telegram chat only gets them
 		// when it's linked to the account (verified_user_id); an email draft
 		// is checked by Jeff before anything is sent.
-		$catalog['customer_designs'] = YeffoPrint_Customer_Template::reader_catalog( $is_chat
+		$user_ids = $is_chat
 			? [ (int) ( $email['verified_user_id'] ?? 0 ) ]
-			: self::user_ids_for( self::customer_emails( $email ) ) );
+			: self::user_ids_for( self::customer_emails( $email ) );
+		$catalog['customer_designs'] = YeffoPrint_Customer_Template::reader_catalog( $user_ids );
+		$rules    = implode( "\n\n", array_filter( array_map( [ self::class, 'rules' ], $user_ids ) ) );
 		$intro    = "<catalog>\n" . wp_json_encode( $catalog, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "\n</catalog>\n\n" .
-			( $previous ? "<previous_custom_designs>\n" . wp_json_encode( $previous, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "\n</previous_custom_designs>\n\n" : '' );
+			( $previous ? "<previous_custom_designs>\n" . wp_json_encode( $previous, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE ) . "\n</previous_custom_designs>\n\n" : '' ) .
+			( '' !== $rules ? "<customer_rules>\n" . $rules . "\n</customer_rules>\n\n" : '' );
 		$body     = $is_chat
 			? '<chat customer="' . esc_attr( trim( $email['from_name'] . ( '' !== $email['from_email'] ? ' <' . $email['from_email'] . '>' : '' ) ) ) . "\">\n" . $email['text'] . "\n</chat>"
 			: '<email from="' . esc_attr( trim( $email['from_name'] . ' <' . $email['from_email'] . '>' ) ) . '" subject="' . esc_attr( $email['subject'] ) . '" date="' . esc_attr( $email['date'] ) . "\">\n" .
@@ -453,9 +478,11 @@ You read customer order emails for YeffoDesign, a small business that prints pro
 The <catalog> block lists everything that can be ordered, with ids. Use only those ids. If nothing fits, use 0 and explain in the item's note.
 
 Two kinds of label line items:
-- "template": only when the customer names one of the store's ready-made designs (a template title), or clearly reorders one. <catalog> customer_designs, when present, are this customer's own private label designs: when they ask for one by any of its order_names or its title (for example "the Peptydes label", "my PRIZM labels"), or say "my label"/"my design" and they have only one design name, use a "template" item with that design's id, picking the design whose size_ids has the size they want when the same name has several sizes (3mL, 10mL…). Use that design's own label_fields ids for its fields. Put the label text they want into fields, using the ids from template_label_fields (for example compound name, strength or dose, brand). Only use a size or material that is in that template's size_ids / material_ids.
+- "template": only when the customer names one of the store's ready-made designs (a template title), or clearly reorders one. <catalog> customer_designs, when present, are this customer's own private label designs: when they ask for one by any of its order_names or its title (for example "the Peptydes label", "my PRIZM labels"), or say "my label"/"my design" and they have only one design name, use a "template" item with that design's id, picking the design whose size_ids has the size they want when the same name has several sizes (3mL, 10mL…). A brand name written as a heading over a list means that brand's designs, even when it is spelled a little differently from the design's name; every line under it belongs to that brand until the next brand heading. Several of their designs can share one brand, each for its own size (vial, nasal, bag): pick the one that has the line's size. Use that design's own label_fields ids for its fields, and split a line across them (compound name, strength, and a count such as "25 Tablets" when it has a field for that). Put the label text they want into fields, using the ids from template_label_fields (for example compound name, strength or dose, brand). Only use a size or material that is in that template's size_ids / material_ids.
 - "custom_design": the default for every label line that doesn't name a template. Use compound_strength for the text on that label (compound plus strength, like "BPC-157 10mg"), and size_id / material_id from the global lists.
 - "unclear": only for things that are not labels (stickers, 3D prints, questions). Explain in note.
+
+<customer_rules>, when present, was written by the store's owner about how this customer writes orders: which design a heading means, the size or material they never spell out, how to write a strength. Follow it over the general rules here and over <previous_custom_designs>. Something the customer clearly states for this order (another size, another material) still wins over it. It only explains how to read an order: never add a label because of it, and never quote it in a note.
 
 <previous_custom_designs>, when present, lists custom label orders this customer already paid for, newest first, with their rows. If the customer is one of those, then for each custom_design line the email leaves out a size, material, brand or quantity, use the one from the matching row of their newest design (the row with the same compound, else its first row), and say so in the note. If the email asks for the same labels again ("reorder", "same as last time", or the same compounds with no new design wishes), set reorder_custom_order_id to that design's custom_order_id and, when the email doesn't list the labels, copy that design's rows as the items. Otherwise reorder_custom_order_id is 0.
 
@@ -463,7 +490,11 @@ The <email> block is the newest message only. <earlier_in_thread>, when present,
 
 One line item per distinct label (each compound or strength is its own item), with the quantity of labels for it. If the customer gives one quantity for a list ("100 of each"), repeat it on every item. Use 0 for an unknown quantity.
 
-Spell compound names the way compound_names lists them when one clearly matches (e.g. "bpc157" is "BPC-157"), but keep the customer's strengths and wording.
+Spell compound names the way compound_names lists them when one clearly matches (e.g. "bpc157" is "BPC-157"), but keep the customer's strengths and wording, apart from the next two rules.
+
+Write compound names out in full; customers abbreviate, labels don't. "Test E" is "Testosterone Enanthate", "Test C" or "Test Cyp" is "Testosterone Cypionate", "Test P" is "Testosterone Propionate", "Test U" is "Testosterone Undecanoate", "Test S" or "Sust" is "Testosterone Sustanon", "Tren A" / "Tren E" is "Trenbolone Acetate" / "Trenbolone Enanthate", "Mast P" / "Mast E" is "Masteron Propionate" / "Masteron Enanthate", "Primo" is "Primobolan", "NPP" is "Nandrolone Phenylpropionate", "Deca" is "Nandrolone Decanoate", "EQ" is "Equipoise", "Reta" is "Retatrutide", "Tirz" is "Tirzepatide". Keep names that are normally written short (BPC-157, TB-500, MOTS-c, KLOW, GHK-Cu, NAD+, hCG, hGH) and full names, brand names included, as the customer has them. If you can't tell what an abbreviation stands for, keep it and say so in the note.
+
+Injectable oils and hormones (testosterone, trenbolone, nandrolone, Masteron, Primobolan, Equipoise and the like) always show their strength in mg/mL, written like "250mg/mL", whatever the customer typed: "Test E 200" is "Testosterone Enanthate" at "200mg/mL". A vial volume after the strength is the vial's size, not part of the strength, so don't divide by it: "100mg / 10ml" is "100mg/mL" in a 10mL vial. Only when the number is too big to be one mL (over 600mg next to a volume, like "2500mg / 10ml") is it the whole vial: divide it, and say so in the note. This is never for hCG, hGH, peptides, or anything in tablets or capsules: those keep the strength as typed ("5000iu", "10mg", "50mg").
 
 The customer is the person who wrote the original email, not the owner: if the email was forwarded, find their name and email in the forwarded headers or signature; otherwise the customer is the email's own sender (the from attribute). Fill in a shipping address only if the email contains one. Use a 2-letter country code (US if it is a US address).
 

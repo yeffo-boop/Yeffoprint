@@ -155,12 +155,17 @@ class YeffoPrint_Customer_Template {
 			}
 			foreach ( self::get_for_customer( $user_id ) as $template_id ) {
 				$fields = [];
-				foreach ( YeffoPrint_Field_Schema::get( $template_id ) as $field ) {
-					if ( is_array( $field ) && ! empty( $field['id'] ) && in_array( $field['type'] ?? 'text', [ 'text', 'textarea', 'qr_code' ], true ) ) {
+				// With the design's own fields (a bag's "Count"), except standard wording and
+				// per-mL strengths, which YeffoPrint_Label_Svg::fill_own() works out.
+				foreach ( YeffoPrint_Field_Schema::get_with_colors( $template_id ) as $field ) {
+					$worked_out = ! empty( $field['times'] ) || ! empty( $field['amount'] ) || ! empty( $field['more'] );
+					if ( ! $worked_out && ! empty( $field['id'] ) && in_array( $field['type'] ?? 'text', [ 'text', 'textarea', 'qr_code' ], true ) ) {
 						$fields[] = array_filter( [
-							'id'       => (string) $field['id'],
-							'label'    => (string) ( $field['label'] ?? '' ),
-							'required' => ! empty( $field['required'] ),
+							'id'        => (string) $field['id'],
+							'label'     => (string) ( $field['label'] ?? '' ),
+							'required'  => ! empty( $field['required'] ),
+							'default'   => (string) ( $field['default'] ?? '' ),
+							'max_chars' => (int) ( $field['max_chars'] ?? 0 ),
 						] );
 					}
 				}
