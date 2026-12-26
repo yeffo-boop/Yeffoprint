@@ -692,13 +692,14 @@
 	 * A sticker, food label, pack, decal or skin's print file (built on
 	 * the site with every copy ordered, cut and perf lines) straight to
 	 * the station's VersaWorks hot folder for its material. Resolves the
-	 * server's answer ({ job, copies, station_online }).
+	 * server's answer ({ job, copies, station_online }). remake 'R1': only
+	 * that remake's copies.
 	 */
-	function sendStickerJob( customOrderId ) {
+	function sendStickerJob( customOrderId, remake ) {
 		return YP.request( api( 'admin/next/print-queue/sticker' ), {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify( { custom_order_id: customOrderId } )
+			body: JSON.stringify( { custom_order_id: customOrderId, remake: remake || '' } )
 		} ).then( function ( res ) {
 			return res && res.draw ? drawSticker( res ) : res;
 		} );

@@ -71,14 +71,15 @@ class YeffoPrint_Packing_Slip_Lines {
 	}
 
 	/**
-	 * A remake's own slip ("#1188-R1"): only the labels being replaced and
+	 * A remake's own slip ("#1188-R1"): only the items being replaced and
 	 * how many. The reason, who pays and the staff note stay off it, since
 	 * the customer reads this.
 	 */
 	public static function for_remake( \WC_Order $order, array $remake ): array {
 		$number = YeffoPrint_Order_Remakes::number( $order, $remake );
+		$noun   = YeffoPrint_Order_Remakes::noun( (array) ( $remake['items'] ?? [] ) );
 		$head   = [];
-		self::header( self::adder( $head ), $order, $number, 'PACKING SLIP · REPLACEMENT LABELS', wp_date( 'M j, Y', (int) ( $remake['created'] ?? time() ) ), 'pickup' === ( $remake['ship'] ?? '' ) ? 'Pickup' : '' );
+		self::header( self::adder( $head ), $order, $number, 'PACKING SLIP · REPLACEMENT ' . strtoupper( $noun ), wp_date( 'M j, Y', (int) ( $remake['created'] ?? time() ) ), 'pickup' === ( $remake['ship'] ?? '' ) ? 'Pickup' : '' );
 
 		$by = [];
 		foreach ( YeffoPrint_Order_Design_Sheet::sheet( $order )['labels'] as $label ) {
@@ -98,7 +99,7 @@ class YeffoPrint_Packing_Slip_Lines {
 		$foot = [];
 		$add  = self::adder( $foot );
 		$add( '', 'rule' );
-		$add( sprintf( 'Replaces labels from order #%s', $order->get_order_number() ), 'footer', 'Printed ' . wp_date( 'M j, g:i A' ) );
+		$add( sprintf( 'Replaces %s from order #%s', $noun, $order->get_order_number() ), 'footer', 'Printed ' . wp_date( 'M j, g:i A' ) );
 
 		return self::one_page( $head, $items, $foot );
 	}

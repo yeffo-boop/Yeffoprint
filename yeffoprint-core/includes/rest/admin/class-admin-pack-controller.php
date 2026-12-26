@@ -458,25 +458,33 @@ class YeffoPrint_Admin_Pack_Controller {
 		return array_slice( array_keys( $out ), 0, 500 );
 	}
 
-	/** A remake's labels as box lines (the order's frozen designs, the remake's quantities). */
+	/** A remake's items as box lines (the order's frozen designs, the remake's quantities). */
 	private static function remake_lines( \WC_Order $order, array $remake ): array {
 		$by = [];
 		foreach ( YeffoPrint_Order_Design_Sheet::sheet( $order )['labels'] as $label ) {
 			$by[ $label['key'] ] = $label;
 		}
+		// Stickers printed on ship panels scan like labels; the rest is a tap.
+		$panels = [];
+		foreach ( YeffoPrint_Order_Design_Sheet::run_stickers( $order ) as $sticker ) {
+			if ( empty( $sticker['own_file'] ) ) {
+				$panels[ $sticker['key'] ] = true;
+			}
+		}
 		$lines = [];
 		foreach ( (array) $remake['items'] as $item ) {
 			$label    = $by[ $item['key'] ] ?? null;
 			$material = (string) ( $item['material'] ?? ( $label['material'] ?? '' ) );
+			$scans    = isset( $panels[ $item['key'] ] ) || ! preg_match( '/^(sticker|item):/', (string) $item['key'] );
 			$lines[]  = [
 				'id'       => 'R:' . $order->get_id() . ':' . $remake['id'] . ':' . $item['key'],
 				'order_id' => $order->get_id(),
 				'remake'   => (string) $remake['id'],
-				'kind'     => 'label',
+				'kind'     => $scans ? 'label' : 'other',
 				'title'    => (string) ( $item['title'] ?? '' ),
 				'detail'   => $label ? trim( implode( ' · ', array_filter( [ $label['name'], $label['size'], $material ] ) ) ) : $material,
 				'material' => $material,
-				'tag'      => self::material_tag( $material ),
+				'tag'      => $scans ? self::material_tag( $material ) : '',
 				'quantity' => (int) $item['qty'],
 			];
 		}

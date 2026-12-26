@@ -627,7 +627,8 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	}
 
 	/**
-	 * `{ custom_order_id }`: a sticker, food label, pack, decal or skin's
+	 * `{ custom_order_id, remake }` (remake R1: only its copies, counted
+	 * toward that remake instead of the order): a sticker, food label, pack, decal or skin's
 	 * print file (YeffoPrint_Cut_Pdf: every copy ordered, laid out with
 	 * its cut and perf lines) built here and queued straight for the
 	 * station, which drops it in that material's VersaWorks hot folder
@@ -646,8 +647,17 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		if ( ! $order instanceof \WC_Order ) {
 			return new \WP_Error( 'yeffoprint_order_not_found', __( 'That order could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 		}
+		$remake = null;
+		$rid    = strtoupper( sanitize_key( (string) ( $params['remake'] ?? '' ) ) );
+		if ( '' !== $rid ) {
+			$remake = YeffoPrint_Order_Remakes::sticker_job( $order, $rid, $id );
+			if ( ! $remake ) {
+				return new \WP_Error( 'yeffoprint_remake_missing', __( 'That remake could not be found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+			}
+			$info['copies'] = $remake['qty'];
+		}
 		// SVG art: the page draws the file and uploads it like any sheet.
-		if ( YeffoPrint_Cut_Pdf::needs_browser( $id ) ) {
+		if ( ! $remake && YeffoPrint_Cut_Pdf::needs_browser( $id ) ) {
 			$draw = array_values( array_filter( YeffoPrint_Order_Design_Sheet::run_stickers( $order ), static fn( array $s ): bool => $s['custom_order_id'] === $id && ! $s['own_file'] ) );
 			if ( $draw ) {
 				return rest_ensure_response( [
@@ -666,7 +676,9 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 				$keys[] = 'sticker:' . $item->get_id();
 			}
 		}
-		$pdf = YeffoPrint_Cut_Pdf::build( $id, 1 === count( $keys ) ? (int) substr( $keys[0], strlen( 'sticker:' ) ) : 0 );
+		$pdf = $remake
+			? YeffoPrint_Cut_Pdf::build( $id, 0, $remake )
+			: YeffoPrint_Cut_Pdf::build( $id, 1 === count( $keys ) ? (int) substr( $keys[0], strlen( 'sticker:' ) ) : 0 );
 		if ( is_wp_error( $pdf ) ) {
 			return $pdf;
 		}
@@ -678,12 +690,12 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		$job   = [
 			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
 			'order_id'        => $order->get_id(),
-			'number'          => (string) $order->get_order_number(),
+			'number'          => $remake ? $remake['number'] : (string) $order->get_order_number(),
 			'customer'        => trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ),
 			'tracking_number' => '',
 			'kind'            => 'sheet',
 			'material'        => substr( $info['material'], 0, 80 ),
-			'filename'        => YeffoPrint_Cut_Pdf::filename( $id ),
+			'filename'        => ( $remake ? 'remake-' . strtolower( $remake['id'] ) . '-' : '' ) . YeffoPrint_Cut_Pdf::filename( $id ),
 			'size'            => strlen( $pdf ),
 			'received'        => strlen( $pdf ),
 			'pages'           => (int) $pages,
@@ -693,8 +705,9 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 			'note'            => '',
 			'created'         => gmdate( 'c' ),
 			'updated'         => gmdate( 'c' ),
-			'sent_keys'       => [ (string) $order->get_id() => YeffoPrint_Order_Print_Progress::clean_keys( $keys ) ],
-			'alone'           => 1 === count( $keys ),
+			'sent_keys'       => $remake ? [] : [ (string) $order->get_id() => YeffoPrint_Order_Print_Progress::clean_keys( $keys ) ],
+			'sent_remakes'    => $remake ? [ (string) $order->get_id() => [ $remake['id'] => [ $remake['key'] ] ] ] : [],
+			'alone'           => ! $remake && 1 === count( $keys ),
 		];
 		if ( false === file_put_contents( $this->sheet_path( $job ), $pdf ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
 			return new \WP_Error( 'yeffoprint_sheet_copy', __( 'The print file couldn’t be saved for the station.', 'yeffoprint-core' ), [ 'status' => 500 ] );

@@ -60,7 +60,7 @@ class YeffoPrint_Admin_Remakes_Controller {
 	}
 
 	private function payload( \WC_Order $order ): array {
-		$labels = YeffoPrint_Order_Remakes::labels( $order );
+		$labels = YeffoPrint_Order_Remakes::pickable( $order );
 		return [
 			'order_id'      => $order->get_id(),
 			'number'        => (string) $order->get_order_number(),
@@ -72,7 +72,6 @@ class YeffoPrint_Admin_Remakes_Controller {
 			'ships'         => YeffoPrint_Order_Remakes::SHIPS,
 			'statuses'      => YeffoPrint_Order_Remakes::STATUSES,
 			'package_cost'  => YeffoPrint_Order_Remakes::package_cost( $order ),
-			'labor_per_100' => YeffoPrint_Order_Remakes::labor_cost( 100 ),
 			'can_email'     => '' !== (string) $order->get_billing_email(),
 		];
 	}
@@ -203,7 +202,7 @@ class YeffoPrint_Admin_Remakes_Controller {
 				if ( 'new' !== ( $req['status'] ?? '' ) ) {
 					continue;
 				}
-				$labels     = $labels ?? YeffoPrint_Order_Remakes::labels( $order );
+				$labels     = $labels ?? YeffoPrint_Order_Remakes::pickable( $order );
 				$requests[] = YeffoPrint_Order_Remakes::request_to_array( $order, $req, $labels ) + [
 					'order_id' => $order->get_id(),
 					'number'   => (string) $order->get_order_number(),

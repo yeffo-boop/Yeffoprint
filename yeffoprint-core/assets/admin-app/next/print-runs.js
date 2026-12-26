@@ -493,7 +493,7 @@
 				chain = chain.then( function () {
 					toast( ( send ? 'Sending' : 'Making' ) + ' sticker file ' + ( j + 1 ) + ' of ' + ownFiles.length + '…', 600000 );
 					if ( send ) {
-						return tools.sendSticker( f.label.custom_order_id ).then( function ( res ) {
+						return tools.sendSticker( f.label.custom_order_id, f.row.order.remake ).then( function ( res ) {
 							lines.push( line );
 							stationUp = !! ( res && res.script_online );
 						} );

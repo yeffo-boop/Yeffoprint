@@ -1,14 +1,16 @@
 /**
  * Remakes (direct request 2026-12-16, mockups/brand-studio-profit/ 3a-3c):
  *
- * - YP.mountRemakesCard(): the order page's Remakes card. "Remake labels"
- *   picks labels and how many, what went wrong, who pays and how it
+ * - YP.mountRemakesCard(): the order page's Remakes card. "Remake items"
+ *   picks labels, stickers or anything else on the order and how many, what went wrong, who pays and how it
  *   ships, with the cost of the mistake. Customer requests from
  *   My Account show at the top with "Make remake" / "Decline".
  * - `#/remakes` under Orders: open jobs, requests to review, labels
  *   remade and the cost of mistakes by reason.
  *
- * A remake waiting to print shows up in Print runs as "#1188-R1".
+ * A remake waiting to print shows up in Print runs as "#1188-R1"; things
+ * made by hand (3D prints) move on with its Printed button.
+ * `#/order/1188-remake` opens the order with the form ready.
  * Data: rest/admin/class-admin-remakes-controller.php.
  */
 ( function () {
@@ -90,11 +92,17 @@
 		return items.map( function ( i ) { return i.qty + ' × ' + ( i.title || 'label' ) + ( i.material ? ' · ' + i.material : '' ); } ).join( ', ' );
 	}
 
+	/** "1 sticker", "3 stickers". */
+	function count( n, noun ) {
+		return Number( n ).toLocaleString() + ' ' + ( 1 === n ? noun.replace( /s$/, '' ) : noun );
+	}
+
 	/* ---------- Order page card ---------- */
 
-	YP.mountRemakesCard = function ( host, orderId ) {
+	/** startOpen: with the form ready to fill in. Returns { open } for the page's Remake buttons. */
+	YP.mountRemakesCard = function ( host, orderId, startOpen ) {
 		if ( ! host ) {
-			return;
+			return null;
 		}
 		var data = null;
 		var form = null; // { request, qty: { key: n } }
@@ -104,7 +112,12 @@
 		function load() {
 			YP.request( api( 'admin/order/' + orderId + '/remakes' ) ).then( function ( d ) {
 				data = d;
-				draw();
+				if ( startOpen ) {
+					startOpen = false;
+					openAndShow();
+				} else {
+					draw();
+				}
 			} ).catch( function ( error ) {
 				host.innerHTML = '<h3 class="ypn-card__title">Remakes</h3><p class="yp-form__error">' + esc( error.message ) + '</p>';
 			} );
@@ -112,22 +125,29 @@
 
 		function estimate() {
 			var pieces = 0;
-			var material = 0;
+			var make = 0;
 			data.labels.forEach( function ( l ) {
 				var n = form.qty[ l.key ] || 0;
 				pieces += n;
-				material += n * l.unit_cost;
+				make += n * ( l.unit_cost + l.unit_labor );
 			} );
 			var ship = host.querySelector( '[name="ypn-rm-ship"]:checked' );
 			var pack = ship && 'new' === ship.value ? data.package_cost : 0;
-			var labor = pieces / 100 * data.labor_per_100;
-			return { pieces: pieces, make: material + labor, pack: pack, total: material + labor + pack };
+			return { pieces: pieces, make: make, pack: pack, total: make + pack };
 		}
 
 		function radios( name, options, on ) {
 			return '<div class="ypn-rm__chips">' + Object.keys( options ).map( function ( k ) {
 				return '<label class="ypn-chip' + ( k === on ? ' is-on' : '' ) + '"><input type="radio" name="' + name + '" value="' + escAttr( k ) + '"' + ( k === on ? ' checked' : '' ) + '>' + esc( options[ k ] ) + '</label>';
 			} ).join( '' ) + '</div>';
+		}
+
+		function footText() {
+			var prints = data.labels.some( function ( l ) { return 'item' !== l.kind; } );
+			var byHand = data.labels.some( function ( l ) { return 'item' === l.kind; } );
+			return ( prints ? 'Labels and stickers reprint the same frozen design and show up in Print runs. ' : '' ) +
+				( byHand ? 'Items made by hand don’t: make them, then tap Printed on the remake. ' : '' ) +
+				( 'customer' === form.payer ? 'Customer pays: nothing goes on Profitability; bill them with Add items.' : 'Its cost is logged on this order as a Reprint for Profitability.' );
 		}
 
 		function formHtml() {
@@ -138,7 +158,7 @@
 					var asked = req ? req.items.filter( function ( i ) { return i.key === l.key; } )[ 0 ] : null;
 					return '<label class="ypn-rm__lab' + ( n ? ' is-on' : '' ) + '">' +
 						'<input type="checkbox" data-ypn-rm-pick="' + escAttr( l.key ) + '"' + ( n ? ' checked' : '' ) + '>' +
-						'<span><b>' + esc( l.title ) + '</b><small>' + esc( [ l.material, l.quantity + ' printed', asked ? 'customer says ' + asked.qty + ' bad' : '' ].filter( Boolean ).join( ' · ' ) ) + '</small></span>' +
+						'<span><b>' + esc( l.title ) + '</b><small>' + esc( [ l.material, l.quantity + ' ordered', 'item' === l.kind ? 'made by hand' : '', asked ? 'customer says ' + asked.qty + ' bad' : '' ].filter( Boolean ).join( ' · ' ) ) + '</small></span>' +
 						'<span class="ypn-rm__qty"><input type="number" min="0" max="' + ( l.quantity * 2 ) + '" value="' + ( n || '' ) + '" placeholder="0" data-ypn-rm-qty="' + escAttr( l.key ) + '"> <small>of ' + l.quantity + '</small></span>' +
 					'</label>';
 				} ).join( '' ) + '</div>' +
@@ -149,7 +169,7 @@
 				'<div class="ypn-rm__sum" data-ypn-rm-sum></div>' +
 				( data.can_email ? '<label class="ypn-rm__notify"><input type="checkbox" data-ypn-rm-notify' + ( form.notify ? ' checked' : '' ) + '> Email the customer that replacements are on the way</label>' : '' ) +
 				'<div class="ypn-rm__acts"><button type="button" class="ypn-btn ypn-btn--primary" data-ypn-rm-create>Create remake</button><button type="button" class="ypn-btn" data-ypn-rm-cancel>Cancel</button></div>' +
-				'<p class="ypn-muted ypn-rm__foot">Reprints the same frozen design and shows up in Print runs. ' + ( 'customer' === form.payer ? 'Customer pays: nothing goes on Profitability; bill them with Add items.' : 'Its cost is logged on this order as a Reprint for Profitability.' ) + '</p>' +
+				'<p class="ypn-muted ypn-rm__foot">' + footText() + '</p>' +
 			'</div>';
 		}
 
@@ -162,7 +182,7 @@
 			var payer = host.querySelector( '[name="ypn-rm-payer"]:checked' );
 			var ours = ! payer || 'customer' !== payer.value;
 			box.innerHTML =
-				'<span>Remake (' + e.pieces + ' labels: vinyl, ink, lam, labor)</span><b>' + money( e.make ) + '</b>' +
+				'<span>Remake (' + count( e.pieces, 'pieces' ) + ': material and labor)</span><b>' + money( e.make ) + '</b>' +
 				( e.pack ? '<span>Packing + postage (estimate)</span><b>' + money( e.pack ) + '</b>' : '' ) +
 				'<span><b>' + ( ours ? 'Cost of this mistake' : 'What it costs to make' ) + '</b></span><b class="' + ( ours ? 'ypn-bad' : '' ) + '">' + money( e.total ) + '</b>';
 			var create = host.querySelector( '[data-ypn-rm-create]' );
@@ -196,8 +216,8 @@
 						( 'print' === r.status || 'ready' === r.status ? '<button type="button" class="ypn-more" data-ypn-rm-status="cancelled" data-ypn-rm="' + escAttr( r.id ) + '">Cancel</button>' : '' ) + '</div></div>';
 				} ).join( '' ) + '</div>' : '' ) +
 				( form ? formHtml() : ( data.labels.length
-					? '<button type="button" class="ypn-btn" data-ypn-rm-open>+ Remake labels</button>'
-					: '<p class="ypn-muted">This order has no labels to remake.</p>' ) );
+					? '<button type="button" class="ypn-btn" data-ypn-rm-open>+ Remake items</button>'
+					: '<p class="ypn-muted">Nothing on this order can be remade.</p>' ) );
 			drawSum();
 		}
 
@@ -208,6 +228,15 @@
 				form.reason = { shipping: 'shipping', text: 'our_typo', cut: 'cut', print: 'streak' }[ request.reason ] || 'other';
 			}
 			draw();
+		}
+
+		function openAndShow() {
+			if ( data.labels.length && ! form ) {
+				openForm( null );
+			} else {
+				draw();
+			}
+			host.scrollIntoView( { block: 'start' } );
 		}
 
 		function readForm() {
@@ -258,7 +287,7 @@
 				} );
 				var foot = host.querySelector( '.ypn-rm__foot' );
 				if ( foot && 'ypn-rm-payer' === e.target.name ) {
-					foot.textContent = 'Reprints the same frozen design and shows up in Print runs. ' + ( 'customer' === form.payer ? 'Customer pays: nothing goes on Profitability; bill them with Add items.' : 'Its cost is logged on this order as a Reprint for Profitability.' );
+					foot.textContent = footText();
 				}
 				drawSum();
 			}
@@ -335,6 +364,15 @@
 		} );
 
 		load();
+		return {
+			open: function () {
+				if ( data ) {
+					openAndShow();
+				} else {
+					startOpen = true;
+				}
+			}
+		};
 	};
 
 	/* ---------- Orders › Remakes ---------- */
@@ -362,14 +400,17 @@
 				'<div class="ypn-sales__ranges ypn-profit__top" role="tablist">' + Object.keys( data.ranges ).map( function ( key ) {
 					return '<button type="button" class="ypn-chip' + ( key === data.range ? ' is-on' : '' ) + '" data-ypn-range="' + escAttr( key ) + '">' + esc( data.ranges[ key ] ) + '</button>';
 				} ).join( '' ) + '</div>' +
+				'<form class="ypn-card ypn-rm-start" data-ypn-rm-start><label for="ypn-rm-order"><b>Start a remake</b></label>' +
+					'<input type="text" id="ypn-rm-order" inputmode="numeric" autocomplete="off" placeholder="Order number">' +
+					'<button type="submit" class="ypn-btn ypn-btn--primary">Pick items</button></form>' +
 				'<div class="ypn-kpis">' +
 					'<div class="ypn-card ypn-kpi"><span class="ypn-kpi__label">Remakes</span><span class="ypn-kpi__value">' + t.remakes + '</span><span class="ypn-kpi__note">on ' + t.orders + ' order' + ( 1 === t.orders ? '' : 's' ) + ( t.paid_orders ? ' · ' + ( t.orders / t.paid_orders * 100 ).toFixed( 1 ) + '% of orders' : '' ) + '</span></div>' +
-					'<div class="ypn-card ypn-kpi"><span class="ypn-kpi__label">Labels remade</span><span class="ypn-kpi__value">' + t.pieces.toLocaleString() + '</span><span class="ypn-kpi__note">' + ( t.printed ? ( t.pieces / t.printed * 100 ).toFixed( 1 ) + '% of ' + t.printed.toLocaleString() + ' sold' : 'no labels sold yet' ) + '</span></div>' +
+					'<div class="ypn-card ypn-kpi"><span class="ypn-kpi__label">Pieces remade</span><span class="ypn-kpi__value">' + t.pieces.toLocaleString() + '</span><span class="ypn-kpi__note">' + ( t.printed ? ( t.pieces / t.printed * 100 ).toFixed( 1 ) + '% of ' + t.printed.toLocaleString() + ' sold' : 'no labels or stickers sold yet' ) + '</span></div>' +
 					'<div class="ypn-card ypn-kpi"><span class="ypn-kpi__label">Cost of mistakes</span><span class="ypn-kpi__value ' + ( t.cost ? 'ypn-bad' : '' ) + '">' + money( t.cost ) + '</span><span class="ypn-kpi__note">material, labor and postage</span></div>' +
 					'<div class="ypn-card ypn-kpi"><span class="ypn-kpi__label">Not on us</span><span class="ypn-kpi__value">' + ( t.billed + t.claims ) + '</span><span class="ypn-kpi__note">' + t.billed + ' billed to the customer · ' + t.claims + ' carrier claim' + ( 1 === t.claims ? '' : 's' ) + '</span></div>' +
 				'</div>' +
 				( data.requests.length ? '<section class="ypn-card ypn-rm-view"><h3 class="ypn-card__title">Customer requests <span class="ypn-pill ypn-pill--mag">' + data.requests.length + ' new</span></h3>' +
-					'<table class="ypn-table"><thead><tr><th>Order</th><th>What they said</th><th>Labels</th><th></th></tr></thead><tbody>' +
+					'<table class="ypn-table"><thead><tr><th>Order</th><th>What they said</th><th>Items</th><th></th></tr></thead><tbody>' +
 					data.requests.map( function ( q ) {
 						return '<tr><td><a href="#/order/' + q.order_id + '"><b>' + esc( q.number ) + '</b></a><br><small class="ypn-muted">' + esc( q.customer ) + ' · ' + esc( when( q.at ) ) + '</small></td>' +
 							'<td>' + esc( q.reason_label ) + ( q.note ? '<br><small class="ypn-muted">“' + esc( q.note.slice( 0, 140 ) ) + '”</small>' : '' ) + ( q.photos && q.photos.length ? '<br><small class="ypn-muted">' + q.photos.length + ' photo' + ( 1 === q.photos.length ? '' : 's' ) + '</small>' : '' ) + '</td>' +
@@ -386,7 +427,7 @@
 						[ [ 'open', 'Open' ], [ 'done', 'Done' ], [ 'all', 'All' ] ].map( function ( s ) {
 							return '<button type="button" class="ypn-chip' + ( s[ 0 ] === show ? ' is-on' : '' ) + '" data-ypn-show="' + s[ 0 ] + '">' + s[ 1 ] + '</button>';
 						} ).join( '' ) + '</span></h3>' +
-						( jobs.length ? '<table class="ypn-table"><thead><tr><th>Remake</th><th>Labels</th><th class="ypn-hide-phone">Reason</th><th>Qty</th><th class="ypn-hide-phone">Who pays</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>' +
+						( jobs.length ? '<table class="ypn-table"><thead><tr><th>Remake</th><th>Items</th><th class="ypn-hide-phone">Reason</th><th>Qty</th><th class="ypn-hide-phone">Who pays</th><th>Cost</th><th>Status</th><th></th></tr></thead><tbody>' +
 							jobs.map( function ( j ) {
 								return '<tr><td><a href="#/order/' + j.order_id + '"><b>' + esc( j.number ) + '</b></a><br><small class="ypn-muted">' + esc( j.customer || '' ) + '</small></td>' +
 									'<td>' + esc( itemsText( j.items ) ) + '</td>' +
@@ -397,11 +438,19 @@
 									'<td>' + statusPill( j ) + '</td>' +
 									'<td>' + nextStep( j, j.order_id ).replace( 'data-ypn-rm=', 'data-ypn-order="' + j.order_id + '" data-ypn-rm=' ) + slipButton( j, j.order_id ) + '</td></tr>';
 							} ).join( '' ) + '</tbody></table>'
-							: '<p class="ypn-muted">' + ( 'open' === show ? 'No remakes waiting. Start one from an order page with “+ Remake labels”.' : 'Nothing here for this period.' ) + '</p>' ) +
-						'<p class="ypn-muted">Remakes waiting to print are in <a href="#/print-runs">Print runs</a> as their own rows.</p>' +
+							: '<p class="ypn-muted">' + ( 'open' === show ? 'No remakes waiting.' : 'Nothing here for this period.' ) + '</p>' ) +
+						'<p class="ypn-muted">Labels and stickers waiting to print are in <a href="#/print-runs">Print runs</a> as their own rows.</p>' +
 					'</section>' +
 				'</div>';
 
+			viewEl.querySelector( '[data-ypn-rm-start]' ).addEventListener( 'submit', function ( e ) {
+				e.preventDefault();
+				// "YP-1188", "#1188" or "1188"; a remake's "1188-R1" is its order.
+				var m = /\d+/.exec( viewEl.querySelector( '#ypn-rm-order' ).value );
+				if ( m ) {
+					window.location.hash = '#/order/' + m[ 0 ] + '-remake';
+				}
+			} );
 			viewEl.querySelectorAll( '[data-ypn-range]' ).forEach( function ( b ) {
 				b.addEventListener( 'click', function () {
 					range = b.getAttribute( 'data-ypn-range' );

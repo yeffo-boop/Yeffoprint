@@ -12,7 +12,10 @@
  *                     photos [ urls ], status new|accepted|declined } ]
  *
  * Its labels are the order's own frozen design (design sheet keys), so a
- * remake reprints exactly what shipped. While it waits to print it shows
+ * remake reprints exactly what shipped. Since 0.9.86 every item can be
+ * remade: stickers with a site-made print file use "sticker:<item id>" and
+ * go through Print runs too; anything else (3D prints) uses
+ * "item:<item id>" and is made by hand. While it waits to print it shows
  * up in Orders › Print runs as "#1188-R1". When we pay (our mistake or a
  * carrier claim) its cost is logged on the order as a Reprint
  * (YeffoPrint_Order_Costs extras, ref = remake id), so Profitability
@@ -97,48 +100,134 @@ class YeffoPrint_Order_Remakes {
 	}
 
 	/**
-	 * The order's labels a remake can pick from, with what one more piece
-	 * of each costs us.
+	 * Everything on the order a remake can pick from, with what one more
+	 * piece of each costs us: its labels, its stickers with a site-made
+	 * print file, and every other physical item (3D prints, older
+	 * stickers), which is made by hand. Website work and the design fee
+	 * are left out.
 	 *
-	 * @return array<int,array{key:string,item_id:int,title:string,name:string,material:string,quantity:int,unit_cost:float}>
+	 * @return array<int,array{key:string,item_id:int,kind:string,title:string,name:string,material:string,quantity:int,unit_cost:float,unit_labor:float}>
 	 */
-	public static function labels( \WC_Order $order ): array {
-		$sheet = YeffoPrint_Order_Design_Sheet::sheet( $order );
-		$rates = YeffoPrint_Order_Costs::settings();
-		$waste = 1 + $rates['waste_pct'] / 100;
-		$unit  = [];
-		$out   = [];
+	public static function pickable( \WC_Order $order ): array {
+		$sheet    = YeffoPrint_Order_Design_Sheet::sheet( $order );
+		$rates    = YeffoPrint_Order_Costs::settings();
+		$costs    = [];
+		$stickers = [];
+		foreach ( YeffoPrint_Order_Design_Sheet::run_stickers( $order ) as $sticker ) {
+			$stickers[ $sticker['key'] ] = $sticker;
+		}
+
+		$rows = [];
 		foreach ( $sheet['labels'] as $label ) {
-			$item_id = (int) $label['item_id'];
-			if ( ! isset( $unit[ $item_id ] ) ) {
-				$unit[ $item_id ] = 0.0;
-				$item = $order->get_item( $item_id );
-				if ( $item instanceof \WC_Order_Item_Product ) {
-					$dims = YeffoPrint_Order_Costs::item_area( $item );
-					if ( $dims && $dims['count'] > 0 ) {
-						$mat    = json_decode( (string) $item->get_meta( '_yp_material_snapshot' ), true );
-						$mat_id = (int) ( $mat['id'] ?? 0 );
-						$row    = $rates['materials'][ (string) $mat_id ] ?? null;
-						$per    = YeffoPrint_Order_Costs::material_sq_in( $rates, $mat_id ) + (float) $rates['ink_sq_in'];
-						if ( ! $row || ! empty( $row['laminated'] ) ) {
-							$per += (float) $rates['laminate_sq_in'];
-						}
-						$per += $row ? (float) $row['finish_sq_in'] : 0.0;
-						$unit[ $item_id ] = $dims['area'] / $dims['count'] * $per * $waste;
-					}
-				}
-			}
-			$out[] = [
-				'key'       => (string) $label['key'],
-				'item_id'   => $item_id,
-				'title'     => self::label_title( $label ),
-				'name'      => (string) $label['name'],
-				'material'  => (string) $label['material'],
-				'quantity'  => (int) $label['quantity'],
-				'unit_cost' => round( $unit[ $item_id ], 4 ),
+			$rows[] = [
+				'key'      => (string) $label['key'],
+				'item_id'  => (int) $label['item_id'],
+				'kind'     => 'label',
+				'title'    => self::label_title( $label ),
+				'name'     => (string) $label['name'],
+				'material' => (string) $label['material'],
+				'quantity' => (int) $label['quantity'],
 			];
 		}
+		foreach ( $sheet['other_items'] as $other ) {
+			$item = $order->get_item( (int) $other['item_id'] );
+			if ( ! $item instanceof \WC_Order_Item_Product || self::is_website_item( $item ) ) {
+				continue;
+			}
+			$sticker = $stickers[ 'sticker:' . $item->get_id() ] ?? null;
+			$rows[]  = [
+				'key'      => ( $sticker ? 'sticker:' : 'item:' ) . $item->get_id(),
+				'item_id'  => $item->get_id(),
+				'kind'     => $sticker ? 'sticker' : 'item',
+				'title'    => mb_substr( (string) ( $sticker['name'] ?? $other['name'] ), 0, 80 ),
+				'name'     => (string) $other['name'],
+				'material' => (string) ( $sticker['material'] ?? trim( wp_strip_all_tags( (string) $item->get_meta( __( 'Material', 'yeffoprint-core' ) ) ) ) ),
+				'quantity' => (int) ( $sticker['quantity'] ?? $other['quantity'] ),
+			];
+		}
+
+		foreach ( $rows as $i => $row ) {
+			$id           = $row['item_id'];
+			$costs[ $id ] = $costs[ $id ] ?? self::unit_costs( $order->get_item( $id ), $rates );
+			$rows[ $i ]  += $costs[ $id ];
+		}
+		return $rows;
+	}
+
+	/** Website packages and add-ons: nothing to print or ship again. */
+	private static function is_website_item( \WC_Order_Item_Product $item ): bool {
+		$product = $item->get_product();
+		return 'web' === YeffoPrint_Order_Costs::item_line( $item )
+			|| ( $product && (int) $product->get_meta( YeffoPrint_Web_Design_Package_Product::META_PACKAGE_ID ) );
+	}
+
+	/** @return array{unit_cost:float,unit_labor:float} material and labor for one more piece of an order line. */
+	private static function unit_costs( $item, array $rates ): array {
+		$out = [
+			'unit_cost'  => 0.0,
+			'unit_labor' => $rates['minutes_per_100'] / 100 * $rates['labor_rate'] / 60,
+		];
+		if ( ! $item instanceof \WC_Order_Item_Product ) {
+			return $out;
+		}
+		if ( '3d' === YeffoPrint_Order_Costs::item_line( $item ) ) {
+			return [
+				'unit_cost'  => (float) $rates['print3d_item'],
+				'unit_labor' => $rates['minutes_per_3d'] * $rates['labor_rate'] / 60,
+			];
+		}
+		$dims = YeffoPrint_Order_Costs::item_area( $item );
+		if ( $dims && $dims['count'] > 0 ) {
+			$mat    = json_decode( (string) $item->get_meta( '_yp_material_snapshot' ), true );
+			$mat_id = (int) ( $mat['id'] ?? 0 );
+			$row    = $rates['materials'][ (string) $mat_id ] ?? null;
+			$per    = YeffoPrint_Order_Costs::material_sq_in( $rates, $mat_id ) + (float) $rates['ink_sq_in'];
+			if ( ! $row || ! empty( $row['laminated'] ) ) {
+				$per += (float) $rates['laminate_sq_in'];
+			}
+			$per += $row ? (float) $row['finish_sq_in'] : 0.0;
+			$out['unit_cost'] = round( $dims['area'] / $dims['count'] * $per * ( 1 + $rates['waste_pct'] / 100 ), 4 );
+		}
 		return $out;
+	}
+
+	/** What a remake (or request) is replacing, for the customer: "labels", "stickers" or "items". */
+	public static function noun( array $items ): string {
+		$kinds = [];
+		foreach ( $items as $item ) {
+			$key = (string) ( $item['key'] ?? '' );
+			$kinds[ 0 === strpos( $key, 'sticker:' ) ? 'sticker' : ( 0 === strpos( $key, 'item:' ) ? 'item' : 'label' ) ] = true;
+		}
+		if ( [ 'label' ] === array_keys( $kinds ) ) {
+			return __( 'labels', 'yeffoprint-core' );
+		}
+		return [ 'sticker' ] === array_keys( $kinds ) ? __( 'stickers', 'yeffoprint-core' ) : __( 'items', 'yeffoprint-core' );
+	}
+
+	/** Does the remake still have labels or stickers to send from Print runs? The rest is made by hand. */
+	public static function in_print_runs( array $remake ): bool {
+		foreach ( array_diff( array_column( (array) ( $remake['items'] ?? [] ), 'key' ), (array) ( $remake['sent'] ?? [] ) ) as $key ) {
+			if ( 0 !== strpos( (string) $key, 'item:' ) ) {
+				return true;
+			}
+		}
+		return false;
+	}
+
+	/**
+	 * The remake's share of a sticker that prints as its own file.
+	 *
+	 * @return array{number:string,id:string,key:string,qty:int}|null
+	 */
+	public static function sticker_job( \WC_Order $order, string $id, int $custom_order_id ): ?array {
+		$remake = self::find( $order, $id );
+		$lines  = YeffoPrint_Order_Print_Progress::sticker_lines( $order );
+		foreach ( (array) ( $remake['items'] ?? [] ) as $item ) {
+			if ( ( $lines[ $item['key'] ] ?? 0 ) === $custom_order_id ) {
+				return [ 'number' => self::number( $order, $remake ), 'id' => $id, 'key' => (string) $item['key'], 'qty' => (int) $item['qty'] ];
+			}
+		}
+		return null;
 	}
 
 	/** The words that tell labels apart: "TB-500 10 mg". */
@@ -175,12 +264,6 @@ class YeffoPrint_Order_Remakes {
 		return round( $postage + $rates['packaging_order'] + $labor, 2 );
 	}
 
-	/** Labor to print, cut and weed this many labels. */
-	public static function labor_cost( int $pieces ): float {
-		$rates = YeffoPrint_Order_Costs::settings();
-		return round( $pieces / 100 * $rates['minutes_per_100'] * $rates['labor_rate'] / 60, 2 );
-	}
-
 	/* ---------- Writing ---------- */
 
 	/**
@@ -189,7 +272,7 @@ class YeffoPrint_Order_Remakes {
 	 */
 	public static function create( \WC_Order $order, array $in ) {
 		$labels = [];
-		foreach ( self::labels( $order ) as $label ) {
+		foreach ( self::pickable( $order ) as $label ) {
 			$labels[ $label['key'] ] = $label;
 		}
 		$items  = [];
@@ -211,16 +294,16 @@ class YeffoPrint_Order_Remakes {
 				'of'       => $label['quantity'],
 			];
 			$pieces += $qty;
-			$cost   += $label['unit_cost'] * $qty;
+			$cost   += ( $label['unit_cost'] + $label['unit_labor'] ) * $qty;
 		}
 		if ( ! $items ) {
-			return new \WP_Error( 'yeffoprint_remake_empty', __( 'Pick at least one label and how many to remake.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			return new \WP_Error( 'yeffoprint_remake_empty', __( 'Pick at least one item and how many to remake.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
 		$reason = isset( self::REASONS[ $in['reason'] ?? '' ] ) ? $in['reason'] : 'other';
 		$payer  = isset( self::PAYERS[ $in['payer'] ?? '' ] ) ? $in['payer'] : 'us';
 		$ship   = isset( self::SHIPS[ $in['ship'] ?? '' ] ) ? $in['ship'] : 'new';
-		$cost  += self::labor_cost( $pieces );
+		$noun   = self::noun( $items );
 		if ( 'new' === $ship ) {
 			$cost += self::package_cost( $order );
 		}
@@ -247,7 +330,7 @@ class YeffoPrint_Order_Remakes {
 				$order,
 				'reprint',
 				$remake['cost'],
-				sprintf( 'Remake %s: %s, %d labels%s', $remake['id'], self::REASONS[ $reason ], $pieces, 'carrier' === $payer ? ' (carrier claim)' : '' ),
+				sprintf( 'Remake %s: %s, %d %s%s', $remake['id'], self::REASONS[ $reason ], $pieces, $noun, 'carrier' === $payer ? ' (carrier claim)' : '' ),
 				strtolower( $remake['id'] )
 			);
 		}
@@ -256,10 +339,11 @@ class YeffoPrint_Order_Remakes {
 		}
 
 		$order->add_order_note( sprintf(
-			/* translators: 1: remake number, 2: label count, 3: reason */
-			__( 'Remake %1$s created: %2$d labels, %3$s.', 'yeffoprint-core' ),
+			/* translators: 1: remake number, 2: how many, 3: labels, stickers or items, 4: reason */
+			__( 'Remake %1$s created: %2$d %3$s, %4$s.', 'yeffoprint-core' ),
 			self::number( $order, $remake ),
 			$pieces,
+			$noun,
 			self::REASONS[ $reason ]
 		) );
 		$order->save();
@@ -443,19 +527,20 @@ class YeffoPrint_Order_Remakes {
 		if ( ! $to || ! function_exists( 'WC' ) ) {
 			return false;
 		}
+		$noun  = self::noun( (array) $remake['items'] );
 		$lines = array_map( static fn( array $i ): string => sprintf( '%d × %s', $i['qty'], $i['title'] ), (array) $remake['items'] );
 		$url   = class_exists( 'YeffoPrint_Order_Tracking' ) ? YeffoPrint_Order_Tracking::carrier_direct_url( $carrier, $tracking ) : '';
 		$name  = $order->get_billing_first_name();
 		$body  = '<p>' . esc_html( sprintf( /* translators: %s: first name */ __( 'Hi %s,', 'yeffoprint-core' ), $name ?: __( 'there', 'yeffoprint-core' ) ) ) . '</p>'
-			. '<p>' . esc_html( sprintf( /* translators: %s: order number */ __( 'Your replacement labels for order #%s are on the way:', 'yeffoprint-core' ), $order->get_order_number() ) ) . '</p>'
+			. '<p>' . esc_html( sprintf( /* translators: 1: labels, stickers or items, 2: order number */ __( 'Your replacement %1$s for order #%2$s are on the way:', 'yeffoprint-core' ), $noun, $order->get_order_number() ) ) . '</p>'
 			. '<ul><li>' . implode( '</li><li>', array_map( 'esc_html', $lines ) ) . '</li></ul>'
 			. '<p>' . esc_html__( 'Tracking:', 'yeffoprint-core' ) . ' '
 			. ( '' !== $url ? '<a href="' . esc_url( $url ) . '">' . esc_html( $tracking ) . '</a>' : esc_html( $tracking ) ) . '</p>'
 			. '<p>' . esc_html__( 'Sorry again for the trouble, and thanks for your patience.', 'yeffoprint-core' ) . '</p>'
 			. '<p>' . esc_html__( 'Yeffo', 'yeffoprint-core' ) . '</p>';
 		$mailer  = WC()->mailer();
-		$subject = sprintf( /* translators: %s: order number */ __( 'Your replacement labels for order #%s shipped', 'yeffoprint-core' ), $order->get_order_number() );
-		return (bool) $mailer->send( $to, $subject, $mailer->wrap_message( __( 'Replacement labels on the way', 'yeffoprint-core' ), $body ) );
+		$subject = sprintf( /* translators: 1: labels, stickers or items, 2: order number */ __( 'Your replacement %1$s for order #%2$s shipped', 'yeffoprint-core' ), $noun, $order->get_order_number() );
+		return (bool) $mailer->send( $to, $subject, $mailer->wrap_message( ucfirst( sprintf( /* translators: %s: labels, stickers or items */ __( 'replacement %s on the way', 'yeffoprint-core' ), $noun ) ), $body ) );
 	}
 
 	/**
@@ -483,7 +568,7 @@ class YeffoPrint_Order_Remakes {
 	/** Customer: "Something wrong with your labels?". @return array|\WP_Error */
 	public static function add_request( \WC_Order $order, array $items, string $reason, string $note, array $photos ) {
 		$keys  = [];
-		foreach ( self::labels( $order ) as $label ) {
+		foreach ( self::pickable( $order ) as $label ) {
 			$keys[ $label['key'] ] = $label['quantity'];
 		}
 		$clean = [];
@@ -495,7 +580,7 @@ class YeffoPrint_Order_Remakes {
 			}
 		}
 		if ( ! $clean ) {
-			return new \WP_Error( 'yeffoprint_remake_empty', __( 'Tick the labels that came out wrong and say how many.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			return new \WP_Error( 'yeffoprint_remake_empty', __( 'Tick what came out wrong and say how many.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 		$rows    = self::requests( $order );
 		$open    = array_filter( $rows, static fn( array $r ): bool => 'new' === ( $r['status'] ?? '' ) );
@@ -513,14 +598,14 @@ class YeffoPrint_Order_Remakes {
 		];
 		$rows[] = $request;
 		$order->update_meta_data( self::META_REQUESTS, $rows );
-		$order->add_order_note( __( 'Customer asked for replacement labels (My Account).', 'yeffoprint-core' ) );
+		$order->add_order_note( __( 'Customer asked for replacements (My Account).', 'yeffoprint-core' ) );
 		$order->save();
 
 		$pieces = array_sum( array_column( $clean, 'qty' ) );
 		do_action( 'yeffoprint_owner_alert', implode( "\n", [
 			__( '🔁 Remake request', 'yeffoprint-core' ),
-			/* translators: 1: order number, 2: label count */
-			sprintf( __( 'Order #%1$s · %2$d labels', 'yeffoprint-core' ), $order->get_order_number(), $pieces ),
+			/* translators: 1: order number, 2: how many, 3: labels, stickers or items */
+			sprintf( __( 'Order #%1$s · %2$d %3$s', 'yeffoprint-core' ), $order->get_order_number(), $pieces, self::noun( $clean ) ),
 			self::CUSTOMER_REASONS[ $request['reason'] ] . ( '' !== $request['note'] ? ': ' . mb_substr( $request['note'], 0, 120 ) : '' ),
 		] ), [ 'order_id' => $order->get_id() ] );
 
@@ -551,6 +636,7 @@ class YeffoPrint_Order_Remakes {
 		if ( ! $to || ! function_exists( 'WC' ) ) {
 			return false;
 		}
+		$noun  = self::noun( $remake['items'] );
 		$lines = array_map( static fn( array $i ): string => sprintf( '%d × %s', $i['qty'], $i['title'] ), $remake['items'] );
 		$how   = [
 			'new'    => __( 'They ship in their own package, and you’ll get tracking when they go out.', 'yeffoprint-core' ),
@@ -559,12 +645,12 @@ class YeffoPrint_Order_Remakes {
 		][ $remake['ship'] ] ?? '';
 		$name  = $order->get_billing_first_name();
 		$body  = '<p>' . esc_html( sprintf( /* translators: %s: first name */ __( 'Hi %s,', 'yeffoprint-core' ), $name ?: __( 'there', 'yeffoprint-core' ) ) ) . '</p>'
-			. '<p>' . esc_html( sprintf( /* translators: %s: order number */ __( 'Sorry about the labels on order #%s. We’re reprinting these for you:', 'yeffoprint-core' ), $order->get_order_number() ) ) . '</p>'
+			. '<p>' . esc_html( sprintf( /* translators: 1: labels, stickers or items, 2: order number */ __( 'Sorry about the %1$s on order #%2$s. We’re remaking these for you:', 'yeffoprint-core' ), $noun, $order->get_order_number() ) ) . '</p>'
 			. '<ul><li>' . implode( '</li><li>', array_map( 'esc_html', $lines ) ) . '</li></ul>'
 			. '<p>' . esc_html( $how ) . '</p>';
 		$mailer  = WC()->mailer();
-		$subject = sprintf( /* translators: %s: order number */ __( 'Your replacement labels for order #%s', 'yeffoprint-core' ), $order->get_order_number() );
-		$html    = $mailer->wrap_message( __( 'Replacement labels on the way', 'yeffoprint-core' ), $body );
+		$subject = sprintf( /* translators: 1: labels, stickers or items, 2: order number */ __( 'Your replacement %1$s for order #%2$s', 'yeffoprint-core' ), $noun, $order->get_order_number() );
+		$html    = $mailer->wrap_message( ucfirst( sprintf( /* translators: %s: labels, stickers or items */ __( 'replacement %s on the way', 'yeffoprint-core' ), $noun ) ), $body );
 		return (bool) $mailer->send( $to, $subject, $html );
 	}
 
@@ -572,7 +658,8 @@ class YeffoPrint_Order_Remakes {
 
 	/**
 	 * Remakes waiting to print, shaped like Print runs orders: the design
-	 * sheet's labels with the remake's quantities.
+	 * sheet's labels and the order's stickers with the remake's quantities.
+	 * What was already sent stays off, like on any order.
 	 */
 	public static function print_run_orders( int $limit = 20 ): array {
 		$orders = wc_get_orders( [
@@ -594,12 +681,20 @@ class YeffoPrint_Order_Remakes {
 			foreach ( $sheet['labels'] as $label ) {
 				$by[ $label['key'] ] = $label;
 			}
+			foreach ( YeffoPrint_Order_Design_Sheet::run_stickers( $order ) as $sticker ) {
+				$by[ $sticker['key'] ] = $sticker;
+			}
 			foreach ( $waiting as $remake ) {
 				$labels = [];
 				foreach ( $remake['items'] as $item ) {
-					if ( isset( $by[ $item['key'] ] ) ) {
-						$labels[] = array_merge( $by[ $item['key'] ], [ 'quantity' => (int) $item['qty'] ] );
+					if ( ! isset( $by[ $item['key'] ] ) || in_array( $item['key'], (array) ( $remake['sent'] ?? [] ), true ) ) {
+						continue;
 					}
+					$label = array_merge( $by[ $item['key'] ], [ 'quantity' => (int) $item['qty'] ] );
+					if ( ! empty( $label['pdf_url'] ) ) {
+						$label['pdf_url'] = add_query_arg( 'remake', $remake['id'], $label['pdf_url'] );
+					}
+					$labels[] = $label;
 				}
 				if ( ! $labels ) {
 					continue;
@@ -632,6 +727,7 @@ class YeffoPrint_Order_Remakes {
 			'payer_label'  => self::PAYERS[ $remake['payer'] ] ?? $remake['payer'],
 			'ship_label'   => self::SHIPS[ $remake['ship'] ] ?? $remake['ship'],
 			'status_label' => self::STATUSES[ $remake['status'] ] ?? $remake['status'],
+			'noun'         => self::noun( (array) $remake['items'] ),
 		] );
 	}
 
