@@ -21,6 +21,16 @@
 		tick();
 	}
 
+	var picks = document.querySelectorAll( '[data-gw-pick]' );
+	picks.forEach( function ( pick ) {
+		pick.addEventListener( 'click', function () {
+			document.querySelector( '[data-gw-pic]' ).classList.toggle( 'is-second', '1' === pick.getAttribute( 'data-gw-pick' ) );
+			picks.forEach( function ( other ) {
+				other.setAttribute( 'aria-pressed', String( other === pick ) );
+			} );
+		} );
+	} );
+
 	var form = document.querySelector( '[data-gw-form]' );
 	if ( ! form ) {
 		return;

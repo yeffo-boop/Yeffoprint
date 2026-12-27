@@ -70,7 +70,19 @@ $no_purchase = __( 'No purchase necessary. A purchase won’t improve your chanc
 				<?php endif; ?>
 			</div>
 			<?php if ( $week && $week['photo'] ) : ?>
-				<div class="yp-gw__pic"><?php echo $photo( $week['photo'], $week['name'], 'large' ); // phpcs:ignore WordPress.Security.EscapeOutput -- Built by wp_get_attachment_image(). ?></div>
+				<div>
+					<div class="yp-gw__pic" data-gw-pic>
+						<?php echo $photo( $week['photo'], $week['name'], 'large' ); // phpcs:ignore WordPress.Security.EscapeOutput -- Built by wp_get_attachment_image(). ?>
+						<?php echo $photo( $week['photo2'], $week['name'], 'large' ); // phpcs:ignore WordPress.Security.EscapeOutput -- Built by wp_get_attachment_image(). ?>
+					</div>
+					<?php if ( $week['photo2'] ) : ?>
+						<div class="yp-gw__picks">
+							<?php foreach ( [ $week['photo'], $week['photo2'] ] as $i => $id ) : ?>
+								<button type="button" data-gw-pick="<?php echo esc_attr( (string) $i ); ?>" aria-pressed="<?php echo $i ? 'false' : 'true'; ?>" aria-label="<?php echo esc_attr( sprintf( /* translators: %d: photo number */ __( 'Show photo %d', 'yeffoprint' ), $i + 1 ) ); ?>"><?php echo wp_get_attachment_image( $id, 'thumbnail', false, [ 'alt' => '' ] ); ?></button>
+							<?php endforeach; ?>
+						</div>
+					<?php endif; ?>
+				</div>
 			<?php endif; ?>
 		</div>
 	</section>

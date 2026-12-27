@@ -45,9 +45,9 @@ class YeffoPrint_Giveaway {
 	private const TIMEZONE          = 'America/Los_Angeles';
 
 	private const DEFAULT_ROUNDS = [
-		[ 'name' => 'Field', 'text' => 'It has two latches and room for 25 × 3 mL vials.', 'worth' => 35, 'photo' => 0, 'start' => '2027-01-04', 'end' => '2027-01-10' ],
-		[ 'name' => 'Carry', 'text' => 'It has two latches, a carry handle and room for 24 × 3 mL vials.', 'worth' => 34, 'photo' => 0, 'start' => '2027-01-11', 'end' => '2027-01-17' ],
-		[ 'name' => 'Stack', 'text' => 'It snaps shut, locks onto the next one and has room for 24 × 3 mL vials.', 'worth' => 34, 'photo' => 0, 'start' => '2027-01-18', 'end' => '2027-01-24' ],
+		[ 'name' => 'Field', 'text' => 'It has two latches and room for 25 × 3 mL vials.', 'worth' => 35, 'photo' => 0, 'photo2' => 0, 'start' => '2027-01-04', 'end' => '2027-01-10' ],
+		[ 'name' => 'Carry', 'text' => 'It has two latches, a carry handle and room for 24 × 3 mL vials.', 'worth' => 34, 'photo' => 0, 'photo2' => 0, 'start' => '2027-01-11', 'end' => '2027-01-17' ],
+		[ 'name' => 'Stack', 'text' => 'It snaps shut, locks onto the next one and has room for 24 × 3 mL vials.', 'worth' => 34, 'photo' => 0, 'photo2' => 0, 'start' => '2027-01-18', 'end' => '2027-01-24' ],
 	];
 
 	public function __construct() {
@@ -172,8 +172,10 @@ class YeffoPrint_Giveaway {
 			if ( isset( $in['worth'] ) ) {
 				$saved['worth'] = max( 0, (int) round( (float) $in['worth'] ) );
 			}
-			if ( isset( $in['photo'] ) ) {
-				$saved['photo'] = wp_attachment_is_image( (int) $in['photo'] ) ? (int) $in['photo'] : 0;
+			foreach ( [ 'photo', 'photo2' ] as $key ) {
+				if ( isset( $in[ $key ] ) ) {
+					$saved[ $key ] = wp_attachment_is_image( (int) $in[ $key ] ) ? (int) $in[ $key ] : 0;
+				}
 			}
 			foreach ( [ 'start', 'end' ] as $key ) {
 				if ( isset( $in[ $key ] ) ) {
@@ -331,6 +333,7 @@ class YeffoPrint_Giveaway {
 				'closes_on' => self::day( $round['end'] ),
 				'draw_on'   => self::day( gmdate( 'Y-m-d', strtotime( $round['end'] . ' +1 day' ) ) ),
 				'photo'     => 'secret' === $state ? 0 : $round['photo'],
+				'photo2'    => 'secret' === $state ? 0 : $round['photo2'],
 				'text'      => 'secret' === $state ? '' : $round['text'],
 			];
 			if ( 'now' === $state ) {
@@ -745,7 +748,9 @@ class YeffoPrint_Giveaway {
 
 		foreach ( $settings['rounds'] as &$round ) {
 			$n                  = $round['number'];
-			$round['photo_url'] = $round['photo'] ? (string) wp_get_attachment_image_url( $round['photo'], 'medium_large' ) : '';
+			foreach ( [ 'photo', 'photo2' ] as $key ) {
+				$round[ $key . '_url' ] = $round[ $key ] ? (string) wp_get_attachment_image_url( $round[ $key ], 'medium_large' ) : '';
+			}
 			$round['state']     = $now < $round['opens'] ? 'upcoming' : ( $now < $round['closes'] ? 'open' : 'closed' );
 			$round['closes_on'] = self::day( $round['end'] );
 			$round['entries']   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE removed = 0 AND ( rounds & %d ) > 0", self::bit( $n ) ) ); // phpcs:ignore WordPress.DB
