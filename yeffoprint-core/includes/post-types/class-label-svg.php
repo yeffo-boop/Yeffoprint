@@ -29,6 +29,11 @@
  *    group named `note-off` only show when no note prints; parts in
  *    `note-on` only show when one does (e.g. a smaller one-line copy
  *    of text the note pushes aside). Customers never see either.
+ *    Add a second rectangle, `box-note-room`, around all the space a
+ *    note may ever use (the QR, logo and `show-` spots can sit inside
+ *    it): the note then prints as big as it can in whatever those
+ *    leave empty on that label. Its font-size is the biggest size used.
+ *    `box-note` is still needed.
  *  - Optional layout swap around a QR code: a group named `qr-off`
  *    only shows when the label has no QR code, `qr-on` only when it
  *    does. Use them to nudge LOT / EXP / a line aside to make room for
