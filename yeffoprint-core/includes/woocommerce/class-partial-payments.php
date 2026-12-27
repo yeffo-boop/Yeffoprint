@@ -59,6 +59,11 @@ class YeffoPrint_Partial_Payments {
 		return max( 0.0, round( (float) $order->get_total() - self::received( $order ), 2 ) );
 	}
 
+	/** The balance as the Venmo and Zelle instructions show it. The pay page's AJAX handlers send it back after every change to the total; they can't use the gateway class, which isn't loaded there. */
+	public static function balance_due_html( \WC_Order $order ): string {
+		return wc_price( self::balance_due( $order ) );
+	}
+
 	/** @return array<int, array{amount: float, method: string, source: string, date: string}> */
 	public static function log( \WC_Order $order ): array {
 		$log = $order->get_meta( self::LOG_META );

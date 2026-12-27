@@ -178,6 +178,7 @@ class YeffoPrint_Order_Pay_Address {
 			'orderId'         => $order->get_id(),
 			'nonce'           => wp_create_nonce( 'yeffoprint_pay_order_shipping' ),
 			'domesticCountry' => YeffoPrint_Shippo_Settings::domestic_country(),
+			'amountUnknown'   => __( 'your order total, including shipping,', 'yeffoprint-core' ),
 			'missingTitle'    => __( 'Before you send the payment, please finish your details:', 'yeffoprint-core' ),
 		] );
 	}
@@ -591,6 +592,7 @@ class YeffoPrint_Order_Pay_Address {
 
 		wp_send_json_success( [
 			'totalsHtml' => YeffoPrint_Card_Surcharge::order_totals_rows_html( $order ),
+			'amountHtml' => YeffoPrint_Partial_Payments::balance_due_html( $order ),
 		] );
 	}
 

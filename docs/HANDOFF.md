@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: Venmo/Zelle amount on the pay page (2026-12-27), branch claude/project-thread-c4xxrp, 0.9.94.** See docs/SITE.md "Amount on the pay page". Tested on a throwaway WordPress install (shipping, Express, switching methods, part-paid order, leftover fee, lost connection, thank-you page, on-hold and invoice emails). Next: merge, check it's live.
+
 **Open: tablet or capsule count on bags (2026-12-27), branch claude/project-thread-mg6kwu, 0.9.93.** See docs/SITE.md "Tablet or capsule count on bags". Tested on a throwaway WordPress install (three templates, cart, order, Production view, Custom Labels form); not on a real print. Next: merge, wait for 0.9.93 to be live, then replace the svg and svg_tall files of templates 384, 380 and 279 from docs/label-templates/2026-12-27-bag-count/ (send sizes and materials unchanged).
 
 **Open: readable brand colors (2026-12-26), branch claude/project-thread-ob0trk, 0.9.92.** See docs/SITE.md "Readable brand colors". Tested on 39 live templates with 8 sets of brand colors, on the live brand bundle and template pages with the changed files swapped in, and the stored file repair on a throwaway WordPress install; not on a real print. Next: merge, check it's live and that template 97's box file changed.
