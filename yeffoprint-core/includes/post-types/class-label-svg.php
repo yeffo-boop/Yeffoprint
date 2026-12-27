@@ -65,6 +65,8 @@
  *    mL: customers type that one, and the shared Strength is filled with
  *    10 times it. `amount: true` is for wording that opens with that
  *    same amount ("250 mg. Also contains…") and follows it.
+ *    `for_size: "bag"` asks for the field only on sizes with that word
+ *    in their name (a supplement bag's tablet count).
  *  - Optional text flow: a rectangle with a `data-flow` JSON list of
  *    lines, drawn as one block that wraps and shrinks together to fit:
  *    { text, lead (bold words before it), needs (skip the line when that
@@ -707,6 +709,7 @@ class YeffoPrint_Label_Svg {
 				'more'              => ! empty( $field['more'] ),
 				'times'             => (float) ( $field['times'] ?? 0 ),
 				'amount'            => ! empty( $field['amount'] ),
+				'for_size'          => (string) ( $field['for_size'] ?? '' ),
 			] );
 		}
 		return $out;
@@ -769,7 +772,8 @@ class YeffoPrint_Label_Svg {
 	/** The template's own standard wording, whatever amount it opens with. */
 	public static function is_standard_wording( array $field, string $value ): bool {
 		$default = (string) ( $field['default'] ?? '' );
-		if ( empty( $field['own'] ) || '' === $default ) {
+		// How many are in the bag is a fact about the product: always shown, even at its default.
+		if ( empty( $field['own'] ) || '' === $default || 'count' === ( $field['id'] ?? '' ) ) {
 			return false;
 		}
 		return $value === $default || ( ! empty( $field['amount'] ) && self::after_amount( $value ) === self::after_amount( $default ) );
@@ -803,6 +807,7 @@ class YeffoPrint_Label_Svg {
 				'more'    => ! empty( $field['more'] ),
 				'times'   => is_numeric( $field['times'] ?? null ) ? max( 0, (float) $field['times'] ) : 0,
 				'amount'  => ! empty( $field['amount'] ),
+				'for_size' => strtolower( sanitize_text_field( (string) ( $field['for_size'] ?? '' ) ) ),
 			];
 		}
 		return array_values( $out );

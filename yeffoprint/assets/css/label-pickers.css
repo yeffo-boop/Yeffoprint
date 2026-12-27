@@ -601,6 +601,12 @@
 	gap: 0 0.75rem;
 }
 
+.yp-field[hidden],
+.yp-field-grid[hidden],
+.yp-field-group__title[hidden] {
+	display: none;
+}
+
 .yp-field-grid > .yp-field--wide {
 	grid-column: 1 / -1;
 }

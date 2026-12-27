@@ -437,13 +437,22 @@ class YeffoPrint_Email_Order_Reader {
 
 		$templates = array_map( static function ( \WP_Post $post ): array {
 			$types = wp_get_post_terms( $post->ID, 'yp_product_type', [ 'fields' => 'names' ] );
-			return [
+			// A bag template also asks how many are inside.
+			$own = array_filter( YeffoPrint_Label_Svg::own_fields( YeffoPrint_Label_Svg::get( $post->ID ) ?: [] ), static function ( array $field ): bool {
+				return '' !== $field['for_size'];
+			} );
+			return array_filter( [
+				'own_fields'   => array_values( array_map( static function ( array $field ): array {
+					return [ 'id' => $field['id'], 'label' => $field['label'], 'only_on_sizes_named' => $field['for_size'], 'max_chars' => $field['max_chars'] ];
+				}, $own ) ),
 				'id'           => $post->ID,
 				'title'        => $post->post_title,
 				'category'     => is_wp_error( $types ) ? '' : implode( ', ', $types ),
 				'size_ids'     => array_values( array_map( 'absint', (array) get_post_meta( $post->ID, YeffoPrint_Template_Meta::COMPATIBLE_SIZES, true ) ) ),
 				'material_ids' => array_values( array_map( 'absint', (array) get_post_meta( $post->ID, YeffoPrint_Template_Meta::COMPATIBLE_MATERIALS, true ) ) ),
-			];
+			], static function ( $value, $key ): bool {
+				return 'own_fields' !== $key || $value;
+			}, ARRAY_FILTER_USE_BOTH );
 		}, $posts( 'yp_template' ) );
 
 		$preset = YeffoPrint_Field_Schema::default_preset();
@@ -478,7 +487,7 @@ You read customer order emails for YeffoDesign, a small business that prints pro
 The <catalog> block lists everything that can be ordered, with ids. Use only those ids. If nothing fits, use 0 and explain in the item's note.
 
 Two kinds of label line items:
-- "template": only when the customer names one of the store's ready-made designs (a template title), or clearly reorders one. <catalog> customer_designs, when present, are this customer's own private label designs: when they ask for one by any of its order_names or its title (for example "the Peptydes label", "my PRIZM labels"), or say "my label"/"my design" and they have only one design name, use a "template" item with that design's id, picking the design whose size_ids has the size they want when the same name has several sizes (3mL, 10mL…). A brand name written as a heading over a list means that brand's designs, even when it is spelled a little differently from the design's name; every line under it belongs to that brand until the next brand heading. Several of their designs can share one brand, each for its own size (vial, nasal, bag): pick the one that has the line's size. Use that design's own label_fields ids for its fields, and split a line across them (compound name, strength, and a count such as "25 Tablets" when it has a field for that). Put the label text they want into fields, using the ids from template_label_fields (for example compound name, strength or dose, brand). Only use a size or material that is in that template's size_ids / material_ids.
+- "template": only when the customer names one of the store's ready-made designs (a template title), or clearly reorders one. <catalog> customer_designs, when present, are this customer's own private label designs: when they ask for one by any of its order_names or its title (for example "the Peptydes label", "my PRIZM labels"), or say "my label"/"my design" and they have only one design name, use a "template" item with that design's id, picking the design whose size_ids has the size they want when the same name has several sizes (3mL, 10mL…). A brand name written as a heading over a list means that brand's designs, even when it is spelled a little differently from the design's name; every line under it belongs to that brand until the next brand heading. Several of their designs can share one brand, each for its own size (vial, nasal, bag): pick the one that has the line's size. Use that design's own label_fields ids for its fields, and split a line across them (compound name, strength, and a count such as "25 Tablets" when it has a field for that). Put the label text they want into fields, using the ids from template_label_fields (for example compound name, strength or dose, brand). When a store template lists own_fields, put a tablet or capsule count the customer gave there too, only on the sizes it names. Only use a size or material that is in that template's size_ids / material_ids.
 - "custom_design": the default for every label line that doesn't name a template. Use compound_strength for the text on that label (compound plus strength, like "BPC-157 10mg"), and size_id / material_id from the global lists.
 - "unclear": only for things that are not labels (stickers, 3D prints, questions). Explain in note.
 
@@ -583,6 +592,11 @@ PROMPT;
 		$material_names = array_column( $catalog['materials'], 'name', 'id' );
 		// The customer's own designs order like templates, with their own fields.
 		$design_fields = [];
+		foreach ( $templates as $id => $template ) {
+			if ( ! empty( $template['own_fields'] ) ) {
+				$design_fields[ $id ] = array_merge( $field_ids, array_column( $template['own_fields'], 'id' ) );
+			}
+		}
 		foreach ( (array) ( $catalog['customer_designs'] ?? [] ) as $design_row ) {
 			$templates[ $design_row['id'] ]     = $design_row;
 			$design_fields[ $design_row['id'] ] = array_column( $design_row['label_fields'], 'id' );

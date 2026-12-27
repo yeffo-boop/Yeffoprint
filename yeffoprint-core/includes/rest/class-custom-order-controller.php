@@ -456,6 +456,8 @@ class YeffoPrint_Custom_Order_Controller {
 					'max_chars'         => (int) $field['max_chars'],
 					'default'           => (string) ( $field['default'] ?? '' ),
 					'admin_description' => (string) ( $field['admin_description'] ?? '' ),
+					'example'           => (string) ( $field['example'] ?? '' ),
+					'for_size'          => (string) ( $field['for_size'] ?? '' ),
 				];
 			}, YeffoPrint_Custom_Order_Meta::label_fields() ),
 		] );
@@ -855,7 +857,7 @@ class YeffoPrint_Custom_Order_Controller {
 			// label's. A form loaded before these existed sends only
 			// compound_strength/qr_url, which stay as they were.
 			if ( $label_fields && is_array( $row['values'] ?? null ) ) {
-				$clean = YeffoPrint_Field_Schema::sanitize_variants( [ [ 'quantity' => 1, 'values' => $row['values'] ] ], $label_fields, $require_fields );
+				$clean = YeffoPrint_Field_Schema::sanitize_variants( [ [ 'quantity' => 1, 'values' => $row['values'] ] ], YeffoPrint_Field_Schema::for_size( $label_fields, $size_id ), $require_fields );
 				if ( is_wp_error( $clean ) ) {
 					return new \WP_Error(
 						$clean->get_error_code(),

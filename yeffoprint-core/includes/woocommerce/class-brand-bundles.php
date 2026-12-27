@@ -178,7 +178,11 @@ class YeffoPrint_Brand_Bundles {
 		if ( ! $svg || ! self::vial_sizes( $template_id ) || ! YeffoPrint_Linked_Product::get_linked_product_id( $template_id ) ) {
 			return false;
 		}
-		if ( YeffoPrint_Label_Svg::own_fields( $svg ) || ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_template( $template_id ) ) ) {
+		// Ones only a bag asks for don't matter: a bundle's labels are for vials.
+		$own = array_filter( YeffoPrint_Label_Svg::own_fields( $svg ), static function ( array $field ): bool {
+			return '' === $field['for_size'];
+		} );
+		if ( $own || ( class_exists( 'YeffoPrint_Pen_Wraps' ) && YeffoPrint_Pen_Wraps::is_wrap_template( $template_id ) ) ) {
 			return false;
 		}
 		return null !== YeffoPrint_Label_Svg::resolve_slot( 'compound', YeffoPrint_Field_Schema::get_with_colors( $template_id ) );
