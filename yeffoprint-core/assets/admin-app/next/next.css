@@ -5440,6 +5440,7 @@ a.ypn-floor__step:focus {
 .ypn-gw__rounds + .ypn-card { margin-bottom: 14px; }
 .ypn-gw__set { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; margin: 0; padding: 14px 0 18px; border: 0; border-top: 1px solid var(--ypn-line); }
 .ypn-gw__set legend { float: left; grid-column: 1 / -1; padding: 0; font-weight: 700; }
+.ypn-gw__photos { display: grid; gap: 14px; align-content: start; }
 .ypn-gw__photo { display: grid; gap: 8px; align-content: start; justify-items: start; }
 .ypn-gw__photo img { width: 150px; height: 112px; object-fit: cover; border-radius: 10px; }
 .ypn-gw__fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-content: start; }
