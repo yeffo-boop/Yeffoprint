@@ -205,7 +205,7 @@ class YeffoPrint_Order_Item_Meta {
 			self::snapshot_custom_order_labels( $item, $custom_order_id, $size_id, $material_id, $quantity, $pricing, $row_index, $compound_strength, $canvas_width_mm, $canvas_height_mm );
 			$row_values = (array) ( $values[ YeffoPrint_Cart_Item_Keys::ROW_VALUES ] ?? [] );
 			if ( $row_values ) {
-				self::write_custom_row_fields( $item, $row_values, YeffoPrint_Custom_Order_Meta::label_fields() );
+				self::write_custom_row_fields( $item, $row_values, YeffoPrint_Field_Schema::for_size( YeffoPrint_Custom_Order_Meta::label_fields(), $size_id ) );
 			}
 			$qr_url = (string) ( $values[ YeffoPrint_Cart_Item_Keys::QR_URL ] ?? '' );
 			if ( '' !== $qr_url ) {

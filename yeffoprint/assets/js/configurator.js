@@ -645,6 +645,7 @@
 					renderStage();
 				}
 				applyStageShape();
+				syncFieldsToSize();
 				renderSizeCaption();
 				renderDoseTip();
 				syncVial3d();
@@ -1109,6 +1110,7 @@
 		attachCompoundCheck();
 		bindAutofill();
 		syncFieldValuesToActiveVariant();
+		syncFieldsToSize();
 	}
 
 	/* ---------- Strength per mL (vial-strength.js) ---------- */
@@ -1513,7 +1515,7 @@
 	/** One "We'll print" line per batch label: its text fields, in order. */
 	function proofRecapLines() {
 		var textFields = schema.field_schema.filter( function ( field ) {
-			return 'text' === field.type || 'textarea' === field.type || 'choice' === field.type;
+			return ( 'text' === field.type || 'textarea' === field.type || 'choice' === field.type ) && fieldFitsSize( field );
 		} );
 		var lines = state.variants.map( function ( variant ) {
 			return textFields.map( function ( field ) {
@@ -2139,6 +2141,40 @@
 		} );
 	}
 
+	/** A field for some sizes only (a bag's tablet count): is it asked for on the picked one? YeffoPrint_Field_Schema::for_size(). */
+	function fieldFitsSize( field ) {
+		var size = selectedSize();
+		return ! field.for_size || ( !! size && String( size.name ).toLowerCase().indexOf( field.for_size ) !== -1 );
+	}
+
+	/** A label's answers without the ones the picked size doesn't ask for. */
+	function sizeValues( variant ) {
+		var values = Object.assign( {}, variant.values );
+		schema.field_schema.forEach( function ( field ) {
+			if ( ! fieldFitsSize( field ) ) {
+				delete values[ field.id ];
+			}
+		} );
+		return values;
+	}
+
+	function syncFieldsToSize() {
+		schema.field_schema.forEach( function ( field ) {
+			var input = field.for_size ? fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' ) : null;
+			if ( input ) {
+				input.closest( '.yp-field' ).hidden = ! fieldFitsSize( field );
+			}
+		} );
+		// "More on this label" with nothing left in it.
+		fieldInputsEl.querySelectorAll( '.yp-field-grid' ).forEach( function ( grid ) {
+			var title = grid.previousElementSibling;
+			grid.hidden = ! grid.querySelector( '.yp-field:not([hidden])' );
+			if ( title && title.classList.contains( 'yp-field-group__title' ) ) {
+				title.hidden = grid.hidden;
+			}
+		} );
+	}
+
 	function variantSummaryLabel( variant ) {
 		// The first typed text (the compound, usually) tells labels apart
 		// in a long pasted batch; a corner pick is only the fallback.
@@ -2213,7 +2249,7 @@
 
 	function pasteableFields() {
 		return schema.field_schema.filter( function ( field ) {
-			return ( 'text' === field.type || 'textarea' === field.type || 'qr_code' === field.type ) && ! field.more && ! field.times;
+			return ( 'text' === field.type || 'textarea' === field.type || 'qr_code' === field.type ) && ! field.more && ! field.times && fieldFitsSize( field );
 		} );
 	}
 
@@ -3298,7 +3334,7 @@
 			size_id: state.sizeId,
 			material_id: state.materialId,
 			variants: state.variants.map( function ( variant ) {
-				return { quantity: variant.quantity, values: variant.values };
+				return { quantity: variant.quantity, values: sizeValues( variant ) };
 			} )
 		};
 
@@ -3504,7 +3540,7 @@
 					size_id: state.sizeId,
 					material_id: state.materialId,
 					variants: state.variants.map( function ( variant ) {
-						return { quantity: variant.quantity, values: variant.values };
+						return { quantity: variant.quantity, values: sizeValues( variant ) };
 					} )
 				};
 

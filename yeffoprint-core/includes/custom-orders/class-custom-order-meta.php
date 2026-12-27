@@ -195,7 +195,23 @@ class YeffoPrint_Custom_Order_Meta {
 	 */
 	public static function label_fields(): array {
 		$preset_id = YeffoPrint_Field_Schema::get_default_preset_id();
-		return $preset_id && get_post( $preset_id ) ? YeffoPrint_Field_Schema::get( $preset_id ) : [];
+		$fields    = $preset_id && get_post( $preset_id ) ? YeffoPrint_Field_Schema::get( $preset_id ) : [];
+		// Supplement bags say how many are inside (Jeff, 2026-12-26). Bag
+		// templates ask for it themselves, from their own label file.
+		if ( $fields && ! in_array( 'count', array_column( $fields, 'id' ), true ) ) {
+			$strength = array_keys( preg_grep( '/strength/i', array_column( $fields, 'label' ) ) );
+			$at       = $strength ? $strength[0] + 1 : count( $fields );
+			array_splice( $fields, $at, 0, [ array_merge( YeffoPrint_Field_Schema::default_field(), [
+				'id'                => 'count',
+				'label'             => __( 'Tablet or capsule count', 'yeffoprint-core' ),
+				'type'              => 'text',
+				'max_chars'         => 30,
+				'admin_description' => __( 'How many are in the bag, typed the way it should print.', 'yeffoprint-core' ),
+				'example'           => __( '60 Capsules', 'yeffoprint-core' ),
+				'for_size'          => 'bag',
+			] ) ] );
+		}
+		return $fields;
 	}
 
 	/**

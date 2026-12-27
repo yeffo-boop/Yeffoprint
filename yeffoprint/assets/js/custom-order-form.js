@@ -119,6 +119,21 @@
 	// YeffoPrint_Field_Schema::QR_MAX_CHARS (the server trims to it too).
 	var QR_MAX_CHARS = 500;
 
+	/** A field for some sizes only (a bag's tablet count): is it asked for on this row? YeffoPrint_Field_Schema::for_size(). */
+	function fieldFitsSize( field, row ) {
+		var size = sizesData.filter( function ( s ) { return s.id === row.size_id; } )[ 0 ];
+		return ! field.for_size || ( !! size && String( size.name ).toLowerCase().indexOf( field.for_size ) !== -1 );
+	}
+
+	function syncRowFieldsToSize( row, rowEl ) {
+		labelFields.forEach( function ( field ) {
+			var input = field.for_size ? rowEl.querySelector( '[data-row-value="' + field.id + '"]' ) : null;
+			if ( input ) {
+				input.closest( '.yp-field' ).hidden = ! fieldFitsSize( field, row );
+			}
+		} );
+	}
+
 	function defaultValues() {
 		var values = {};
 		labelFields.forEach( function ( field ) {
@@ -151,7 +166,7 @@
 			return String( row.compound_strength || '' ).trim();
 		}
 		return labelFields.filter( function ( field ) {
-			return 'text' === field.type || 'textarea' === field.type;
+			return ( 'text' === field.type || 'textarea' === field.type ) && fieldFitsSize( field, row );
 		} ).map( function ( field ) {
 			return String( row.values[ field.id ] || '' ).trim();
 		} ).filter( Boolean ).join( ' · ' );
@@ -719,7 +734,7 @@
 		} else if ( 'textarea' === field.type ) {
 			control = '<textarea rows="2"' + attrs + '></textarea>';
 		} else {
-			control = '<input type="text"' + attrs + ' />';
+			control = '<input type="text"' + attrs + ( field.example ? ' placeholder="e.g. ' + escapeHtml( field.example ).replace( /"/g, '&quot;' ) + '"' : '' ) + ' />';
 			// Short single-line text sits two to a row, like the product page.
 			isWide = field.max_chars > 60;
 		}
@@ -865,6 +880,7 @@
 					syncRowChoice( rowEl, '[data-row-size]', 'data-row-size', row.size_id );
 					rowEl.querySelector( '[data-row-size-caption]' ).innerHTML = sizeCaption( row );
 					rowEl.querySelector( '[data-row-custom-size]' ).hidden = ! rowNeedsCustomSize( row );
+					syncRowFieldsToSize( row, rowEl );
 					updatePricePreview();
 					renderRowFile( row, rowEl );
 				} );
@@ -908,6 +924,7 @@
 			// HTML would.
 			if ( labelFields.length ) {
 				bindRowFields( row, rowEl );
+				syncRowFieldsToSize( row, rowEl );
 			} else {
 				var compoundInput = rowEl.querySelector( '[data-row-field="compound_strength"]' );
 				compoundInput.value = row.compound_strength;

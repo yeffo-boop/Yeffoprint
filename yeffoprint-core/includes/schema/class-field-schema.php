@@ -309,6 +309,19 @@ class YeffoPrint_Field_Schema {
 	}
 
 	/**
+	 * The fields asked for on one size: a field with `for_size` ("bag")
+	 * is left out unless the size's name has that word in it. Mirrored by
+	 * fieldFitsSize() in the theme's configurator.js and custom-order-form.js.
+	 */
+	public static function for_size( array $field_schema, int $size_id ): array {
+		$name = $size_id ? strtolower( (string) get_the_title( $size_id ) ) : '';
+		return array_values( array_filter( $field_schema, static function ( $field ) use ( $name ): bool {
+			$word = (string) ( $field['for_size'] ?? '' );
+			return '' === $word || false !== strpos( $name, $word );
+		} ) );
+	}
+
+	/**
 	 * Direct request: "I want every template to use the default template
 	 * preset I made... IF I add a field there, it adds to all templates."
 	 * A designated yp_field_preset (Settings → Label Configurator,

@@ -179,7 +179,12 @@ class YeffoPrint_Order_Label_Changes {
 				$schema[] = $logo;
 			}
 		}
-		return $schema;
+		return YeffoPrint_Field_Schema::for_size( $schema, self::size_id( $item ) );
+	}
+
+	private static function size_id( \WC_Order_Item_Product $item ): int {
+		$size = json_decode( (string) $item->get_meta( '_yp_size_snapshot' ), true );
+		return (int) ( $size['id'] ?? 0 );
 	}
 
 	/** The template's `logo` field as it is today (class-label-svg.php), or null when its label file has no logo spot. */
@@ -271,7 +276,7 @@ class YeffoPrint_Order_Label_Changes {
 		if ( $fields || ! class_exists( 'YeffoPrint_Custom_Order_Meta' ) ) {
 			return $fields;
 		}
-		$fields = array_values( array_filter( YeffoPrint_Custom_Order_Meta::label_fields(), static function ( $field ) {
+		$fields = array_values( array_filter( YeffoPrint_Field_Schema::for_size( YeffoPrint_Custom_Order_Meta::label_fields(), self::size_id( $item ) ), static function ( $field ) {
 			return is_array( $field ) && isset( $field['id'] ) && 'color_choice' !== ( $field['type'] ?? '' );
 		} ) );
 		// The old text has to land somewhere: if no field can take it,
