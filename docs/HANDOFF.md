@@ -1,6 +1,6 @@
 # Current handoff
 
-**Open: second photo per giveaway week (2026-12-27), branch claude/project-thread-l4elvm, 0.9.95.** See docs/SITE.md "Weekly giveaway". Jeff's two photos of the Field are saved as week 1's photos on the live site; the page only shows the second one once this is live. Next: Jeff says merge, check it's live, then he opens the page before January 4 and sends photos of the Carry and Stack.
+**Open: weekly giveaway is running (2026-12-27), branch claude/project-thread-l4elvm, 0.9.95 (second photo per week).** Jeff asked to open it on 2026-12-27, a week earlier than planned: weeks are Dec 27 to Jan 2, Jan 3 to 9, Jan 10 to 16. See docs/SITE.md "Weekly giveaway". Next: Carry photos before Jan 3, Stack photos before Jan 10, and Jeff draws each winner the day after a week closes.
 
 **Open: bigger design notes on Labs (2026-12-27), branch claude/project-thread-ejzrww, 0.9.94.** See docs/SITE.md "Bigger design notes on Labs". Tested by drawing the live Labs label with short, medium and long notes and every mix of QR code, logo and Research Use Only; not on a real print. Next: Jeff says merge, wait for 0.9.94 to be live, then replace template 87's svg file with docs/label-templates/2026-12-27-labs-note/87-svg.svg (send sizes and materials unchanged) and check an order in Production view.
 
