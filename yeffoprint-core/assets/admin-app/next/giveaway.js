@@ -72,10 +72,14 @@
 			return '<label class="ypn-gw__f"><span>' + label + '</span><input type="' + type + '" data-gw-field="' + i + '.' + key + '" value="' + escAttr( r[ key ] ) + '"' + ( extra || '' ) + '></label>';
 		}
 
+		function photoField( r, i, key, noun ) {
+			return '<div class="ypn-gw__photo">' + ( r[ key ] ? '<img src="' + escAttr( r[ key + '_url' ] ) + '" alt="">' : '<span class="ypn-muted">No ' + noun + '</span>' ) +
+				'<label class="ypn-btn">' + ( r[ key ] ? 'Change ' : 'Add ' ) + noun + '<input type="file" accept="image/jpeg,image/png,image/webp" data-gw-photo="' + i + '" data-gw-key="' + key + '" hidden></label></div>';
+		}
+
 		function setupRow( r, i ) {
 			return '<fieldset class="ypn-gw__set"><legend>Week ' + r.number + '</legend>' +
-				'<div class="ypn-gw__photo">' + ( r.photo_url ? '<img src="' + escAttr( r.photo_url ) + '" alt="">' : '<span class="ypn-muted">No photo</span>' ) +
-					'<label class="ypn-btn">' + ( r.photo ? 'Change photo' : 'Add photo' ) + '<input type="file" accept="image/jpeg,image/png,image/webp" data-gw-photo="' + i + '" hidden></label></div>' +
+				'<div class="ypn-gw__photos">' + photoField( r, i, 'photo', 'photo' ) + ( r.photo ? photoField( r, i, 'photo2', '2nd photo' ) : '' ) + '</div>' +
 				'<div class="ypn-gw__fields">' +
 					field( r, i, 'name', 'YeffoVault…', 'text', ' maxlength="40"' ) +
 					field( r, i, 'worth', 'Worth about ($)', 'number', ' min="1" step="1"' ) +
@@ -129,7 +133,7 @@
 		}
 
 		function readSetup() {
-			var rounds = data.rounds.map( function ( r ) { return { photo: r.photo }; } );
+			var rounds = data.rounds.map( function ( r ) { return { photo: r.photo, photo2: r.photo2 }; } );
 			viewEl.querySelectorAll( '[data-gw-field]' ).forEach( function ( input ) {
 				var at = input.getAttribute( 'data-gw-field' ).split( '.' );
 				rounds[ at[ 0 ] ][ at[ 1 ] ] = input.value;
@@ -151,7 +155,9 @@
 				return;
 			}
 			var setup = readSetup();
-			e.target.closest( 'label' ).firstChild.textContent = 'Uploading…';
+			var words = e.target.closest( 'label' ).firstChild;
+			var before = words.textContent;
+			words.textContent = 'Uploading…';
 			run( e.target, YP.request( mediaUrl, {
 				method: 'POST',
 				headers: {
@@ -161,13 +167,10 @@
 				},
 				body: file
 			} ).then( function ( media ) {
-				setup.rounds[ i ].photo = media.id;
+				setup.rounds[ i ][ e.target.getAttribute( 'data-gw-key' ) ] = media.id;
 				return post( '', setup );
 			} ) ).then( function () {
-				var label = e.target.closest( 'label' );
-				if ( label && document.body.contains( label ) ) {
-					label.firstChild.textContent = 'Add photo';
-				}
+				words.textContent = before; // Only still on the page when it failed.
 			} );
 		} );
 

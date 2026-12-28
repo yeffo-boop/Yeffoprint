@@ -287,10 +287,56 @@
 		 * The file's `box-note` rectangle is the spot; the note wraps
 		 * onto as many lines as it needs and shrinks until it fits.
 		 * Groups marked note-off hide and note-on show while it prints.
+		 * `box-note-room` (optional) is all the space a note may ever use:
+		 * it then takes whatever the QR code, logo and Yes / No wording
+		 * printing on this label leave free there, so it prints as big as
+		 * it can (owner report 2026-12-27, Labs).
 		 */
 		var noteBox = svg.querySelector( '[data-yp-box="note"]' );
+		var noteRoom = svg.querySelector( '[data-yp-box="note-room"]' );
 		var noteEl = null;
 		var NOTE_LEAD = 1.15;
+
+		/** The empty rectangles left in `box-note-room`, each as large as it can be. */
+		function freeNoteBoxes() {
+			var room = noteRoom.getBBox();
+			var matrix = noteRoom.getScreenCTM();
+			if ( ! room.width || ! room.height || ! matrix ) {
+				return [];
+			}
+			var toRoom = matrix.inverse();
+			var gap = room.width * 0.025;
+			var free = [ { x: room.x, y: room.y, width: room.width, height: room.height } ];
+			Array.prototype.forEach.call( svg.querySelectorAll( '[data-yp-qr] + image, [data-yp-logo-image], [data-yp-show]' ), function ( el ) {
+				var seen = el.getBoundingClientRect();
+				if ( ! seen.width || ! seen.height ) {
+					return; // Not printing on this label.
+				}
+				var a = new DOMPoint( seen.left, seen.top ).matrixTransform( toRoom );
+				var b = new DOMPoint( seen.right, seen.bottom ).matrixTransform( toRoom );
+				var left = Math.min( a.x, b.x ) - gap;
+				var right = Math.max( a.x, b.x ) + gap;
+				var top = Math.min( a.y, b.y ) - gap;
+				var bottom = Math.max( a.y, b.y ) + gap;
+				var next = [];
+				free.forEach( function ( f ) {
+					var endX = f.x + f.width;
+					var endY = f.y + f.height;
+					if ( left >= endX || right <= f.x || top >= endY || bottom <= f.y ) {
+						next.push( f );
+						return;
+					}
+					next.push(
+						{ x: f.x, y: f.y, width: left - f.x, height: f.height },
+						{ x: right, y: f.y, width: endX - right, height: f.height },
+						{ x: f.x, y: f.y, width: f.width, height: top - f.y },
+						{ x: f.x, y: bottom, width: f.width, height: endY - bottom }
+					);
+				} );
+				free = next.filter( function ( f ) { return f.width > 0 && f.height > 0; } );
+			} );
+			return free;
+		}
 
 		function renderNote() {
 			var text = String( state.note || '' ).trim();
@@ -345,33 +391,55 @@
 				return noteEl.getComputedTextLength();
 			};
 			var paragraphs = text.split( /\n+/ );
-			var size = maxSize;
-			var lines = [];
-			for ( var step = 0; step < 80; step++ ) {
-				noteEl.style.fontSize = size + 'px';
-				lines = [];
-				paragraphs.forEach( function ( para ) {
-					var cur = '';
-					para.split( /\s+/ ).filter( Boolean ).forEach( function ( word ) {
-						var next = cur ? cur + ' ' + word : word;
-						if ( ! cur || measure( next ) <= box.width ) {
-							cur = next;
-						} else {
+			// The biggest text that fits a spot: { size, lines, fits }.
+			var noteLayout = function ( spot ) {
+				var size = maxSize;
+				var lines = [];
+				var fits = false;
+				for ( var step = 0; step < 80; step++ ) {
+					noteEl.style.fontSize = size + 'px';
+					lines = [];
+					paragraphs.forEach( function ( para ) {
+						var cur = '';
+						para.split( /\s+/ ).filter( Boolean ).forEach( function ( word ) {
+							var next = cur ? cur + ' ' + word : word;
+							if ( ! cur || measure( next ) <= spot.width ) {
+								cur = next;
+							} else {
+								lines.push( cur );
+								cur = word;
+							}
+						} );
+						if ( cur ) {
 							lines.push( cur );
-							cur = word;
 						}
 					} );
-					if ( cur ) {
-						lines.push( cur );
+					var widest = lines.reduce( function ( m, l ) { return Math.max( m, measure( l ) ); }, 0 );
+					var tall = lines.length * NOTE_LEAD * size - ( NOTE_LEAD - 1 ) * size;
+					if ( widest <= spot.width && tall <= spot.height ) {
+						fits = true;
+						break;
+					}
+					size *= 0.96;
+				}
+				return { size: size, lines: lines, fits: fits };
+			};
+			var layout = noteLayout( box );
+			if ( noteRoom ) {
+				maxSize = parseFloat( noteRoom.getAttribute( 'font-size' ) ) || maxSize;
+				freeNoteBoxes().forEach( function ( spot ) {
+					var tried = noteLayout( spot );
+					// A thin side column reads badly, so it has to be clearly bigger to win.
+					tried.score = tried.size * ( spot.width < noteRoom.getBBox().width / 2 ? 0.75 : 1 );
+					if ( tried.fits && ( ! layout.fits || tried.score > ( layout.score || layout.size ) ) ) {
+						layout = tried;
+						box = spot;
 					}
 				} );
-				var widest = lines.reduce( function ( m, l ) { return Math.max( m, measure( l ) ); }, 0 );
-				var tall = lines.length * NOTE_LEAD * size - ( NOTE_LEAD - 1 ) * size;
-				if ( widest <= box.width && tall <= box.height ) {
-					break;
-				}
-				size *= 0.96;
 			}
+			var size = layout.size;
+			var lines = layout.lines;
+			noteEl.style.fontSize = size + 'px';
 			noteEl.textContent = '';
 			var total = lines.length * NOTE_LEAD * size - ( NOTE_LEAD - 1 ) * size;
 			// Centered on the box; ~0.8em puts the first baseline under the cap height.
@@ -829,6 +897,9 @@
 			setValues: function ( values ) {
 				state.values = values || {};
 				renderSlots();
+				if ( noteRoom ) {
+					renderNote(); // A QR code, logo or line of wording may have come or gone.
+				}
 			},
 			logoSpots: function () {
 				return logoSpots.map( function ( spot ) {

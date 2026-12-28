@@ -1,6 +1,10 @@
 # Current handoff
 
-**Open: Venmo/Zelle amount on the pay page (2026-12-27), branch claude/project-thread-c4xxrp, 0.9.94.** See docs/SITE.md "Amount on the pay page". Tested on a throwaway WordPress install (shipping, Express, switching methods, part-paid order, leftover fee, lost connection, thank-you page, on-hold and invoice emails). Next: merge, check it's live.
+**Open: Venmo/Zelle amount on the pay page (2026-12-27), branch claude/project-thread-c4xxrp, 0.9.96.** See docs/SITE.md "Amount on the pay page". Tested on a throwaway WordPress install (shipping, Express, switching methods, part-paid order, leftover fee, lost connection, thank-you page, on-hold and invoice emails). Next: merge, check it's live.
+
+**Open: weekly giveaway is running (2026-12-27), branch claude/project-thread-l4elvm, 0.9.95 (second photo per week).** Jeff asked to open it on 2026-12-27, a week earlier than planned: weeks are Dec 27 to Jan 2, Jan 3 to 9, Jan 10 to 16. See docs/SITE.md "Weekly giveaway". Next: Carry photos before Jan 3, Stack photos before Jan 10, and Jeff draws each winner the day after a week closes.
+
+**Open: bigger design notes on Labs (2026-12-27), branch claude/project-thread-ejzrww, 0.9.94.** See docs/SITE.md "Bigger design notes on Labs". Tested by drawing the live Labs label with short, medium and long notes and every mix of QR code, logo and Research Use Only; not on a real print. Next: Jeff says merge, wait for 0.9.94 to be live, then replace template 87's svg file with docs/label-templates/2026-12-27-labs-note/87-svg.svg (send sizes and materials unchanged) and check an order in Production view.
 
 **Open: tablet or capsule count on bags (2026-12-27), branch claude/project-thread-mg6kwu, 0.9.93.** See docs/SITE.md "Tablet or capsule count on bags". Tested on a throwaway WordPress install (three templates, cart, order, Production view, Custom Labels form); not on a real print. Next: merge, wait for 0.9.93 to be live, then replace the svg and svg_tall files of templates 384, 380 and 279 from docs/label-templates/2026-12-27-bag-count/ (send sizes and materials unchanged).
 
@@ -10,7 +14,7 @@ Closed: brand bundle template tiles (PR #600, 0.9.91), live 2026-12-26.
 
 **Open: per-customer order reading rules, mg/mL hormone names, custom lines to templates (2026-12-26), branch claude/project-thread-5rwyjr, 0.9.90.** See docs/SITE.md "Order reading rules and custom lines on templates". Tested on a throwaway WordPress install with a stand-in for Claude's answer (bot chat to order, Change template on paid and unpaid orders, Production view, phone size); the real reading of a screenshot was not tried, there is no API key here. Next: Jeff says merge, check it's live, save the customer's rules in the dashboard, try their last screenshot in Create Order's paste box.
 
-**Open: weekly giveaway page (2026-12-26), branch claude/project-thread-l4elvm, 0.9.89.** See docs/SITE.md "Weekly giveaway". Tested on a throwaway WordPress install with the clock moved (photos, open, enter, confirm, each week, late link, draw, winner email, draw again, end, phone size); no real email was sent. Next: Jeff says merge, check the page exists and is hidden, then he adds real photos and dates and opens it.
+Closed: weekly giveaway page (PR #598, 0.9.89), live but not opened 2026-12-26; no real email sent yet.
 
 **Open: phone numbers checked at checkout (2026-12-26), branch claude/project-thread-hu9lh0, 0.9.88.** See docs/SITE.md "Phone numbers". Tested on a throwaway WordPress install (block checkout, Venmo pay link, order edit, the data sent to Shippo); not with a bought label, a card payment or Apple Pay. Next: Jeff says merge, check it's live.
 
