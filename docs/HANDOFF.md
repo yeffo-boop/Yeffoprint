@@ -1,6 +1,6 @@
 # Current handoff
 
-**Open: 3D print weights for shipping (2026-12-28), branch claude/project-thread-5qjpgc, 0.9.104.** See docs/SITE.md "3D print weights". Tested on a throwaway WordPress install with a stand-in for Shippo (cart, linked order, remake, Ship screen, edit form); no real quote or label. Next: Jeff says merge; once live, save `_yp_print_packed` on prints 516, 428, 1088, 1086, 526, 523, 519 and 511 (numbers in docs/print-weights.json) and compare real checkout prices.
+**Open: 3D print weights and live rates on pay links (2026-12-28), branch claude/project-thread-5qjpgc, PR #613, 0.9.104.** See docs/SITE.md "3D print weights" and "Live rates on pay links". Tested on a throwaway WordPress install with a stand-in for Shippo (cart, linked order, remake, Ship screen, edit form, pay page on desktop and phone, US and Canada, Shippo down, a paid order); no real quote or label. Next: Jeff says merge; once live, save `_yp_print_packed` on prints 516, 428, 1088, 1086, 526, 523, 519 and 511 (numbers in docs/print-weights.json) and compare real checkout and pay link prices.
 
 **Open: Extra Text on Label (2026-12-28), branch claude/project-thread-rx2q9w, 0.9.102.** See docs/SITE.md "Extra Text on Label". Tested on a throwaway WordPress install (form on desktop and phone, vial view, cart, box copy, Production view for new and old orders, Print runs) and by drawing all 74 live label drawings; not on a real print. Next: Jeff says merge, check the field is on a live template page and that 999, 373 and 267 changed.
 

@@ -262,7 +262,7 @@
 					'<div class="yp-panel__head"><h2>Live shipping rates</h2></div>' +
 					'<p class="yp-panel__hint">Customers see real Shippo prices for their address at checkout, plus the add-on below for packing materials. Turn this off to go back to your flat rates in Shipping Zones right away. If Shippo doesn’t answer within a few seconds, checkout shows the flat rates instead.</p>' +
 					( liveRates.configured ? '' : '<p class="yp-form__error">Add a Shippo API token in the Shippo section below first. Until then checkout keeps the flat rates.</p>' ) +
-					'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-set-live-enabled"' + ( liveRates.enabled ? ' checked' : '' ) + ' /><label for="yp-set-live-enabled">Use live shipping rates at checkout</label></div>' +
+					'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-set-live-enabled"' + ( liveRates.enabled ? ' checked' : '' ) + ' /><label for="yp-set-live-enabled">Use live shipping rates at checkout and on pay links</label></div>' +
 					'<div class="yp-form__row">' +
 						'<div class="yp-field"><label for="yp-set-live-markup">Add to every rate ($)</label><input type="number" min="0" step="0.01" inputmode="decimal" id="yp-set-live-markup" value="' + YP.escapeAttr( liveRates.markup ) + '" /></div>' +
 					'</div>' +
@@ -334,7 +334,7 @@
 
 				'<div class="yp-panel">' +
 					'<div class="yp-panel__head"><h2>Manual order shipping options</h2></div>' +
-					'<p class="yp-panel__hint">Direct request: "I don’t need to rate shop to add shipping, just use my default shipping options." Staff pick one of these flat rates on the Manual Order screen instead of live rate-shopping — works whether or not Shippo above is configured. Customers also pick from these on their payment link when the order’s shipping is left on “Customer picks”. “Ships to” limits each one to US addresses or international ones.</p>' +
+					'<p class="yp-panel__hint">Direct request: "I don’t need to rate shop to add shipping, just use my default shipping options." Staff pick one of these flat rates on the Manual Order screen instead of live rate-shopping — works whether or not Shippo above is configured. Customers also pick from these on their payment link when the order’s shipping is left on “Customer picks”; with live shipping rates on, they see the live prices there instead. “Ships to” limits each one to US addresses or international ones.</p>' +
 					'<table class="yp-tier-table yp-stack-rows"><thead><tr><th>Label</th><th>Price</th><th>Ships to</th><th></th></tr></thead>' +
 						'<tbody data-yp-shipping-option-rows>' +
 							( settings.manual_order_shipping_options || [] ).map( manualOrderShippingOptionRowHtml ).join( '' ) +

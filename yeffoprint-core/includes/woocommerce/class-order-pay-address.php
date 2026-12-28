@@ -18,7 +18,8 @@
  * shipping address (prefilled, editable) plus an optional separate
  * billing address, and an order staff left on "Customer picks" shipping
  * also shows the saved manual order shipping options (Settings →
- * Shipping) that fit the address's country, with the page's totals
+ * Shipping) that fit the address's country, at live prices when live rates
+ * are on (class-live-shipping-rates.php for_order()), with the page's totals
  * updating live as one is picked (assets/frontend/pay-order-address.js).
  *
  * WooCommerce's own checkout/form-pay.php has no address collection at
@@ -48,6 +49,10 @@ class YeffoPrint_Order_Pay_Address {
 
 	/** Flags the shipping line the customer picked, so a later pick replaces it. */
 	private const CHOSEN_SHIPPING_ITEM_META = '_yp_customer_chosen_shipping';
+
+	/** On that line: which option it was, and the address and box its price was for. */
+	private const CHOSEN_KEY_META = '_yp_chosen_key';
+	private const CHOSEN_FOR_META = '_yp_chosen_for';
 
 	/** Set while an invoice email's order table renders, so the totals filter leaves the pay page alone. */
 	private bool $rendering_invoice_email = false;
@@ -177,7 +182,6 @@ class YeffoPrint_Order_Pay_Address {
 			'ajaxUrl'         => admin_url( 'admin-ajax.php' ),
 			'orderId'         => $order->get_id(),
 			'nonce'           => wp_create_nonce( 'yeffoprint_pay_order_shipping' ),
-			'domesticCountry' => YeffoPrint_Shippo_Settings::domestic_country(),
 			'amountUnknown'   => __( 'your order total, including shipping,', 'yeffoprint-core' ),
 			'missingTitle'    => __( 'Before you send the payment, please finish your details:', 'yeffoprint-core' ),
 		] );
@@ -247,7 +251,7 @@ class YeffoPrint_Order_Pay_Address {
 				</div>
 			</div>
 
-			<?php $this->render_shipping_options( $order ); ?>
+			<?php $this->render_shipping_options( $order, $shipping ); ?>
 
 			<?php $this->render_express( $order ); ?>
 		</div>
@@ -288,38 +292,55 @@ class YeffoPrint_Order_Pay_Address {
 		}
 	}
 
-	private function render_shipping_options( \WC_Order $order ): void {
-		if ( ! self::customer_picks_shipping( $order ) ) {
+	private function render_shipping_options( \WC_Order $order, array $address ): void {
+		if ( ! self::customer_picks_shipping( $order ) || ! YeffoPrint_Shippo_Settings::get_manual_order_shipping_options() ) {
 			return;
 		}
 
-		$options = self::shipping_options( $order );
-		if ( ! $options ) {
-			return;
+		$chosen = null;
+		// phpcs:disable WordPress.Security.NonceVerification.Missing -- display only.
+		if ( isset( $_POST['woocommerce_pay'] ) ) {
+			$address = $this->posted_address( 'shipping' );
+			$chosen  = isset( $_POST['yp_pay_shipping'] ) ? sanitize_key( wp_unslash( $_POST['yp_pay_shipping'] ) ) : '';
 		}
-
-		$chosen = self::chosen_option_index( $order );
-		if ( isset( $_POST['yp_pay_shipping'] ) && '' !== $_POST['yp_pay_shipping'] ) { // phpcs:ignore WordPress.Security.NonceVerification.Missing -- display only.
-			$chosen = absint( $_POST['yp_pay_shipping'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing
-		}
+		// phpcs:enable
 
 		?>
 		<div class="yp-pay-shipping" data-yp-pay-shipping>
 			<span class="yp-pay-address__title"><?php esc_html_e( 'Shipping method', 'yeffoprint' ); ?></span>
-			<ul class="yp-pay-shipping__list">
-				<?php foreach ( $options as $index => $option ) : ?>
-					<li data-yp-region="<?php echo esc_attr( $option['region'] ); ?>">
-						<label>
-							<input type="radio" name="yp_pay_shipping" value="<?php echo esc_attr( (string) $index ); ?>"<?php checked( $chosen, $index ); ?> />
-							<span class="yp-pay-shipping__label"><?php echo esc_html( $option['label'] ); ?></span>
-							<span class="yp-pay-shipping__price"><?php echo wp_kses_post( wc_price( $option['amount'], [ 'currency' => $order->get_currency() ] ) ); ?></span>
-						</label>
-					</li>
-				<?php endforeach; ?>
-			</ul>
-			<p class="yp-pay-shipping__empty" data-yp-shipping-empty hidden><?php esc_html_e( "We don't have a shipping option for this country yet. Please contact us and we'll sort it out.", 'yeffoprint' ); ?></p>
+			<div data-yp-shipping-options aria-live="polite">
+				<?php echo self::options_html( $order, $address, $chosen ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped in options_html(). ?>
+			</div>
 		</div>
 		<?php
+	}
+
+	/** The radio list for one address. $chosen null = whatever the order has now. */
+	private static function options_html( \WC_Order $order, array $address, ?string $chosen = null ): string {
+		$options = self::shipping_options( $order, $address );
+		if ( ! $options ) {
+			return '<p class="yp-pay-shipping__empty">' . esc_html__( "We don't have a shipping option for this country yet. Please contact us and we'll sort it out.", 'yeffoprint' ) . '</p>';
+		}
+
+		$chosen = $chosen ?? (string) ( self::chosen_option( $order, $options )['key'] ?? '' );
+		$html   = '<ul class="yp-pay-shipping__list">';
+		foreach ( $options as $option ) {
+			$html .= sprintf(
+				'<li><label><input type="radio" name="yp_pay_shipping" value="%1$s"%2$s /><span class="yp-pay-shipping__label">%3$s%4$s</span><span class="yp-pay-shipping__price">%5$s</span></label><input type="hidden" name="yp_pay_shipping_shown[%1$s]" value="%6$s" /></li>',
+				esc_attr( $option['key'] ),
+				checked( $chosen, $option['key'], false ),
+				esc_html( $option['label'] ),
+				$option['eta'] ? '<small class="yp-pay-shipping__eta">' . esc_html( $option['eta'] ) . '</small>' : '',
+				wp_kses_post( wc_price( $option['amount'], [ 'currency' => $order->get_currency() ] ) ),
+				esc_attr( wc_format_decimal( $option['amount'], 2 ) )
+			);
+		}
+		$html .= '</ul>';
+
+		if ( YeffoPrint_Live_Shipping_Rates::is_enabled() && '' === $address['postcode'] && YeffoPrint_Shippo_Settings::domestic_country() === $address['country'] ) {
+			$html .= '<p class="yp-pay-shipping__empty">' . esc_html__( 'Prices update once your ZIP code is in.', 'yeffoprint' ) . '</p>';
+		}
+		return $html;
 	}
 
 	/**
@@ -350,37 +371,77 @@ class YeffoPrint_Order_Pay_Address {
 	}
 
 	/**
-	 * The saved shipping options, each raised to the 3D prints' own shipping
-	 * price for it when the order has prints (class-print-shipping.php), so a
-	 * Telegram order with a print pays the same shipping checkout would charge.
+	 * What the customer can pick for one address: the saved shipping options
+	 * and free shipping, at live prices when those are on
+	 * (YeffoPrint_Live_Shipping_Rates::for_order(), which also holds 3D prints
+	 * to their own shipping prices where checkout would).
+	 *
+	 * A price the customer already picked stays theirs while the address and
+	 * the box stay the same, so the amount a Venmo or Zelle customer was told
+	 * to send never changes behind their back.
+	 *
+	 * @return array<int, array{key:string,label:string,amount:float,region:string,eta:string}>
 	 */
-	private static function shipping_options( \WC_Order $order ): array {
-		$options = YeffoPrint_Shippo_Settings::get_manual_order_shipping_options();
+	private static function shipping_options( \WC_Order $order, array $address ): array {
+		$address['postcode'] = wc_format_postcode( (string) $address['postcode'], $address['country'] );
+
+		$options = array_map(
+			static fn( array $option ): array => [ 'key' => 'opt_' . substr( md5( $option['label'] . '|' . $option['region'] ), 0, 10 ) ] + $option,
+			YeffoPrint_Shippo_Settings::get_manual_order_shipping_options()
+		);
+
 		// Free US shipping over the minimum, same as checkout (Jeff 2026-12-17).
-		$free = class_exists( 'YeffoPrint_Free_Shipping_Bar' ) && YeffoPrint_Free_Shipping_Bar::order_qualifies( $order ) ? YeffoPrint_Free_Shipping_Bar::manual_option() : null;
-		$prices = class_exists( 'YeffoPrint_Print_Shipping' ) ? YeffoPrint_Print_Shipping::order_shipping( $order ) : [];
-		if ( $free && ( ! $prices || YeffoPrint_Print_Shipping::floor_for_option( $prices, $free ) <= 0 ) ) {
-			array_unshift( $options, $free );
+		$free   = YeffoPrint_Free_Shipping_Bar::order_qualifies( $order ) ? YeffoPrint_Free_Shipping_Bar::manual_option() : null;
+		$prices = YeffoPrint_Print_Shipping::order_shipping( $order );
+		if ( $free && ( ! $prices || YeffoPrint_Print_Shipping::floor_for_option( $prices, $free ) <= 0 )
+			&& ( ! YeffoPrint_Live_Shipping_Rates::is_enabled() || YeffoPrint_Live_Shipping_Rates::keep_free_shipping() ) ) {
+			array_unshift( $options, [ 'key' => 'free' ] + $free );
 		}
-		if ( ! $prices ) {
-			return $options;
+
+		$parcel  = YeffoPrint_Print_Parcel::for_order( $order );
+		$for     = self::priced_for( $address, $parcel );
+		$options = YeffoPrint_Live_Shipping_Rates::for_order( $order, $options, $address, $parcel );
+
+		foreach ( $order->get_items( 'shipping' ) as $item ) {
+			$was = (string) $item->get_meta( self::CHOSEN_FOR_META );
+			if ( ! $item->get_meta( self::CHOSEN_SHIPPING_ITEM_META ) || ( '' !== $was && $was !== $for ) ) {
+				continue;
+			}
+			$chosen = self::chosen_option( $order, $options );
+			$kept   = [
+				'amount'  => (float) $item->get_total(),
+				'live'    => $item->get_meta( '_yp_live_rate' ),
+				'service' => (string) $item->get_meta( YeffoPrint_Live_Shipping_Rates::SERVICE_META ),
+			];
+			if ( $chosen ) {
+				$index             = array_search( $chosen['key'], array_column( $options, 'key' ), true );
+				$options[ $index ] = array_merge( $options[ $index ], $kept );
+			} elseif ( '' !== $was && '' !== (string) $kept['live'] ) {
+				// Shippo isn't answering right now, or stopped listing it.
+				array_unshift( $options, $kept + [ 'key' => (string) $item->get_meta( self::CHOSEN_KEY_META ), 'label' => $item->get_method_title(), 'region' => 'any', 'eta' => '' ] );
+			}
 		}
-		foreach ( $options as &$option ) {
-			$option['amount'] = max( (float) $option['amount'], YeffoPrint_Print_Shipping::floor_for_option( $prices, $option ) );
-		}
-		unset( $option );
 		return $options;
 	}
 
-	/** Index into the saved shipping options of the line the customer already picked (a live pick on this page, or an earlier visit), or null. */
-	private static function chosen_option_index( \WC_Order $order ): ?int {
+	/** Changes when the address or the box a price was worked out for does. */
+	private static function priced_for( array $address, array $parcel ): string {
+		$domestic = YeffoPrint_Shippo_Settings::domestic_country() === $address['country'];
+		$where    = $domestic ? [ $address['country'], $address['postcode'] ] : [ $address['country'], $address['postcode'], $address['state'], $address['city'], $address['address_1'], $address['address_2'] ];
+		return md5( strtolower( (string) wp_json_encode( [ $where, $parcel ] ) ) );
+	}
+
+	/** The option the customer already picked (a live pick on this page, or an earlier visit), or null. */
+	private static function chosen_option( \WC_Order $order, array $options ): ?array {
 		foreach ( $order->get_items( 'shipping' ) as $item ) {
 			if ( ! $item->get_meta( self::CHOSEN_SHIPPING_ITEM_META ) ) {
 				continue;
 			}
-			foreach ( self::shipping_options( $order ) as $index => $option ) {
-				if ( $option['label'] === $item->get_method_title() ) {
-					return $index;
+			$key = (string) $item->get_meta( self::CHOSEN_KEY_META );
+			foreach ( $options as $option ) {
+				// Picked before options had keys (0.9.104): go by the name.
+				if ( '' !== $key ? $key === $option['key'] : $option['label'] === $item->get_method_title() ) {
+					return $option;
 				}
 			}
 		}
@@ -413,7 +474,22 @@ class YeffoPrint_Order_Pay_Address {
 		$this->save_addresses( $order, $shipping, $billing );
 
 		if ( $picked ) {
-			self::set_chosen_shipping( $order, $picked );
+			self::set_chosen_shipping( $order, $picked, $shipping );
+
+			// The page updates the price as the address changes. If it never got
+			// the chance to, show the new total before taking any money.
+			$shown = $_POST['yp_pay_shipping_shown'][ $picked['key'] ] ?? null; // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput -- compared as a number only.
+			if ( ! is_scalar( $shown ) || abs( (float) $shown - (float) $picked['amount'] ) >= 0.005 ) {
+				$order->calculate_totals();
+				$order->save();
+				wc_add_notice( sprintf(
+					/* translators: 1: shipping method name, 2: price */
+					__( '%1$s to this address is %2$s. Please check the new total, then pay again.', 'yeffoprint' ),
+					esc_html( $picked['label'] ),
+					wc_price( $picked['amount'], [ 'currency' => $order->get_currency() ] )
+				), 'error' );
+				return;
+			}
 		}
 
 		$express = ! empty( $_POST['yp_pay_express'] ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- covered by pay_action()'s own woocommerce-pay nonce.
@@ -463,18 +539,10 @@ class YeffoPrint_Order_Pay_Address {
 		$picked = null;
 		if ( ! $errors ) {
 			if ( self::customer_picks_shipping( $order ) ) {
-				$index   = isset( $_POST['yp_pay_shipping'] ) && '' !== $_POST['yp_pay_shipping'] ? absint( $_POST['yp_pay_shipping'] ) : null; // phpcs:ignore WordPress.Security.NonceVerification.Missing
-				$options = self::shipping_options( $order );
-				$picked  = null !== $index ? ( $options[ $index ] ?? null ) : null;
+				$picked = $this->posted_option( $order, $shipping );
 
 				if ( ! $picked ) {
 					$errors[] = __( 'Please choose a shipping method.', 'yeffoprint' );
-				} elseif ( ! YeffoPrint_Shippo_Settings::option_ships_to( $picked, $shipping['country'] ) ) {
-					$errors[] = sprintf(
-						/* translators: %s: shipping method name */
-						__( '%s isn’t available for this address. Please choose another shipping method.', 'yeffoprint' ),
-						$picked['label']
-					);
 				}
 			} else {
 				// Staff already chose the shipping. Changing the address to
@@ -500,6 +568,17 @@ class YeffoPrint_Order_Pay_Address {
 		}
 
 		return compact( 'errors', 'shipping', 'billing', 'picked' );
+	}
+
+	/** The posted shipping pick, if it's offered for this address. */
+	private function posted_option( \WC_Order $order, array $address ): ?array {
+		$key = isset( $_POST['yp_pay_shipping'] ) ? sanitize_key( wp_unslash( $_POST['yp_pay_shipping'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Missing -- see check_posted().
+		foreach ( '' !== $key ? self::shipping_options( $order, $address ) : [] as $option ) {
+			if ( $option['key'] === $key ) {
+				return $option;
+			}
+		}
+		return null;
 	}
 
 	/** Puts checked addresses on the order (without saving it) and notes what the customer changed. */
@@ -568,18 +647,28 @@ class YeffoPrint_Order_Pay_Address {
 	public function ajax_select_shipping(): void {
 		$order = self::ajax_order();
 
-		// Shipping pick — only sent (and only honored) on a "customer picks" order.
-		if ( isset( $_POST['option'] ) && self::customer_picks_shipping( $order ) ) {
-			$country = isset( $_POST['country'] ) ? strtoupper( sanitize_text_field( wp_unslash( $_POST['country'] ) ) ) : '';
-			$index   = '' !== $_POST['option'] ? absint( $_POST['option'] ) : null;
-			$options = self::shipping_options( $order );
-			$option  = null !== $index ? ( $options[ $index ] ?? null ) : null;
+		// Shipping pick — only sent (and only honored) on a "customer picks"
+		// order. The options and their prices depend on the address typed so
+		// far, so the list goes back too.
+		$options_html = null;
+		if ( isset( $_POST['yp_pay_shipping'] ) && self::customer_picks_shipping( $order ) ) {
+			$address = $this->posted_address( 'shipping' );
+			$options = self::shipping_options( $order, $address );
+			$option  = $this->posted_option( $order, $address );
 
-			if ( $option && YeffoPrint_Shippo_Settings::option_ships_to( $option, $country ) ) {
-				self::set_chosen_shipping( $order, $option );
+			// One option for this address: pick it for them.
+			if ( ! $option && 1 === count( $options ) ) {
+				$option = $options[0];
+			}
+			if ( $option ) {
+				self::set_chosen_shipping( $order, $option, $address );
 			} else {
 				self::remove_chosen_shipping( $order );
 			}
+			$options_html = self::options_html( $order, $address, $option ? $option['key'] : '' );
+		} elseif ( isset( $_POST['option'] ) ) {
+			// A page left open since before options had keys.
+			wp_send_json_error( [ 'message' => __( 'Please refresh the page.', 'yeffoprint-core' ) ], 400 );
 		}
 
 		// Express checkbox — only sent when the page shows it.
@@ -591,12 +680,13 @@ class YeffoPrint_Order_Pay_Address {
 		$order->save();
 
 		wp_send_json_success( [
-			'totalsHtml' => YeffoPrint_Card_Surcharge::order_totals_rows_html( $order ),
-			'amountHtml' => YeffoPrint_Partial_Payments::balance_due_html( $order ),
+			'totalsHtml'  => YeffoPrint_Card_Surcharge::order_totals_rows_html( $order ),
+			'amountHtml'  => YeffoPrint_Partial_Payments::balance_due_html( $order ),
+			'optionsHtml' => $options_html,
 		] );
 	}
 
-	private static function set_chosen_shipping( \WC_Order $order, array $option ): void {
+	private static function set_chosen_shipping( \WC_Order $order, array $option, array $address ): void {
 		self::remove_chosen_shipping( $order );
 
 		$item = new \WC_Order_Item_Shipping();
@@ -604,6 +694,15 @@ class YeffoPrint_Order_Pay_Address {
 		$item->set_method_id( 'yeffoprint_shippo' ); // Same method id class-manual-order-creator.php's own add_shipping_line() uses.
 		$item->set_total( $option['amount'] );
 		$item->add_meta_data( self::CHOSEN_SHIPPING_ITEM_META, '1', true );
+		$address['postcode'] = wc_format_postcode( (string) $address['postcode'], $address['country'] );
+		$item->add_meta_data( self::CHOSEN_KEY_META, $option['key'], true );
+		$item->add_meta_data( self::CHOSEN_FOR_META, self::priced_for( $address, YeffoPrint_Print_Parcel::for_order( $order ) ), true );
+		// Same as a live checkout rate, so the Ship screen and the station's
+		// auto-buy start on the service the customer paid for.
+		if ( '' !== (string) ( $option['live'] ?? '' ) ) {
+			$item->add_meta_data( '_yp_live_rate', (string) $option['live'], true );
+			$item->add_meta_data( YeffoPrint_Live_Shipping_Rates::SERVICE_META, (string) $option['service'], true );
+		}
 		$order->add_item( $item );
 	}
 

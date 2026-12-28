@@ -205,6 +205,17 @@ class YeffoPrint_Print_Parcel {
 		return true;
 	}
 
+	/** Whether every 3D print on the order has a weight. */
+	public static function order_is_measured( \WC_Order $order ): bool {
+		foreach ( $order->get_items() as $item ) {
+			$row = self::order_row( $item, 1 );
+			if ( $row['print_id'] && ! self::measure( $row['print_id'], $row['size'] ) ) {
+				return false;
+			}
+		}
+		return true;
+	}
+
 	/** The box an order ships in, linked add-on orders included, or one of its remakes. */
 	public static function for_order( \WC_Order $order, ?array $remake = null ): array {
 		$rows = [];

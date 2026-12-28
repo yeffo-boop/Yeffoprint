@@ -38,9 +38,10 @@ class YeffoPrint_Live_Shipping_Rates {
 	public const SERVICES_OPTION  = 'yeffoprint_live_rates_services';
 
 	/**
-	 * On: a cart whose 3D prints all have a weight pays the live price, and
-	 * the prints' own shipping prices only stand in when Shippo gives none.
-	 * Off (default): those prices stay the least a customer pays.
+	 * On (default, owner's pick 2026-12-28): a cart whose 3D prints all have
+	 * a weight pays the live price, and the prints' own shipping prices only
+	 * stand in when Shippo gives none. Off: those prices stay the least a
+	 * customer pays.
 	 */
 	public const PRINTS_OPTION = 'yeffoprint_live_rates_prints';
 
@@ -126,7 +127,7 @@ class YeffoPrint_Live_Shipping_Rates {
 	}
 
 	public static function prints_pay_live(): bool {
-		return self::is_enabled() && (bool) get_option( self::PRINTS_OPTION, false );
+		return self::is_enabled() && (bool) get_option( self::PRINTS_OPTION, true );
 	}
 
 	/** Whether this cart's prints keep their own shipping prices as the least it pays. */
@@ -164,7 +165,7 @@ class YeffoPrint_Live_Shipping_Rates {
 			'enabled'    => self::is_enabled(),
 			'markup'     => self::markup(),
 			'keep_free'  => self::keep_free_shipping(),
-			'prints'     => (bool) get_option( self::PRINTS_OPTION, false ),
+			'prints'     => (bool) get_option( self::PRINTS_OPTION, true ),
 			'services'   => self::services(),
 			'all'        => array_merge(
 				array_map( static fn( string $key, array $service ): array => [ 'key' => $key, 'label' => $service['label'] ], array_keys( self::SERVICES ), self::SERVICES ),
@@ -273,6 +274,100 @@ class YeffoPrint_Live_Shipping_Rates {
 		uasort( $rates, static fn( $a, $b ) => (float) $a->get_cost() <=> (float) $b->get_cost() );
 
 		return $rates;
+	}
+
+	/**
+	 * The pay page's shipping options (class-order-pay-address.php) at live
+	 * prices. Direct request: "Pay links I send should let them choose
+	 * shipping with live rates". Same rules as apply_live_rates(): saved
+	 * options are repriced, unticked services go, extra services and
+	 * international carriers are added, a print's own prices hold when they
+	 * should, and anything Shippo doesn't quote keeps its saved price.
+	 *
+	 * @param array<int, array{key:string, label:string, amount:float, region:string}> $options
+	 * @param array $address WooCommerce field names: address_1, city, state, postcode, country.
+	 * @param array $parcel  YeffoPrint_Print_Parcel::for_order().
+	 * @return array<int, array{key:string, label:string, amount:float, region:string, eta:string, live?:float, service?:string}>
+	 */
+	public static function for_order( \WC_Order $order, array $options, array $address, array $parcel ): array {
+		$country  = strtoupper( (string) ( $address['country'] ?? '' ) );
+		$domestic = YeffoPrint_Shippo_Settings::domestic_country() === $country;
+		$options  = array_values( array_filter( $options, static fn( array $option ): bool => YeffoPrint_Shippo_Settings::option_ships_to( $option, $country ) ) );
+		$prices   = YeffoPrint_Print_Shipping::order_shipping( $order );
+		$live     = self::is_enabled() && YeffoPrint_Shippo_Settings::is_configured();
+		$on_live  = self::prints_pay_live() && YeffoPrint_Print_Parcel::order_is_measured( $order );
+		$quotes   = null;
+
+		if ( $live && '' !== $country && ( ! $domestic || '' !== (string) ( $address['postcode'] ?? '' ) ) ) {
+			$quotes = self::quotes( $address, $domestic, (float) $order->get_subtotal() - (float) $order->get_discount_total(), $parcel );
+		}
+
+		$services = self::services();
+		$only_own = $prices && ! $on_live;
+		$out      = [];
+		$seen     = [];
+		$quoted   = static fn( array $option, array $quote ): array => array_merge( $option, [
+			'amount'  => round( $quote['amount'] + self::markup(), 2 ),
+			'live'    => round( (float) $quote['amount'], 2 ),
+			'service' => (string) ( $quote['service'] ?? '' ),
+			'days'    => (string) ( $quote['days'] ?: '' ),
+		] );
+
+		foreach ( $options as $option ) {
+			$free = 'free' === $option['key'];
+			$intl = ! $domestic && 'international' === $option['region'];
+			$key  = $free ? 'usps_ground_advantage' : ( $intl ? self::INTERNATIONAL : self::service_for_label( $option['label'] ) );
+
+			if ( null !== $quotes && ! $free && null !== $key ) {
+				if ( $domestic && ! in_array( $key, $services, true ) ) {
+					continue;
+				}
+				if ( $intl && in_array( self::INTERNATIONAL, $services, true ) ) {
+					// Every saved international option stands for the same live price.
+					if ( isset( $seen[ $key ] ) && isset( $quotes[ $key ] ) ) {
+						continue;
+					}
+					$choices = (array) ( $quotes[ self::INTERNATIONAL_RATE_PREFIX ] ?? [] );
+					if ( $choices && self::international_choice() && ! $only_own ) {
+						foreach ( $choices as $token => $choice ) {
+							$out[] = $quoted( [ 'key' => 'live_' . self::INTERNATIONAL_RATE_PREFIX . $token, 'label' => $choice['service'], 'region' => 'international' ], $choice );
+						}
+						$seen[ $key ] = true;
+						continue;
+					}
+				}
+				if ( isset( $quotes[ $key ] ) && ( $domestic || ( $intl && in_array( self::INTERNATIONAL, $services, true ) ) ) ) {
+					$option = $quoted( $option, $quotes[ $key ] );
+				}
+				$seen[ $key ] = true;
+			}
+
+			if ( $prices && ! $free && ! ( $on_live && isset( $option['live'] ) ) ) {
+				$option['amount'] = max( (float) $option['amount'], YeffoPrint_Print_Shipping::floor_for_option( $prices, $option ) );
+			}
+			$option['days'] = ( $option['days'] ?? '' ) ?: (string) ( self::SERVICES[ $key ]['days'] ?? '' );
+			$out[]          = $option;
+		}
+
+		if ( $domestic && null !== $quotes && ! $only_own ) {
+			foreach ( $services as $key ) {
+				if ( isset( self::SERVICES[ $key ], $quotes[ $key ] ) && self::INTERNATIONAL !== $key && ! isset( $seen[ $key ] ) ) {
+					$out[] = $quoted( [ 'key' => 'live_' . $key, 'label' => self::SERVICES[ $key ]['label'], 'region' => 'domestic' ], $quotes[ $key ] );
+				}
+			}
+		}
+
+		foreach ( $out as &$option ) {
+			$days          = $option['days'] ?: ( 'international' === $option['region'] ? self::SERVICES[ self::INTERNATIONAL ]['days'] : '' );
+			$option['eta'] = '' !== $days ? self::delivery_text( $days, [] ) : '';
+			unset( $option['days'] );
+		}
+		unset( $option );
+
+		if ( null !== $quotes ) {
+			usort( $out, static fn( array $a, array $b ): int => $a['amount'] <=> $b['amount'] );
+		}
+		return $out;
 	}
 
 	/** @param array{amount:float, days:?int, service?:string} $quote */

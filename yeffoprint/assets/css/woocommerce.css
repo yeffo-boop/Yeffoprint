@@ -1410,6 +1410,17 @@
 	flex: 1;
 }
 
+.yp-pay-shipping__eta {
+	display: block;
+	margin-top: 0.15rem;
+	font-size: 0.82rem;
+	opacity: 0.75;
+}
+
+.yp-pay-shipping .is-loading {
+	opacity: 0.5;
+}
+
 .yp-pay-shipping__price {
 	font-weight: 600;
 }
