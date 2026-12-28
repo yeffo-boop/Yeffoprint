@@ -1,0 +1,130 @@
+/**
+ * YeffoVault background worker: runs the solid modeller off the main thread.
+ *
+ * In : { id, kind: 'preview' | 'print', order }
+ *      order = { style, n3, n10, colors: { part: '#rrggbb' or filament id }, art: { text, image } }
+ *      A detail in the same color as the part it sits on is cut in instead of
+ *      set in, so colors decide the shape too (see inlays()).
+ * Out: { id, ok, ... } or { id, error }
+ *
+ * Preview pieces are in the closed case's pose, in three.js axes (y up, front +z), mm.
+ */
+const ver = self.location.search;
+const url = (file) => new URL(file + ver, self.location.href).href;
+
+let loaded = null;
+let vault = null;
+let uses = 0;
+
+async function engine() {
+	if (!loaded) {
+		const [mod, model, file, word, wasmFile] = await Promise.all([
+			import(url('manifold/manifold.js')),
+			import(url('yeffovault-model.js')),
+			import(url('yeffovault-3mf.js')),
+			fetch(url('wordmark.json')).then((r) => r.json()),
+			fetch(url('manifold/manifold.wasm')).then((r) => r.arrayBuffer()),
+		]);
+		loaded = { mod: mod.default, model, file, word, wasmFile };
+	}
+	// The modeller never gives memory back, so start a clean one now and then.
+	if (!vault || uses >= 6) {
+		const wasm = await loaded.mod({ wasmBinary: loaded.wasmFile, locateFile: (f) => url('manifold/' + f) });
+		wasm.setup();
+		vault = loaded.model.createVault(wasm, loaded.word);
+		uses = 0;
+	}
+	uses++;
+	return vault;
+}
+
+/** Which details are their own color. */
+export function inlays(colors) {
+	const own = (part, on) => !!colors[part] && !!colors[on] && colors[part] !== colors[on];
+	return { lid: own('lettering', 'lid'), name: own('name', 'base'), ring3: own('ring3', 'insert'), ring10: own('ring10', 'insert') };
+}
+
+/** One piece as triangles for three.js, smooth where faces nearly meet, plate faces first. */
+function mesh(v, piece, L) {
+	const g = piece.m.calculateNormals(0, 40).getMesh();
+	const n = g.numProp;
+	const count = g.vertProperties.length / n;
+	const pos = new Float32Array(count * 3);
+	const nrm = new Float32Array(count * 3);
+	for (let i = 0; i < count; i++) {
+		const p = i * n;
+		const a = g.vertProperties;
+		pos.set([a[p], a[p + 2], -a[p + 1]], i * 3);
+		nrm.set([a[p + 3], a[p + 5], -a[p + 4]], i * 3);
+	}
+	// The faces that print on the plate take its texture: the lid's outside, the base's bottom, the nameplate's front.
+	const lidFace = piece.lid && 'latch' !== piece.name;
+	const badge = 'nameplate' === piece.name || 'name' === piece.name;
+	let front = -Infinity;
+	if (badge) for (let i = 2; i < pos.length; i += 3) front = Math.max(front, pos[i]);
+	const plate = [];
+	const rest = [];
+	for (let t = 0; t < g.triVerts.length; t += 3) {
+		const [a, b, c] = [g.triVerts[t], g.triVerts[t + 1], g.triVerts[t + 2]];
+		const at = (axis, value) => [a, b, c].every((i) => Math.abs(pos[i * 3 + axis] - value) < 0.02);
+		const on = lidFace ? at(1, L.H) : badge ? at(2, front) : 'base' === piece.name && at(1, 0);
+		(on ? plate : rest).push(a, b, c);
+	}
+	return {
+		part: piece.name,
+		lid: !!piece.lid,
+		up: 'latch' === piece.name ? 0 : badge ? 2 : 1,
+		pos,
+		nrm,
+		index: new Uint32Array(plate.concat(rest)),
+		plate: plate.length,
+	};
+}
+
+async function preview(order) {
+	const v = await engine();
+	const o = v.build(order.style, order.n3, order.n10, { inlay: inlays(order.colors), art: order.art });
+	if (!o) return { ok: false, tooBig: true };
+	const L = o.L;
+	const parts = v
+		.assembled(o)
+		.concat(v.screwSolids(o).map((s) => ({ name: 'screw', lid: s.lid, m: s.m })))
+		.map((p) => mesh(v, p, L));
+	const area = v.artArea(L);
+	return {
+		ok: true,
+		parts,
+		size: { w: L.w, d: L.d, h: L.H },
+		area,
+		hinge: { y: L.RIM, z: -(L.d / 2 + v.C.hingeOut) },
+		slots: L.slots.map((s) => ({ type: s.type, x: s.x, y: L.S.floor + 0.2 + L.ins - v.T[s.type].dep, z: -s.y })),
+	};
+}
+
+async function area(order) {
+	const v = await engine();
+	const L = v.layout(order.style, order.n3, order.n10);
+	return L ? { ok: true, area: v.artArea(L) } : { ok: false, tooBig: true };
+}
+
+async function print(order, settings) {
+	const v = await engine();
+	const o = v.build(order.style, order.n3, order.n10, { inlay: inlays(order.colors), art: order.art });
+	if (!o) return { ok: false, tooBig: true };
+	const profile = await fetch(url('p1s-settings.json')).then((r) => r.json());
+	const out = await loaded.file.project(o, order, profile, settings || {});
+	return Object.assign({ ok: true, screws: v.screwSolids(o).map((s) => s.len) }, out);
+}
+
+self.onmessage = async (event) => {
+	const { id, kind, order, settings } = event.data;
+	try {
+		const out = await { preview, area, print }[kind](order, settings);
+		const move = [];
+		(out.parts || []).forEach((p) => p.pos && move.push(p.pos.buffer, p.nrm.buffer, p.index.buffer));
+		self.postMessage(Object.assign({ id }, out), move);
+	} catch (error) {
+		vault = null; // A crashed modeller can't be reused.
+		self.postMessage({ id, error: String((error && error.message) || error) });
+	}
+};

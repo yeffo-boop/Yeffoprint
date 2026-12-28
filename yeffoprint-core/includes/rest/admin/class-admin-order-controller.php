@@ -854,6 +854,8 @@ class YeffoPrint_Admin_Order_Controller {
 			'design_choice' => self::item_design_choice( $item, $product ),
 			// Holographic lines only: true/false for the border question, null otherwise.
 			'holo_border'   => YeffoPrint_Holographic_Vinyl::item_border( $item ),
+			// A YeffoVault: what vault.js needs to build its Bambu Studio file.
+			'vault'         => YeffoPrint_Print_Vault::order_payload( $item ),
 			// display_value is already wp_kses_post()-safe HTML by the
 			// time get_formatted_meta_data() returns it (WC_Order_Item's
 			// own method) — the same batch tables/variant summaries/QR

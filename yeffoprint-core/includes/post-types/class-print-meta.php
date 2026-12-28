@@ -132,6 +132,8 @@ class YeffoPrint_Print_Meta {
 							'y'          => [ 'type' => [ 'number', 'null' ] ],
 							'colors'     => [ 'type' => 'array', 'items' => [ 'type' => 'integer' ] ],
 							'default_id' => [ 'type' => 'integer' ],
+							// Which piece of a YeffoVault this colors ('' on every other item).
+							'part'       => [ 'type' => 'string' ],
 						],
 					],
 				],
@@ -412,6 +414,7 @@ class YeffoPrint_Print_Meta {
 				'y'          => isset( $slot['y'] ) && is_numeric( $slot['y'] ) ? max( 0.0, min( 100.0, (float) $slot['y'] ) ) : null,
 				'colors'     => $colors,
 				'default_id' => in_array( $default, $colors, true ) ? $default : ( $colors[0] ?? 0 ),
+				'part'       => sanitize_key( (string) ( $slot['part'] ?? '' ) ),
 			];
 		}
 
@@ -658,6 +661,10 @@ class YeffoPrint_Print_Meta {
 
 	/** What the item sells at before colors and add-ons: the size's own price, else the base price. */
 	public static function price_for_size( int $print_id, string $size ): float {
+		if ( YeffoPrint_Print_Vault::settings( $print_id ) ) {
+			return YeffoPrint_Print_Vault::price( $print_id, $size );
+		}
+
 		foreach ( self::get_size_options( $print_id ) as $option ) {
 			if ( $option['name'] === $size ) {
 				return (float) $option['price'];
@@ -674,6 +681,10 @@ class YeffoPrint_Print_Meta {
 
 	/** The lowest price a customer can pay: the cheapest size, or the base price for an item without sizes. */
 	public static function from_price( int $print_id ): float {
+		if ( YeffoPrint_Print_Vault::settings( $print_id ) ) {
+			return YeffoPrint_Print_Vault::from_price( $print_id );
+		}
+
 		$options = self::get_size_options( $print_id );
 		if ( ! $options ) {
 			return (float) get_post_meta( $print_id, self::PRICE, true );
@@ -766,6 +777,7 @@ class YeffoPrint_Print_Meta {
 		}
 
 		$size_options = self::get_size_options( $print_id );
+		$vault        = YeffoPrint_Print_Vault::settings( $print_id );
 
 		return [
 			'id'           => $post->ID,
@@ -779,7 +791,9 @@ class YeffoPrint_Print_Meta {
 			'addons'       => self::get_addons( $print_id ),
 			'plates'       => self::get_plates( $print_id ),
 			// Lid text / image print in any active filament color.
-			'addon_colors' => array_values( $filaments ),
+			'addon_colors' => array_values( self::addon_filaments( $print_id, $filaments ) ),
+			// Slot prices and limits of a YeffoVault, null for any other item.
+			'vault'        => $vault ? array_merge( $vault, [ 'limits' => YeffoPrint_Print_Vault::limits() ] ) : null,
 			'slots'        => $slots,
 		];
 	}
@@ -790,8 +804,9 @@ class YeffoPrint_Print_Meta {
 	 * name, 'extra' => charge ], … ] in slot order, or a WP_Error.
 	 *
 	 * @param array $picks slot index => filament ID.
+	 * @param array $skip  YeffoVault parts this case doesn't have (rings for slots it lacks).
 	 */
-	public static function resolve_picks( int $print_id, array $picks ) {
+	public static function resolve_picks( int $print_id, array $picks, array $skip = [] ) {
 		$payload = self::get_item_payload( $print_id );
 		if ( ! $payload ) {
 			return new \WP_Error( 'yeffoprint_print_not_found', __( 'That item was not found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
@@ -799,6 +814,9 @@ class YeffoPrint_Print_Meta {
 
 		$resolved = [];
 		foreach ( $payload['slots'] as $index => $slot ) {
+			if ( '' !== $slot['part'] && in_array( $slot['part'], $skip, true ) ) {
+				continue;
+			}
 			$filament_id = absint( $picks[ $index ] ?? 0 );
 			$match       = null;
 			foreach ( $slot['colors'] as $color ) {
@@ -818,12 +836,16 @@ class YeffoPrint_Print_Meta {
 				return new \WP_Error( 'yeffoprint_print_color_out', sprintf( __( '%1$s is out of stock. Pick another color for %2$s.', 'yeffoprint-core' ), $match['name'], $slot['name'] ), [ 'status' => 400 ] );
 			}
 
-			$resolved[] = [
+			$pick = [
 				'slot'        => $slot['name'],
 				'filament_id' => $match['id'],
 				'name'        => self::filament_label( $match ),
 				'extra'       => $match['extra_charge'],
 			];
+			if ( '' !== $slot['part'] ) {
+				$pick['part'] = $slot['part'];
+			}
+			$resolved[] = $pick;
 		}
 
 		return $resolved;
@@ -834,6 +856,10 @@ class YeffoPrint_Print_Meta {
 	 * the size name, '' when the item has no sizes, or a WP_Error.
 	 */
 	public static function resolve_size( int $print_id, $size ) {
+		if ( YeffoPrint_Print_Vault::settings( $print_id ) ) {
+			return YeffoPrint_Print_Vault::resolve_size( $size );
+		}
+
 		$sizes = self::get_sizes( $print_id );
 		if ( ! $sizes ) {
 			return '';
@@ -912,7 +938,7 @@ class YeffoPrint_Print_Meta {
 		$text_pick = null;
 		if ( '' !== $text ) {
 			/* translators: %s: where on the print, e.g. "lid" */
-			$text_pick = self::resolve_addon_color( $text_color, sprintf( __( 'your %s text', 'yeffoprint-core' ), $area ) );
+			$text_pick = self::resolve_addon_color( $print_id, $text_color, sprintf( __( 'your %s text', 'yeffoprint-core' ), $area ) );
 			if ( is_wp_error( $text_pick ) ) {
 				return $text_pick;
 			}
@@ -925,7 +951,7 @@ class YeffoPrint_Print_Meta {
 		}
 		if ( $image_id && 'match' !== $image_style['mode'] ) {
 			/* translators: %s: where on the print, e.g. "lid" */
-			$image_pick = self::resolve_addon_color( $image_color, sprintf( __( 'your %s image', 'yeffoprint-core' ), $area ) );
+			$image_pick = self::resolve_addon_color( $print_id, $image_color, sprintf( __( 'your %s image', 'yeffoprint-core' ), $area ) );
 			if ( is_wp_error( $image_pick ) ) {
 				return $image_pick;
 			}
@@ -940,9 +966,14 @@ class YeffoPrint_Print_Meta {
 		];
 	}
 
-	/** An add-on's color: any active, in-stock filament color. */
-	private static function resolve_addon_color( $filament_id, string $what ) {
-		$filaments   = self::get_filaments();
+	/** The filaments lid text and images can use: every active one, or only PLA on a YeffoVault, where they print into the lid. */
+	private static function addon_filaments( int $print_id, array $filaments ): array {
+		return YeffoPrint_Print_Vault::settings( $print_id ) ? array_filter( $filaments, [ 'YeffoPrint_Print_Vault', 'is_pla' ] ) : $filaments;
+	}
+
+	/** An add-on's color: any in-stock filament this item offers for it. */
+	private static function resolve_addon_color( int $print_id, $filament_id, string $what ) {
+		$filaments   = self::addon_filaments( $print_id, self::get_filaments() );
 		$filament_id = absint( $filament_id );
 
 		if ( ! isset( $filaments[ $filament_id ] ) ) {

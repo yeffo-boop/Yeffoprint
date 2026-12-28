@@ -1,0 +1,126 @@
+/**
+ * The YeffoVault line on an order: builds its Bambu Studio file right here
+ * in the browser (assets/vault, the same model the customer saw), with every
+ * piece laid out on plates in its own color. No AI, nothing to draw.
+ *
+ * YP.vaultHtml( item ) is the block under the line on the order page; the
+ * Download button is handled for every page here.
+ */
+( function () {
+	'use strict';
+
+	var YP = window.YPAdminApp;
+	if ( ! YP || typeof yeffoprintAdminApp === 'undefined' || ! yeffoprintAdminApp.vault ) {
+		return;
+	}
+
+	var cfg = yeffoprintAdminApp.vault;
+	var esc = YP.escapeHtml;
+	var escAttr = YP.escapeAttr;
+	var tools = null;
+
+	YP.vaultHtml = function ( item, orderNumber ) {
+		if ( ! item.vault ) {
+			return '';
+		}
+		var pdf = item.vault.image_url && ! /\.(png|jpe?g|svg|webp)(\?|$)/i.test( item.vault.image_url );
+		return '<div class="ypn-vault" data-ypn-vault="' + escAttr( JSON.stringify( item.vault ) ) + '" data-order="' + escAttr( String( orderNumber || '' ) ) + '" data-quantity="' + escAttr( String( item.quantity ) ) + '">' +
+			'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( item.vault.size ) + '</span></div>' +
+			'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-vault-file>Download print file</button>' +
+			( pdf ? '<p class="ypn-vault__warn">Their lid image is a PDF, so it isn’t in the print file. Add it in Bambu Studio, or ask them for a PNG or SVG.</p>' : '' ) +
+			'<div class="ypn-vault__out" data-ypn-vault-out role="status"></div>' +
+		'</div>';
+	};
+
+	function art( v, area ) {
+		var printable = v.image_url && /\.(png|jpe?g|svg|webp)(\?|$)/i.test( v.image_url );
+		if ( ! v.text && ! printable ) {
+			return Promise.resolve( null );
+		}
+		var style = v.image_style || {};
+		return ( printable ? tools.loadImage( v.image_url ) : Promise.resolve( null ) ).then( function ( img ) {
+			return tools.art( { text: v.text, image: img, scale: style.scale, rotate: style.rotate, area: area, font: cfg.font } );
+		} );
+	}
+
+	/** Resolves with { blob, plates, slots, screws, tower, palette }. */
+	function build( v, title ) {
+		var colors = {}, palette = {};
+		var use = function ( part, pick ) {
+			if ( pick ) {
+				colors[ part ] = String( pick.id );
+				palette[ pick.id ] = { hex: pick.hex, name: pick.name };
+			}
+		};
+		Object.keys( v.colors ).forEach( function ( part ) { use( part, v.colors[ part ] ); } );
+		use( 'text', v.text_color );
+		use( 'image', v.image_color );
+
+		var order = { style: v.style, n3: v.n3, n10: v.n10, colors: colors, palette: palette, title: title };
+		return import( cfg.art ).then( function ( mod ) {
+			tools = mod;
+			var builder = tools.builder( cfg.worker );
+			var done = function () { builder.stop(); };
+			var made = builder.ask( 'area', order ).then( function ( a ) {
+				if ( ! a.ok ) {
+					throw new Error( 'these slots no longer fit the plate' );
+				}
+				return art( v, a.area );
+			} ).then( function ( outlines ) {
+				order.art = outlines;
+				return builder.ask( 'print', order, { maxColors: v.max_colors } );
+			} ).then( function ( out ) {
+				out.palette = palette;
+				return out;
+			} );
+			made.then( done, done );
+			return made;
+		} );
+	}
+
+	function resultHtml( out, v, quantity ) {
+		var screws = {};
+		out.screws.forEach( function ( len ) { screws[ len ] = ( screws[ len ] || 0 ) + 1; } );
+		var lines = out.plates.map( function ( plate ) {
+			return '<li><strong>' + esc( plate.name ) + '</strong> ' + plate.colors.map( function ( id ) {
+				var c = out.palette[ id ];
+				return '<span class="ypn-vault__color"><i style="background:' + escAttr( c.hex ) + '"></i>' + esc( out.slots.indexOf( id ) + 1 + ' ' + c.name ) + '</span>';
+			} ).join( ' ' ) + '</li>';
+		} ).join( '' );
+		return '<p>Downloaded. Open it in Bambu Studio, match each numbered color to its spool, and slice every plate.' + ( quantity > 1 ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
+			'<ul>' + lines + '</ul>' +
+			'<p>' + Object.keys( screws ).map( function ( len ) { return screws[ len ] + ' M3x' + len + ' screws'; } ).join( ', ' ) + ' for each case.' +
+				( v.plate && 'Standard' !== v.plate ? ' Print the lid and base on the ' + esc( v.plate ) + ' plate.' : '' ) +
+				( out.plates.some( function ( p ) { return /Small parts|small parts/.test( p.name ); } ) && v.colors.name && v.colors.base && v.colors.name.id !== v.colors.base.id ? ' Glue the nameplate into the front.' : '' ) +
+				( out.tower ? '' : ' This case leaves no room for the color change tower, so it’s off.' ) + '</p>';
+	}
+
+	document.addEventListener( 'click', function ( event ) {
+		var button = event.target.closest( '[data-ypn-vault-file]' );
+		if ( ! button ) {
+			return;
+		}
+		var box = button.closest( '[data-ypn-vault]' );
+		var outEl = box.querySelector( '[data-ypn-vault-out]' );
+		var v = JSON.parse( box.getAttribute( 'data-ypn-vault' ) );
+		var number = box.getAttribute( 'data-order' );
+		button.disabled = true;
+		button.textContent = 'Building…';
+		outEl.innerHTML = '';
+		build( v, 'YeffoVault ' + number + ' ' + v.size ).then( function ( out ) {
+			var link = document.createElement( 'a' );
+			link.href = URL.createObjectURL( out.blob );
+			link.download = ( number ? number + '-' : '' ) + 'YeffoVault-' + v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL.3mf';
+			document.body.appendChild( link );
+			link.click();
+			link.remove();
+			setTimeout( function () { URL.revokeObjectURL( link.href ); }, 60000 );
+			outEl.innerHTML = resultHtml( out, v, parseInt( box.getAttribute( 'data-quantity' ), 10 ) || 1 );
+		} ).catch( function ( error ) {
+			outEl.innerHTML = '<p class="ypn-vault__warn">Couldn’t build the file: ' + esc( error.message ) + '</p>';
+		} ).then( function () {
+			button.disabled = false;
+			button.textContent = 'Download print file';
+		} );
+	} );
+}() );

@@ -22,6 +22,7 @@
 	}
 
 	var META = {
+		vault: '_yp_print_vault',
 		price: '_yp_print_price',
 		shipsIn: '_yp_print_ships_in',
 		slots: '_yp_print_color_slots',
@@ -199,7 +200,7 @@
 			var isEdit = !! print;
 			var meta = ( print && print.meta ) || {};
 			var slots = ( meta[ META.slots ] || [] ).map( function ( s ) {
-				return { name: s.name || '', hint: s.hint || '', x: s.x, y: s.y, colors: ( s.colors || [] ).slice(), default_id: s.default_id || 0 };
+				return { name: s.name || '', hint: s.hint || '', x: s.x, y: s.y, colors: ( s.colors || [] ).slice(), default_id: s.default_id || 0, part: s.part || '' };
 			} );
 			var sizePrices = meta[ META.sizePrices ] || {};
 			var sizeImages = meta[ META.sizeImages ] || {};
@@ -221,6 +222,8 @@
 					} ).join( '' ) +
 				'</select>';
 			}
+			// A YeffoVault: customers pick slot counts instead of a size (class-print-vault.php).
+			var vault = meta[ META.vault ] && meta[ META.vault ].style ? meta[ META.vault ] : null;
 			var addons = meta[ META.addons ] || {};
 			var plates = meta[ META.plates ] || {};
 			var activeSlot = slots.length ? 0 : -1;
@@ -254,7 +257,16 @@
 								'</div>' +
 							'</div>' +
 							'<div class="yp-field"><label for="yp-pr-desc">Description</label><textarea id="yp-pr-desc" name="description" rows="3">' + YP.escapeHtml( isEdit ? ( print.content.raw || '' ).replace( /<[^>]+>/g, '' ).trim() : '' ) + '</textarea></div>' +
-							'<div class="yp-field"><label>Sizes</label>' +
+							( vault ?
+								'<div class="yp-field"><label>YeffoVault slots</label>' +
+									'<p class="yp-field__hint">Customers pick how many 3 mL and 10 mL slots they need. The price is the base price plus these.</p>' +
+									'<div class="yp-form__row yp-form__row--three">' +
+										'<div class="yp-field"><label for="yp-pr-vault-3">Each 3 mL slot ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-3" name="vault_3" value="' + ( parseFloat( vault.per_3ml ) || 0 ) + '" /></div>' +
+										'<div class="yp-field"><label for="yp-pr-vault-10">Each 10 mL slot ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-10" name="vault_10" value="' + ( parseFloat( vault.per_10ml ) || 0 ) + '" /></div>' +
+										'<div class="yp-field"><label for="yp-pr-vault-colors">Spools your printer loads at once</label><input type="number" step="1" min="1" max="16" id="yp-pr-vault-colors" name="vault_colors" value="' + ( parseInt( vault.max_colors, 10 ) || 3 ) + '" /></div>' +
+									'</div>' +
+								'</div>' : '' ) +
+							'<div class="yp-field"' + ( vault ? ' hidden' : '' ) + '><label>Sizes</label>' +
 								'<p class="yp-field__hint">The customer picks one. Give a size its own price, or leave the price empty to use the base price. A size\u2019s photo replaces the main photo while it\u2019s picked. No sizes means the item comes in one size.</p>' +
 								'<div class="yp-print-sizes-editor" data-yp-sizes></div>' +
 								'<button type="button" class="yp-row-action" data-yp-size-add>+ Add size</button>' +
@@ -713,6 +725,14 @@
 						}
 					} );
 				}
+				if ( vault ) {
+					body.meta[ META.vault ] = {
+						style: vault.style,
+						per_3ml: Math.max( 0, parseFloat( form.vault_3.value ) || 0 ),
+						per_10ml: Math.max( 0, parseFloat( form.vault_10.value ) || 0 ),
+						max_colors: Math.max( 1, parseInt( form.vault_colors.value, 10 ) || 3 )
+					};
+				}
 				var seen = {};
 				body.meta[ META.sizes ] = [];
 				body.meta[ META.sizePrices ] = {};
@@ -763,7 +783,8 @@
 						x: null === slot.x || undefined === slot.x ? null : slot.x,
 						y: null === slot.y || undefined === slot.y ? null : slot.y,
 						colors: slot.colors,
-						default_id: slot.default_id || 0
+						default_id: slot.default_id || 0,
+						part: slot.part || ''
 					};
 				} );
 				if ( ! isEdit ) {

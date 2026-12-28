@@ -1,0 +1,979 @@
+/**
+ * YeffoVault: builds a vial case with any count of 3 mL and 10 mL slots.
+ *
+ * The customer page (live preview) and the dashboard (Bambu Studio file) both
+ * run this, so what a customer sees is what prints. Only the Field style is
+ * sold so far; Carry and Stack are here for when their test prints pass.
+ *
+ * Units are mm. Every part is modelled the way it prints: z up, plate at
+ * z = 0. The base's front is -y; the lid lies face down with its front at +y.
+ * createVault( wasm, wordmark ) takes an initialised manifold-3d module.
+ */
+export function createVault(wasm, WM) {
+	const { Manifold, CrossSection } = wasm;
+	const T = { s: { r: 8.5, p: 20, dep: 19.5, vial: 38 }, l: { r: 11.75, p: 26.5, dep: 30, vial: 53.5 } };
+	const C = {
+		wall: 2.6,
+		floor: 2.4,
+		top: 3,
+		lip: 3.4,
+		ch: 13,
+		pad: 2.5,
+		fit: 0.2,
+		grip: 0.35,
+		tube: 1.35,
+		cap: 1.4,
+		LH: 24,
+		hr: 4.5,
+		hingeOut: 8.25,
+		tap: 2.9,
+		loose: 3.5,
+		headD: 6.2,
+		headH: 3.2,
+		latchOut: 7.4,
+		latchUp: 11,
+		bed: 250,
+		cornerW: 213.5,
+		cornerD: 185.5,
+		snapD: 0.65,
+	};
+	const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
+	const STYLE = {
+		field: { ratio: 1.12, floor: 2.4, top: 3 },
+		carry: { ratio: 1.4, floor: 2.4, top: 3 },
+		stack: { ratio: 1.9, floor: 4, top: 4.6 },
+	};
+	// colors set into a face that prints on the plate go this deep (four layers)
+	const ART = 0.8;
+	/* ---- layout: 3 mL block on the left, 10 mL block on the right, exact counts, every row spread evenly ---- */
+	function layout(style, n3, n10) {
+		const S = STYLE[style],
+			P = C.pad;
+		let best = null;
+		const maxW = C.bed - 2 * C.wall - 2 * P - 1 - 10.8,
+			maxD = C.bed - 2 * C.wall - 2 * P - 1 - 28.8;
+		const block = (n, c, k) => (n ? { k, n, c, r: Math.ceil(n / c), w: c * T[k].p, d: Math.ceil(n / c) * T[k].p } : null);
+		for (let a = n3 ? 1 : 0; a <= (n3 ? Math.min(n3, 11) : 0); a++)
+			for (let b = n10 ? 1 : 0; b <= (n10 ? Math.min(n10, 8) : 0); b++) {
+				const A = block(n3, a, 's'),
+					B = block(n10, b, 'l'),
+					gap = A && B ? 2 : 0;
+				const w0 = (A ? A.w : 0) + (B ? B.w : 0) + gap,
+					W = Math.max(104, w0),
+					d0 = Math.max(A ? A.d : 0, B ? B.d : 0),
+					D = Math.max(50, d0);
+				if (W > maxW || D > maxD || (W > C.cornerW && D > C.cornerD)) continue;
+				const waste = [A, B].reduce((q, x) => q + (x ? (x.r * x.c - x.n) * T[x.k].p ** 2 : 0), 0);
+				const score = ((W + 22) * (D + 22) + waste * 0.5) * (1 + 0.55 * Math.abs(Math.log(W / D / S.ratio)));
+				if (!best || score < best.score - 1e-6) best = { score, W, D, w0, A, B, gap };
+			}
+		if (!best) return null;
+		const slots = [],
+			{ A, B, W, D, w0, gap } = best,
+			st = (W - w0) / ((A ? 1 : 0) + (B ? 1 : 0));
+		let x = -W / 2;
+		const notch = [];
+		[A, B].forEach((q, i) => {
+			if (!q) return;
+			const w = q.w + st,
+				sy = D / q.r;
+			for (let r = 0; r < q.r; r++) {
+				const m = Math.floor(q.n / q.r) + (r < q.n % q.r ? 1 : 0);
+				for (let k = 0; k < m; k++) slots.push({ type: q.k, x: x + ((k + 0.5) / m) * w, y: D / 2 - (r + 0.5) * sy });
+			}
+			q.cut = q.r > 1 ? D / 2 - Math.round(q.r / 2) * sy : null;
+			x += w + gap;
+		});
+		const L = A || B,
+			R = B || A;
+		if (L.cut !== null) notch.push([-1, L.cut]);
+		if (R.cut !== null) notch.push([1, R.cut]);
+		const big = n10 > 0,
+			IW = W + 1 + 2 * P,
+			ID = D + 1 + 2 * P,
+			ins = big || style === 'carry' ? T.l.dep + C.cap : 26.4,
+			RIM = S.floor + 0.2 + ins + 4;
+		const H = Math.max(RIM + C.LH + S.top - 3, S.floor + (big ? T.l.vial : T.s.vial + 5.5) + 2.5 + S.top);
+		return {
+			S,
+			slots,
+			notch,
+			IW,
+			ID,
+			w: IW + 2 * C.wall,
+			d: ID + 2 * C.wall,
+			ins,
+			RIM,
+			LH: H - RIM,
+			H,
+			rows: [A && [A.c, A.r], B && [B.c, B.r]],
+		};
+	}
+	/* ---- small solid helpers ---- */
+	const box = (x0, x1, y0, y1, z0, z1) => Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate(x0, y0, z0);
+	// work each piece out as we go; one big lazy tree runs the wasm out of memory
+	const now = (m) => {
+		m.volume();
+		return m;
+	};
+	const U = (a) => now(Manifold.union(a.filter(Boolean).map(now)));
+	function kit(L) {
+		const rr = (w, d, r) => CrossSection.square([w - 2 * r, d - 2 * r], true).offset(r, 'Round');
+		// chamfered-corner outline, moved out by e
+		const cs = (e) => {
+			const X = L.w / 2 + e,
+				Y = L.d / 2 + e,
+				q = C.ch + e * 0.5858;
+			return new CrossSection(
+				[
+					[
+						[X - q, -Y],
+						[X, -Y + q],
+						[X, Y - q],
+						[X - q, Y],
+						[-X + q, Y],
+						[-X, Y - q],
+						[-X, -Y + q],
+						[-X + q, -Y],
+					],
+				],
+				'Positive',
+			);
+		};
+		const pts = (c, z) => c.toPolygons()[0].map(([x, y]) => [x, y, z]);
+		// stack of tapered layers of the outline: [[offset, height], ...]
+		const fr = (P, f = cs) => {
+			const o = [];
+			for (let i = 0; i < P.length - 1; i++)
+				if (P[i + 1][1] - P[i][1] > 1e-6) o.push(Manifold.hull([...pts(f(P[i][0]), P[i][1]), ...pts(f(P[i + 1][0]), P[i + 1][1])]));
+			return U(o);
+		};
+		// profile (out from the wall, height) made w wide along the wall. side: f front(-y) b back(+y) l r
+		const place = (m, side, c) => {
+			const g = { f: 0, r: 90, b: 180, l: 270 }[side],
+				R = side === 'f' || side === 'b' ? L.d / 2 : L.w / 2;
+			return m
+				.translate(0, -R, 0)
+				.rotate([0, 0, g])
+				.translate(side === 'f' || side === 'b' ? c : 0, side === 'l' || side === 'r' ? c : 0, 0);
+		};
+		const prism = (P, w) =>
+			new CrossSection([P], 'Positive')
+				.extrude(w)
+				.translate(0, 0, -w / 2)
+				.rotate([90, 0, -90]);
+		const wall = (P, side, c, w) => place(prism(P, w), side, c);
+		const corners = (ext, z0, z1) =>
+			U(
+				[
+					[-1, -1],
+					[-1, 1],
+					[1, -1],
+					[1, 1],
+				].map(([a, b]) => {
+					const X = [a * (L.w / 2 - ext), a * (L.w / 2 + 20)].sort((p, q) => p - q),
+						Y = [b * (L.d / 2 - ext), b * (L.d / 2 + 20)].sort((p, q) => p - q);
+					return box(...X, ...Y, z0, z1);
+				}),
+			);
+		return { rr, cs, fr, wall, place, prism, corners };
+	}
+	const circ = (o, z, r, n = 48) => range(n, (i) => [o + r * Math.cos((i / n) * 2 * Math.PI), z + r * Math.sin((i / n) * 2 * Math.PI)]);
+	const cw = (P) => {
+		let a = 0;
+		P.forEach((p, i) => {
+			const q = P[(i + 1) % P.length];
+			a += p[0] * q[1] - q[0] * p[1];
+		});
+		return a < 0 ? P.slice().reverse() : P;
+	};
+	const hull2 = (P) => CrossSection.hull([new CrossSection([cw(P)], 'Positive')]).toPolygons()[0];
+	/* ---- lift-out insert, printed top face down ---- */
+	function insert(L) {
+		const K = kit(L),
+			e = -(C.wall + C.fit),
+			lead = [
+				[e, L.ins - 1.5],
+				[e - 0.3, L.ins],
+			];
+		const plate = K.fr([
+			[e - 0.6, 0],
+			[e, 0.6],
+			[e, 3],
+		]);
+		const tubes = [],
+			cuts = [];
+		// 10 mL tubes are open and the vial stands on the case floor; 3 mL vials rest on a 45 degree ledge. Nothing to bridge.
+		L.slots.forEach((s, i) => {
+			const t = T[s.type],
+				y = -s.y,
+				big = s.type === 'l',
+				len = big || i % 3 === 0 ? L.ins : t.dep + 3.6;
+			tubes.push(Manifold.cylinder(len, t.r + C.tube, t.r + C.tube).translate(s.x, y, 0));
+			cuts.push(Manifold.cylinder(1.1, t.r + 1, t.r).translate(s.x, y, -0.6));
+			if (big) cuts.push(Manifold.cylinder(L.ins + 2, t.r, t.r).translate(s.x, y, -1));
+			else {
+				const q = 5;
+				cuts.push(
+					Manifold.cylinder(t.dep + 1, t.r, t.r).translate(s.x, y, -1),
+					Manifold.cylinder(t.r - q, t.r, q).translate(s.x, y, t.dep),
+					Manifold.cylinder(L.ins, q, q).translate(s.x, y, t.dep + t.r - q - 0.01),
+				);
+			}
+		});
+		// full skirt so it reads as one solid block, plus a finger notch on each side
+		const skirt = K.fr([[e, 1], ...lead]).subtract(
+				K.fr([
+					[e - 1.26, 0],
+					[e - 1.26, L.ins + 1],
+				]),
+			),
+			edge = L.w / 2 + e;
+		const nt = (q, y, r) => Manifold.cylinder(L.ins + 4, r, r).translate(q * (edge + 6), -y, -2);
+		const line = L.notch.map(([q, y]) => nt(q, y, 11.3).intersect(K.fr([[e - 0.6, 0], [e, 0.6], ...lead])));
+		// grip ribs: low bumps on the springy skirt that press on the case wall, two per side, clear of the finger notches.
+		// C.fit = gap all round (mm); C.grip = how far a rib stands off the skirt, so it presses by grip - fit
+		const g = C.grip,
+			rib = [
+				[e - 0.8, 4],
+				[e, 4],
+				[e + g, 4 + 2 * g],
+				[e + g, L.ins - 7],
+				[e, L.ins - 3],
+				[e - 0.8, L.ins - 3],
+			],
+			at = (side, half) => {
+				const q = side === 'l' || side === 'r' ? Math.min(half - 6, Math.max(...L.notch.map(([, y]) => Math.abs(y)), 0) + 18) : half * 0.55;
+				return [-q, q].map((c) => K.wall(cw(rib), side, c, 3));
+			};
+		const ribs = g ? [...['f', 'b'].flatMap((s) => at(s, L.w / 2 - C.ch)), ...['l', 'r'].flatMap((s) => at(s, L.d / 2 - C.ch))] : [];
+		L.ring = { s: null, l: null };
+		['s', 'l'].forEach((k) => {
+			const at = L.slots.filter((s) => s.type === k);
+			if (at.length) L.ring[k] = now(U(at.map((s) => Manifold.cylinder(ART, T[k].r + 1.2, T[k].r + 1.2, 96).translate(s.x, -s.y, 0))));
+		});
+		return U([plate, ...tubes, skirt, ...line, ...ribs]).subtract(U([...cuts, ...L.notch.map(([q, y]) => nt(q, y, 10))]));
+	}
+	/* ---- shells ---- */
+	const P_ = C.lip;
+	// M3 socket head (Allen) screws: head sunk in the outer knuckle, 3.5 mm clear through the moving part, cut their own thread in the last knuckle
+	const bore = (K, side, o, z, a, b, D) => K.wall(circ(o, z, D / 2, 32), side, (a + b) / 2, Math.abs(b - a));
+	function joint(L, K, profile, side, x, o, z, parts, cut) {
+		const q = x < 0 ? -1 : 1;
+		L.screws.push({ side, x: x + q * 17, q, o, z, len: 30, lid: cut });
+		// a = head end, b = far end, measured from the middle along q
+		return U(
+			parts.map(([a, b, kind]) => {
+				let m = profile(x + (q * (a + b)) / 2, Math.abs(a - b));
+				if (kind === 'head')
+					m = m
+						.subtract(bore(K, side, o, z, x + q * (17 - C.headH), x + q * 18, C.headD))
+						.subtract(bore(K, side, o, z, x - q * 30, x + q * 30, C.loose));
+				if (kind === 'free') m = m.subtract(bore(K, side, o, z, x - q * 30, x + q * 30, C.loose));
+				if (kind === 'tap') m = m.subtract(bore(K, side, o, z, x - q * 30, x + q * 30, C.tap));
+				return m;
+			}),
+		);
+	}
+	const arm = (K, h, o, r, side) => cw(hull2([...circ(o, h, r), [-1, h + r * 0], [-1, h - o - 1 - r * Math.SQRT2]]));
+	function hinge(L, K, h, isLid, side, xs) {
+		const o = C.hingeOut,
+			r = C.hr,
+			p = arm(K, h, o, r);
+		const prof = (c, W) => U([K.wall(p, side, c, W).intersect(box(-999, 999, -999, 999, 0.8, h - 0.2)), K.wall(circ(o, h, r), side, c, W)]);
+		return U(
+			xs.map((x) =>
+				joint(
+					isLid ? { screws: [] } : L,
+					K,
+					prof,
+					side,
+					x,
+					o,
+					h,
+					isLid
+						? [[8, -8, 'free']]
+						: [
+								[17, 8.3, 'head'],
+								[-8.3, -17, 'tap'],
+							],
+					false,
+				),
+			),
+		);
+	}
+	function lugs(L, K, z, o, side, x) {
+		const r = 4.6,
+			p = cw(hull2([...circ(o, z, r), [-1, z + r], [-1, z - o - 1 - r * Math.SQRT2]]));
+		const prof = (c, W) => K.wall(p, side, c, W).intersect(box(-999, 999, -999, 999, 0, 999));
+		return joint(
+			L,
+			K,
+			prof,
+			side,
+			x,
+			o,
+			z,
+			[
+				[17, 11.3, 'head'],
+				[-11.3, -17, 'tap'],
+			],
+			true,
+		);
+	}
+	// ledge the latch hooks under. Its lip hangs lower than its root, so on its own it would start in mid-air; the two cheeks
+	// rise from the wall at 45 degrees and carry it as a short bridge (and guide the latch, 22 wide, with .5 mm each side)
+	const keeper = (K, z, x) =>
+		U([
+			K.wall(
+				cw([
+					[2.5, z - 4.18],
+					[3.4, z - 4.6],
+					[5, z - 5.35],
+					[5, z - 4.2],
+					[3.4, z - 2.6],
+					[2.5, z - 2.6],
+				]),
+				'f',
+				x,
+				28,
+			),
+			...[-1, 1].map((q) =>
+				K.wall(
+					cw([
+						[-1, z - 13.5],
+						[5, z - 7.5],
+						[5, z - 4.2],
+						[3.4, z - 2.6],
+						[-1, z - 2.6],
+					]),
+					'f',
+					x + q * 13,
+					3,
+				),
+			),
+		]);
+	/* spring latch: a thin bowed arm stretches about half a millimetre, so the hook is pulled tight against the ledge.
+   snap = how far the hook sits past the ledge (mm), num = engraved test number. Fits the same ledge, arms and M3 screw. */
+	const SEG = { 1: 'bc', 2: 'abged', 3: 'abgcd' };
+	function springLatch(W, snap = 0.58, num = 0, t = 1.4) {
+		const y = -4.93 + snap,
+			up = C.latchUp,
+			o = C.latchOut,
+			X = o + 3.8,
+			nx = 4.35,
+			top = (x) => y - (x - 3.9) * 0.469,
+			n = top(nx) - 0.5;
+		const body = cw([
+			[nx, top(nx)],
+			[3.65, n],
+			[3.65, n - 0.9],
+			[6.2, y - 4.4],
+			[8.6, -13.6],
+			[9.4, -14.6],
+			[X + 0.6, -14.6],
+			[X + 0.6, -13.4],
+			[X, -10.5],
+			[X, up],
+			[X - t, up],
+			[X - t, y - 1.1],
+			[5.8, top(5.8)],
+		]);
+		let c = new CrossSection([body], 'Positive')
+			.add(new CrossSection([circ(o, up, 3.8)], 'Positive'))
+			.offset(1.1, 'Round', 2, 48)
+			.offset(-1.1, 'Round', 2, 48)
+			.subtract(new CrossSection([circ(o, up, 1.7)], 'Positive'));
+		let m = c.extrude(W);
+		if (num) {
+			const h = 6.4,
+				w = 4,
+				k = 1.2,
+				z0 = -11.6,
+				R = {
+					a: [0, w, h - k, h],
+					b: [w - k, w, h / 2, h],
+					c: [w - k, w, 0, h / 2],
+					d: [0, w, 0, k],
+					e: [0, k, 0, h / 2],
+					f: [0, k, h / 2, h],
+					g: [0, w, h / 2 - k / 2, h / 2 + k / 2],
+				};
+			const q = [...SEG[num]].map((s) => {
+				const [a, b, u, v] = R[s];
+				return box(X - 0.7, X + 3, z0 + u, z0 + v, W / 2 + w / 2 - b, W / 2 + w / 2 - a);
+			});
+			m = m.subtract(U(q));
+		}
+		return m;
+	}
+	const wmark = (cap) =>
+		new CrossSection(
+			WM.polys.map((p) => p.slice().reverse()),
+			'Positive',
+		).scale([cap / WM.cap, cap / WM.cap]);
+	const wmWidth = (cap) => (WM.w * cap) / WM.cap;
+	/* the part of the lid's outside that customer art may use */
+	const artArea = (L) => ({ w: L.w - 36, h: L.d - 36 });
+	/* o.snap  latch strength
+   o.inlay { lid, name, ring3, ring10 }: true = that detail is its own color, set flush into the part
+   o.art   { text, image }: customer's lid art as contours in mm (lid center = 0,0, +y = back). Replaces the lid name */
+	function build(style, n3, n10, o = {}) {
+		const { snap = 0.58, inlay = {}, art = null } = o,
+			plain = false;
+		const L = layout(style, n3, n10);
+		if (!L) return null;
+		const K = kit(L),
+			{ w, d, RIM, LH, S } = L,
+			parts = [],
+			stack = style === 'stack';
+		const bc = stack ? 1.2 : 2.4,
+			outer = (h) =>
+				K.fr([
+					[-bc, 0],
+					[0, bc],
+					[0, h - 9.5],
+					[P_, h - 6.1],
+					[P_, h - 0.8],
+					[P_ - 0.8, h],
+				]);
+		const cavB = K.fr([
+				[-C.wall, S.floor],
+				[-C.wall, RIM + 1],
+			]),
+			cavL = K.fr([
+				[-C.wall, S.top],
+				[-C.wall, LH + 1],
+			]);
+		const e = -C.wall - 0.25,
+			hollow = K.fr([
+				[-C.wall, LH - 7],
+				[-C.wall, LH - 5.5],
+				[e - 1.3, LH - 3.95],
+				[e - 1.3, LH + 3],
+			]);
+		const tip = K.fr([
+				[e, LH - 4],
+				[e, LH + 1.5],
+				[e - 0.4, LH + 2],
+			]).subtract(hollow),
+			bridge = K.fr([
+				[-C.wall + 0.3, LH - 6],
+				[-C.wall + 0.3, LH - 0.6],
+			]).subtract(hollow);
+		let B = outer(RIM),
+			D = outer(LH);
+		const addB = [],
+			addD = [],
+			inD = [tip, bridge],
+			cutB = [cavB],
+			cutD = [],
+			lw = 22;
+		const flat = w / 2 - C.ch,
+			lx = stack ? [] : flat > 38 ? [-1, 1].map((q) => q * (flat - 18.7)) : [0],
+			hx = flat > (stack ? 43 : 36) ? [-1, 1].map((q) => q * (flat - (stack ? 24 : 18))) : [0];
+		L.screws = [];
+		addB.push(hinge(L, K, RIM, false, 'b', hx), ...lx.map((x) => keeper(K, RIM, x)));
+		addD.push(hinge(L, K, LH, true, 'f', hx), ...lx.map((x) => lugs(L, K, LH - C.latchUp, C.latchOut, 'b', x)));
+		// raised post: starts at 45 degrees, runs up into the rim flange
+		const post = (side, c, W, h, o = 3.4, z0 = 1) =>
+			K.wall(
+				cw([
+					[-2.5, z0],
+					[-1, z0],
+					[o, z0 + 1 + o],
+					[o, h - 6],
+					[-2.5, h - 6],
+				]),
+				side,
+				c,
+				W,
+			);
+		const corner = (h, o, r) =>
+			K.fr([[0, stack ? 0 : 2.4], [o, (stack ? 0 : 2.4) + o], [o, h - (o > P_ ? 0.8 : 6)], ...(o > P_ ? [[o - 0.8, h]] : [])]).intersect(
+				K.corners(r, 0, h),
+			);
+		// front badge: raised plate, thin frame line, engraved name
+		L.badge = null;
+		const badge = (z, cap) => {
+			const W = wmWidth(cap) + 7,
+				Hh = cap + 5.4,
+				o = stack ? 3.4 : 2.2;
+			const pl = K.wall(
+				cw([
+					[-1, z - Hh / 2 - o - 1],
+					[o, z - Hh / 2],
+					[o, z + Hh / 2],
+					[-1, z + Hh / 2],
+				]),
+				'f',
+				0,
+				W,
+			);
+			const face = (c, dp) =>
+				K.place(
+					c
+						.extrude(dp + 0.5)
+						.rotate([90, 0, 0])
+						.translate(0, -o + dp, z),
+					'f',
+					0,
+				);
+			addB.push(pl);
+			if (inlay.name) {
+				// the name is its own little plate, printed face down and glued into a pocket. The pocket's roof is a 45 degree slope so it needs no support
+				const pw = W - 2.4,
+					ph = Hh - 2.4,
+					dp = 1.6,
+					g = 0.18,
+					z0 = z - ph / 2,
+					z1 = z + ph / 2;
+				L.engrave = [
+					...(L.engrave || []),
+					K.wall(
+						cw([
+							[o - dp, z0],
+							[o + 0.6, z0],
+							[o + 0.6, z1 + 0.6],
+							[o - dp, z1 - dp],
+						]),
+						'f',
+						0,
+						pw,
+					),
+				];
+				const x = pw / 2 - g,
+					y = ph / 2 - g,
+					t = dp - 0.1,
+					b = Manifold.hull([box(-x, x, -y, y, 0, 0.01), box(-x, x, -y, y - t, t - 0.01, t)]),
+					word = now(wmark(cap).mirror([1, 0]).extrude(0.6).intersect(b));
+				L.badge = { plate: now(b.subtract(word)), word, z, o };
+				return;
+			}
+			const f = K.rr(W - 1.6, Hh - 1.6, 1.6).subtract(K.rr(W - 3, Hh - 3, 1));
+			L.engrave = [...(L.engrave || []), face(f, 0.5), face(wmark(cap), 0.8)];
+		};
+		// lid art is cut in, so the lid still prints face down on the plate
+		const ln = (x0, x1, y0, y1, z = 1) => box(x0, x1, y0, y1, -1, z),
+			oct = (W, Dd, g, z = 1) => {
+				const o = (q) => {
+					const X = W / 2 - q,
+						Y = Dd / 2 - q,
+						c = 8 - q * 0.5858;
+					return new CrossSection(
+						[
+							[
+								[X - c, -Y],
+								[X, -Y + c],
+								[X, Y - c],
+								[X - c, Y],
+								[-X + c, Y],
+								[-X, Y - c],
+								[-X, -Y + c],
+								[-X + c, -Y],
+							],
+						],
+						'Positive',
+					);
+				};
+				return o(0)
+					.subtract(o(g))
+					.extrude(z + 1)
+					.translate(0, 0, -1);
+			};
+		const lidName = (cap, y = 0) => {
+			const W = wmWidth(cap) + 9,
+				Hh = cap + 7;
+			cutD.push(
+				K.rr(W, Hh, 2.4)
+					.subtract(K.rr(W - 2.2, Hh - 2.2, 1.6))
+					.extrude(1.8)
+					.translate(0, -y, -1),
+				wmark(cap).mirror([0, 1]).extrude(1.8).translate(0, -y, -1),
+			);
+		};
+		const cap = Math.min(6, (flat * 2 - (stack ? 14 : lx.length > 1 ? 2 * 18.7 + 2 * 17 + 3 : 20) - 7) / (WM.w / WM.cap));
+		// stiffening ribs inside the lid
+		if (!plain) {
+			const n = Math.max(2, Math.round(L.IW / 38)),
+				y = L.ID / 2 + 0.3;
+			for (let i = 1; i < n + 1; i++) {
+				const x = (i / (n + 1) - 0.5) * L.IW;
+				inD.push(
+					box(x - 1.3, x + 1.3, -y, y, S.top - 0.5, S.top + 1.4).intersect(
+						K.fr([
+							[-C.wall + 0.3, 0],
+							[-C.wall + 0.3, LH],
+						]),
+					),
+				);
+			}
+		}
+		const sides = (gap) => {
+			const n = Math.floor((d / 2 - 26) / gap),
+				o = [];
+			for (let i = -n; i <= n; i++) o.push(i * gap);
+			return d / 2 > 30 ? o : [];
+		};
+		if (style === 'field') {
+			[
+				[addB, RIM],
+				[addD, LH],
+			].forEach(([a, h]) => a.push(corner(h, 3.4, 20)));
+			if (flat > 54) lx.forEach((x) => [-1, 1].forEach((q) => addB.push(post('f', x + q * 14.4, 5, RIM, 3.4, 4))));
+			['l', 'r'].forEach((s) =>
+				sides(18).forEach((c) => {
+					addB.push(post(s, c, 8, RIM, 2.4));
+					addD.push(post(s, c, 8, LH, 2.4));
+				}),
+			);
+			if (!plain) {
+				badge(17.5, Math.max(4, cap));
+				cutD.push(oct(w - 15, d - 15, 1.8));
+				if (!art) {
+					const x = w / 2 - 24;
+					[-1, 1].forEach((q) => [0, 6.5].forEach((k) => cutD.push(ln(q * (x - k) - 0.9, q * (x - k) + 0.9, -d / 2 + 15, d / 2 - 15))));
+					lidName(Math.min(9, (w - 66) / (WM.w / WM.cap)));
+				}
+			}
+		}
+		if (style === 'carry') {
+			[
+				[addB, RIM],
+				[addD, LH],
+			].forEach(([a, h]) => a.push(corner(h, 3.4, 17)));
+			// straps: over the lid, down the back and beside the latches
+			const sx = lx.length > 1 ? lx : [-flat + 9, flat - 9];
+			if (flat > 54) lx.forEach((x) => [-1, 1].forEach((q) => addB.push(post('f', x + q * 14.4, 5, RIM, 3.4, 2))));
+			if (!plain) {
+				sx.forEach((x) => {
+					[-7, 7].forEach((k) => cutD.push(ln(x + k - 1, x + k + 1, -d / 2 - 1, d / 2 + 1, 1.2)));
+				});
+				[-1, 1].forEach((q) => cutD.push(ln(Math.min(...sx) + 8, Math.max(...sx) - 8, q * d * 0.24 - 0.8, q * d * 0.24 + 0.8, 1)));
+				[
+					[-1, -1],
+					[-1, 1],
+					[1, -1],
+					[1, 1],
+				].forEach(([a, b]) =>
+					cutD.push(
+						box(-20, 20, -0.9, 0.9, -1, 1)
+							.rotate([0, 0, -45 * a * b])
+							.translate(a * (w / 2 - 14), b * (d / 2 - 14), 0),
+					),
+				);
+			}
+			['l', 'r'].forEach((s) =>
+				[-1, 1].forEach((q) => {
+					if (d / 2 > 34) {
+						addB.push(post(s, q * (d / 2 - 27), 8, RIM, 3));
+						addD.push(post(s, q * (d / 2 - 27), 8, LH, 3));
+					}
+				}),
+			);
+			if (!plain) {
+				badge(20.5, Math.max(4, cap));
+				lidName(Math.min(9, (Math.max(...sx) - Math.min(...sx) - 28) / (WM.w / WM.cap)));
+			}
+			// carry handle
+			const z = 17.4,
+				o = 8.6,
+				hw = Math.min(Math.max(66, w * 0.5), 104),
+				drop = 15;
+			{
+				const p = cw(hull2([...circ(o, z, 4.2), [-1, z + 4.2], [-1, z - o - 1 - 4.2 * Math.SQRT2]])),
+					I = hw / 2 - 7 - 0.3;
+				[-1, 1].forEach((q) => {
+					addB.push(
+						K.wall(p, 'f', q * (I - 3), 6)
+							.intersect(box(-999, 999, -999, 999, 0, 999))
+							.subtract(bore(K, 'f', o, z, q * (I - 7), q * (I + 1), C.tap)),
+					);
+					L.screws.push({ side: 'f', x: (q * hw) / 2, q, o, z, len: 12, out: true });
+				});
+			}
+			L.handle = { z, o };
+			const c = K.rr(hw, drop + 7, 4.5)
+				.translate(0, -(drop + 7) / 2 + 3.4)
+				.subtract(
+					K.rr(hw - 14, drop - 1, 2.5)
+						.translate(0, -(drop - 1) / 2 + 3.4)
+						.add(CrossSection.square([hw - 14, 12], true).translate(0, 3)),
+				);
+			let m = c.extrude(6.4);
+			const gy = -drop + 0.4,
+				gl = hw - 20;
+			const grip = Manifold.hull(
+				[
+					[0.8, 0],
+					[0, 0.8],
+					[0, 6.6],
+					[1.2, 8],
+				].flatMap(([k, zz]) =>
+					[-1, 1].flatMap((q) => [
+						[(q * gl) / 2, gy - 4.4 + k, zz],
+						[(q * gl) / 2, gy + 3.6 - k, zz],
+					]),
+				),
+			);
+			m = m.add(grip);
+			const n = Math.floor(gl / 5.5);
+			for (let i = 0; i <= n; i++) {
+				const x = (i / n - 0.5) * (gl - 5);
+				m = m.subtract(U([box(x - 0.6, x + 0.6, -99, 99, 7.2, 9), box(x - 0.6, x + 0.6, -99, gy - 3.6, -1, 9)]));
+			}
+			m = m.subtract(
+				Manifold.cylinder(hw + 4, C.loose / 2, C.loose / 2, 24)
+					.translate(0, 0, -hw / 2 - 2)
+					.rotate([0, 90, 0])
+					.translate(0, 0, 3.2),
+			);
+			parts.push(['Handle', m, { handle: 3.2 }]);
+		}
+		if (stack) {
+			[
+				[addB, RIM],
+				[addD, LH],
+			].forEach(([a, h]) => a.push(corner(h, P_ + 1.1, 19)));
+			// corner sockets top and bottom; separate feet lock one case onto the next
+			const px = w / 2 - 12.6,
+				py = d / 2 - 12.6;
+			[
+				[-1, -1],
+				[-1, 1],
+				[1, -1],
+				[1, 1],
+			].forEach(([a, b]) => {
+				const sk = (g, h) => box(a * px - g / 2, a * px + g / 2, b * py - g / 2, b * py + g / 2, -1, h);
+				cutD.push(sk(7.6, 3));
+				cutB.push(sk(7.15, 2.8));
+			});
+			// grip pockets
+			const frame = (side, c, W, h) => {
+				const z0 = h / 2 - 10.5,
+					z1 = h / 2 + 4.5;
+				const f = K.wall(
+					cw([
+						[-1, z0 - 4.4],
+						[3.4, z0],
+						[3.4, z1],
+						[-1, z1],
+					]),
+					side,
+					c,
+					W,
+				);
+				const p = K.wall(
+					cw([
+						[0, z0 + 2.6],
+						[5, z0 + 2.6],
+						[5, z1 - 1.6 + 1.6],
+						[3.4, z1 - 1.2],
+						[0, z1 - 4.6],
+					]),
+					side,
+					c,
+					W - 5,
+				);
+				return [f, p];
+			};
+			const pk = [];
+			const fw = Math.min(34, flat - wmWidth(cap) / 2 - 9);
+			if (fw > 14) [-1, 1].forEach((q) => pk.push(frame('f', q * (flat - 6 - fw / 2), fw, RIM)));
+			if (d > 60) ['l', 'r'].forEach((s) => pk.push(frame(s, 0, Math.min(d - 42, 52), RIM)));
+			pk.forEach(([f, p]) => {
+				addB.push(f);
+				cutB.push(p);
+			});
+			if (!plain) badge(RIM / 2 - 3, Math.max(2.8, cap));
+			// no latches: a bead on the lid's tongue clicks into a groove in the base
+			// each one sits on a springy finger that hangs inside the lid's front wall and bends inward as the lid closes.
+			// C.snapD = how far the bead reaches into the base wall (mm); bigger = harder to open
+			const bw = Math.min(16, flat * 0.4),
+				dl = C.snapD;
+			[-1, 1].forEach((q) => {
+				const c = q * flat * 0.55,
+					W = C.wall,
+					wl = (p, ww) => K.wall(cw(p), 'b', c, ww),
+					gap = wl(
+						[
+							[-W - 9, LH - 8],
+							[-W - 0.001, LH - 8],
+							[-W - 0.001, LH + 9],
+							[-W - 9, LH + 9],
+						],
+						bw + 1.6,
+					);
+				inD[0] = inD[0].subtract(gap);
+				inD[1] = inD[1].subtract(
+					wl(
+						[
+							[-W - 9, LH - 8],
+							[-W + 0.35, LH - 8],
+							[-W + 0.35, LH - 0.6],
+							[-W - 9, LH - 0.6],
+						],
+						bw + 1.6,
+					),
+				);
+				inD.push(
+					wl(
+						[
+							[-W + 0.3, LH - 17.2],
+							[-W - 2, LH - 14.9],
+							[-W - 2, LH + 3.3],
+							[-W - 1.6, LH + 3.7],
+							[-W - 0.4, LH + 3.7],
+							[-W + dl, LH + 2.1],
+							[-W + dl, LH + 1.7],
+							[-W - 0.4, LH + 0.6],
+							[-W - 0.4, LH - 12],
+							[-W + 0.3, LH - 12],
+						],
+						bw,
+					),
+				);
+				cutB.push(
+					K.wall(
+						cw([
+							[-W - 0.5, RIM - 4.1],
+							[-W, RIM - 3.45],
+							[-W + dl + 0.15, RIM - 2.25],
+							[-W + dl + 0.15, RIM - 1.55],
+							[-W, RIM - 0.75],
+							[-W - 0.5, RIM - 0.75],
+						]),
+						'f',
+						c,
+						bw + 1.2,
+					),
+				);
+			});
+			cutB.push(
+				K.wall(
+					cw([
+						[1.2, RIM - 3],
+						[6, RIM - 6],
+						[6, RIM + 1],
+						[1.2, RIM + 1],
+					]),
+					'f',
+					0,
+					24,
+				),
+			);
+			if (!plain) {
+				cutD.push(oct(w - 36, d - 15, 1.8));
+				const n = Math.max(2, Math.round((w - 36) / 45));
+				for (let i = 1; i < n; i++) {
+					const x = (i / n - 0.5) * (w - 36);
+					if (Math.abs(x) > wmWidth(8) / 2 + 8)
+						cutD.push(ln(x - 3.4, x - 1.8, -d / 2 + 9, d / 2 - 9), ln(x + 1.8, x + 3.4, -d / 2 + 9, d / 2 - 9));
+				}
+				lidName(Math.min(8, (w - 66) / (WM.w / WM.cap)));
+			}
+			for (let i = 0; i < 4; i++)
+				parts.push([
+					'Foot',
+					Manifold.hull([box(-2.9, 2.9, -2.9, 2.9, 0, 0.1), box(-3.5, 3.5, -3.5, 3.5, 0.7, 4.7), box(-3.1, 3.1, -3.1, 3.1, 5.2, 5.3)]),
+					{
+						foot: [
+							[-1, -1],
+							[-1, 1],
+							[1, -1],
+							[1, 1],
+						][i].map((q, k) => q * [px, py][k]),
+					},
+				]);
+		}
+		B = B.add(U(addB)).subtract(U([...cutB, ...(L.engrave || [])]));
+		D = now(D.add(U(addD)).subtract(cavL).add(U(inD)));
+		// lid details: cut in, or filled flush with their own color
+		const slab = box(-w, w, -d, d, -0.001, ART),
+			lines = now(U(cutD).intersect(slab).intersect(D)),
+			extra = [];
+		// Outlines come with holes running the other way round; turned over for the face-down lid, they have to be reversed too.
+		const flat2 = (c) => {
+				const flipped = c.map((p) => p.map(([x, y]) => [x, -y]).reverse());
+				const size = flipped.reduce((sum, p) => sum + p.reduce((q, [x, y], i) => q + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0), 0);
+				return new CrossSection(size < 0 ? flipped.map((p) => p.reverse()) : flipped, 'Positive');
+			},
+			up = (c) =>
+				now(
+					c
+						.extrude(ART + 0.001)
+						.translate(0, 0, -0.001)
+						.intersect(D),
+				);
+		const area = artArea(L),
+			frame = CrossSection.square([area.w, area.h], true);
+		let text = null,
+			image = null;
+		if (art && art.text && art.text.length) text = up(flat2(art.text).intersect(frame));
+		if (art && art.image && art.image.length) {
+			image = up(flat2(art.image).intersect(frame));
+			if (text) image = now(image.subtract(text));
+		}
+		D = now(D.subtract(U([lines, text, image])));
+		if (inlay.lid) extra.push(['lettering', lines, { lid: 1 }]);
+		if (text && text.volume() > 0.01) extra.push(['text', text, { lid: 1 }]);
+		if (image && image.volume() > 0.01) extra.push(['image', image, { lid: 1 }]);
+		let I = insert(L);
+		const rings = [];
+		[
+			['ring3', 's'],
+			['ring10', 'l'],
+		].forEach(([k, t]) => {
+			if (inlay[k] && L.ring[t]) {
+				const m = now(L.ring[t].intersect(I));
+				I = now(I.subtract(L.ring[t]));
+				rings.push([k, m, { ins: 1 }]);
+			}
+		});
+		if (L.badge) extra.push(['nameplate', L.badge.plate, { badge: L.badge }], ['name', L.badge.word, { badge: L.badge }]);
+		parts.unshift(['base', B, {}], ['insert', I, { ins: 1 }], ...rings, ['lid', D, { lid: 1 }], ...extra);
+		lx.forEach((x) => parts.push(['latch', springLatch(lw, snap), { latch: x, W: lw }]));
+		return { style, L, parts };
+	}
+	/* ---- where each part sits in the closed case (assembled z up) ---- */
+	function assembled(o) {
+		const { L } = o;
+		return o.parts.map(([n, m, p]) => {
+			let q = m;
+			if (p.ins) q = m.rotate([180, 0, 0]).translate(0, 0, L.S.floor + 0.2 + L.ins);
+			if (p.lid) q = m.rotate([180, 0, 0]).translate(0, 0, L.H);
+			// latch profile is (out, up), extruded along the front edge
+			if (p.badge)
+				q = m
+					.rotate([90, 0, 0])
+					.rotate([0, 0, 180])
+					.translate(0, -L.d / 2 - p.badge.o + 0.1, p.badge.z);
+			if (p.latch !== undefined)
+				q = m
+					.translate(0, 0, -p.W / 2)
+					.rotate([90, 0, -90])
+					.translate(p.latch, -L.d / 2, L.RIM);
+			if (p.foot) q = m.translate(p.foot[0], p.foot[1], -2.55);
+			if (p.handle) q = m.rotate([90, 0, 0]).translate(0, -L.d / 2 - L.handle.o + p.handle, L.handle.z);
+			return { name: n, m: q, lid: !!p.lid || p.latch !== undefined };
+		});
+	}
+	function screwSolids(o) {
+		const { L } = o;
+		return L.screws.map((s) => {
+			const h0 = s.out ? 0 : -C.headH + 0.1;
+			let m = Manifold.cylinder(3, 2.75, 2.75, 32)
+				.subtract(Manifold.cylinder(2, 1.45, 1.45, 6).translate(0, 0, 1.4))
+				.add(Manifold.cylinder(s.len, 1.45, 1.45, 20).translate(0, 0, -s.len))
+				.translate(0, 0, h0);
+			m = m.rotate([0, s.q * 90, 0]).translate(s.x, 0, 0);
+			const y = (s.side === 'b' ? 1 : -1) * (L.d / 2 + s.o);
+			let z = s.z;
+			if (s.lid) {
+				return { name: 'Screw', lid: true, len: s.len, m: m.translate(0, -(L.d / 2 + s.o), L.H - s.z) };
+			}
+			return { name: 'Screw', lid: false, len: s.len, m: m.translate(0, y, z) };
+		});
+	}
+	return { T, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, wmWidth };
+}

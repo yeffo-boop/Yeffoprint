@@ -5454,3 +5454,51 @@ a.ypn-floor__step:focus {
 	.ypn-gw__rounds, .ypn-gw__set { grid-template-columns: minmax(0, 1fr); }
 	.ypn-kpis.ypn-gw__kpis, .ypn-gw__fields { grid-template-columns: 1fr 1fr; }
 }
+
+/* ---------- A YeffoVault line's print file (vault.js) ---------- */
+
+.ypn-vault {
+	margin-top: 14px;
+	padding: 14px;
+	border: 1px solid var(--ypn-line);
+	border-radius: 12px;
+}
+
+.ypn-vault__head {
+	margin-bottom: 10px;
+}
+
+.ypn-vault__head span,
+.ypn-vault__out {
+	font-size: 13px;
+}
+
+.ypn-vault__out ul {
+	margin: 8px 0;
+	padding: 0;
+	list-style: none;
+}
+
+.ypn-vault__out li {
+	margin: 6px 0;
+}
+
+.ypn-vault__color {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	margin-left: 8px;
+}
+
+.ypn-vault__color i {
+	width: 14px;
+	height: 14px;
+	border: 1px solid var(--ypn-line);
+	border-radius: 50%;
+}
+
+.ypn-vault__warn {
+	margin: 10px 0 0;
+	color: var(--ypn-mag);
+	font-size: 13px;
+}

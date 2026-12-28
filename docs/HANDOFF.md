@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: YeffoVault Field on sale (2026-12-27), branch claude/project-thread-iydf4z, 0.9.97.** See docs/SITE.md "YeffoVault". Tested on a throwaway WordPress install (page on desktop and phone, cart, order, three print files, 3D Prints editor), every part sliced in PrusaSlicer; not opened in Bambu Studio, not printed with 10 mL slots or the glued front name. Next: merge, check it's live, then full-color logos on the lid checked against the printer's spools (H3C: 9), then H3C files and Carry and Stack.
+
 **Open: Venmo/Zelle amount on the pay page (2026-12-27), branch claude/project-thread-c4xxrp, 0.9.96.** See docs/SITE.md "Amount on the pay page". Tested on a throwaway WordPress install (shipping, Express, switching methods, part-paid order, leftover fee, lost connection, thank-you page, on-hold and invoice emails). Next: merge, check it's live.
 
 **Open: weekly giveaway is running (2026-12-27), branch claude/project-thread-l4elvm, 0.9.95 (second photo per week).** Jeff asked to open it on 2026-12-27, a week earlier than planned: weeks are Dec 27 to Jan 2, Jan 3 to 9, Jan 10 to 16. See docs/SITE.md "Weekly giveaway". Next: Carry photos before Jan 3, Stack photos before Jan 10, and Jeff draws each winner the day after a week closes.
