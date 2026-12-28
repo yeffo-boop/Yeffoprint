@@ -115,6 +115,7 @@
 		'strength-mg-or-iu': '10 mg',
 		'batch-number': 'B-2211',
 		'expiration-date': '12/2027',
+		'extra-text': '2 mL BAC',
 		'design-notes': '2 mL BAC',
 		'qr-code': ''
 	};

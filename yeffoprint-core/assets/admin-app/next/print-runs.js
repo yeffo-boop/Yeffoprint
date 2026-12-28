@@ -94,10 +94,7 @@
 
 		function printNote( order, label ) {
 			var note = order.print_note || {};
-			if ( ! note.print || ( note.skip || [] ).indexOf( label.key ) !== -1 ) {
-				return '';
-			}
-			return tools.notesOf( label ).map( function ( f ) { return String( f.display ).trim(); } ).join( '\n' );
+			return tools.printedNote( label, !! note.print && ( note.skip || [] ).indexOf( label.key ) === -1 );
 		}
 
 		function printItem( order, label, group ) {
@@ -394,7 +391,7 @@
 					code: ! printer.packCode ? '' : ( row.order.remake ? printer.packCode( row.order.order_id + row.order.remake, material ) : printer.packCode( row.order.id, material ) )
 				};
 				ok.forEach( function ( l ) {
-					if ( tools.notesOf( l ).length ) {
+					if ( tools.flagsOf( l, noteSpot( l ) ).length ) {
 						noted.push( { row: row, label: l } );
 					}
 					items.push( Object.assign( printItem( row.order, l, group ), { labelKey: l.key, sentOrder: row.order.order_id || row.order.id, sentRemake: row.order.remake || '' } ) );
@@ -408,7 +405,7 @@
 				state.pending = function () { run( material, send, true ); };
 				toast( '<b>⚠ ' + plural( noted.length, 'label' ) + ' in this run ' + ( 1 === noted.length ? 'has' : 'have' ) + ' design notes:</b><ul class="ypn-ds__toastnotes">' +
 					noted.map( function ( n ) {
-						return '<li>#' + esc( n.row.order.number ) + ': ' + tools.notesOf( n.label ).map( function ( f ) { return esc( f.display ); } ).join( ' · ' ) + '</li>';
+						return '<li>#' + esc( n.row.order.number ) + ': ' + tools.flagsOf( n.label, noteSpot( n.label ) ).map( function ( f ) { return esc( f.display ); } ).join( ' · ' ) + '</li>';
 					} ).join( '' ) + '</ul><button type="button" class="ypn-ds__undo" data-ypn-pr-anyway>Checked, print run</button>', 60000 );
 				return;
 			}

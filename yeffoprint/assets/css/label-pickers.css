@@ -654,6 +654,7 @@
 }
 
 .yp-wording__hint,
+.yp-field__help,
 .yp-field__vial-total {
 	color: #66645e;
 	font-size: 0.85rem;
@@ -666,6 +667,14 @@
 
 .yp-field__vial-total {
 	margin: 0.3rem 0 0;
+}
+
+.yp-field__help {
+	margin: 0 0 0.4rem;
+}
+
+.yp-field__help.is-off {
+	color: #a33a2a;
 }
 
 .yp-wording > .yp-field-grid {

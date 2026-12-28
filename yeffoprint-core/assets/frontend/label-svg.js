@@ -11,7 +11,8 @@
  *     font: 'Inter',            // Template's preview font, used as a fallback
  *     qrUrl: function ( text ) { return '...png'; },
  *     hideEmpty: true,          // Blank spots print nothing (production view)
- *     note: 'Inject 0.25 mL daily', // Order note in the file's box-note spot (production view)
+ *     note: 'Inject 0.25 mL daily', // The label's extra text in the file's box-note spot (production view)
+ *     noteField: 'design-notes', // Or: take that text from this field's value (customer preview)
  *     logoUrl: function ( code ) { return '...png'; } // Customer logo picture (logo-<spot> rectangles)
  *   } );
  *   label.logoSpots() -> [ { key, label, blocked } ]  (blocked: the QR code is using that room)
@@ -363,7 +364,8 @@
 			if ( noteBox.hasAttribute( 'transform' ) ) {
 				noteEl.setAttribute( 'transform', noteBox.getAttribute( 'transform' ) );
 			}
-			// data-note-part="color-band-text" paints the note with that color part instead (text on a dark band).
+			// data-note-part="color-band-text" paints the note with that color part instead (text on a dark band);
+			// a #HEX paints it that one color, for a spot on art customers can't recolor.
 			// The customer payload carries no part defaults, so read the file's own
 			// var(--yp-text,#HEX) fallback. The first slot can sit on a pill in a
 			// different color (Pure: purple strength on a white pill) and would
@@ -374,7 +376,7 @@
 			};
 			var notePartKey = noteBox.getAttribute( 'data-note-part' );
 			var notePart = notePartKey ? ( payload.parts || [] ).filter( function ( p ) { return p.key === notePartKey; } )[ 0 ] : null;
-			noteEl.style.fill = notePart
+			noteEl.style.fill = /^#[0-9a-f]{6}$/i.test( notePartKey || '' ) ? notePartKey : notePart
 				? 'var(--yp-' + notePart.key + ', ' + ( notePart.default || fileDefault( notePart.key ) || '#fff' ) + ')'
 				: 'var(--yp-text, ' + ( ( textPart && textPart.default ) || fileDefault( 'text' ) || ( sample ? window.getComputedStyle( sample ).fill : '' ) || '#000' ) + ')';
 			noteEl.style.fontFamily = sample ? window.getComputedStyle( sample ).fontFamily : 'Arial, Helvetica, sans-serif';
@@ -896,6 +898,13 @@
 			},
 			setValues: function ( values ) {
 				state.values = values || {};
+				if ( options.noteField ) {
+					var typed = String( state.values[ options.noteField ] || '' );
+					if ( typed !== state.note ) {
+						state.note = typed;
+						renderNote(); // First: its note-off / note-on groups hold text that is measured next.
+					}
+				}
 				renderSlots();
 				if ( noteRoom ) {
 					renderNote(); // A QR code, logo or line of wording may have come or gone.
@@ -969,5 +978,10 @@
 		( document.head || document.documentElement ).appendChild( style );
 	}
 
-	window.YPLabelSvg = { mount: mount, defaults: defaults };
+	/** The drawing has a spot for the label's extra text (class-label-svg.php `box-note`, or a flow line). */
+	function hasNoteSpot( payload ) {
+		return /data-yp-box="note"|data-flow-note=/.test( ( payload && payload.markup ) || '' );
+	}
+
+	window.YPLabelSvg = { mount: mount, defaults: defaults, hasNoteSpot: hasNoteSpot };
 } )();

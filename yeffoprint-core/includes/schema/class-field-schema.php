@@ -59,6 +59,16 @@ class YeffoPrint_Field_Schema {
 
 	public const META_KEY = '_yp_field_schema';
 
+	/**
+	 * "Extra Text on Label" (owner ask 2026-12-28): the shared field whose
+	 * words print in the design's note spot (class-label-svg.php
+	 * `box-note`), live on the template page. Design Notes next to it is
+	 * for staff to read before printing.
+	 */
+	public const EXTRA_TEXT_ID = 'extra-text';
+
+	private const EXTRA_TEXT_ADDED = 'yeffoprint_extra_text_added';
+
 	public const TYPES = [
 		'text'         => 'Text (single line)',
 		'textarea'     => 'Text (multi-line)',
@@ -489,9 +499,42 @@ class YeffoPrint_Field_Schema {
 		}, $posts );
 	}
 
+	/** One time: adds Extra Text on Label to the shared Label Fields, right before Design Notes. */
+	public static function maybe_add_extra_text(): void {
+		if ( get_option( self::EXTRA_TEXT_ADDED ) ) {
+			return;
+		}
+		$preset_id = self::get_default_preset_id();
+		$fields    = $preset_id ? json_decode( (string) get_post_meta( $preset_id, self::META_KEY, true ), true ) : null;
+		if ( ! is_array( $fields ) || ! $fields ) {
+			return;
+		}
+		update_option( self::EXTRA_TEXT_ADDED, 1, true );
+		if ( in_array( self::EXTRA_TEXT_ID, array_column( $fields, 'id' ), true ) ) {
+			return;
+		}
+
+		$at = array_search( 'design-notes', array_column( $fields, 'id' ), true );
+		if ( false === $at ) {
+			$at = count( $fields );
+		} elseif ( '' === (string) ( $fields[ $at ]['admin_description'] ?? '' ) ) {
+			$fields[ $at ]['admin_description'] = 'A note to us about your design. It does not print on the label. We read it before we print.';
+		}
+		array_splice( $fields, $at, 0, [ array_merge( self::DEFAULT_FIELD, [
+			'id'                => self::EXTRA_TEXT_ID,
+			'label'             => 'Extra Text on Label',
+			'type'              => 'textarea',
+			'max_chars'         => 200,
+			'admin_description' => 'Prints on your label exactly as you type it, like dosing or storage directions.',
+		] ) ] );
+		self::update( $preset_id, $fields );
+	}
+
 	public static function update( int $template_id, array $fields ): void {
 		$clean = self::sanitize( $fields );
-		update_post_meta( $template_id, self::META_KEY, wp_json_encode( $clean ) );
+		// Slashed: WordPress strips one level, and a quote in a help text would
+		// otherwise break the JSON and empty the whole field list.
+		update_post_meta( $template_id, self::META_KEY, wp_slash( wp_json_encode( $clean ) ) );
 	}
 
 	public static function default_field(): array {

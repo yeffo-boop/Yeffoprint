@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: Extra Text on Label (2026-12-28), branch claude/project-thread-rx2q9w, 0.9.102.** See docs/SITE.md "Extra Text on Label". Tested on a throwaway WordPress install (form on desktop and phone, vial view, cart, box copy, Production view for new and old orders, Print runs) and by drawing all 74 live label drawings; not on a real print. Next: Jeff says merge, check the field is on a live template page and that 999, 373 and 267 changed.
+
 **Open: max sheet length (2026-12-28), branch claude/project-thread-4lo0lz, 0.9.101.** See docs/SITE.md "Max sheet length". Tested on a throwaway WordPress install (Print runs send in a browser, every sticker layout, order status); not on a real print. Next: Jeff says merge, check it's live, he watches the next long order cut.
 
 **Open: Electric and Ghost special designs (2026-12-27), branch claude/project-thread-iydf4z, 0.9.100.** See docs/SITE.md "YeffoVault special designs". Added once by the plugin, hidden, at $10 (a suggestion, not decided). Tested on a throwaway WordPress install (every case in the preview, order, print files); not printed. Next: Jeff says merge, check both appear in Catalog › Special designs, he sets prices and switches them on.

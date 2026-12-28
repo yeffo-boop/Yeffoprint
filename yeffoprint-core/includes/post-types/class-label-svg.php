@@ -22,13 +22,15 @@
  *    Name it `box-compound-wrap` and a long value breaks onto a second
  *    line (centered in the box) instead of shrinking to a sliver.
  *  - Optional QR spot: a rectangle named `qr`.
- *  - Optional design-note spot (production print files only): a
- *    rectangle named `box-note`. The label's own Design Notes
- *    (dosing instructions) wrap and shrink to fit it when Jeff ticks
- *    "Print design notes on labels" in the production view. Parts in a
+ *  - Optional spot for the customer's extra text (a "note" in this
+ *    code): a rectangle named `box-note`. What they type in Extra Text
+ *    on Label (dosing directions) wraps and shrinks to fit it, live on
+ *    the template page and in print files; Design Notes only join it
+ *    when "Print design notes on labels" is ticked in Production view. A size whose drawing has no
+ *    spot tells the customer it won't print there. Parts in a
  *    group named `note-off` only show when no note prints; parts in
  *    `note-on` only show when one does (e.g. a smaller one-line copy
- *    of text the note pushes aside). Customers never see either.
+ *    of text the note pushes aside).
  *    Add a second rectangle, `box-note-room`, around all the space a
  *    note may ever use (the QR, logo and `show-` spots can sit inside
  *    it): the note then prints as big as it can in whatever those
@@ -241,7 +243,21 @@ class YeffoPrint_Label_Svg {
 		] ],
 	];
 
+	/** Set once maybe_repair_note_spots() has run. */
+	private const NOTE_SPOTS_OPTION = 'yeffoprint_label_svg_note_spots_repaired';
+
+	/**
+	 * Extra-text spots that printed unreadable words, found once customers
+	 * could type into them live (2026-12-28). Same shape as FIXED_WORDS.
+	 */
+	private const NOTE_SPOTS = [
+		999 => [ '' => [ [ 'data-note-part="color-band-text"', 'data-note-part="#FFFFFF"' ] ] ], // Summit: dark words on the dark band.
+		373 => [ '' => [ [ '<rect id="box-note" x="150"', '<rect id="box-note" data-note-part="#1D4E63" x="150"' ] ] ], // Prism Glass: white on the pale shape. Now LOT's color.
+		267 => [ '' => [ [ '<rect id="box-note" x="15" y="45" width="35"', '<rect id="box-note" x="12.5" y="45" width="29.5"' ] ] ], // Apothecary: ran onto the strength bar.
+	];
+
 	public function __construct() {
+		add_action( 'init', [ $this, 'maybe_repair_note_spots' ], 32 );
 		add_action( 'init', [ $this, 'register_script' ] );
 		add_action( 'init', [ $this, 'maybe_repair_fixed_words' ], 31 );
 		add_action( 'init', [ $this, 'maybe_repair_part_colors' ], 30 );
@@ -296,6 +312,12 @@ class YeffoPrint_Label_Svg {
 		return $changed;
 	}
 
+	/** The drawing has a spot for the customer's extra text. Same test as hasNoteSpot() in label-svg.js. */
+	public static function has_note_spot( int $template_id, string $variant = '' ): bool {
+		$data = self::get( $template_id, $variant );
+		return $data && preg_match( '/data-yp-box="note"|data-flow-note=/', (string) $data['markup'] );
+	}
+
 	/** One-time repair of the templates in FIXED_WORDS. */
 	public function maybe_repair_fixed_words(): void {
 		if ( get_option( self::FIXED_WORDS_OPTION ) ) {
@@ -309,7 +331,20 @@ class YeffoPrint_Label_Svg {
 		}
 	}
 
-	/** @param array<string, array> $files One FIXED_WORDS entry. Returns the variants that changed. */
+	/** One-time repair of the templates in NOTE_SPOTS. */
+	public function maybe_repair_note_spots(): void {
+		if ( get_option( self::NOTE_SPOTS_OPTION ) ) {
+			return;
+		}
+		update_option( self::NOTE_SPOTS_OPTION, 1, true );
+		foreach ( self::NOTE_SPOTS as $template_id => $files ) {
+			if ( 'yp_template' === get_post_type( $template_id ) ) {
+				self::repair_fixed_words( $template_id, $files );
+			}
+		}
+	}
+
+	/** @param array<string, array> $files One FIXED_WORDS or NOTE_SPOTS entry. Returns the variants that changed. */
 	private static function repair_fixed_words( int $template_id, array $files ): array {
 		if ( isset( $files['*'] ) ) {
 			$sizes = self::size_file_ids( $template_id, (array) get_post_meta( $template_id, YeffoPrint_Template_Meta::COMPATIBLE_SIZES, true ) );

@@ -42,7 +42,9 @@
  * and Print sheet adds each label's own notes to that label, in its
  * template's note spot (`box-note`, label-svg.js). A label's own
  * "Print note" box leaves one out ("sometimes the notes are just for
- * me"). Saved on the order (/admin/order/{id}/print-note).
+ * me"). Saved on the order (/admin/order/{id}/print-note). Extra Text on
+ * Label (0.9.102) always prints and needs no switch; it is only flagged
+ * with the notes when its design has no spot for it.
  *
  * The order page's "Production view" button opens this in its own
  * narrow window; app.js hides the app header here (`.ypn-bare`).
@@ -234,7 +236,7 @@
 					}
 					var f = fieldOf( label, name ) || {};
 					label.exceptions.push( {
-						note: isNote,
+						note: isNote && EXTRA_TEXT_ID !== f.id, // Extra text just prints; only notes are flagged.
 						label: name,
 						display: values[ i ] || 'none',
 						value: f.value || ''
@@ -258,10 +260,34 @@
 		group.image = group.labels[ 0 ].image_url;
 	}
 
+	/** YeffoPrint_Field_Schema::EXTRA_TEXT_ID: words that always print, so not a note to read. */
+	var EXTRA_TEXT_ID = 'extra-text';
+
+	/** A label's Extra Text on Label, or []. */
+	function extraOf( label ) {
+		return ( label.fields || [] ).filter( function ( f ) {
+			return EXTRA_TEXT_ID === f.id && String( f.display || '' ).trim();
+		} );
+	}
+
+	/** What to read before printing: the design notes, plus extra text its design has no spot for. */
+	function flagsOf( label, hasSpot ) {
+		return ( hasSpot ? [] : extraOf( label ).map( function ( f ) {
+			return { display: 'Extra text won’t print, no spot on this design: ' + f.display };
+		} ) ).concat( notesOf( label ) );
+	}
+
+	/** What prints in the design's note spot: the extra text, then the design notes when those are switched on. */
+	function printedNote( label, withNotes ) {
+		return extraOf( label ).concat( withNotes ? notesOf( label ) : [] ).map( function ( f ) {
+			return String( f.display ).trim();
+		} ).join( '\n' );
+	}
+
 	/** A label's design notes / special instructions ("make the 10mg bigger"), or []. */
 	function notesOf( label ) {
 		return ( label.fields || [] ).filter( function ( f ) {
-			return ( 'textarea' === f.type || NOTE_RE.test( f.label ) ) && String( f.display || '' ).trim();
+			return EXTRA_TEXT_ID !== f.id && ( 'textarea' === f.type || NOTE_RE.test( f.label ) ) && String( f.display || '' ).trim();
 		} );
 	}
 
@@ -819,7 +845,8 @@
 		printSettings: printSettings,
 		cornerIn: cornerIn,
 		holoIn: holoIn,
-		notesOf: notesOf,
+		flagsOf: flagsOf,
+		printedNote: printedNote,
 		slug: slug,
 		fileOf: fileOf,
 		copiesFor: copiesFor,
@@ -848,12 +875,9 @@
 			var svg = label.print ? state.labelSvgs[ label.print.svg ] : null;
 			return !! ( svg && /data-yp-box="note"|data-flow-note=/.test( svg.markup || '' ) );
 		};
-		/** The label's design notes as they print on it: '' when switched off, skipped or blank. */
+		/** The words that print in the label's note spot. */
 		state.printNote = function ( label ) {
-			if ( ! state.note.print || state.note.skip.indexOf( label.key ) !== -1 ) {
-				return '';
-			}
-			return notesOf( label ).map( function ( f ) { return String( f.display ).trim(); } ).join( '\n' );
+			return printedNote( label, state.note.print && state.note.skip.indexOf( label.key ) === -1 );
 		};
 		state.thumbKey = function ( label ) {
 			return label.key + '|' + JSON.stringify( label.print ? label.print.values : {} ) + ( state.noteSpot( label ) ? '|' + state.printNote( label ) : '' ) +
@@ -967,11 +991,11 @@
 				return noted.length + ( 1 === noted.length ? ' label has' : ' labels have' ) + ' design notes. Tick to print each label’s notes on it. Off, they’re just for you.';
 			}
 			var spot = noted.filter( state.noteSpot );
-			var on = spot.filter( function ( l ) { return state.printNote( l ); } ).length;
+			var on = spot.filter( function ( l ) { return state.note.skip.indexOf( l.key ) === -1; } ).length;
 			var skipped = spot.length - on;
 			var missing = noted.length - spot.length;
 			if ( ! spot.length ) {
-				return '<b>Won’t print yet:</b> these templates have no note spot (Labs only for now).';
+				return '<b>Won’t print yet:</b> these designs have no spot for notes.';
 			}
 			return '<b>Printing notes on ' + on + ( 1 === on ? ' label' : ' labels' ) + '.</b>' +
 				( skipped ? ' ' + skipped + ' left off (untick Print note on a label to leave it off).' : ' Untick Print note on a label to leave it off.' ) +
@@ -1021,7 +1045,7 @@
 
 		/** Every label with design notes, listed before anything is printed. */
 		function notesBannerHtml( labels ) {
-			var noted = labels.filter( function ( l ) { return notesOf( l ).length; } );
+			var noted = labels.filter( function ( l ) { return flagsOf( l, state.noteSpot( l ) ).length; } );
 			if ( ! noted.length ) {
 				return '';
 			}
@@ -1029,7 +1053,7 @@
 				'<b>⚠ ' + noted.length + ( 1 === noted.length ? ' label has' : ' labels have' ) + ' design notes.</b> Check these before printing the sheet, in case one needs something custom.' +
 				'<ul>' + noted.map( function ( l ) {
 					return '<li><button type="button" class="ypn-ds__notejump" data-ypn-ds-jump="' + escAttr( l.key ) + '">#' + l.n + ' ' + esc( shortName( l ) ) + '</button> ' +
-						notesOf( l ).map( function ( f ) { return '<span>' + esc( f.display ) + '</span>'; } ).join( ' ' ) + '</li>';
+						flagsOf( l, state.noteSpot( l ) ).map( function ( f ) { return '<span>' + esc( f.display ) + '</span>'; } ).join( ' ' ) + '</li>';
 				} ).join( '' ) + '</ul>' +
 			'</div>';
 		}
@@ -1183,13 +1207,13 @@
 		/** Sheet PDFs for every label: one file per material, never mixed. send: queue them for VersaWorks instead of downloading. */
 		function sheets( labels, nameExtra, notesChecked, send ) {
 			var printable = labels.filter( state.printable );
-			var noted = printable.filter( function ( l ) { return notesOf( l ).length; } );
+			var noted = printable.filter( function ( l ) { return flagsOf( l, state.noteSpot( l ) ).length; } );
 			if ( noted.length && ! notesChecked ) {
 				// Direct request: flag special design notes before printing the whole sheet.
 				pendingSheet = function () { sheets( labels, nameExtra, true, send ); };
 				toast( '<b>⚠ ' + noted.length + ( 1 === noted.length ? ' label on this sheet has' : ' labels on this sheet have' ) + ' design notes:</b><ul class="ypn-ds__toastnotes">' +
 					noted.map( function ( l ) {
-						return '<li>#' + l.n + ' ' + esc( shortName( l ) ) + ': ' + notesOf( l ).map( function ( f ) { return esc( f.display ); } ).join( ' · ' ) + '</li>';
+						return '<li>#' + l.n + ' ' + esc( shortName( l ) ) + ': ' + flagsOf( l, state.noteSpot( l ) ).map( function ( f ) { return esc( f.display ); } ).join( ' · ' ) + '</li>';
 					} ).join( '' ) + '</ul>' +
 					'<button type="button" class="ypn-ds__undo" data-ypn-ds-printanyway>Checked, print sheet</button>', 60000 );
 				return;
