@@ -8,6 +8,7 @@
  */
 const FONT = 'YeffoVault Lid';
 const DETAIL = 8; // pixels per mm
+const FRONT_DETAIL = 20; // the front text is a lot smaller
 const TALLEST = 22; // mm, so one short word doesn't fill a huge lid
 let fontReady = null;
 
@@ -108,6 +109,216 @@ function drawImage(g, s, box, scale, rotate) {
 	g.restore();
 }
 
+/* ---------- Logos in several colors ---------- */
+
+function lab([r, g, b]) {
+	const [R, G, B] = [r, g, b].map((v) => ((v /= 255) > 0.04045 ? ((v + 0.055) / 1.055) ** 2.4 : v / 12.92));
+	const f = (t) => (t > 0.008856 ? Math.cbrt(t) : 7.787 * t + 16 / 116);
+	const x = f((0.4124 * R + 0.3576 * G + 0.1805 * B) / 0.95047);
+	const y = f(0.2126 * R + 0.7152 * G + 0.0722 * B);
+	const z = f((0.0193 * R + 0.1192 * G + 0.9505 * B) / 1.08883);
+	return [116 * y - 16, 500 * (x - y), 200 * (y - z)];
+}
+const apart = (a, b) => Math.hypot(a[0] - b[0], a[1] - b[1], a[2] - b[2]);
+const rgb = (hex) => [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+const cutouts = new WeakMap();
+
+/** The picture in its own colors, without the plain background a JPG or flat PNG comes on. */
+function cutout(img) {
+	if (cutouts.has(img)) return cutouts.get(img);
+	const iw = img.naturalWidth || 600;
+	const ih = img.naturalHeight || 600;
+	const fit = Math.min(1200 / iw, 1200 / ih);
+	const s = img.ypVector ? fit : Math.min(1, fit);
+	const c = canvas(iw * s, ih * s);
+	const { width: w, height: h } = c;
+	const g = c.getContext('2d', { willReadFrequently: true });
+	g.drawImage(img, 0, 0, w, h);
+	const data = g.getImageData(0, 0, w, h);
+	const px = data.data;
+	let clear = 0;
+	for (let i = 3; i < px.length; i += 4) if (px[i] < 200) clear++;
+	if (clear <= w * h * 0.05) {
+		const at = (p) => [px[p * 4], px[p * 4 + 1], px[p * 4 + 2]];
+		const corners = [0, w - 1, (h - 1) * w, h * w - 1].map((p) => lab(at(p)));
+		const ground = corners.find((a) => corners.filter((b) => apart(a, b) < 8).length >= 3);
+		if (ground) {
+			// Only what touches the edge goes, so white inside a badge stays white.
+			const seen = new Uint8Array(w * h);
+			const stack = [];
+			const visit = (p) => {
+				if (seen[p]) return;
+				seen[p] = 1;
+				if (apart(lab(at(p)), ground) < 14) stack.push(p);
+			};
+			for (let x = 0; x < w; x++) visit(x), visit((h - 1) * w + x);
+			for (let y = 0; y < h; y++) visit(y * w), visit(y * w + w - 1);
+			while (stack.length) {
+				const p = stack.pop();
+				const x = p % w;
+				px[p * 4 + 3] = 0;
+				if (x > 0) visit(p - 1);
+				if (x < w - 1) visit(p + 1);
+				if (p >= w) visit(p - w);
+				if (p < w * (h - 1)) visit(p + w);
+			}
+		}
+	}
+	const box = [w, h, -1, -1];
+	for (let y = 0; y < h; y++)
+		for (let x = 0; x < w; x++)
+			if (px[(y * w + x) * 4 + 3] > 127) {
+				box[0] = Math.min(box[0], x);
+				box[1] = Math.min(box[1], y);
+				box[2] = Math.max(box[2], x);
+				box[3] = Math.max(box[3], y);
+			}
+	const out = box[2] < 0 ? null : { px, W: w, H: h, x: box[0], y: box[1], w: box[2] - box[0] + 1, h: box[3] - box[1] + 1 };
+	cutouts.set(img, out);
+	return out;
+}
+
+/** The logo's own colors, biggest first: [ { hex, share } ], at most 8. */
+export function palette(img) {
+	const cut = cutout(img);
+	if (!cut) return [];
+	const { px, W, H } = cut;
+	const near = (i, j) => px[j + 3] > 200 && Math.abs(px[i] - px[j]) + Math.abs(px[i + 1] - px[j + 1]) + Math.abs(px[i + 2] - px[j + 2]) < 24;
+	const count = (flat) => {
+		const buckets = new Map();
+		let total = 0;
+		for (let y = 1; y < H - 1; y++)
+			for (let x = 1; x < W - 1; x++) {
+				const i = (y * W + x) * 4;
+				// Soft edges between two colors aren't a color of their own.
+				if (px[i + 3] < 200 || (flat && !(near(i, i + 4) && near(i, i - 4) && near(i, i + W * 4) && near(i, i - W * 4)))) continue;
+				const key = ((px[i] >> 4) << 8) | ((px[i + 1] >> 4) << 4) | (px[i + 2] >> 4);
+				let b = buckets.get(key);
+				if (!b) buckets.set(key, (b = [0, 0, 0, 0]));
+				b[0]++;
+				b[1] += px[i];
+				b[2] += px[i + 1];
+				b[3] += px[i + 2];
+				total++;
+			}
+		return { list: [...buckets.values()].sort((a, b) => b[0] - a[0]), total };
+	};
+	let { list, total } = count(true);
+	if (total < 40) ({ list, total } = count(false));
+	const found = [];
+	list.forEach((b) => {
+		const mean = [b[1] / b[0], b[2] / b[0], b[3] / b[0]];
+		const l = lab(mean);
+		const same = found.find((f) => apart(f.l, l) < 16);
+		if (same) same.n += b[0];
+		else found.push({ l, n: b[0], mean });
+	});
+	return found
+		.sort((a, b) => b.n - a.n)
+		.filter((f) => f.n > total * 0.006)
+		.slice(0, 8)
+		.map((f) => ({ hex: '#' + f.mean.map((v) => Math.round(v).toString(16).padStart(2, '0')).join(''), share: f.n / total }));
+}
+
+/**
+ * The closest filament for each logo color, using at most `max` spools on the
+ * lid. `used` are the ones already on it; `fixed` are the customer's own picks
+ * ({ index: filament id, or '' to leave that color out }).
+ * options = [ { id, hex, finish } ]. Returns one id per color.
+ */
+export function matchFilaments({ colors, options, used, max, fixed = {} }) {
+	const from = colors.map((c) => ({ l: lab(rgb(c.hex)), weight: Math.sqrt(c.share) }));
+	const spools = options.map((o) => ({ id: o.id, l: lab(rgb(o.hex)), extra: { silk: 6, specialty: 30 }[o.finish] || 0 }));
+	const cost = (i, o) => apart(from[i].l, o.l) + o.extra;
+	const best = (i, list) => list.reduce((a, o) => (!a || cost(i, o) < cost(i, a) ? o : a), null);
+	const ids = from.map((_, i) => (i in fixed ? fixed[i] : (best(i, spools) || { id: '' }).id));
+	const kept = new Set([...used, ...Object.values(fixed)].filter(Boolean));
+	for (;;) {
+		const all = new Set([...kept, ...ids].filter(Boolean));
+		if (all.size <= max) return ids;
+		let pick = null;
+		all.forEach((id) => {
+			if (kept.has(id)) return;
+			const rest = spools.filter((o) => all.has(o.id) && o.id !== id);
+			if (!rest.length) return;
+			const moves = ids.flatMap((v, i) => (v === id ? [[i, best(i, rest)]] : []));
+			const loss = moves.reduce((sum, [i, o]) => sum + from[i].weight * (cost(i, o) - cost(i, spools.find((q) => q.id === id))), 0);
+			if (!pick || loss < pick.loss) pick = { loss, moves };
+		});
+		if (!pick) return ids; // Only the customer's own picks are left: the page asks them to change one.
+		pick.moves.forEach(([i, o]) => (ids[i] = o.id));
+	}
+}
+
+/** Which logo color each pixel is: 0 = none, else index + 1. Soft edges go to the color beside them. */
+function sortPixels({ px, W, H }, colors) {
+	const labs = colors.map((hex) => lab(rgb(hex)));
+	const known = new Map();
+	const nearest = new Uint8Array(W * H);
+	for (let p = 0, i = 0; p < nearest.length; p++, i += 4) {
+		if (px[i + 3] < 128) continue;
+		const key = (px[i] << 16) | (px[i + 1] << 8) | px[i + 2];
+		let k = known.get(key);
+		if (!k) {
+			const l = lab([px[i], px[i + 1], px[i + 2]]);
+			let far = Infinity;
+			labs.forEach((q, n) => {
+				const d = apart(l, q);
+				if (d < far) {
+					far = d;
+					k = n + 1;
+				}
+			});
+			known.set(key, k);
+		}
+		nearest[p] = k;
+	}
+	const out = new Uint8Array(W * H);
+	let edge = [];
+	const around = (p) => {
+		const x = p % W;
+		return [x > 0 ? p - 1 : -1, x < W - 1 ? p + 1 : -1, p - W, p + W < W * H ? p + W : -1];
+	};
+	for (let p = 0; p < out.length; p++)
+		if (nearest[p] && around(p).every((q) => q < 0 || !nearest[q] || nearest[q] === nearest[p])) {
+			out[p] = nearest[p];
+			edge.push(p);
+		}
+	while (edge.length) {
+		const next = [];
+		edge.forEach((p) =>
+			around(p).forEach((q) => {
+				if (q >= 0 && nearest[q] && !out[q]) {
+					out[q] = out[p];
+					next.push(q);
+				}
+			})
+		);
+		edge = next;
+	}
+	for (let p = 0; p < out.length; p++) if (!out[p]) out[p] = nearest[p];
+	return out;
+}
+
+/** One set of outlines per filament: [ { key, loops } ]. match = [ { from: '#rrggbb', key } ], key '' = the lid shows. */
+function colorShapes(img, match, w, h, box, scale, rotate) {
+	const cut = cutout(img);
+	if (!cut) return [];
+	const which = sortPixels(cut, match.map((m) => m.from));
+	return [...new Set(match.map((m) => m.key).filter(Boolean))]
+		.map((key) => {
+			const mask = canvas(cut.W, cut.H);
+			const mg = mask.getContext('2d');
+			const data = mg.createImageData(cut.W, cut.H);
+			for (let p = 0; p < which.length; p++) if (which[p] && match[which[p] - 1].key === key) data.data[p * 4 + 3] = 255;
+			mg.putImageData(data, 0, 0);
+			const c = canvas(w, h);
+			drawImage(c.getContext('2d'), { c: mask, x: cut.x, y: cut.y, w: cut.w, h: cut.h }, box, scale, rotate);
+			return { key, loops: trace(c, DETAIL) };
+		})
+		.filter((s) => s.loops.length);
+}
+
 /** Drops points that sit within `eps` of a straight line. */
 function simplify(points, eps) {
 	const keep = new Uint8Array(points.length);
@@ -138,7 +349,7 @@ function simplify(points, eps) {
 }
 
 /** Outlines of everything drawn on a canvas (marching squares on its alpha). */
-function trace(c, unit) {
+function trace(c, unit, speck = 0.3) {
 	const { width: w, height: h } = c;
 	const px = c.getContext('2d').getImageData(0, 0, w, h).data;
 	const W = w + 2;
@@ -182,7 +393,7 @@ function trace(c, unit) {
 			size += (ax * by - bx * ay) / 2;
 		}
 		// Specks smaller than the nozzle can lay down are left out.
-		if (Math.abs(size) < 0.3) continue;
+		if (Math.abs(size) < speck) continue;
 		const half = loop.length >> 1;
 		const a = simplify(loop.slice(0, half + 1), 0.03);
 		const b = simplify(loop.slice(half).concat([loop[0]]), 0.03);
@@ -193,13 +404,17 @@ function trace(c, unit) {
 
 /**
  * o = { text, image: loaded <img> or null, scale: %, rotate: degrees, area: { w, h } mm, font: url }
- * Returns { text, image } outlines, or null when the lid has neither.
+ * o.match prints the picture in several filaments: see colorShapes().
+ * o.front = the text on the front, o.frontArea = its room in mm.
+ * Returns { text, image, images, front } outlines, or null when the case has none.
  */
 export async function art(o) {
 	const text = (o.text || '').trim();
-	const picture = o.image ? shape(o.image) : null;
-	if (!text && !picture) return null;
-	if (text) await loadFont(o.font);
+	const match = o.match && o.match.length ? o.match : null;
+	const picture = o.image ? (match ? cutout(o.image) : shape(o.image)) : null;
+	const front = (o.front || '').trim();
+	if (!text && !picture && !front) return null;
+	if (text || front) await loadFont(o.font);
 	const w = Math.round(o.area.w * DETAIL);
 	const h = Math.round(o.area.h * DETAIL);
 	const all = { x: 0, y: 0, w, h };
@@ -218,13 +433,21 @@ export async function art(o) {
 			textBox = { x: 0, y: top + gap, w, h: h - top - gap };
 		}
 	}
-	const out = { text: null, image: null };
+	const out = { text: null, image: null, images: [], front: null };
+	if (front) {
+		const box = { x: 0, y: 0, w: Math.round(o.frontArea.w * FRONT_DETAIL), h: Math.round(o.frontArea.h * FRONT_DETAIL) };
+		const c = canvas(box.w, box.h);
+		drawText(c.getContext('2d'), front, box);
+		out.front = trace(c, FRONT_DETAIL, 0.1);
+	}
 	if (text) {
 		const c = canvas(w, h);
 		drawText(c.getContext('2d'), text, textBox);
 		out.text = trace(c, DETAIL);
 	}
-	if (picture) {
+	if (picture && match) {
+		out.images = colorShapes(o.image, match, w, h, imageBox, (o.scale || 100) / 100, o.rotate || 0);
+	} else if (picture) {
 		const c = canvas(w, h);
 		drawImage(c.getContext('2d'), picture, imageBox, (o.scale || 100) / 100, o.rotate || 0);
 		out.image = trace(c, DETAIL);
@@ -232,9 +455,11 @@ export async function art(o) {
 	return out;
 }
 
-export function loadImage(url) {
+/** type = the file's MIME type, when the address doesn't end in .svg. */
+export function loadImage(url, type) {
 	return new Promise((resolve, reject) => {
 		const img = new Image();
+		img.ypVector = /svg/.test(type || '') || /\.svg(\?|$)/i.test(url);
 		img.onload = () => resolve(img);
 		img.onerror = () => reject(new Error('The picture could not be opened'));
 		img.src = url;

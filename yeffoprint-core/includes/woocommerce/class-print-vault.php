@@ -30,6 +30,8 @@ class YeffoPrint_Print_Vault {
 	public const META = '_yp_print_vault';
 
 	private const SETUP_OPTION = 'yeffoprint_vault_setup_done';
+	private const UPDATE_OPTION = 'yeffoprint_vault_update_098';
+	public const FRONT_MAX = 18;
 
 	public const STYLES = [ 'field' ];
 
@@ -46,9 +48,9 @@ class YeffoPrint_Print_Vault {
 	/** Part key => [ name, hint, default filament ] in the order customers pick them. */
 	public const PARTS = [
 		'lid'       => [ 'Lid', '', 'Black' ],
-		'lettering' => [ 'Lid lettering', 'The YeffoVault name and lines on the lid', 'Cyan' ],
+		'lettering' => [ 'Lid lines', 'The outline and lines set into the lid', 'Cyan' ],
 		'base'      => [ 'Base', '', 'Black' ],
-		'name'      => [ 'Front name', 'YeffoVault on the front', 'Cyan' ],
+		'name'      => [ 'Front text color', '', 'Cyan' ],
 		'insert'    => [ 'Vial insert', 'The tray that holds your vials. It lifts out', 'Cyan' ],
 		'ring3'     => [ '3 mL slot rings', 'The ring around each 3 mL slot', 'Black' ],
 		'ring10'    => [ '10 mL slot rings', 'The ring around each 10 mL slot', 'Black' ],
@@ -77,6 +79,7 @@ class YeffoPrint_Print_Vault {
 						'style'    => [ 'type' => 'string' ],
 						'per_3ml'  => [ 'type' => 'number' ],
 						'per_10ml' => [ 'type' => 'number' ],
+						'front_price' => [ 'type' => 'number' ],
 						'max_colors' => [ 'type' => 'integer' ],
 					],
 				],
@@ -93,6 +96,7 @@ class YeffoPrint_Print_Vault {
 			'style'    => (string) $value['style'],
 			'per_3ml'  => max( 0.0, round( (float) ( $value['per_3ml'] ?? 0 ), 2 ) ),
 			'per_10ml' => max( 0.0, round( (float) ( $value['per_10ml'] ?? 0 ), 2 ) ),
+			'front_price' => max( 0.0, round( (float) ( $value['front_price'] ?? 3 ), 2 ) ),
 			'max_colors' => max( 1, min( 16, (int) ( $value['max_colors'] ?? self::DEFAULT_MAX_COLORS ) ) ),
 		];
 	}
@@ -186,10 +190,24 @@ class YeffoPrint_Print_Vault {
 
 	/* ---------- Colors ---------- */
 
-	/** Color choices that do nothing on this case: rings for slots it doesn't have. */
-	public static function unused_parts( string $size ): array {
+	/** Color choices that do nothing on this case: rings for slots it doesn't have, the front text's color without one. */
+	public static function unused_parts( string $size, string $front_text ): array {
 		$counts = self::parse_size( $size ) ?? [ 1, 1 ];
-		return array_values( array_filter( [ $counts[0] ? '' : 'ring3', $counts[1] ? '' : 'ring10' ] ) );
+		return array_values( array_filter( [ $counts[0] ? '' : 'ring3', $counts[1] ? '' : 'ring10', '' !== $front_text ? '' : 'name' ] ) );
+	}
+
+	/** The customer's text for the front ('' for none or for any other print), or a WP_Error. */
+	public static function resolve_front_text( int $print_id, $text ) {
+		$text = is_scalar( $text ) && self::settings( $print_id ) ? trim( sanitize_text_field( (string) $text ) ) : '';
+		if ( mb_strlen( $text ) > self::FRONT_MAX ) {
+			/* translators: %d: max characters */
+			return new \WP_Error( 'yeffoprint_print_text_long', sprintf( __( 'Keep your front text to %d characters or fewer.', 'yeffoprint-core' ), self::FRONT_MAX ), [ 'status' => 400 ] );
+		}
+		return $text;
+	}
+
+	public static function front_price( int $print_id, string $front_text ): float {
+		return '' !== $front_text ? ( self::settings( $print_id )['front_price'] ?? 0.0 ) : 0.0;
 	}
 
 	/**
@@ -212,13 +230,16 @@ class YeffoPrint_Print_Vault {
 				$ids[] = (int) $addons[ $key ]['filament_id'];
 			}
 		}
-		if ( count( array_unique( $ids ) ) <= $max ) {
+		foreach ( $addons['image_style']['matches'] ?? [] as $match ) {
+			$ids[] = (int) $match['filament_id'];
+		}
+		if ( count( array_unique( array_filter( $ids ) ) ) <= $max ) {
 			return null;
 		}
 		return new \WP_Error(
 			'yeffoprint_vault_lid_colors',
 			/* translators: %d: number of colors */
-			sprintf( __( 'The lid can use up to %d colors. Use the same color for two of these: lid, lid lettering, your text, your image.', 'yeffoprint-core' ), $max ),
+			sprintf( __( 'The lid can use up to %d colors. Use the same color for two of these: lid, lid lines, your text, your image.', 'yeffoprint-core' ), $max ),
 			[ 'status' => 400 ]
 		);
 	}
@@ -265,6 +286,7 @@ class YeffoPrint_Print_Vault {
 			'colors'      => array_filter( $colors ),
 			'text'        => (string) ( $snapshot['text'] ?? '' ),
 			'text_color'  => $color( $snapshot['text_color'] ?? [] ),
+			'front_text'  => (string) ( $snapshot['front_text'] ?? '' ),
 			'image_url'   => (string) ( $snapshot['image_url'] ?? '' ),
 			'image_color' => $color( $snapshot['image_color'] ?? [] ),
 			'image_style' => $snapshot['image_style'] ?? null,
@@ -294,6 +316,7 @@ class YeffoPrint_Print_Vault {
 	 * that the item is his to edit under Catalog > 3D Prints.
 	 */
 	public function maybe_setup(): void {
+		$this->maybe_update_items();
 		if ( get_option( self::SETUP_OPTION ) || ! function_exists( 'WC' ) || ! class_exists( 'WC_Product_Simple' ) ) {
 			return;
 		}
@@ -339,14 +362,14 @@ class YeffoPrint_Print_Vault {
 			'post_title'   => 'YeffoVault Field',
 			'post_name'    => 'yeffovault-field',
 			'menu_order'   => $order - 1,
-			'post_content' => "A rugged vial case built around what you keep in it. Tell us how many 3 mL and 10 mL vials you have and we print a case with exactly that many slots.\n\nEvery part gets its own color: lid, lettering, base, front name, insert, slot rings and latches. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws. Vials aren't included.",
+			'post_content' => "A rugged vial case built around what you keep in it. Tell us how many 3 mL and 10 mL vials you have and we print a case with exactly that many slots.\n\nEvery part gets its own color: lid, lid lines, base, insert, slot rings and latches. Add your own text to the lid and the front, or your logo to the lid. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws. Vials aren't included.",
 			'meta_input'   => [
 				YeffoPrint_Print_Meta::PRICE       => 22,
-				self::META                         => [ 'style' => 'field', 'per_3ml' => 0.5, 'per_10ml' => 1, 'max_colors' => self::DEFAULT_MAX_COLORS ],
+				self::META                         => [ 'style' => 'field', 'per_3ml' => 0.5, 'per_10ml' => 1, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
 				YeffoPrint_Print_Meta::COLOR_SLOTS => $slots,
 				YeffoPrint_Print_Meta::PLATES      => [ 'standard' => 0, 'carbon' => 0, 'prism' => 0 ],
 				YeffoPrint_Print_Meta::SHIPPING    => $shipping,
-				YeffoPrint_Print_Meta::ADDONS      => [ 'area' => 'lid', 'text' => true, 'text_price' => 3, 'text_max' => 30, 'image' => true, 'image_price' => 6 ],
+				YeffoPrint_Print_Meta::ADDONS      => [ 'area' => 'lid', 'text' => true, 'text_price' => 3, 'text_max' => 30, 'image' => true, 'image_price' => 6, 'image_multi' => true ],
 			],
 		] );
 		if ( ! $print_id || is_wp_error( $print_id ) ) {
@@ -360,6 +383,42 @@ class YeffoPrint_Print_Vault {
 		}
 		// Publishing saves again, which makes the hidden product with the right price and picture.
 		wp_update_post( [ 'ID' => $print_id, 'post_status' => 'publish' ] );
+	}
+
+	/**
+	 * Items made by 0.9.97 carried the YeffoVault name on the lid and front.
+	 * Once: new names for those two colors, "Match my logo's colors" on, and
+	 * a picture without the name.
+	 */
+	private function maybe_update_items(): void {
+		if ( get_option( self::UPDATE_OPTION ) || ! add_option( self::UPDATE_OPTION, 1 ) ) {
+			return;
+		}
+		foreach ( get_posts( [ 'post_type' => 'yp_print', 'post_status' => 'any', 'posts_per_page' => -1, 'meta_key' => self::META ] ) as $print ) {
+			if ( ! self::settings( $print->ID ) ) {
+				continue;
+			}
+			update_post_meta( $print->ID, YeffoPrint_Print_Meta::ADDONS, array_merge( YeffoPrint_Print_Meta::get_addons( $print->ID ), [ 'image_multi' => true ] ) );
+
+			$slots = (array) get_post_meta( $print->ID, YeffoPrint_Print_Meta::COLOR_SLOTS, true );
+			foreach ( $slots as $i => $slot ) {
+				if ( in_array( $slot['part'] ?? '', [ 'lettering', 'name' ], true ) ) {
+					[ $slots[ $i ]['name'], $slots[ $i ]['hint'] ] = self::PARTS[ $slot['part'] ];
+				}
+			}
+			update_post_meta( $print->ID, YeffoPrint_Print_Meta::COLOR_SLOTS, $slots );
+
+			$old_photo = get_post_thumbnail_id( $print->ID );
+			$photo     = $old_photo && 0 !== strpos( basename( (string) get_attached_file( $old_photo ) ), 'yeffovault-field' ) ? 0 : self::attach_photo( $print->ID );
+			if ( $photo ) {
+				set_post_thumbnail( $print->ID, $photo );
+			}
+			// Saving also gives the hidden product the new picture.
+			wp_update_post( [
+				'ID'           => $print->ID,
+				'post_content' => str_replace( 'lid, lettering, base, front name, insert, slot rings and latches.', 'lid, lid lines, base, insert, slot rings and latches. Add your own text to the lid and the front, or your logo to the lid.', $print->post_content ),
+			] );
+		}
 	}
 
 	private static function attach_photo( int $print_id ): int {

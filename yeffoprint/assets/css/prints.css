@@ -1247,6 +1247,46 @@
 	border: 1px solid rgba(0, 0, 0, 0.15);
 }
 
+/* A YeffoVault logo's colors, each with its filament (assets/js/print-product.js). */
+.yp-print-logo-colors {
+	display: grid;
+	gap: 0.5rem;
+	margin-top: 0.5rem;
+}
+
+.yp-print-logo-colors[hidden] {
+	display: none;
+}
+
+.yp-print-logo-colors__row {
+	display: grid;
+	grid-template-columns: auto auto auto minmax(0, 1fr);
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.yp-print-logo-colors__row select {
+	width: 100%;
+	min-height: 44px;
+	padding: 0.4rem 0.6rem;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--input);
+	background: var(--wp--preset--color--white);
+	color: inherit;
+	font: inherit;
+	font-size: 1rem;
+}
+
+.yp-print-logo-colors__row small {
+	grid-column: 4;
+	font-size: 0.85rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-print-addon__body .yp-print-slot {
+	margin-top: 0.75rem;
+}
+
 /* ---------- YeffoVault slot counts (blocks/print-product, assets/js/print-vault.js) ---------- */
 
 .yp-vault {

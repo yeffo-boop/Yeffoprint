@@ -31,6 +31,9 @@
 	var basePrice = parseFloat( root.getAttribute( 'data-yp-base-price' ) ) || 0;
 	var fromPrice = parseFloat( root.getAttribute( 'data-yp-from-price' ) ) || basePrice;
 	var textAddon = root.querySelector( '[data-yp-addon="text"]' );
+	var frontAddon = root.querySelector( '[data-yp-addon="front"]' ); // YeffoVault only
+	var frontInput = root.querySelector( '[data-yp-front]' );
+	var frontCount = root.querySelector( '[data-yp-front-count]' );
 	var imageAddon = root.querySelector( '[data-yp-addon="image"]' );
 	var textInput = root.querySelector( '[data-yp-text]' );
 	var textCount = root.querySelector( '[data-yp-text-count]' );
@@ -303,10 +306,10 @@
 		vaultNote.classList.toggle( 'is-warning', !! note );
 	}
 
-	/** Rings only matter for slots the case has. */
+	/** Rings only matter for slots the case has, the front text's color only with a front text. */
 	function slotUnused( slotEl ) {
 		var part = slotEl.getAttribute( 'data-yp-part' );
-		return !! vaultEl && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) );
+		return !! vaultEl && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) || ( 'name' === part && ! addonOn( frontAddon ) ) );
 	}
 
 	/** Everything on the lid prints together, so it can use only as many colors as the printer loads. */
@@ -324,13 +327,172 @@
 		if ( lidText() && addonColor( textAddon ) ) {
 			ids[ addonColor( textAddon ).value ] = true;
 		}
-		if ( addonOn( imageAddon ) && addonColor( imageAddon ) ) {
+		if ( addonOn( imageAddon ) && 'match' === imageMode() ) {
+			logoColors.forEach( function ( c ) {
+				if ( c.id ) {
+					ids[ c.id ] = true;
+				}
+			} );
+		} else if ( addonOn( imageAddon ) && addonColor( imageAddon ) ) {
 			ids[ addonColor( imageAddon ).value ] = true;
 		}
-		return Object.keys( ids ).length > max ? 'The lid can use up to ' + max + ' colors. Use the same color for two of these: lid, lid lettering, your text, your image.' : '';
+		return Object.keys( ids ).length > max ? 'The lid can use up to ' + max + ' colors. Use the same color for two of these: lid, lid lines, your text, your image.' : '';
+	}
+
+	/* A YeffoVault logo in its own colors: each one gets the closest filament,
+	   and together with the rest of the lid they never need more spools than
+	   the printer loads. The matching itself is in yeffoprint-core's
+	   assets/vault/yeffovault-art.js, which the print file uses too. */
+
+	var logoColors = []; // { hex, share, id: filament id or '' for left out, own: the customer picked it }
+	var logoTools = null;
+	var logoRead = 0;
+	var logoBase = '';
+
+	function filamentOptions() {
+		return Array.prototype.slice.call( root.querySelectorAll( 'input[name="image_color"]' ) ).filter( function ( input ) { return ! input.disabled; } );
+	}
+
+	/** What the lid prints in before the logo: lid, lettering, text. */
+	function lidBase() {
+		var ids = [];
+		slots.forEach( function ( slotEl ) {
+			if ( /^(lid|lettering)$/.test( slotEl.getAttribute( 'data-yp-part' ) ) && picked( slotEl ) ) {
+				ids.push( picked( slotEl ).value );
+			}
+		} );
+		if ( lidText() && addonColor( textAddon ) ) {
+			ids.push( addonColor( textAddon ).value );
+		}
+		return ids;
+	}
+
+	function matchLogo() {
+		if ( ! logoTools || ! logoColors.length ) {
+			return;
+		}
+		var fixed = {};
+		logoColors.forEach( function ( c, i ) {
+			if ( c.own ) {
+				fixed[ i ] = c.id;
+			}
+		} );
+		logoBase = lidBase().join();
+		logoTools.matchFilaments( {
+			colors: logoColors,
+			options: logoOptions(),
+			used: lidBase(),
+			max: parseInt( vaultEl.getAttribute( 'data-max-colors' ), 10 ) || 3,
+			fixed: fixed
+		} ).forEach( function ( id, i ) { logoColors[ i ].id = id; } );
+	}
+
+	/** How many spools the lid would take if every logo color got its closest filament. */
+	function distinctNeeded() {
+		var ids = lidBase();
+		logoTools.matchFilaments( { colors: logoColors, options: logoOptions(), used: [], max: 99 } ).forEach( function ( id ) { ids.push( id ); } );
+		return ids.filter( function ( id, i ) { return ids.indexOf( id ) === i; } ).length;
+	}
+
+	function logoOptions() {
+		return filamentOptions().map( function ( input ) {
+			return { id: input.value, hex: input.getAttribute( 'data-hex' ), finish: input.getAttribute( 'data-finish' ) };
+		} );
+	}
+
+	function renderLogoColors() {
+		if ( ! matchBox || ! paletteEl ) {
+			return;
+		}
+		var lid = lidBase()[ 0 ];
+		var options = filamentOptions();
+		var max = parseInt( vaultEl.getAttribute( 'data-max-colors' ), 10 ) || 3;
+		paletteEl.className = 'yp-print-logo-colors';
+		paletteEl.innerHTML = '';
+		paletteEl.hidden = ! logoColors.length;
+		logoColors.forEach( function ( color, i ) {
+			var row = document.createElement( 'div' );
+			var from = document.createElement( 'span' );
+			var to = document.createElement( 'span' );
+			var select = document.createElement( 'select' );
+			row.className = 'yp-print-logo-colors__row';
+			from.className = to.className = 'yp-print-image-mode__chip';
+			from.style.backgroundColor = color.hex;
+			from.title = 'In your logo';
+			select.setAttribute( 'aria-label', 'Filament for logo color ' + ( i + 1 ) );
+			select.add( new Option( 'Leave out (lid shows)', '' ) );
+			options.forEach( function ( input ) { select.add( new Option( filamentLabel( input ), input.value ) ); } );
+			select.value = color.id;
+			var input = options.filter( function ( o ) { return o.value === color.id; } )[ 0 ];
+			to.style.backgroundColor = input ? input.getAttribute( 'data-hex' ) : 'transparent';
+			select.addEventListener( 'change', function ( event ) {
+				event.stopPropagation();
+				color.id = select.value;
+				color.own = true;
+				matchLogo();
+				logoChanged();
+			} );
+			row.appendChild( from );
+			row.appendChild( document.createTextNode( '→' ) );
+			row.appendChild( to );
+			row.appendChild( select );
+			if ( color.id && color.id === lid ) {
+				var note = document.createElement( 'small' );
+				note.textContent = 'Same as your lid, so it won’t stand out.';
+				row.appendChild( note );
+			}
+			paletteEl.appendChild( row );
+		} );
+		var hint = matchBox.querySelector( '[data-yp-logo-note]' );
+		if ( hint ) {
+			hint.textContent = logoColors.length
+				? 'We found ' + logoColors.length + ( 1 === logoColors.length ? ' color' : ' colors' ) + ' in your logo and picked the closest filaments. The whole lid prints in up to ' + max + ' colors, counting the lid itself.' +
+					( lid !== lidBase()[ 1 ] && distinctNeeded() > max ? ' To fit one more logo color, make the lid lines the same color as the lid.' : '' ) + ' Change any of them here.'
+				: 'Choose a PNG, JPG or SVG above and we’ll pick the closest filament for each of its colors.';
+		}
+	}
+
+	function logoChanged() {
+		renderLogoColors();
+		setStatus( tooManyLidColors(), true );
+		update();
+		root.dispatchEvent( new Event( 'yp:vault-match' ) );
+	}
+
+	function readLogo( file ) {
+		var mine = ++logoRead;
+		logoColors = [];
+		renderLogoColors();
+		if ( ! file || ! /^image\/(png|jpeg|svg\+xml)$/.test( file.type ) || ! matchBox || ! window.yeffoprintVault ) {
+			return;
+		}
+		var url = URL.createObjectURL( file );
+		import( window.yeffoprintVault.art ).then( function ( tools ) {
+			logoTools = tools;
+			return tools.loadImage( url, file.type );
+		} ).then( function ( img ) {
+			if ( mine !== logoRead ) {
+				return;
+			}
+			logoColors = logoTools.palette( img ).map( function ( c ) { return { hex: c.hex, share: c.share, id: '' }; } );
+			// A logo with more than one color is matched on its own, unless that costs extra.
+			var match = form.querySelector( 'input[name="image_mode"][value="match"]' );
+			if ( match && logoColors.length > 1 && ! ( parseFloat( match.getAttribute( 'data-price' ) ) > 0 ) ) {
+				match.checked = true;
+			}
+			matchLogo();
+			logoChanged();
+		} ).catch( function () {} ).then( function () { URL.revokeObjectURL( url ); } );
 	}
 
 	if ( vaultEl ) {
+		/** For print-vault.js: [ { from: logo color, key: filament id or '' } ], or null when the logo is one color. */
+		root.ypVaultMatch = function () {
+			var lid = lidBase()[ 0 ];
+			return addonOn( imageAddon ) && 'match' === imageMode() && logoColors.length ? logoColors.map( function ( c ) {
+				return { from: c.hex, key: c.id === lid ? '' : c.id };
+			} ) : null;
+		};
 		vaultInputs.forEach( function ( input ) {
 			input.addEventListener( 'change', function () { limitVault( input ); } );
 			input.addEventListener( 'focus', function () { input.select(); } );
@@ -436,7 +598,8 @@
 			scale: scaleInput ? parseInt( scaleInput.value, 10 ) : 100,
 			rotate: rotateInput ? parseInt( rotateInput.value, 10 ) : 0,
 			mode: imageMode(),
-			palette: 'match' === imageMode() ? imagePalette : []
+			palette: 'match' !== imageMode() ? [] : vaultEl ? logoColors.map( function ( c ) { return c.hex; } ) : imagePalette,
+			matches: vaultEl && 'match' === imageMode() ? logoColors.map( function ( c ) { return { from: c.hex, filament_id: parseInt( c.id, 10 ) || 0 }; } ) : []
 		};
 	}
 
@@ -444,6 +607,10 @@
 	// match and the order lists them. A picture without transparency
 	// loses its white background first.
 	function readPalette( file ) {
+		if ( vaultEl ) {
+			readLogo( file );
+			return;
+		}
 		imagePalette = [];
 		if ( ! file || ! /^image\/(png|jpeg|svg\+xml)$/.test( file.type ) ) {
 			renderPalette();
@@ -521,6 +688,10 @@
 		return textInput && addonOn( textAddon ) ? textInput.value.trim() : '';
 	}
 
+	function frontText() {
+		return frontInput && addonOn( frontAddon ) ? frontInput.value.trim() : '';
+	}
+
 	function filamentLabel( input ) {
 		var brand = input.getAttribute( 'data-brand' );
 		return input.getAttribute( 'data-name' ) + ( brand ? ' (' + brand + ')' : '' );
@@ -537,7 +708,7 @@
 	}
 
 	function update() {
-		var unit = sizePrice() + platePrice() + addonPrice( textAddon ) + addonPrice( imageAddon ) + imageModePrice();
+		var unit = sizePrice() + platePrice() + addonPrice( textAddon ) + addonPrice( frontAddon ) + addonPrice( imageAddon ) + imageModePrice();
 		var matching = 'match' === imageMode();
 		if ( matchBox ) {
 			matchBox.hidden = ! matching;
@@ -583,6 +754,12 @@
 		}
 		if ( lidText() ) {
 			parts.push( 'Text “' + lidText() + '” in ' + ( addonColor( textAddon ) ? filamentLabel( addonColor( textAddon ) ) : '(filament not picked)' ) );
+		}
+		if ( frontText() ) {
+			parts.push( 'Front text “' + frontText() + '”' );
+		}
+		if ( frontCount ) {
+			frontCount.textContent = frontInput.value.length;
 		}
 		if ( addonOn( imageAddon ) ) {
 			parts.push( ( imageId ? 'Your image' : 'Image (not uploaded yet)' ) + ( matching ? ' in your logo’s colors' : ' in ' + ( addonColor( imageAddon ) ? filamentLabel( addonColor( imageAddon ) ) : '(filament not picked)' ) ) );
@@ -637,6 +814,10 @@
 	} );
 
 	form.addEventListener( 'change', function () {
+		if ( logoColors.length && lidBase().join() !== logoBase ) {
+			matchLogo(); // The lid's own colors changed, so there may be room for more or fewer.
+			renderLogoColors();
+		}
 		// A fresh pick clears an old "Pick a size." message.
 		setStatus( tooManyLidColors(), true );
 		showSizePhoto();
@@ -650,11 +831,14 @@
 	if ( textInput ) {
 		textInput.addEventListener( 'input', update );
 	}
+	if ( frontInput ) {
+		frontInput.addEventListener( 'input', update );
+	}
 
 	// Ticking an add-on opens its box; unticking hides it and drops it
 	// from the price (the typed text / uploaded image stay, in case the
 	// customer ticks it again).
-	[ textAddon, imageAddon ].forEach( function ( addonEl ) {
+	[ textAddon, frontAddon, imageAddon ].forEach( function ( addonEl ) {
 		if ( ! addonEl ) {
 			return;
 		}
@@ -665,6 +849,8 @@
 			addonEl.classList.toggle( 'is-on', toggle.checked );
 			if ( toggle.checked && addonEl === textAddon && textInput ) {
 				textInput.focus();
+			} else if ( toggle.checked && addonEl === frontAddon ) {
+				frontInput.focus();
 			}
 		} );
 	} );
@@ -780,6 +966,12 @@
 			return;
 		}
 
+		if ( addonOn( frontAddon ) && ! frontText() ) {
+			setStatus( 'Type your front text, or untick "Add text to the front".', true );
+			frontInput.focus();
+			return;
+		}
+
 		if ( lidText() && ! addonColor( textAddon ) ) {
 			setStatus( 'Pick a filament for your text.', true );
 			openPicker( textAddon.querySelector( '[data-yp-addon-colors]' ) );
@@ -802,6 +994,11 @@
 			return;
 		}
 
+		if ( vaultEl && addonOn( imageAddon ) && 'match' === imageMode() && ! logoColors.some( function ( c ) { return c.id; } ) ) {
+			setStatus( logoColors.length ? 'Every color of your logo is left out. Pick a filament for at least one.' : 'We can’t read colors from that file. Upload a PNG, JPG or SVG, or pick one filament color for it.', true );
+			return;
+		}
+
 		if ( tooManyLidColors() ) {
 			setStatus( tooManyLidColors(), true );
 			return;
@@ -819,6 +1016,7 @@
 				plate: pickedPlate() ? pickedPlate().value : '',
 				colors: colors,
 				text: lidText(),
+				front_text: frontText(),
 				text_color: lidText() && addonColor( textAddon ) ? parseInt( addonColor( textAddon ).value, 10 ) : 0,
 				image_id: addonOn( imageAddon ) ? imageId : 0,
 				image_color: addonOn( imageAddon ) && 'match' !== imageMode() && addonColor( imageAddon ) ? parseInt( addonColor( imageAddon ).value, 10 ) : 0,

@@ -7,9 +7,9 @@
  *
  * Units are mm. Every part is modelled the way it prints: z up, plate at
  * z = 0. The base's front is -y; the lid lies face down with its front at +y.
- * createVault( wasm, wordmark ) takes an initialised manifold-3d module.
+ * createVault( wasm ) takes an initialised manifold-3d module.
  */
-export function createVault(wasm, WM) {
+export function createVault(wasm) {
 	const { Manifold, CrossSection } = wasm;
 	const T = { s: { r: 8.5, p: 20, dep: 19.5, vial: 38 }, l: { r: 11.75, p: 26.5, dep: 30, vial: 53.5 } };
 	const C = {
@@ -407,20 +407,25 @@ export function createVault(wasm, WM) {
 		}
 		return m;
 	}
-	const wmark = (cap) =>
-		new CrossSection(
-			WM.polys.map((p) => p.slice().reverse()),
-			'Positive',
-		).scale([cap / WM.cap, cap / WM.cap]);
-	const wmWidth = (cap) => (WM.w * cap) / WM.cap;
+	/** Outlines from yeffovault-art.js as a flat shape. The modeller only takes loops that run the right way round, holes the other way. */
+	const flatShape = (loops) => {
+		const size = loops.reduce((sum, p) => sum + p.reduce((q, [x, y], i) => q + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0), 0);
+		return new CrossSection(size < 0 ? loops.map((p) => p.slice().reverse()) : loops, 'Positive');
+	};
+	/* the plate on the front that carries the customer's text: as wide as the latches leave room for */
+	const frontPlate = (L) => ({ w: Math.min(90, Math.max(36.6, (L.w / 2 - C.ch) * 2 - 74.4)), h: 11.4 });
+	/* the part of it the text may use, clear of the latches that hang over its ends */
+	const frontArea = (L) => ({ w: Math.min(frontPlate(L).w - 5.4, (L.w / 2 - C.ch) * 2 - 61.9), h: frontPlate(L).h - 4 });
 	/* the part of the lid's outside that customer art may use */
 	const artArea = (L) => ({ w: L.w - 36, h: L.d - 36 });
 	/* o.snap  latch strength
    o.inlay { lid, name, ring3, ring10 }: true = that detail is its own color, set flush into the part
-   o.art   { text, image }: customer's lid art as contours in mm (lid center = 0,0, +y = back). Replaces the lid name */
+   o.art   { text, image, images: [ { key: filament, loops } ] }: customer's lid art as contours in mm (lid center = 0,0, +y = back)
+   o.art.front: their text for the front, center = 0,0, as read from the front. No text = no plate there */
 	function build(style, n3, n10, o = {}) {
 		const { snap = 0.58, inlay = {}, art = null } = o,
-			plain = false;
+			plain = false,
+			lidArt = !!art && [art.text, art.image, art.images].some((a) => a && a.length);
 		const L = layout(style, n3, n10);
 		if (!L) return null;
 		const K = kit(L),
@@ -493,11 +498,12 @@ export function createVault(wasm, WM) {
 			K.fr([[0, stack ? 0 : 2.4], [o, (stack ? 0 : 2.4) + o], [o, h - (o > P_ ? 0.8 : 6)], ...(o > P_ ? [[o - 0.8, h]] : [])]).intersect(
 				K.corners(r, 0, h),
 			);
-		// front badge: raised plate, thin frame line, engraved name
+		// front text, only when the customer asked for it: raised plate, thin frame line, engraved words
 		L.badge = null;
-		const badge = (z, cap) => {
-			const W = wmWidth(cap) + 7,
-				Hh = cap + 5.4,
+		const front = art && art.front && art.front.length ? flatShape(art.front) : null;
+		const badge = (z) => {
+			if (!front) return;
+			const { w: W, h: Hh } = frontPlate(L),
 				o = stack ? 3.4 : 2.2;
 			const pl = K.wall(
 				cw([
@@ -546,12 +552,12 @@ export function createVault(wasm, WM) {
 					y = ph / 2 - g,
 					t = dp - 0.1,
 					b = Manifold.hull([box(-x, x, -y, y, 0, 0.01), box(-x, x, -y, y - t, t - 0.01, t)]),
-					word = now(wmark(cap).mirror([1, 0]).extrude(0.6).intersect(b));
+					word = now(front.mirror([1, 0]).extrude(0.6).intersect(b));
 				L.badge = { plate: now(b.subtract(word)), word, z, o };
 				return;
 			}
 			const f = K.rr(W - 1.6, Hh - 1.6, 1.6).subtract(K.rr(W - 3, Hh - 3, 1));
-			L.engrave = [...(L.engrave || []), face(f, 0.5), face(wmark(cap), 0.8)];
+			L.engrave = [...(L.engrave || []), face(f, 0.5), face(front, 0.8)];
 		};
 		// lid art is cut in, so the lid still prints face down on the plate
 		const ln = (x0, x1, y0, y1, z = 1) => box(x0, x1, y0, y1, -1, z),
@@ -581,18 +587,6 @@ export function createVault(wasm, WM) {
 					.extrude(z + 1)
 					.translate(0, 0, -1);
 			};
-		const lidName = (cap, y = 0) => {
-			const W = wmWidth(cap) + 9,
-				Hh = cap + 7;
-			cutD.push(
-				K.rr(W, Hh, 2.4)
-					.subtract(K.rr(W - 2.2, Hh - 2.2, 1.6))
-					.extrude(1.8)
-					.translate(0, -y, -1),
-				wmark(cap).mirror([0, 1]).extrude(1.8).translate(0, -y, -1),
-			);
-		};
-		const cap = Math.min(6, (flat * 2 - (stack ? 14 : lx.length > 1 ? 2 * 18.7 + 2 * 17 + 3 : 20) - 7) / (WM.w / WM.cap));
 		// stiffening ribs inside the lid
 		if (!plain) {
 			const n = Math.max(2, Math.round(L.IW / 38)),
@@ -628,12 +622,11 @@ export function createVault(wasm, WM) {
 				}),
 			);
 			if (!plain) {
-				badge(17.5, Math.max(4, cap));
+				badge(17.5);
 				cutD.push(oct(w - 15, d - 15, 1.8));
-				if (!art) {
+				if (!lidArt) {
 					const x = w / 2 - 24;
 					[-1, 1].forEach((q) => [0, 6.5].forEach((k) => cutD.push(ln(q * (x - k) - 0.9, q * (x - k) + 0.9, -d / 2 + 15, d / 2 - 15))));
-					lidName(Math.min(9, (w - 66) / (WM.w / WM.cap)));
 				}
 			}
 		}
@@ -672,8 +665,7 @@ export function createVault(wasm, WM) {
 				}),
 			);
 			if (!plain) {
-				badge(20.5, Math.max(4, cap));
-				lidName(Math.min(9, (Math.max(...sx) - Math.min(...sx) - 28) / (WM.w / WM.cap)));
+				badge(20.5);
 			}
 			// carry handle
 			const z = 17.4,
@@ -778,14 +770,14 @@ export function createVault(wasm, WM) {
 				return [f, p];
 			};
 			const pk = [];
-			const fw = Math.min(34, flat - wmWidth(cap) / 2 - 9);
+			const fw = Math.min(34, flat - frontPlate(L).w / 2 - 5.5);
 			if (fw > 14) [-1, 1].forEach((q) => pk.push(frame('f', q * (flat - 6 - fw / 2), fw, RIM)));
 			if (d > 60) ['l', 'r'].forEach((s) => pk.push(frame(s, 0, Math.min(d - 42, 52), RIM)));
 			pk.forEach(([f, p]) => {
 				addB.push(f);
 				cutB.push(p);
 			});
-			if (!plain) badge(RIM / 2 - 3, Math.max(2.8, cap));
+			if (!plain) badge(RIM / 2 - 3);
 			// no latches: a bead on the lid's tongue clicks into a groove in the base
 			// each one sits on a springy finger that hangs inside the lid's front wall and bends inward as the lid closes.
 			// C.snapD = how far the bead reaches into the base wall (mm); bigger = harder to open
@@ -867,10 +859,9 @@ export function createVault(wasm, WM) {
 				const n = Math.max(2, Math.round((w - 36) / 45));
 				for (let i = 1; i < n; i++) {
 					const x = (i / n - 0.5) * (w - 36);
-					if (Math.abs(x) > wmWidth(8) / 2 + 8)
+					if (!lidArt)
 						cutD.push(ln(x - 3.4, x - 1.8, -d / 2 + 9, d / 2 - 9), ln(x + 1.8, x + 3.4, -d / 2 + 9, d / 2 - 9));
 				}
-				lidName(Math.min(8, (w - 66) / (WM.w / WM.cap)));
 			}
 			for (let i = 0; i < 4; i++)
 				parts.push([
@@ -894,9 +885,7 @@ export function createVault(wasm, WM) {
 			extra = [];
 		// Outlines come with holes running the other way round; turned over for the face-down lid, they have to be reversed too.
 		const flat2 = (c) => {
-				const flipped = c.map((p) => p.map(([x, y]) => [x, -y]).reverse());
-				const size = flipped.reduce((sum, p) => sum + p.reduce((q, [x, y], i) => q + x * p[(i + 1) % p.length][1] - p[(i + 1) % p.length][0] * y, 0), 0);
-				return new CrossSection(size < 0 ? flipped.map((p) => p.reverse()) : flipped, 'Positive');
+				return flatShape(c.map((p) => p.map(([x, y]) => [x, -y]).reverse()));
 			},
 			up = (c) =>
 				now(
@@ -914,10 +903,21 @@ export function createVault(wasm, WM) {
 			image = up(flat2(art.image).intersect(frame));
 			if (text) image = now(image.subtract(text));
 		}
-		D = now(D.subtract(U([lines, text, image])));
+		// A logo in several filaments: one piece each, never two in the same spot.
+		const images = [];
+		if (art && art.images)
+			art.images.forEach(({ key, loops }) => {
+				let m = up(flat2(loops).intersect(frame));
+				if (text) m = m.subtract(text);
+				images.forEach(([, q]) => (m = m.subtract(q)));
+				m = now(m);
+				if (m.volume() > 0.05) images.push(['image:' + key, m, { lid: 1 }]);
+			});
+		D = now(D.subtract(U([lines, text, image, ...images.map(([, m]) => m)])));
 		if (inlay.lid) extra.push(['lettering', lines, { lid: 1 }]);
 		if (text && text.volume() > 0.01) extra.push(['text', text, { lid: 1 }]);
 		if (image && image.volume() > 0.01) extra.push(['image', image, { lid: 1 }]);
+		extra.push(...images);
 		let I = insert(L);
 		const rings = [];
 		[
@@ -975,5 +975,5 @@ export function createVault(wasm, WM) {
 			return { name: 'Screw', lid: false, len: s.len, m: m.translate(0, y, z) };
 		});
 	}
-	return { T, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, wmWidth };
+	return { T, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea };
 }

@@ -73,7 +73,9 @@
 			n10: count( '10' ),
 			colors: colors,
 			text: addonOn( 'text' ) ? value( '[data-yp-text]' ).trim() : '',
+			front: addonOn( 'front' ) ? value( '[data-yp-front]' ).trim() : '',
 			picture: addonOn( 'image' ) ? picture : null,
+			match: root.ypVaultMatch ? root.ypVaultMatch() : null, // print-product.js
 			scale: parseInt( value( '[data-yp-image-scale]' ), 10 ) || 100,
 			rotate: parseInt( value( '[data-yp-image-rotate]' ), 10 ) || 0
 		};
@@ -82,7 +84,7 @@
 	/** Two orders with the same answer here are the same shape. */
 	function shapeOf( o ) {
 		var c = o.colors;
-		return JSON.stringify( [ o.n3, o.n10, c.lettering !== c.lid, c.name !== c.base, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate ] : 0 ] );
+		return JSON.stringify( [ o.n3, o.n10, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
 	}
 
 	function paint() {
@@ -93,6 +95,9 @@
 			if ( input ) {
 				colors[ part ] = { name: input.getAttribute( 'data-name' ), hex: input.getAttribute( 'data-hex' ), finish: input.getAttribute( 'data-finish' ) };
 			}
+		} );
+		root.querySelectorAll( '[data-yp-part="lid"] input[type="radio"], input[name="image_color"]' ).forEach( function ( input ) {
+			colors[ 'image:' + input.value ] = { name: input.getAttribute( 'data-name' ), hex: input.getAttribute( 'data-hex' ), finish: input.getAttribute( 'data-finish' ) };
 		} );
 		preview.colors( colors );
 	}
@@ -118,8 +123,8 @@
 		var mine = ++token;
 		stageEl.classList.add( 'is-loading' );
 		var base = { style: o.style, n3: o.n3, n10: o.n10, colors: o.colors };
-		var art = ! o.text && ! o.picture ? Promise.resolve( null ) : builder.ask( 'area', base ).then( function ( a ) {
-			return a.ok ? tools.art( { text: o.text, image: o.picture, scale: o.scale, rotate: o.rotate, area: a.area, font: cfg.font } ) : null;
+		var art = ! o.text && ! o.front && ! o.picture ? Promise.resolve( null ) : builder.ask( 'area', base ).then( function ( a ) {
+			return a.ok ? tools.art( { text: o.text, image: o.picture, match: o.match, scale: o.scale, rotate: o.rotate, area: a.area, front: o.front, frontArea: a.front, font: cfg.font } ) : null;
 		} );
 		art.then( function ( outlines ) {
 			if ( mine !== token ) {
@@ -218,7 +223,7 @@
 	}
 
 	// The side of the case a choice shows on.
-	var SEEN_FROM = { lid: 'top', lettering: 'top', insert: 'open', ring3: 'open', ring10: 'open' };
+	var SEEN_FROM = { lid: 'top', lettering: 'top', insert: 'open', ring3: 'open', ring10: 'open', name: 'closed' };
 
 	function look( next ) {
 		if ( ! stageEl.hidden && view !== next ) {
@@ -236,7 +241,7 @@
 				look( from );
 			}
 		} else if ( t.closest( '[data-yp-addons]' ) ) {
-			look( 'top' );
+			look( t.closest( '[data-yp-addon="front"]' ) ? 'closed' : 'top' );
 		} else if ( t.hasAttribute( 'data-yp-vault-count' ) ) {
 			look( 'open' );
 		} else if ( 'plate' === t.name && preview ) {
@@ -249,6 +254,9 @@
 		if ( event.target.matches( '[data-yp-text], [data-yp-image-scale], [data-yp-image-rotate]' ) ) {
 			look( 'top' );
 			buildSoon( 450 );
+		} else if ( event.target.matches( '[data-yp-front]' ) ) {
+			look( 'closed' );
+			buildSoon( 450 );
 		}
 	} );
 
@@ -258,7 +266,7 @@
 			picture = null;
 			// A PDF can't be drawn here; the order still has the file.
 			if ( file && /^image\/(png|jpeg|svg\+xml)$/.test( file.type ) ) {
-				start().then( function () { return tools.loadImage( URL.createObjectURL( file ) ); } ).then( function ( img ) {
+				start().then( function () { return tools.loadImage( URL.createObjectURL( file ), file.type ); } ).then( function ( img ) {
 					picture = img;
 					look( 'top' );
 					build();
@@ -266,6 +274,9 @@
 			}
 		} );
 	}
+
+	// The logo's filaments were matched, or the customer changed one.
+	root.addEventListener( 'yp:vault-match', function () { buildSoon( 30 ); } );
 
 	viewsEl.hidden = false;
 	show( 'open' );

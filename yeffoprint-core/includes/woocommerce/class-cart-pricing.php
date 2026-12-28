@@ -124,7 +124,8 @@ class YeffoPrint_Cart_Pricing {
 				(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT ] ?? '' ),
 				(int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE ] ?? 0 ),
 				(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' ),
-				(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ]['mode'] ?? 'single' )
+				(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ]['mode'] ?? 'single' ),
+				(string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_FRONT_TEXT ] ?? '' )
 			);
 		}
 

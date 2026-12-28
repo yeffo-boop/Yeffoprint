@@ -32,14 +32,21 @@
 		'</div>';
 	};
 
-	function art( v, area ) {
+	function art( v, room ) {
 		var printable = v.image_url && /\.(png|jpe?g|svg|webp)(\?|$)/i.test( v.image_url );
-		if ( ! v.text && ! printable ) {
+		if ( ! v.text && ! v.front_text && ! printable ) {
 			return Promise.resolve( null );
 		}
 		var style = v.image_style || {};
 		return ( printable ? tools.loadImage( v.image_url ) : Promise.resolve( null ) ).then( function ( img ) {
-			return tools.art( { text: v.text, image: img, scale: style.scale, rotate: style.rotate, area: area, font: cfg.font } );
+			return tools.art( {
+				text: v.text, image: img, scale: style.scale, rotate: style.rotate, area: room.area, front: v.front_text, frontArea: room.front, font: cfg.font,
+				match: 'match' === style.mode ? ( style.matches || [] ).map( function ( m ) {
+					// A color that matches the lid needs no piece of its own.
+					var id = String( m.filament_id || '' );
+					return { from: m.from, key: v.colors.lid && String( v.colors.lid.id ) === id ? '' : id };
+				} ) : null
+			} );
 		} );
 	}
 
@@ -55,6 +62,11 @@
 		Object.keys( v.colors ).forEach( function ( part ) { use( part, v.colors[ part ] ); } );
 		use( 'text', v.text_color );
 		use( 'image', v.image_color );
+		( ( v.image_style && v.image_style.matches ) || [] ).forEach( function ( m ) {
+			if ( m.filament_id ) {
+				palette[ m.filament_id ] = { hex: m.hex, name: m.name };
+			}
+		} );
 
 		var order = { style: v.style, n3: v.n3, n10: v.n10, colors: colors, palette: palette, title: title };
 		return import( cfg.art ).then( function ( mod ) {
@@ -65,7 +77,7 @@
 				if ( ! a.ok ) {
 					throw new Error( 'these slots no longer fit the plate' );
 				}
-				return art( v, a.area );
+				return art( v, a );
 			} ).then( function ( outlines ) {
 				order.art = outlines;
 				return builder.ask( 'print', order, { maxColors: v.max_colors } );
@@ -91,7 +103,7 @@
 			'<ul>' + lines + '</ul>' +
 			'<p>' + Object.keys( screws ).map( function ( len ) { return screws[ len ] + ' M3x' + len + ' screws'; } ).join( ', ' ) + ' for each case.' +
 				( v.plate && 'Standard' !== v.plate ? ' Print the lid and base on the ' + esc( v.plate ) + ' plate.' : '' ) +
-				( out.plates.some( function ( p ) { return /Small parts|small parts/.test( p.name ); } ) && v.colors.name && v.colors.base && v.colors.name.id !== v.colors.base.id ? ' Glue the nameplate into the front.' : '' ) +
+				( v.front_text && v.colors.name && v.colors.base && v.colors.name.id !== v.colors.base.id ? ' Glue the small text plate into the front.' : '' ) +
 				( out.tower ? '' : ' This case leaves no room for the color change tower, so it’s off.' ) + '</p>';
 	}
 

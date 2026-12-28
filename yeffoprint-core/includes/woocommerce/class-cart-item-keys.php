@@ -148,6 +148,8 @@ class YeffoPrint_Cart_Item_Keys {
 	// and their uploaded image's attachment ID (0 when not added).
 	public const PRINT_TEXT   = 'yp_print_text';
 	public const PRINT_IMAGE  = 'yp_print_image';
+	// A YeffoVault's text on the front; its color is the 'name' part's pick.
+	public const PRINT_FRONT_TEXT = 'yp_print_front_text';
 	// The filament color each prints in: [ 'filament_id', 'name' ], or
 	// null when that add-on wasn't added.
 	public const PRINT_TEXT_COLOR  = 'yp_print_text_color';
