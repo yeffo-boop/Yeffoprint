@@ -264,7 +264,7 @@
 				var look = {};
 				Object.keys( draft.parts ).forEach( function ( part ) { look[ part ] = filaments[ draft.parts[ part ] ]; } );
 				Object.keys( filaments ).forEach( function ( id ) { look[ 'image:' + id ] = look[ 'tray:' + id ] = filaments[ id ]; } );
-				look.handle = look.foot = look.latch; // Carry and Stack have these too.
+				look.Handle = look.Foot = look.latch; // Carry and Stack have these too.
 				preview.colors( look );
 			}
 

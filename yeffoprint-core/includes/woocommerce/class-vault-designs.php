@@ -155,6 +155,68 @@ class YeffoPrint_Vault_Designs {
 		}
 	}
 
+	/* ---------- The first two ---------- */
+
+	/**
+	 * Adds Electric and Ghost, Jeff's giveaway cases, once and hidden (he asked
+	 * for them 2026-12-27). After that they are his to price, edit, sell or
+	 * delete under Catalog > Special designs. Called on init.
+	 */
+	public static function add_starters(): void {
+		if ( get_option( self::OPTION . '_starters' ) || ! post_type_exists( 'yp_filament' ) || ! add_option( self::OPTION . '_starters', 1 ) ) {
+			return;
+		}
+		$ids = [];
+		foreach ( YeffoPrint_Print_Meta::get_filaments() as $filament ) {
+			if ( YeffoPrint_Print_Vault::is_pla( $filament ) ) {
+				$ids[ $filament['name'] ] = $filament['id'];
+			}
+		}
+		$parts   = static fn( array $names ): array => array_map( static fn( string $name ): int => $ids[ $name ] ?? 0, $names );
+		$picture = static function ( string $file, array $colors ) use ( $ids ): array {
+			$matches = [];
+			foreach ( $colors as $from => $name ) {
+				$matches[] = [ 'from' => $from, 'filament_id' => $ids[ $name ] ?? 0 ];
+			}
+			return [ 'image_id' => self::attach( $file, 'image/svg+xml' ), 'scale' => 100, 'rotate' => 0, 'matches' => $matches ];
+		};
+
+		self::save( [
+			'name'   => 'Electric',
+			'note'   => 'Yellow and black with a lightning bolt',
+			'price'  => 10,
+			'parts'  => $parts( [ 'lid' => 'Yellow', 'lettering' => 'Yellow', 'base' => 'Yellow', 'name' => 'Black', 'insert' => 'Black', 'ring3' => 'Black', 'ring10' => 'Black', 'latch' => 'Black', 'rim' => 'Black', 'inside' => 'Black' ] ),
+			'lid'    => $picture( 'electric-lid.svg', [ '#1d1d1f' => 'Black', '#d9262e' => 'Red' ] ),
+			'tray'   => $picture( 'electric-tray.svg', [ '#f7c81e' => 'Yellow' ] ),
+			'inside' => 'FULLY CHARGED',
+			'thumb'  => self::attach( 'electric.jpg', 'image/jpeg' ),
+		] );
+		self::save( [
+			'name'   => 'Ghost',
+			'note'   => 'Purple with friendly white ghosts',
+			'price'  => 10,
+			'parts'  => $parts( [ 'lid' => 'Purple', 'lettering' => 'Purple', 'base' => 'Purple', 'name' => 'White', 'insert' => 'Purple', 'ring3' => 'White', 'ring10' => 'White', 'latch' => 'Black', 'rim' => 'Black', 'inside' => 'White' ] ),
+			'lid'    => $picture( 'ghost-lid.svg', [ '#f2f2ef' => 'White', '#1d1d1f' => 'Black' ] ),
+			'inside' => 'BOO!',
+			'thumb'  => self::attach( 'ghost.jpg', 'image/jpeg' ),
+		] );
+	}
+
+	/** Copies assets/vault/designs/{file} into the media library. */
+	private static function attach( string $file, string $type ): int {
+		$dir  = wp_upload_dir();
+		$name = wp_unique_filename( $dir['path'], 'yeffovault-' . $file );
+		if ( $dir['error'] || ! copy( YEFFOPRINT_CORE_PATH . 'assets/vault/designs/' . $file, $dir['path'] . '/' . $name ) ) {
+			return 0;
+		}
+		$id = wp_insert_attachment( [ 'post_mime_type' => $type, 'post_title' => $name, 'post_status' => 'inherit' ], $dir['path'] . '/' . $name );
+		if ( 'image/jpeg' === $type ) {
+			require_once ABSPATH . 'wp-admin/includes/image.php';
+			wp_update_attachment_metadata( $id, wp_generate_attachment_metadata( $id, $dir['path'] . '/' . $name ) );
+		}
+		return (int) $id;
+	}
+
 	/* ---------- Which case can have it ---------- */
 
 	/** Why this design can't be sold on this item right now, or '' when it can. */
