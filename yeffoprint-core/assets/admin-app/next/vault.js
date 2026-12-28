@@ -73,7 +73,7 @@
 			}
 		} );
 
-		var order = { style: v.style, n3: v.n3, n10: v.n10, pens: v.pens, colors: colors, palette: palette, title: title };
+		var order = { style: v.style, n3: v.n3, n10: v.n10, pens: v.pens, box: v.box, colors: colors, palette: palette, title: title };
 		return import( cfg.art ).then( function ( mod ) {
 			tools = mod;
 			var builder = tools.builder( cfg.worker );
@@ -127,7 +127,7 @@
 		build( v, 'YeffoVault ' + number + ' ' + v.size ).then( function ( out ) {
 			var link = document.createElement( 'a' );
 			link.href = URL.createObjectURL( out.blob );
-			link.download = ( number ? number + '-' : '' ) + 'YeffoVault-' + ( v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL' ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf';
+			link.download = ( number ? number + '-' : '' ) + 'YeffoVault-' + ( v.box ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL' ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf';
 			document.body.appendChild( link );
 			link.click();
 			link.remove();

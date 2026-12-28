@@ -48,7 +48,7 @@ if ( $vault && 'pens' === $vault['holds'] ) {
 	$vault_counts[] = [ 'pens', __( 'Pens', 'yeffoprint' ), $vault['per_pen'], sprintf( __( '%s for each extra pen', 'yeffoprint' ), '$' . number_format( $vault['per_pen'], 2 ) ), 2, 1, count( $vault['limits'] ) ];
 	$vault_counts[] = [ 'needles', __( 'Pen needles', 'yeffoprint' ), 0, __( 'Holes included', 'yeffoprint' ), 18, 0, max( array_map( 'max', $vault['limits'] ) ) ];
 	$vault_counts[] = [ 'pads', __( 'Alcohol pad pockets', 'yeffoprint' ), 0, __( 'Included, each holds a stack', 'yeffoprint' ), 1, 0, count( $vault['limits'][0] ) - 1 ];
-} elseif ( $vault ) {
+} elseif ( $vault && 'vials' === $vault['holds'] ) {
 	/* translators: %s: price of one slot, e.g. "$0.50" */
 	$vault_counts[] = [ '3', __( '3 mL vials', 'yeffoprint' ), $vault['per_3ml'], sprintf( __( '%s a slot', 'yeffoprint' ), '$' . number_format( $vault['per_3ml'], 2 ) ), 8, 0, count( $vault['limits'] ) - 1 ];
 	/* translators: %s: price of one slot, e.g. "$0.50" */
@@ -58,6 +58,12 @@ if ( $vault ) {
 	$start_total = $print['price'];
 	foreach ( $vault_counts as $counter ) {
 		$start_total += $counter[2] * $counter[4];
+	}
+	if ( $vault['options'] ) {
+		// The storage box starts as a medium, with compartments when they're on sale.
+		$box_start    = 'm';
+		$insert_start = isset( $vault['options']['inserts']['bins'] ) ? 'bins' : '';
+		$start_total  = $vault['options']['boxes'][ $box_start ]['price'] + $vault['options']['inserts'][ $insert_start ]['prices'][ $box_start ];
 	}
 }
 // Build plate finish (top & bottom pattern): Standard starts picked when
@@ -380,6 +386,13 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 			<?php if ( '' !== trim( wp_strip_all_tags( $description ) ) ) : ?>
 				<div class="yp-print__description"><?php echo wp_kses_post( wpautop( $description ) ); ?></div>
 			<?php endif; ?>
+			<?php if ( $vault && $vault['others'] ) : ?>
+				<p class="yp-vault__others">
+					<?php foreach ( $vault['others'] as $other ) : ?>
+						<span><?php echo esc_html( $other['question'] ); ?> <a href="<?php echo esc_url( $other['url'] ); ?>"><?php /* translators: %s: item name, e.g. "YeffoVault Field" */ echo esc_html( sprintf( __( 'See %s', 'yeffoprint' ), $other['title'] ) ); ?></a></span>
+					<?php endforeach; ?>
+				</p>
+			<?php endif; ?>
 
 			<form class="yp-print__form" data-yp-print-form>
 
@@ -404,7 +417,33 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 						</fieldset>
 					<?php endif; ?>
 
-				<?php if ( $vault ) : ?>
+				<?php if ( $vault && $vault['options'] ) : ?>
+					<div class="yp-vault" data-yp-vault data-holds="gear" data-max-colors="<?php echo (int) $vault['max_colors']; ?>" data-limits="[]">
+						<fieldset class="yp-print-sizes">
+							<legend class="yp-print__section-title"><?php esc_html_e( 'Choose your size', 'yeffoprint' ); ?></legend>
+							<div class="yp-vault__cards yp-vault__cards--three">
+								<?php foreach ( $vault['options']['boxes'] as $key => $box ) : ?>
+									<label class="yp-print-size">
+										<input type="radio" name="vault_box" value="<?php echo esc_attr( $key ); ?>" data-name="<?php echo esc_attr( $box['name'] ); ?>" data-price="<?php echo esc_attr( (string) $box['price'] ); ?>"<?php checked( $box_start, $key ); ?> />
+										<span><?php echo esc_html( $box['name'] ); ?> <small><?php echo esc_html( $money( $box['price'] ) ); ?></small> <small><?php echo esc_html( $box['room'] ); ?></small></span>
+									</label>
+								<?php endforeach; ?>
+							</div>
+						</fieldset>
+						<fieldset class="yp-print-sizes">
+							<legend class="yp-print__section-title"><?php esc_html_e( 'Choose your insert', 'yeffoprint' ); ?></legend>
+							<div class="yp-vault__cards">
+								<?php foreach ( $vault['options']['inserts'] as $key => $insert ) : ?>
+									<label class="yp-print-size">
+										<input type="radio" name="vault_insert" value="<?php echo esc_attr( $key ); ?>" data-text="<?php echo esc_attr( $insert['text'] ); ?>" data-prices="<?php echo esc_attr( wp_json_encode( $insert['prices'] ) ); ?>" data-fits="<?php echo esc_attr( wp_json_encode( $insert['fits'] ) ); ?>"<?php checked( $insert_start, (string) $key ); ?> />
+										<span><?php echo esc_html( $insert['name'] ); ?> <small data-yp-insert-price><?php echo esc_html( $insert['prices'][ $box_start ] > 0 ? '+' . $money( $insert['prices'][ $box_start ] ) : __( 'Just the box', 'yeffoprint' ) ); ?></small> <small data-yp-insert-fits><?php echo esc_html( $insert['fits'][ $box_start ] ); ?></small></span>
+									</label>
+								<?php endforeach; ?>
+							</div>
+						</fieldset>
+						<p class="yp-vault__note" data-yp-vault-note role="status" aria-live="polite"></p>
+					</div>
+				<?php elseif ( $vault ) : ?>
 					<fieldset class="yp-vault" data-yp-vault data-holds="<?php echo esc_attr( $vault['holds'] ); ?>" data-max-colors="<?php echo (int) $vault['max_colors']; ?>" data-limits="<?php echo esc_attr( wp_json_encode( $vault['limits'] ) ); ?>">
 						<legend class="yp-print__section-title"><?php echo esc_html( 'pens' === $vault['holds'] ? __( 'What should it hold?', 'yeffoprint' ) : __( 'How many slots do you need?', 'yeffoprint' ) ); ?></legend>
 						<div class="yp-vault__counters<?php echo 'pens' === $vault['holds'] ? ' yp-vault__counters--three' : ''; ?>">

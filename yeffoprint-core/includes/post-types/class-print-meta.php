@@ -793,7 +793,7 @@ class YeffoPrint_Print_Meta {
 			// Lid text / image print in any active filament color.
 			'addon_colors' => array_values( self::addon_filaments( $print_id, $filaments ) ),
 			// Slot prices and limits of a YeffoVault, null for any other item.
-			'vault'        => $vault ? array_merge( $vault, [ 'limits' => 'pens' === $vault['holds'] ? YeffoPrint_Print_Vault::pen_limits() : YeffoPrint_Print_Vault::limits(), 'front_max' => YeffoPrint_Print_Vault::FRONT_MAX ] ) : null,
+			'vault'        => $vault ? YeffoPrint_Print_Vault::page_payload( $print_id, $vault ) : null,
 			'slots'        => $slots,
 		];
 	}

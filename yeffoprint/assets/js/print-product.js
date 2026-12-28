@@ -263,6 +263,8 @@
 	// 3 mL and 10 mL slots, or pens, needles and alcohol pad pockets on the pen case.
 	var vaultInputs = vaultEl ? Array.prototype.slice.call( vaultEl.querySelectorAll( '[data-yp-vault-count]' ) ) : [];
 	var holdsPens = !! vaultEl && 'pens' === vaultEl.getAttribute( 'data-holds' );
+	// The storage box: a size and an insert, both radio buttons.
+	var holdsGear = !! vaultEl && 'gear' === vaultEl.getAttribute( 'data-holds' );
 	var vaultNote = root.querySelector( '[data-yp-vault-note]' );
 	// Index = 3 mL slots, value = the most 10 mL slots that fit beside them.
 	// Pen case: [ pens - 1 ][ pad pockets ] = the most needles, -1 when that many pockets don't fit.
@@ -272,8 +274,31 @@
 		return vaultInputs.map( function ( input ) { return Math.max( 0, parseInt( input.value, 10 ) || 0 ); } );
 	}
 
-	/** "8 x 3 mL + 4 x 10 mL" or "2 pens + 18 needles + 1 alcohol pad pocket": how the cart and the order name the size. */
+	/** What's picked on the storage box: name is 'vault_box' or 'vault_insert'. */
+	function gearPick( name ) {
+		return vaultEl.querySelector( 'input[name="' + name + '"]:checked' );
+	}
+
+	function insertPrice( input ) {
+		return parseFloat( JSON.parse( input.getAttribute( 'data-prices' ) )[ gearPick( 'vault_box' ).value ] ) || 0;
+	}
+
+	/** Each insert's price and what it holds, for the picked size. */
+	function renderInserts() {
+		vaultEl.querySelectorAll( 'input[name="vault_insert"]' ).forEach( function ( input ) {
+			var card = input.parentNode;
+			card.querySelector( '[data-yp-insert-fits]' ).textContent = JSON.parse( input.getAttribute( 'data-fits' ) )[ gearPick( 'vault_box' ).value ];
+			if ( input.value ) {
+				card.querySelector( '[data-yp-insert-price]' ).textContent = '+' + money( insertPrice( input ) );
+			}
+		} );
+	}
+
+	/** "8 x 3 mL + 4 x 10 mL", "Medium box with compartments" or "2 pens + 18 needles + 1 alcohol pad pocket": how the cart and the order name the size. */
 	function vaultSize() {
+		if ( holdsGear ) {
+			return gearPick( 'vault_box' ).getAttribute( 'data-name' ) + ' box' + gearPick( 'vault_insert' ).getAttribute( 'data-text' );
+		}
 		var n = vaultCounts();
 		if ( holdsPens ) {
 			return ! n[ 0 ] ? '' : [
@@ -363,7 +388,10 @@
 		if ( vaultDesign() ) {
 			return true;
 		}
-		return !! vaultEl && ( ( ! holdsPens && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) ) ) || ( 'name' === part && ! addonOn( frontAddon ) ) );
+		if ( holdsGear && ( ( 'insert' === part && ! gearPick( 'vault_insert' ).value ) || ( 'ring3' === part && /^(bins)?$/.test( gearPick( 'vault_insert' ).value ) ) ) ) {
+			return true;
+		}
+		return !! vaultEl && ( ( ! holdsPens && ! holdsGear && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) ) ) || ( 'name' === part && ! addonOn( frontAddon ) ) );
 	}
 
 	/** Everything on the lid prints together, so it can use only as many colors as the printer loads. */
@@ -580,6 +608,9 @@
 	// Until a size is picked, the total shows the cheapest size (the
 	// "From" price) rather than a base price no size actually sells at.
 	function sizePrice() {
+		if ( holdsGear ) {
+			return ( parseFloat( gearPick( 'vault_box' ).getAttribute( 'data-price' ) ) || 0 ) + insertPrice( gearPick( 'vault_insert' ) );
+		}
 		if ( vaultEl ) {
 			return vaultCounts().reduce( function ( sum, n, i ) { return sum + n * ( parseFloat( vaultInputs[ i ].getAttribute( 'data-each' ) ) || 0 ); }, basePrice );
 		}
@@ -777,6 +808,9 @@
 		}
 		var parts = vaultEl ? [ vaultSize() || 'No slots yet' ] : sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
 
+		if ( holdsGear ) {
+			renderInserts();
+		}
 		var design = vaultDesign();
 		if ( designsEl ) {
 			root.querySelectorAll( '[data-yp-vault-own], [data-yp-addon="text"], [data-yp-addon="image"]' ).forEach( function ( el ) { el.hidden = !! design; } );

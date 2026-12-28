@@ -1390,6 +1390,29 @@
 	border-color: var(--wp--preset--color--charcoal);
 }
 
+/* The storage box: sizes in a row of three, inserts two by two. */
+.yp-vault__cards {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.6rem;
+}
+
+.yp-vault__cards--three {
+	grid-template-columns: repeat(3, 1fr);
+}
+
+.yp-vault__cards .yp-print-size > span {
+	display: block;
+	height: 100%;
+	padding: 0.7rem 0.75rem;
+}
+
+.yp-vault__others {
+	display: grid;
+	gap: 0.25rem;
+	font-size: 0.9rem;
+}
+
 .yp-vault__note {
 	min-height: 1.4em;
 	margin: 0.6rem 0 0;
