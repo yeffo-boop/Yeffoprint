@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: max sheet length (2026-12-28), branch claude/project-thread-4lo0lz, 0.9.101.** See docs/SITE.md "Max sheet length". Tested on a throwaway WordPress install (Print runs send in a browser, every sticker layout, order status); not on a real print. Next: Jeff says merge, check it's live, he watches the next long order cut.
+
 **Open: YeffoVault Quiver, the pen case (2026-12-27), branch claude/project-thread-iydf4z, 0.9.99.** See docs/SITE.md "YeffoVault Quiver". Tested on a throwaway WordPress install (page on desktop and phone, limits, cart, order, print files) and for collisions, lid swing and upside down at 10 sizes; vial cases come out identical to before. Not printed, not opened in Bambu Studio. Next: Jeff prints the fit test and says which needle hole (1 to 4 dots = 15.5, 16.5, 17.5, 18.5 mm) fits and whether pens and pads fit; set `N.needle` (and `np`, hole + 2 mm) in yeffovault-model.js, the same spacing in pens_fit(), and the picture if the look changes; merge, publish the draft, hide print 1086.
 
 **Open: YeffoVault special designs (2026-12-27), same branch and PR #608, 0.9.99.** See docs/SITE.md "YeffoVault special designs". Tested on a throwaway WordPress install (add a design with SVGs, all cases in the preview, phone size, cart, order, print files on Field and the pen case); not sliced in Bambu Studio or printed. Merging before the pen fit test is fine: the Quiver stays a draft. Next: Jeff says merge, check it's live, he adds his own designs.

@@ -70,8 +70,21 @@ class YeffoPrint_Cut_Pdf {
 	/** Page edge around a block of sticker sheets, like Print runs' margin. */
 	private const SHEET_MARGIN_IN = 0.25;
 
-	/** Longest page (PDF 1.4 tops out at 200"); more sheets go on more pages. */
+	/** Longest page a PDF can have (PDF 1.4 tops out at 200"). */
 	private const MAX_PAGE_IN = 200.0;
+
+	/**
+	 * Longest page unless the dashboard asks for another (label sheets'
+	 * "Max sheet length", design-sheet.js PRINT_DEFAULTS.maxLen): longer
+	 * ones skew when the printer pulls the vinyl back to cut (2026-12-28).
+	 */
+	private const DEFAULT_MAX_PAGE_IN = 36.0;
+
+	/** Set by build_files() for the file being made; null = the default. */
+	private static ?float $max_page_in = null;
+
+	/** While build_files() runs: one [ 'pdf', 'length_in' ] per page. */
+	private static ?array $files = null;
 
 	/** Most sheets one PDF holds. */
 	private const MAX_SHEETS = 500;
@@ -188,6 +201,31 @@ class YeffoPrint_Cut_Pdf {
 			return $image;
 		}
 		return self::panels_pdf( $source, $image, $job );
+	}
+
+	/**
+	 * build(), with every page as a file of its own, so the printer cuts
+	 * one before it prints the next. $max_page_in: longest page in inches,
+	 * 0 = as long as a PDF allows, null = the default. An item longer than
+	 * that by itself still prints whole.
+	 *
+	 * @return array<int,array{pdf:string,length_in:float}>|\WP_Error
+	 */
+	public static function build_files( int $custom_order_id, int $solo_item_id = 0, ?array $remake = null, ?float $max_page_in = null ) {
+		self::$max_page_in = $max_page_in;
+		self::$files       = [];
+		try {
+			$pdf = self::build( $custom_order_id, $solo_item_id, $remake );
+			return is_wp_error( $pdf ) ? $pdf : self::$files;
+		} finally {
+			self::$max_page_in = null;
+			self::$files       = null;
+		}
+	}
+
+	private static function max_page(): float {
+		$max = self::$max_page_in ?? self::DEFAULT_MAX_PAGE_IN;
+		return $max > 0 ? min( self::MAX_PAGE_IN, $max ) : self::MAX_PAGE_IN;
 	}
 
 	/** In place of the material in a pack code: just this order line ("P1188:S975"). */
@@ -669,7 +707,7 @@ class YeffoPrint_Cut_Pdf {
 	 * Vinyl lettering, print and cut: each color's letters filled in that
 	 * color (nonzero winding, like the font), then every letter outline
 	 * plus one weeding box in CutContour. Copies stack down the roll, each
-	 * with its own weeding box; past 200" they go on to a new page.
+	 * with its own weeding box; past max_page() they go on to a new page.
 	 *
 	 * @param array $layers [ [ 'hex' => '#RRGGBB', 'paths' => subpaths ], ... ];
 	 *                      each layer's last subpath is the weeding box.
@@ -695,7 +733,7 @@ class YeffoPrint_Cut_Pdf {
 		}
 
 		$copies   = max( 1, $copies );
-		$per_page = max( 1, (int) floor( ( self::MAX_PAGE_IN + 1e-6 ) / $page_h ) );
+		$per_page = max( 1, (int) floor( ( self::max_page() + 1e-6 ) / $page_h ) );
 		$pages    = [];
 		for ( $done = 0; $done < $copies; $done += $per_page ) {
 			$n      = min( $per_page, $copies - $done );
@@ -770,7 +808,7 @@ class YeffoPrint_Cut_Pdf {
 		$turn     = $pw > self::print_width() + 0.001 && $ph < $pw;
 		$cell_w   = $turn ? $ph : $pw;
 		$cell_h   = $turn ? $pw : $ph;
-		$per_page = max( 1, (int) floor( ( self::MAX_PAGE_IN - self::JOB_STRIP_IN + 1e-6 ) / $cell_h ) );
+		$per_page = max( 1, (int) floor( ( self::max_page() - self::JOB_STRIP_IN + 1e-6 ) / $cell_h ) );
 		$pages    = [];
 		for ( $done = 0; $done < $job['copies']; $done += $per_page ) {
 			$n       = min( $per_page, $job['copies'] - $done );
@@ -962,7 +1000,7 @@ class YeffoPrint_Cut_Pdf {
 	 * are a PerfCutContour box around the whole stack plus one straight
 	 * line between each pair of sheets, so no edge is perf cut twice
 	 * (same rule as Print runs' ship panels). Print one copy: the file
-	 * already holds every sheet. Past 200" the stack goes on to a new page.
+	 * already holds every sheet. Past max_page() the stack goes on to a new page.
 	 * The job line sits in the top margin, outside the perf box.
 	 *
 	 * @param array $s     source(): file, page_w, page_h, paths, sheet_w, sheet_h, copies.
@@ -979,7 +1017,7 @@ class YeffoPrint_Cut_Pdf {
 		$dx     = $bounds ? ( $W - ( $bounds[2] - $bounds[0] ) ) / 2 - $bounds[0] : ( $W - $s['page_w'] ) / 2;
 		$dy     = $bounds ? ( $H - ( $bounds[3] - $bounds[1] ) ) / 2 - $bounds[1] : ( $H - $s['page_h'] ) / 2;
 
-		$per_page = max( 1, (int) floor( ( self::MAX_PAGE_IN - 2 * $m + 1e-6 ) / $H ) );
+		$per_page = max( 1, (int) floor( ( self::max_page() - 2 * $m + 1e-6 ) / $H ) );
 		$pages    = [];
 		for ( $done = 0; $done < $copies; $done += $per_page ) {
 			$n      = min( $per_page, $copies - $done );
@@ -1031,7 +1069,7 @@ class YeffoPrint_Cut_Pdf {
 		$cols   = max( 1, (int) floor( ( $usable + $gap + 1e-6 ) / ( $cw + $gap ) ) );
 		$copies = max( 1, (int) $job['copies'] );
 		$cols   = min( $cols, $copies );
-		$rows_per_page = max( 1, (int) floor( ( self::MAX_PAGE_IN - $top - $m + $gap + 1e-6 ) / ( $ch + $gap ) ) );
+		$rows_per_page = max( 1, (int) floor( ( self::max_page() - $top - $m + $gap + 1e-6 ) / ( $ch + $gap ) ) );
 		$per_page      = $cols * $rows_per_page;
 		$page_w        = $cols * $cw + ( $cols - 1 ) * $gap + 2 * $m;
 
@@ -1144,7 +1182,7 @@ class YeffoPrint_Cut_Pdf {
 		for ( $p = 0; $p < $count; $p += $cols ) {
 			$in_row = min( $cols, $count - $p );
 			$row_h  = self::panel_used( min( $fits, $copies - $p * $fits ), $across, $h, $head, $in, $gap );
-			if ( $page && $y + $row_h > self::MAX_PAGE_IN - $m + 1e-6 ) {
+			if ( $page && $y + $row_h > self::max_page() - $m + 1e-6 ) {
 				$close();
 			}
 			if ( ! $page ) {
@@ -1210,6 +1248,17 @@ class YeffoPrint_Cut_Pdf {
 	 * @param array|null $image JPEG data, w, h.
 	 */
 	private static function write_pdf( array $pages, ?array $image ): string {
+		if ( null !== self::$files ) {
+			foreach ( $pages as $page ) {
+				self::$files[] = [ 'pdf' => self::pdf_bytes( [ $page ], $image ), 'length_in' => (float) $page['h'] ];
+			}
+			return '';
+		}
+		return self::pdf_bytes( $pages, $image );
+	}
+
+	/** write_pdf()'s bytes, all pages in one file. */
+	private static function pdf_bytes( array $pages, ?array $image ): string {
 		$objects = [
 			'',
 			'',

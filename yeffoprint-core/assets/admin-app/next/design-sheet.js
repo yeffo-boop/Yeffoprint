@@ -88,7 +88,10 @@
 	// 17.75" = Jeff's printable width (as class-cut-pdf.php). Was 12", so the print
 	// station app (its own WebView2 storage, nothing saved) laid runs out 12" wide
 	// on a 20" roll (YP-1173, 2026-12-18).
-	var PRINT_DEFAULTS = { width: 17.75, margin: 0.25, gapMm: 3.2, length: 0, cornerMm: 2, holoBorderMm: 1.5, perFile: 200 };
+	// maxLen: longest sheet in inches. Longer ones skew when the printer pulls
+	// the vinyl back to cut (YP-1323 at 69", 2026-12-28); 36" is four rows of
+	// full ship panels. The old 'length' key is ignored: it was saved as 0.
+	var PRINT_DEFAULTS = { width: 17.75, margin: 0.25, gapMm: 3.2, maxLen: 36, cornerMm: 2, holoBorderMm: 1.5, perFile: 200 };
 	var MIN_GAP_MM = 3;
 
 	function printSettings() {
@@ -699,7 +702,7 @@
 		return YP.request( api( 'admin/next/print-queue/sticker' ), {
 			method: 'POST',
 			headers: { 'Content-Type': 'application/json' },
-			body: JSON.stringify( { custom_order_id: customOrderId, remake: remake || '' } )
+			body: JSON.stringify( { custom_order_id: customOrderId, remake: remake || '', max_length_in: printSettings().maxLen } )
 		} ).then( function ( res ) {
 			return res && res.draw ? drawSticker( res ) : res;
 		} );
@@ -714,7 +717,7 @@
 			return Promise.reject( new Error( 'The label printer code didn’t load. Reload the page.' ) );
 		}
 		var s = printSettings();
-		return printer.sheetPdf( [ {
+		var items = [ {
 			file: fileOf( l ),
 			values: p.values,
 			width_in: p.width_in,
@@ -727,17 +730,29 @@
 				label: 'Order #' + res.order.number + ' · ' + ( res.order.customer || 'Guest' ) + ' · ' + l.quantity.toLocaleString() + ' stickers',
 				code: printer.packCode ? printer.packCode( res.order.id, l.material ) : ''
 			}
-		} ], {
-			sheetWidthIn: s.width,
-			marginIn: s.margin,
-			gapIn: s.gapMm / 25.4,
-			maxLengthIn: s.length,
-			cornerIn: cornerIn( s ),
-			panels: true,
-			jobName: 'Order #' + res.order.number + ' · ' + l.name + ' · ' + l.material
-		} ).then( function ( result ) {
-			return uploadSheetJob( { order_id: res.order.id, keys: [ l.key ], material: l.material, filename: l.filename }, result.blob, result );
-		} ).then( function ( sent ) {
+		} ];
+		var sizes = { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.maxLen, panels: true, jobName: 'x' };
+		var parts = printer.splitSheets( items, 0, sizes );
+		var numbers = parts.length > 1 ? printer.sheetNumbers( parts, sizes ) : [];
+		var chain = Promise.resolve();
+		parts.forEach( function ( part, j ) {
+			var last = j === parts.length - 1;
+			chain = chain.then( function () {
+				return printer.sheetPdf( part, Object.assign( {}, sizes, {
+					cornerIn: cornerIn( s ),
+					sheetNumbers: numbers[ j ] || null,
+					jobName: 'Order #' + res.order.number + ' · ' + l.name + ' · ' + l.material + ( parts.length > 1 ? ' · file ' + ( j + 1 ) + ' of ' + parts.length : '' )
+				} ) );
+			} ).then( function ( result ) {
+				return uploadSheetJob( {
+					order_id: res.order.id,
+					keys: last ? [ l.key ] : [], // Counts as sent with the file that finishes it.
+					material: l.material,
+					filename: parts.length > 1 ? l.filename.replace( /\.pdf$/i, '' ) + '-part-' + ( j + 1 ) + '-of-' + parts.length + '.pdf' : l.filename
+				}, result.blob, result );
+			} );
+		} );
+		return chain.then( function ( sent ) {
 			return Object.assign( {}, sent, { copies: res.copies } );
 		} );
 	}
@@ -1216,9 +1231,10 @@
 					};
 					var items = group.map( function ( l ) { return Object.assign( printItem( l ), { group: orderGroup, labelKey: l.key } ); } );
 					// About 200 labels a file (Sheet setup), so big orders don't make one huge sheet.
-					var parts = printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
+					var sizes = { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.maxLen, panels: panelsOn(), jobName: 'x' };
+					var parts = printer.splitSheets( items, s.perFile, sizes );
 					// Each order's sheets numbered across every file (Scan-to-pack needs them all).
-					var numbers = parts.length > 1 && printer.sheetNumbers ? printer.sheetNumbers( parts, { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.length, panels: panelsOn(), jobName: 'x' } ) : [];
+					var numbers = parts.length > 1 && printer.sheetNumbers ? printer.sheetNumbers( parts, sizes ) : [];
 					parts.forEach( function ( part, j ) {
 						var partName = parts.length > 1 ? ' · file ' + ( j + 1 ) + ' of ' + parts.length : '';
 						chain = chain.then( function () {
@@ -1226,7 +1242,7 @@
 								sheetWidthIn: s.width,
 								marginIn: s.margin,
 								gapIn: s.gapMm / 25.4,
-								maxLengthIn: s.length,
+								maxLengthIn: s.maxLen,
 								cornerIn: cornerIn( s ),
 								qrSvgs: state.svgs,
 								jobName: jobName( 'labels' === m ? '' : m ) + partName,
@@ -1284,7 +1300,7 @@
 					input( 'width', 'Media width', '0.1', 'in, printable width' ) +
 					input( 'margin', 'Margin', '0.0625', 'in, around the edge' ) +
 					input( 'gapMm', 'Gap', '0.1', 'mm between cut lines (3mm minimum)' ) +
-					input( 'length', 'Max length', '1', 'in, 0 = one long page' ) +
+					input( 'maxLen', 'Max sheet length', '1', 'in, longer runs go as more files so cuts stay straight, 0 = no limit' ) +
 					input( 'cornerMm', 'Rounded corners', '0.5', 'mm radius, when the customer picked Rounded' ) +
 					input( 'holoBorderMm', 'Holo border', '0.25', 'mm of bare holographic edge, when the customer picked the border' ) +
 					input( 'perFile', 'Labels per file', '10', 'about this many per VersaWorks file, 0 = one file' ) +

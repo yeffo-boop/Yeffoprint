@@ -1111,6 +1111,7 @@
 					}
 					page.draws.push( {
 						img: job.img,
+						order: job.order,
 						x: x - b, y: y - b, w: w + 2 * b, h: h + 2 * b,
 						clip: [ x - spill, y - spill, w + 2 * spill, h + 2 * spill ]
 					} );
@@ -1175,7 +1176,7 @@
 
 	/**
 	 * Every label repeated its quantity, in ONE PDF.
-	 * opts: { sheetWidthIn, marginIn, gapIn, maxLengthIn (0 = one long page), cornerIn,
+	 * opts: { sheetWidthIn, marginIn, gapIn, maxLengthIn (longest page; 0 = one long page), cornerIn,
 	 *         qrSvgs, onProgress(done, total), jobName, panels, sheetNumbers }
 	 * opts.panels: true or { heightIn, minWidthIn, maxWidthIn, innerIn } lays
 	 * grouped labels out on ship-size perf panels (see panelPages); falls
@@ -1332,6 +1333,10 @@
 			// inches, so an order isn't split for a sliver of vinyl (each
 			// split is more perf to cut and more pieces to pack).
 			var best = null;
+			// The panel rows' room on one page. A layout that fits one page
+			// beats any that doesn't, so a file splitSheets() cut to the max
+			// length can't come out longer when it's laid out by itself.
+			var room = ctx.maxLen - 2 * margin - ctx.strip;
 			// Panels can also turn sideways (direct request 2026-12-17): up to
 			// 8.5" wide and 5.5" tall still fits the mailer, so a small order
 			// can sit across the roll instead of down it.
@@ -1360,7 +1365,7 @@
 					for ( var r = 0; r < panels.length; r += cols ) {
 						len += Math.max.apply( null, panels.slice( r, r + cols ).map( function ( p ) { return p.used; } ) );
 					}
-					var score = len + PANEL_COST_IN * panels.length;
+					var score = len + PANEL_COST_IN * panels.length + ( len > room + 1e-6 ? 1000 : 0 );
 					if ( ! best || score < best.score - 1e-6 ) {
 						best = { n: cols, pw: pw, panels: panels, len: len, score: score, sideways: pw > P.maxWidthIn + 1e-6 };
 					}
@@ -1430,6 +1435,7 @@
 						var lx = px + it.x, ly = py + it.y, w = it.job.w, h = it.job.h;
 						page.draws.push( {
 							img: it.job.img,
+							order: it.job.order,
 							x: lx - b, y: ly - b, w: w + 2 * b, h: h + 2 * b,
 							clip: [ lx - spill, ly - spill, w + 2 * spill, h + 2 * spill ]
 						} );
@@ -1521,7 +1527,7 @@
 					cur.push( Object.assign( {}, it, {
 						quantity: take,
 						copies: it.copies ? it.copies.slice( from, from + take ) : it.copies,
-						lastPart: take === left
+						lastPart: take === left && false !== it.lastPart
 					} ) );
 					n += take;
 					left -= take;
@@ -1534,8 +1540,71 @@
 		return chunks;
 	}
 
+	/**
+	 * splitItems, then no file longer than opts.maxLengthIn (direct request
+	 * 2026-12-28: YP-1323's 150 labels at 3.5 x 1.5" ran 69" and the vinyl
+	 * skewed when the printer pulled it back to cut; Roland's BN2-20 manual
+	 * says to keep print-and-cut pages short). Each file is laid out (sizes
+	 * only) and, where it runs past the max, split evenly or cut between
+	 * rows into files of their own, so every file is printed and cut before the next starts. opts as for sheetNumbers();
+	 * maxLengthIn 0 = split by count only.
+	 */
+	function splitSheets( items, perFile, opts ) {
+		var parts = splitItems( items, perFile );
+		if ( ! ( opts && opts.maxLengthIn > 0 ) ) {
+			return parts;
+		}
+		var ctx = sheetCtx( opts );
+		var out = [];
+		function pagesOf( part ) {
+			return layoutOnce( buildJobs( part ), ctx, {} ).pages;
+		}
+		function fit( part ) {
+			var pages = pagesOf( part );
+			if ( pages.length < 2 ) {
+				out.push( part );
+				return;
+			}
+			// Even files first (75 + 75), when that takes no more of them
+			// than cutting at the max would (70 + 70 + 10).
+			var count = part.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
+			for ( var k = 2; k <= pages.length; k++ ) {
+				var even = splitItems( part, Math.ceil( count / k ) );
+				if ( even.length <= pages.length && even.every( function ( p ) { return pagesOf( p ).length < 2; } ) ) {
+					out = out.concat( even );
+					return;
+				}
+			}
+			var used = part.map( function () { return 0; } );
+			pages.forEach( function ( page ) {
+				var counts = {};
+				page.draws.forEach( function ( d ) { counts[ d.order ] = ( counts[ d.order ] || 0 ) + 1; } );
+				var piece = [];
+				part.forEach( function ( it, i ) {
+					var n = counts[ i ];
+					if ( ! n ) {
+						return;
+					}
+					var from = used[ i ];
+					var total = it.copies && it.copies.length ? it.copies.length : it.quantity;
+					used[ i ] += n;
+					piece.push( Object.assign( {}, it, {
+						quantity: n,
+						copies: it.copies && it.copies.length ? it.copies.slice( from, from + n ) : it.copies,
+						// Only the file that finishes the label counts it as sent.
+						lastPart: false !== it.lastPart && used[ i ] === total
+					} ) );
+				} );
+				fit( piece );
+			} );
+		}
+		parts.forEach( fit );
+		return out;
+	}
+
 	window.YPLabelPrint = {
 		splitItems: splitItems,
+		splitSheets: splitSheets,
 		BLEED_IN: BLEED_IN,
 		image: image,
 		holoBorder: holoBorder,
@@ -1545,6 +1614,7 @@
 		packCode: packCode,
 		sheetCode: sheetCode,
 		sheetNumbers: sheetNumbers,
+		_layout: function ( items, opts ) { return layoutSheet( buildJobs( items ), sheetCtx( opts || {} ), ( opts || {} ).sheetNumbers || null ); },
 		_qrGrid: qrGrid,
 		_pdf: pdf,
 		_cutPath: cutPath

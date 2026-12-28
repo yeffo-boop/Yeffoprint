@@ -67,14 +67,17 @@ class YeffoPrint_Order_Print_Progress {
 
 	/**
 	 * A sheet for this order reached the print station. keys: the labels
-	 * on it; empty (an older page) means every label on that material.
+	 * on it; empty (an older page) means every label on that material; null
+	 * means the sheet finishes none (a label that goes on in the next file).
 	 *
 	 * alone: a sticker sent as its own file (Send to VersaWorks), with its
 	 * own pack code instead of the material's.
 	 */
-	public static function record( \WC_Order $order, array $keys, string $material, bool $alone = false ): void {
+	public static function record( \WC_Order $order, ?array $keys, string $material, bool $alone = false ): void {
 		$labels = YeffoPrint_Order_Design_Sheet::sheet( $order )['labels'];
-		if ( ! $keys ) {
+		if ( null === $keys ) {
+			$keys = [];
+		} elseif ( ! $keys ) {
 			foreach ( $labels as $label ) {
 				if ( strcasecmp( trim( (string) $label['material'] ), trim( $material ) ) === 0 ) {
 					$keys[] = (string) $label['key'];
