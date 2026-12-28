@@ -24,19 +24,23 @@ const TITLES = {
 	lettering: 'Lid lettering',
 	text: 'Lid text',
 	image: 'Lid image',
+	inside: 'Message inside the lid',
 	base: 'Base',
+	rim: 'Base rim',
 	insert: 'Vial insert',
+	tray: 'Insert picture',
 	ring3: '3 mL rings',
 	ring10: '10 mL rings',
 	latch: 'Latch',
 	nameplate: 'Front text plate (glue into the front)',
 	name: 'Front text',
 };
+const PEN_TITLES = { insert: 'Pen insert', ring3: 'Slot outlines' };
 
 /** The color a piece prints in; the nameplate's back is the base's color. */
 const colorKey = (part) => ('nameplate' === part ? 'base' : part);
-const colorOf = (colors, part) => (part.startsWith('image:') ? part.slice(6) : colors[colorKey(part)]);
-const titleOf = (part) => TITLES[part.split(':')[0]];
+const colorOf = (colors, part) => (part.includes(':') ? part.split(':')[1] : colors[colorKey(part)]);
+const titleOf = (part, pens) => (pens && PEN_TITLES[part]) || TITLES[part.split(':')[0]];
 
 function bounds(solids) {
 	const all = solids.map((s) => s.boundingBox());
@@ -55,12 +59,13 @@ export function plan(o, colors, maxColors) {
 	const object = (name, pieces, brim) => ({
 		name,
 		brim,
-		pieces: pieces.map(([part, m]) => ({ part, m, color: String(colorOf(colors, part)) })),
+		pieces: pieces.map(([part, m]) => ({ part, m, title: titleOf(part, o.L.pens), color: String(colorOf(colors, part)) })),
 		box: bounds(pieces.map(([, m]) => m)),
 	});
-	add('Lid', ['lid', 'lettering', 'text', 'image', ...o.parts.map(([n]) => n).filter((n) => n.startsWith('image:'))]);
-	add('Base', ['base']);
-	add('Vial insert', ['insert', 'ring3', 'ring10']);
+	const own = (kind) => o.parts.map(([n]) => n).filter((n) => n.startsWith(kind)); // 'image:12' = the piece in filament 12
+	add('Lid', ['lid', 'lettering', 'text', 'image', ...own('image:'), 'inside']);
+	add('Base', ['base', 'rim']);
+	add(titleOf('insert', o.L.pens), ['insert', 'ring3', 'ring10', ...own('tray:')]);
 	const small = [];
 	o.parts.filter(([n]) => 'latch' === n).forEach((p, i) => small.push(object('Latch ' + (i + 1), [p], true)));
 	const badge = o.parts.filter(([n]) => 'nameplate' === n || 'name' === n);
@@ -192,7 +197,7 @@ export async function project(o, order, profile, { maxColors = 3 } = {}) {
 				faces += t.length;
 				meshes += `  <object id="${mid}" p:UUID="${uuid()}" type="model">\n   <mesh>\n    <vertices>\n${v.join('\n')}\n    </vertices>\n    <triangles>\n${t.join('\n')}\n    </triangles>\n   </mesh>\n  </object>\n`;
 				components += `    <component p:path="/3D/Objects/object_${nth}.model" objectid="${mid}" p:UUID="${uuid()}" transform="1 0 0 0 1 0 0 0 1 0 0 0"/>\n`;
-				parts += `    <part id="${mid}" subtype="normal_part">\n      <metadata key="name" value="${esc(titleOf(piece.part))}"/>\n      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n      <metadata key="extruder" value="${slot(piece.color)}"/>\n      <mesh_stat face_count="${t.length}" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n    </part>\n`;
+				parts += `    <part id="${mid}" subtype="normal_part">\n      <metadata key="name" value="${esc(piece.title)}"/>\n      <metadata key="matrix" value="1 0 0 0 0 1 0 0 0 0 1 0 0 0 0 1"/>\n      <metadata key="extruder" value="${slot(piece.color)}"/>\n      <mesh_stat face_count="${t.length}" edges_fixed="0" degenerate_facets="0" facets_removed="0" facets_reversed="0" backwards_edges="0"/>\n    </part>\n`;
 			});
 			const oid = ++id;
 			files.push([

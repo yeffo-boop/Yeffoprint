@@ -3115,6 +3115,7 @@
 			[ 'label-colors', 'Label Colors', 'Background and text color choices.', VIO ],
 			[ 'compound-list', 'Compound List', '“Did you mean” spelling checks at checkout.', GRN ],
 			[ 'prints', '3D Prints', 'Can holders, vial boxes, sizes and add-ons.', ORA ],
+			[ 'vault-designs', 'Special designs', 'Premium looks customers can pick on any YeffoVault.', ORA ],
 			[ 'filament-colors', 'Filaments', 'Brand colors for the 3D print picker.', ORA ],
 			[ 'pricing', 'Pricing Rules', 'Quantity tiers and price rules.', INK ]
 		] );

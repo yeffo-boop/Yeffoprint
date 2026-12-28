@@ -42,9 +42,23 @@ $start_total  = $sizes ? ( 1 === count( $sizes ) ? $sizes[0]['price'] : $print['
 $area         = $addons['area'];
 // A YeffoVault: slot counts instead of a size list (yeffoprint-core's class-print-vault.php).
 $vault       = $print['vault'] ?? null;
-$vault_start = [ 8, 4 ];
+$vault_counts = []; // [ key, label, price each, note, starts at, least, most ]
+if ( $vault && 'pens' === $vault['holds'] ) {
+	/* translators: %s: price of one more pen, e.g. "$6.00" */
+	$vault_counts[] = [ 'pens', __( 'Pens', 'yeffoprint' ), $vault['per_pen'], sprintf( __( '%s for each extra pen', 'yeffoprint' ), '$' . number_format( $vault['per_pen'], 2 ) ), 2, 1, count( $vault['limits'] ) ];
+	$vault_counts[] = [ 'needles', __( 'Pen needles', 'yeffoprint' ), 0, __( 'Holes included', 'yeffoprint' ), 18, 0, max( array_map( 'max', $vault['limits'] ) ) ];
+	$vault_counts[] = [ 'pads', __( 'Alcohol pad pockets', 'yeffoprint' ), 0, __( 'Included, each holds a stack', 'yeffoprint' ), 1, 0, count( $vault['limits'][0] ) - 1 ];
+} elseif ( $vault ) {
+	/* translators: %s: price of one slot, e.g. "$0.50" */
+	$vault_counts[] = [ '3', __( '3 mL vials', 'yeffoprint' ), $vault['per_3ml'], sprintf( __( '%s a slot', 'yeffoprint' ), '$' . number_format( $vault['per_3ml'], 2 ) ), 8, 0, count( $vault['limits'] ) - 1 ];
+	/* translators: %s: price of one slot, e.g. "$0.50" */
+	$vault_counts[] = [ '10', __( '10 mL vials', 'yeffoprint' ), $vault['per_10ml'], sprintf( __( '%s a slot', 'yeffoprint' ), '$' . number_format( $vault['per_10ml'], 2 ) ), 4, 0, max( $vault['limits'] ) ];
+}
 if ( $vault ) {
-	$start_total = $print['price'] + $vault_start[0] * $vault['per_3ml'] + $vault_start[1] * $vault['per_10ml'];
+	$start_total = $print['price'];
+	foreach ( $vault_counts as $counter ) {
+		$start_total += $counter[2] * $counter[4];
+	}
 }
 // Build plate finish (top & bottom pattern): Standard starts picked when
 // offered, so the price shown never jumps on a choice the customer skipped.
@@ -391,40 +405,81 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					<?php endif; ?>
 
 				<?php if ( $vault ) : ?>
-					<?php
-					$counters = [
-						[ '3', __( '3 mL vials', 'yeffoprint' ), $vault['per_3ml'], $vault_start[0], count( $vault['limits'] ) - 1 ],
-						[ '10', __( '10 mL vials', 'yeffoprint' ), $vault['per_10ml'], $vault_start[1], max( $vault['limits'] ) ],
-					];
-					?>
-					<fieldset class="yp-vault" data-yp-vault data-per-3="<?php echo esc_attr( (string) $vault['per_3ml'] ); ?>" data-per-10="<?php echo esc_attr( (string) $vault['per_10ml'] ); ?>" data-max-colors="<?php echo (int) $vault['max_colors']; ?>" data-limits="<?php echo esc_attr( wp_json_encode( $vault['limits'] ) ); ?>">
-						<legend class="yp-print__section-title"><?php esc_html_e( 'How many slots do you need?', 'yeffoprint' ); ?></legend>
-						<div class="yp-vault__counters">
-							<?php foreach ( $counters as $counter ) : ?>
+					<fieldset class="yp-vault" data-yp-vault data-holds="<?php echo esc_attr( $vault['holds'] ); ?>" data-max-colors="<?php echo (int) $vault['max_colors']; ?>" data-limits="<?php echo esc_attr( wp_json_encode( $vault['limits'] ) ); ?>">
+						<legend class="yp-print__section-title"><?php echo esc_html( 'pens' === $vault['holds'] ? __( 'What should it hold?', 'yeffoprint' ) : __( 'How many slots do you need?', 'yeffoprint' ) ); ?></legend>
+						<div class="yp-vault__counters<?php echo 'pens' === $vault['holds'] ? ' yp-vault__counters--three' : ''; ?>">
+							<?php foreach ( $vault_counts as [ $key, $label, $each, $note, $start, $least, $most ] ) : ?>
 								<div class="yp-vault__counter">
-									<label for="yp-vault-<?php echo esc_attr( $counter[0] ); ?>"><?php echo esc_html( $counter[1] ); ?></label>
-									<?php /* translators: %s: price of one slot, e.g. "$0.50" */ ?>
-									<small><?php echo esc_html( sprintf( __( '%s a slot', 'yeffoprint' ), $money( $counter[2] ) ) ); ?></small>
+									<label for="yp-vault-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
+									<small><?php echo esc_html( $note ); ?></small>
 									<div class="yp-vault__stepper">
-										<?php /* translators: %s: vial size, e.g. "3 mL vials" */ ?>
-										<button type="button" data-yp-vault-step="-1" aria-label="<?php echo esc_attr( sprintf( __( 'Fewer slots for %s', 'yeffoprint' ), $counter[1] ) ); ?>">&minus;</button>
-										<input type="number" id="yp-vault-<?php echo esc_attr( $counter[0] ); ?>" value="<?php echo (int) $counter[3]; ?>" min="0" max="<?php echo (int) $counter[4]; ?>" step="1" inputmode="numeric" data-yp-vault-count="<?php echo esc_attr( $counter[0] ); ?>" />
-										<?php /* translators: %s: vial size, e.g. "3 mL vials" */ ?>
-										<button type="button" data-yp-vault-step="1" aria-label="<?php echo esc_attr( sprintf( __( 'More slots for %s', 'yeffoprint' ), $counter[1] ) ); ?>">+</button>
+										<?php /* translators: %s: what the slots are for, e.g. "3 mL vials" */ ?>
+										<button type="button" data-yp-vault-step="-1" aria-label="<?php echo esc_attr( sprintf( __( 'Fewer slots for %s', 'yeffoprint' ), $label ) ); ?>">&minus;</button>
+										<input type="number" id="yp-vault-<?php echo esc_attr( $key ); ?>" value="<?php echo (int) $start; ?>" min="<?php echo (int) $least; ?>" max="<?php echo (int) $most; ?>" step="1" inputmode="numeric" data-yp-vault-count="<?php echo esc_attr( $key ); ?>" data-each="<?php echo esc_attr( (string) $each ); ?>" />
+										<?php /* translators: %s: what the slots are for, e.g. "3 mL vials" */ ?>
+										<button type="button" data-yp-vault-step="1" aria-label="<?php echo esc_attr( sprintf( __( 'More slots for %s', 'yeffoprint' ), $label ) ); ?>">+</button>
 									</div>
 								</div>
 							<?php endforeach; ?>
 						</div>
-						<div class="yp-vault__quick" role="group" aria-label="<?php esc_attr_e( 'Popular sizes', 'yeffoprint' ); ?>">
-							<?php foreach ( [ [ 10, 0 ], [ 25, 0 ], [ 50, 0 ], [ 0, 10 ], [ 20, 5 ] ] as $quick ) : ?>
-								<button type="button" data-yp-vault-quick="<?php echo esc_attr( implode( ',', $quick ) ); ?>"><?php echo esc_html( implode( ' + ', array_filter( [ $quick[0] ? $quick[0] . ' × 3 mL' : '', $quick[1] ? $quick[1] . ' × 10 mL' : '' ] ) ) ); ?></button>
-							<?php endforeach; ?>
-						</div>
+						<?php if ( 'vials' === $vault['holds'] ) : ?>
+							<div class="yp-vault__quick" role="group" aria-label="<?php esc_attr_e( 'Popular sizes', 'yeffoprint' ); ?>">
+								<?php foreach ( [ [ 10, 0 ], [ 25, 0 ], [ 50, 0 ], [ 0, 10 ], [ 20, 5 ] ] as $quick ) : ?>
+									<button type="button" data-yp-vault-quick="<?php echo esc_attr( implode( ',', $quick ) ); ?>"><?php echo esc_html( implode( ' + ', array_filter( [ $quick[0] ? $quick[0] . ' × 3 mL' : '', $quick[1] ? $quick[1] . ' × 10 mL' : '' ] ) ) ); ?></button>
+								<?php endforeach; ?>
+							</div>
+						<?php endif; ?>
 						<p class="yp-vault__note" data-yp-vault-note role="status" aria-live="polite"></p>
 					</fieldset>
 				<?php endif; ?>
 
+				<?php
+				// Ready-made looks for a YeffoVault (yeffoprint-core's class-vault-designs.php). Picking one hides the color choices below.
+				$designs = $vault && class_exists( 'YeffoPrint_Vault_Designs' ) ? YeffoPrint_Vault_Designs::for_item( (int) $print_id ) : [];
+				if ( $designs ) :
+					?>
+					<fieldset class="yp-vault-designs" data-yp-vault-designs data-designs="<?php echo esc_attr( wp_json_encode( $designs ) ); ?>">
+						<legend class="yp-print__section-title"><?php esc_html_e( 'Pick a look', 'yeffoprint' ); ?></legend>
+						<div class="yp-vault-designs__grid">
+							<label class="yp-vault-design">
+								<input type="radio" name="vault_design" value="" checked />
+								<span class="yp-vault-design__card">
+									<span class="yp-vault-design__own" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+									<strong><?php esc_html_e( 'Your own colors', 'yeffoprint' ); ?></strong>
+									<small><?php esc_html_e( 'Color every part yourself', 'yeffoprint' ); ?></small>
+								</span>
+							</label>
+							<?php foreach ( $designs as $design ) : ?>
+								<label class="yp-vault-design">
+									<input type="radio" name="vault_design" value="<?php echo esc_attr( $design['id'] ); ?>" data-name="<?php echo esc_attr( $design['name'] ); ?>" />
+									<span class="yp-vault-design__card">
+										<?php if ( '' !== $design['thumb_url'] ) : ?>
+											<img src="<?php echo esc_url( $design['thumb_url'] ); ?>" alt="" loading="lazy" decoding="async" />
+										<?php else : ?>
+											<span class="yp-vault-design__own" aria-hidden="true">
+												<?php foreach ( array_slice( array_values( (array) $design['filaments'] ), 0, 4 ) as $filament ) : ?>
+													<i style="background:<?php echo esc_attr( $filament['hex'] ); ?>"></i>
+												<?php endforeach; ?>
+											</span>
+										<?php endif; ?>
+										<strong>
+											<?php echo esc_html( $design['name'] ); ?>
+											<?php if ( $design['price'] > 0 ) : ?>
+												<em>+<?php echo esc_html( $money( $design['price'] ) ); ?></em>
+											<?php endif; ?>
+										</strong>
+										<?php if ( '' !== $design['note'] ) : ?>
+											<small><?php echo esc_html( $design['note'] ); ?></small>
+										<?php endif; ?>
+									</span>
+								</label>
+							<?php endforeach; ?>
+						</div>
+					</fieldset>
+				<?php endif; ?>
+
 				<?php if ( $slots ) : ?>
+					<div data-yp-vault-own>
 					<p class="yp-print__section-title">
 						<?php echo esc_html( $vault ? __( 'Color every part', 'yeffoprint' ) : __( 'Choose your filament', 'yeffoprint' ) ); ?>
 					</p>
@@ -440,6 +495,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					<?php endforeach; ?>
 
 					<p class="yp-print__note"><?php esc_html_e( 'Photos come from each filament brand. Colors can look slightly different in person.', 'yeffoprint' ); ?></p>
+					</div>
 				<?php endif; ?>
 
 				<?php if ( count( $plates ) > 1 ) : ?>

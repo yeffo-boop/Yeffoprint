@@ -133,12 +133,19 @@ class YeffoPrint_Print_Controller {
 			return $front;
 		}
 
-		$picks = YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size, $front ) : [] );
+		// A YeffoVault in one of the special designs: it settles every color, the lid picture and the lid text.
+		$design_id = sanitize_key( (string) $request->get_param( 'design' ) );
+		$design    = '' !== $design_id ? YeffoPrint_Vault_Designs::resolve( $design_id, $print_id, $size, $front ) : null;
+		if ( is_wp_error( $design ) ) {
+			return $design;
+		}
+
+		$picks = $design ? $design['picks'] : YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size, $front ) : [] );
 		if ( is_wp_error( $picks ) ) {
 			return $picks;
 		}
 
-		$addons = YeffoPrint_Print_Meta::resolve_addons(
+		$addons = $design ? $design['addons'] : YeffoPrint_Print_Meta::resolve_addons(
 			$print_id,
 			$request->get_param( 'text' ),
 			$request->get_param( 'image_id' ),
@@ -173,6 +180,7 @@ class YeffoPrint_Print_Controller {
 			YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR => $addons['image_color'],
 			YeffoPrint_Cart_Item_Keys::PRINT_PLATE       => $plate,
 			YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE => $addons['image_style'],
+			YeffoPrint_Cart_Item_Keys::PRINT_DESIGN      => $design['design'] ?? null,
 		] );
 		YeffoPrint_Cart_Pricing::allow_next_add( false );
 

@@ -3,7 +3,7 @@
  * the texture that prints and all"). Draws the pieces yeffovault-worker.js
  * builds: printed layer lines worked out in the shader, light from a window
  * and a room that settles into soft shadows once the case stands still, and
- * sample vials in the slots.
+ * sample vials (or pens, pen needles and alcohol pads) in the slots.
  *
  * window.YPVaultPreview( wrap, { threeUrl, photo } ) resolves with
  * { model, colors, plate, view, vials, pause, resume, snapshot }.
@@ -355,8 +355,124 @@
 
 	function soft( m ) { m.onBeforeCompile = function ( sh ) { sh.fragmentShader = sh.fragmentShader.replace( '#include <lights_fragment_maps>', '#include <lights_fragment_maps>\niblIrradiance*=.15;' ); }; m.customProgramCacheKey = function () { return 'soft'; }; return m; }
 
+	function lathe( pts, seg ) {
+		return new THREE.LatheGeometry( pts.map( function ( p ) { return new THREE.Vector2( p[ 0 ], p[ 1 ] ); } ), seg || 36 );
+	}
+
+	function plastic( color, roughness ) {
+		return soft( new THREE.MeshPhysicalMaterial( { color: new THREE.Color( color ).multiplyScalar( 0.7 ), roughness: roughness } ) );
+	}
+
+	/** A texture drawn on a small canvas. */
+	function drawn( w, h, draw ) {
+		var c = document.createElement( 'canvas' );
+		c.width = w; c.height = h;
+		draw( c.getContext( '2d' ) );
+		var t = new THREE.CanvasTexture( c );
+		t.colorSpace = THREE.SRGBColorSpace; t.anisotropy = 8;
+		return t;
+	}
+
+	/** Adds a mesh that casts and takes shadows. */
+	function put( group, geo, mat, x, y, z ) {
+		var o = new THREE.Mesh( geo, mat );
+		o.position.set( x || 0, y || 0, z || 0 );
+		o.castShadow = o.receiveShadow = true;
+		group.add( o );
+		return o;
+	}
+
+	var PEN_COLORS = [ 0xe9ebee, 0x1f6fb8, 0xec008c, 0x23272f ];
+
+	/** An 18 mm pen lying in its slot: p.y is the bottom of the V it rests in. */
+	function addPen( p, n, group ) {
+		var R = 9;
+		var color = PEN_COLORS[ n % PEN_COLORS.length ];
+		var g = new THREE.Group();
+		var steel = new THREE.MeshStandardMaterial( { color: 0xc9ccd0, metalness: 1, roughness: 0.28 } );
+		var body = plastic( color, 0.32 );
+		var dial = plastic( 0x23272f === color ? 0x3a404a : 0xb9bfc7, 0.4 );
+		// Drawn standing on its cap, then laid down.
+		put( g, lathe( [ [ 0, 0 ], [ R - 2, 0 ], [ R - 0.4, 1.2 ], [ R, 3 ], [ R, 64 ], [ 0, 64 ] ], 56 ), body );
+		put( g, lathe( [ [ R + 0.05, 62.5 ], [ R + 0.35, 62.7 ], [ R + 0.35, 65 ], [ R + 0.05, 65.2 ] ], 56 ), steel );
+		put( g, lathe( [ [ R - 1, 64 ], [ R - 0.5, 65 ], [ R - 0.5, 132 ], [ R - 1, 134 ], [ 0, 134 ] ], 56 ), body );
+		put( g, lathe( [ [ R - 2.2, 133 ], [ R - 2.2, 137 ], [ 0, 137 ] ], 48 ), steel );
+		put( g, lathe( [ [ R - 1.6, 136 ], [ R - 1, 137 ], [ R - 1, 153 ], [ R - 1.6, 154.5 ], [ R - 3, 155.5 ], [ 0, 155.8 ] ], 48 ), dial );
+		for ( var i = 0; i < 24; i++ ) {
+			var a = i / 24 * 6.2832;
+			put( g, new THREE.BoxGeometry( 0.7, 13, 0.7 ), dial, Math.cos( a ) * ( R - 1 ), 145, Math.sin( a ) * ( R - 1 ) );
+		}
+		// The clip and the dose window face up.
+		put( g, new THREE.BoxGeometry( 4, 38, 1.1 ), steel, 0, 24, R + 1.5 );
+		put( g, new THREE.BoxGeometry( 4, 3, 3 ), steel, 0, 6, R );
+		put( g, new THREE.BoxGeometry( 5.4, 11, 0.8 ), plastic( 0x0c0d10, 0.15 ), 0, 121, R - 0.75 );
+		var dose = drawn( 128, 256, function ( c ) {
+			c.fillStyle = '#f4f4f0'; c.fillRect( 0, 0, 128, 256 );
+			c.fillStyle = '#14161f'; c.translate( 64, 128 ); c.rotate( -Math.PI / 2 );
+			c.font = '800 92px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText( '0', 0, 0 );
+		} );
+		put( g, new THREE.PlaneGeometry( 3.6, 7 ), new THREE.MeshStandardMaterial( { map: dose, roughness: 0.4 } ), 0, 121, R - 0.3 );
+		g.rotation.x = -Math.PI / 2;
+		var laid = new THREE.Group();
+		laid.add( g );
+		laid.rotation.y = -Math.PI / 2;
+		laid.position.set( p.x - 78 + n % 2, p.y + R * Math.SQRT2 + 0.05, p.z );
+		group.add( laid );
+	}
+
+	/** Pen needles in their outer caps, seal up. */
+	function addNeedles( slots, group ) {
+		var cap = plastic( 0xf2f4f6, 0.35 );
+		var foil = plastic( 0xffffff, 0.5 );
+		var seal = soft( new THREE.MeshStandardMaterial( { color: 0xdcdcdc, roughness: 0.5, map: drawn( 256, 256, function ( c ) {
+			c.fillStyle = '#fff'; c.fillRect( 0, 0, 256, 256 );
+			c.fillStyle = '#2f8f5b'; c.fillRect( 0, 96, 256, 64 );
+			c.fillStyle = '#fff'; c.font = '800 46px Arial'; c.textAlign = 'center'; c.fillText( '4mm', 128, 145 );
+			c.fillStyle = '#14161f'; c.font = '700 34px Arial'; c.fillText( '32G', 128, 210 );
+		} ) } ) );
+		var g = new THREE.Group();
+		put( g, lathe( [ [ 0, 0 ], [ 4.4, 0 ], [ 4.8, 1 ], [ 5, 19 ], [ 7.4, 21 ], [ 7.6, 29 ], [ 8, 29.2 ], [ 8, 30.4 ], [ 0, 30.4 ] ], 40 ), cap );
+		put( g, lathe( [ [ 0, 30.5 ], [ 7.6, 30.5 ], [ 7.6, 30.7 ], [ 0, 30.7 ] ], 40 ), foil );
+		put( g, new THREE.CircleGeometry( 7.4, 40 ), seal, 0, 30.8, 0 ).rotation.x = -Math.PI / 2;
+		slots.forEach( function ( p ) {
+			var one = g.clone();
+			one.position.set( p.x, p.y + 0.6, p.z );
+			one.rotation.y = Math.sin( p.x * 7 + p.z * 3 ) * 0.35;
+			group.add( one );
+		} );
+	}
+
+	/** A stack of alcohol pads in each pocket. */
+	function addPads( slots, group ) {
+		if ( ! slots.length ) {
+			return;
+		}
+		var side = plastic( 0xe8ecf1, 0.45 );
+		var top = soft( new THREE.MeshPhysicalMaterial( { color: 0xd8d8d8, roughness: 0.38, map: drawn( 512, 512, function ( c ) {
+			c.fillStyle = '#f6f8fb'; c.fillRect( 0, 0, 512, 512 );
+			c.fillStyle = '#1b5fa8'; c.fillRect( 0, 120, 512, 150 );
+			c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '800 62px Arial'; c.fillText( 'ALCOHOL', 256, 186 ); c.fillText( 'PREP PAD', 256, 250 );
+			c.fillStyle = '#1b5fa8'; c.font = '600 34px Arial'; c.fillText( '70% Isopropyl', 256, 340 );
+			c.strokeStyle = '#d3dae3'; c.lineWidth = 3; c.strokeRect( 26, 26, 460, 460 );
+		} ) } ) );
+		var geo = new THREE.BoxGeometry( 50, 1.15, 50 );
+		slots.forEach( function ( p ) {
+			for ( var i = 0; i < 14; i++ ) {
+				put( group, geo, [ side, side, top, side, side, side ], p.x + Math.sin( i * 5 ) * 0.6, p.y + 0.8 + i * 1.5, p.z + Math.cos( i * 3 ) * 0.6 ).rotation.y = Math.sin( i * 9 ) * 0.02;
+			}
+		} );
+	}
+
+	/** Shows what the case is for: a sample of everything it holds. */
+	function addContents( slots, group ) {
+		var of = function ( type ) { return slots.filter( function ( s ) { return s.type === type; } ); };
+		addVials( of( 's' ).concat( of( 'l' ) ), group );
+		of( 'pen' ).forEach( function ( p, i ) { addPen( p, i, group ); } );
+		addNeedles( of( 'ndl' ), group );
+		addPads( of( 'pad' ), group );
+	}
+
 	function addVials( slots, group ) {
-		var lathe = function ( pts, seg ) { return new THREE.LatheGeometry( pts.map( function ( p ) { return new THREE.Vector2( p[ 0 ], p[ 1 ] ); } ), seg || 36 ); };
 		var glass = glassMat();
 		var alu = new THREE.MeshStandardMaterial( { color: 0xc9ccd0, metalness: 1, roughness: 0.32 } );
 		var paper = new THREE.MeshStandardMaterial( { color: 0xffffff, roughness: 0.7 } );
@@ -507,7 +623,7 @@
 			}
 			return mesh;
 		} );
-		addVials( m.slots, vialGroup );
+		addContents( m.slots, vialGroup );
 		dims = { W: m.size.w, D: m.size.d, H: m.hinge.y, T: m.size.h - m.hinge.y };
 		frame();
 		dirty++;

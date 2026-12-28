@@ -160,4 +160,6 @@ class YeffoPrint_Cart_Item_Keys {
 	// The image's placement and color mode (sanitize_image_style()), or
 	// null when no image was added.
 	public const PRINT_IMAGE_STYLE = 'yp_print_image_style';
+	// The special design picked for a YeffoVault (YeffoPrint_Vault_Designs::resolve()), or null.
+	public const PRINT_DESIGN      = 'yp_print_design';
 }

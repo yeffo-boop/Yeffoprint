@@ -406,15 +406,19 @@ function trace(c, unit, speck = 0.3) {
  * o = { text, image: loaded <img> or null, scale: %, rotate: degrees, area: { w, h } mm, font: url }
  * o.match prints the picture in several filaments: see colorShapes().
  * o.front = the text on the front, o.frontArea = its room in mm.
- * Returns { text, image, images, front } outlines, or null when the case has none.
+ * Special designs also send o.inside = the message inside the lid (o.insideArea) and
+ * o.tray = { image, match, scale }, a picture across the whole tray (o.trayArea).
+ * Returns { text, image, images, front, inside, tray } outlines, or null when the case has none.
  */
 export async function art(o) {
 	const text = (o.text || '').trim();
 	const match = o.match && o.match.length ? o.match : null;
 	const picture = o.image ? (match ? cutout(o.image) : shape(o.image)) : null;
 	const front = (o.front || '').trim();
-	if (!text && !picture && !front) return null;
-	if (text || front) await loadFont(o.font);
+	const inside = (o.inside || '').trim();
+	const tray = o.tray && o.tray.image && o.tray.match ? o.tray : null;
+	if (!text && !picture && !front && !inside && !tray) return null;
+	if (text || front || inside) await loadFont(o.font);
 	const w = Math.round(o.area.w * DETAIL);
 	const h = Math.round(o.area.h * DETAIL);
 	const all = { x: 0, y: 0, w, h };
@@ -433,7 +437,16 @@ export async function art(o) {
 			textBox = { x: 0, y: top + gap, w, h: h - top - gap };
 		}
 	}
-	const out = { text: null, image: null, images: [], front: null };
+	const out = { text: null, image: null, images: [], front: null, inside: null, tray: null };
+	if (inside) {
+		const c = canvas(o.insideArea.w * DETAIL, o.insideArea.h * DETAIL);
+		drawText(c.getContext('2d'), inside, { x: 0, y: 0, w: c.width, h: c.height });
+		out.inside = trace(c, DETAIL);
+	}
+	if (tray) {
+		const box = { x: 0, y: 0, w: Math.round(o.trayArea.w * DETAIL), h: Math.round(o.trayArea.h * DETAIL) };
+		out.tray = colorShapes(tray.image, tray.match, box.w, box.h, box, (tray.scale || 100) / 100, 0);
+	}
 	if (front) {
 		const box = { x: 0, y: 0, w: Math.round(o.frontArea.w * FRONT_DETAIL), h: Math.round(o.frontArea.h * FRONT_DETAIL) };
 		const c = canvas(box.w, box.h);
@@ -453,6 +466,27 @@ export async function art(o) {
 		out.image = trace(c, DETAIL);
 	}
 	return out;
+}
+
+/**
+ * The art() options for a special design (class-vault-designs.php): d = { parts:
+ * { part: filament id }, lid, tray: { scale, rotate, matches: [ { from, filament_id } ] }
+ * or null, inside }, pictures = { lid, tray } as loaded images, room = the worker's `area` answer.
+ */
+export function designArt(d, pictures, room) {
+	// A color that matches the piece it sits on needs no piece of its own.
+	const match = (picture, on) => picture.matches.map((m) => ({ from: m.from, key: m.filament_id && String(m.filament_id) !== String(d.parts[on]) ? String(m.filament_id) : '' }));
+	return {
+		image: (d.lid && pictures.lid) || null,
+		match: d.lid ? match(d.lid, 'lid') : null,
+		scale: d.lid ? d.lid.scale : 100,
+		rotate: d.lid ? d.lid.rotate : 0,
+		area: room.area,
+		inside: d.inside,
+		insideArea: room.inside,
+		tray: d.tray && pictures.tray ? { image: pictures.tray, match: match(d.tray, 'insert'), scale: d.tray.scale } : null,
+		trayArea: room.tray,
+	};
 }
 
 /** type = the file's MIME type, when the address doesn't end in .svg. */

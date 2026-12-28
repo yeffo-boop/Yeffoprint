@@ -31,10 +31,12 @@
 	var noteEl = root.querySelector( '[data-yp-vault-note]' );
 	var fileInput = root.querySelector( '[data-yp-image-file]' );
 	var preview = null, tools = null, builder = null;
-	var picture = null, view = 'open', built = '', wanted = '', token = 0, timer = null;
+	var pictures = {}, picture = null, view = 'open', built = '', wanted = '', token = 0, timer = null;
 
-	function count( ml ) {
-		return Math.max( 0, parseInt( root.querySelector( '[data-yp-vault-count="' + ml + '"]' ).value, 10 ) || 0 );
+	/** How many the customer picked: '3' and '10' mL vials, or 'pens', 'needles' and 'pads' on the pen case. */
+	function count( what ) {
+		var input = root.querySelector( '[data-yp-vault-count="' + what + '"]' );
+		return input ? Math.max( 0, parseInt( input.value, 10 ) || 0 ) : 0;
 	}
 
 	function value( selector ) {
@@ -59,7 +61,34 @@
 		return out;
 	}
 
+	/** The special design they picked (class-vault-designs.php), or null for their own colors. */
+	function design() {
+		return root.ypVaultDesign ? root.ypVaultDesign() : null; // print-product.js
+	}
+
+	/** A design's picture, loaded once. */
+	function load( place ) {
+		if ( ! place ) {
+			return null;
+		}
+		pictures[ place.url ] = pictures[ place.url ] || tools.loadImage( place.url );
+		return pictures[ place.url ];
+	}
+
 	function order() {
+		var d = design();
+		var case_ = {
+			style: cfg.style,
+			n3: count( '3' ),
+			n10: count( '10' ),
+			pens: 'pens' === cfg.holds ? { pens: count( 'pens' ), needles: count( 'needles' ), pads: count( 'pads' ) } : null,
+			front: addonOn( 'front' ) ? value( '[data-yp-front]' ).trim() : ''
+		};
+		return Object.assign( case_, d ? { design: d, colors: d.parts } : ownLook() );
+	}
+
+	/** Their own colors, lid text and logo. */
+	function ownLook() {
 		var chosen = picks();
 		var colors = {};
 		Object.keys( chosen ).forEach( function ( part ) {
@@ -68,12 +97,8 @@
 			}
 		} );
 		return {
-			style: cfg.style,
-			n3: count( '3' ),
-			n10: count( '10' ),
 			colors: colors,
 			text: addonOn( 'text' ) ? value( '[data-yp-text]' ).trim() : '',
-			front: addonOn( 'front' ) ? value( '[data-yp-front]' ).trim() : '',
 			picture: addonOn( 'image' ) ? picture : null,
 			match: root.ypVaultMatch ? root.ypVaultMatch() : null, // print-product.js
 			scale: parseInt( value( '[data-yp-image-scale]' ), 10 ) || 100,
@@ -84,10 +109,18 @@
 	/** Two orders with the same answer here are the same shape. */
 	function shapeOf( o ) {
 		var c = o.colors;
-		return JSON.stringify( [ o.n3, o.n10, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
+		return JSON.stringify( [ o.design && o.design.id, o.n3, o.n10, o.pens, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
 	}
 
 	function paint() {
+		var d = design();
+		if ( d ) {
+			var look = {};
+			Object.keys( d.parts ).forEach( function ( part ) { look[ part ] = d.filaments[ d.parts[ part ] ]; } );
+			Object.keys( d.filaments ).forEach( function ( id ) { look[ 'image:' + id ] = look[ 'tray:' + id ] = d.filaments[ id ]; } );
+			preview.colors( look );
+			return;
+		}
 		var chosen = picks();
 		var colors = {};
 		Object.keys( chosen ).forEach( function ( part ) {
@@ -109,7 +142,7 @@
 	function build() {
 		var o = order();
 		var shape = shapeOf( o );
-		if ( ! preview || ! ( o.n3 + o.n10 ) ) {
+		if ( ! preview || ! ( o.pens ? o.pens.pens : o.n3 + o.n10 ) ) {
 			return;
 		}
 		if ( shape === built ) {
@@ -122,8 +155,13 @@
 		wanted = shape;
 		var mine = ++token;
 		stageEl.classList.add( 'is-loading' );
-		var base = { style: o.style, n3: o.n3, n10: o.n10, colors: o.colors };
-		var art = ! o.text && ! o.front && ! o.picture ? Promise.resolve( null ) : builder.ask( 'area', base ).then( function ( a ) {
+		var base = { style: o.style, n3: o.n3, n10: o.n10, pens: o.pens, colors: o.colors };
+		var art = ! o.text && ! o.front && ! o.picture && ! o.design ? Promise.resolve( null ) : builder.ask( 'area', base ).then( function ( a ) {
+			if ( a.ok && o.design ) {
+				return Promise.all( [ load( o.design.lid ), load( o.design.tray ) ] ).then( function ( p ) {
+					return tools.art( Object.assign( tools.designArt( o.design, { lid: p[ 0 ], tray: p[ 1 ] }, a ), { front: o.front, frontArea: a.front, font: cfg.font } ) );
+				} );
+			}
 			return a.ok ? tools.art( { text: o.text, image: o.picture, match: o.match, scale: o.scale, rotate: o.rotate, area: a.area, front: o.front, frontArea: a.front, font: cfg.font } ) : null;
 		} );
 		art.then( function ( outlines ) {
@@ -234,7 +272,10 @@
 	form.addEventListener( 'change', function ( event ) {
 		var t = event.target;
 		var slot = t.closest( '[data-yp-part]' );
-		if ( slot ) {
+		if ( 'vault_design' === t.name ) {
+			flash( t.value ? t.getAttribute( 'data-name' ) : 'Your own colors' );
+			look( 'top' );
+		} else if ( slot ) {
 			flash( slot.querySelector( '.yp-print-slot__label strong' ).textContent + ': ' + ( t.getAttribute( 'data-name' ) || '' ) );
 			var from = SEEN_FROM[ slot.getAttribute( 'data-yp-part' ) ];
 			if ( from ) {

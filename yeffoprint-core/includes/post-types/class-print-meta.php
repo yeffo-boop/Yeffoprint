@@ -793,7 +793,7 @@ class YeffoPrint_Print_Meta {
 			// Lid text / image print in any active filament color.
 			'addon_colors' => array_values( self::addon_filaments( $print_id, $filaments ) ),
 			// Slot prices and limits of a YeffoVault, null for any other item.
-			'vault'        => $vault ? array_merge( $vault, [ 'limits' => YeffoPrint_Print_Vault::limits(), 'front_max' => YeffoPrint_Print_Vault::FRONT_MAX ] ) : null,
+			'vault'        => $vault ? array_merge( $vault, [ 'limits' => 'pens' === $vault['holds'] ? YeffoPrint_Print_Vault::pen_limits() : YeffoPrint_Print_Vault::limits(), 'front_max' => YeffoPrint_Print_Vault::FRONT_MAX ] ) : null,
 			'slots'        => $slots,
 		];
 	}
@@ -857,7 +857,7 @@ class YeffoPrint_Print_Meta {
 	 */
 	public static function resolve_size( int $print_id, $size ) {
 		if ( YeffoPrint_Print_Vault::settings( $print_id ) ) {
-			return YeffoPrint_Print_Vault::resolve_size( $size );
+			return YeffoPrint_Print_Vault::resolve_size( $print_id, $size );
 		}
 
 		$sizes = self::get_sizes( $print_id );
@@ -1051,6 +1051,12 @@ class YeffoPrint_Print_Meta {
 		$image_id = (int) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE ] ?? 0 );
 		$rows     = [];
 
+		$design = (string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_DESIGN ]['name'] ?? '' );
+		if ( '' !== $design ) {
+			$rows[]   = [ 'label' => __( 'Design', 'yeffoprint-core' ), 'value' => $design, 'url' => '' ];
+			$image_id = 0; // Its lid picture is ours, not something the customer added.
+		}
+
 		$plate = self::plate_name( (string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' ) );
 		if ( '' !== $plate ) {
 			$rows[] = [ 'label' => __( 'Top & bottom finish', 'yeffoprint-core' ), 'value' => $plate, 'url' => '' ];
@@ -1122,10 +1128,16 @@ class YeffoPrint_Print_Meta {
 	/**
 	 * The size's price (or base price) plus every picked color's extra
 	 * charge plus any lid text / image charge, per item — read live,
-	 * never cached in the cart.
+	 * never cached in the cart. $design = a YeffoVault's PRINT_DESIGN.
 	 */
-	public static function unit_price( int $print_id, array $picks, string $size = '', string $text = '', int $image_id = 0, string $plate = '', string $image_mode = 'single', string $front_text = '' ): float {
-		$price = self::price_for_size( $print_id, $size ) + self::addons_price( $print_id, $text, $image_id, $image_mode ) + YeffoPrint_Print_Vault::front_price( $print_id, $front_text ) + self::plate_price( $print_id, $plate );
+	public static function unit_price( int $print_id, array $picks, string $size = '', string $text = '', int $image_id = 0, string $plate = '', string $image_mode = 'single', string $front_text = '', ?array $design = null ): float {
+		$price = self::price_for_size( $print_id, $size ) + YeffoPrint_Print_Vault::front_price( $print_id, $front_text ) + self::plate_price( $print_id, $plate );
+
+		// A special design is one price: its lid picture and filaments are in it.
+		if ( $design ) {
+			return round( $price + YeffoPrint_Vault_Designs::price( $design ), 2 );
+		}
+		$price += self::addons_price( $print_id, $text, $image_id, $image_mode );
 
 		foreach ( $picks as $pick ) {
 			$filament_id = absint( $pick['filament_id'] ?? 0 );
