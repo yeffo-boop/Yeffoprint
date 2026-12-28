@@ -127,7 +127,7 @@
 		build( v, 'YeffoVault ' + number + ' ' + v.size ).then( function ( out ) {
 			var link = document.createElement( 'a' );
 			link.href = URL.createObjectURL( out.blob );
-			link.download = ( number ? number + '-' : '' ) + 'YeffoVault-' + ( v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL' ) + '.3mf';
+			link.download = ( number ? number + '-' : '' ) + 'YeffoVault-' + ( v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL' ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf';
 			document.body.appendChild( link );
 			link.click();
 			link.remove();
