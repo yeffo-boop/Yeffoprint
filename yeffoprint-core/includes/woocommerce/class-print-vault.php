@@ -409,14 +409,14 @@ class YeffoPrint_Print_Vault {
 			'description' => "A rugged vial case built around what you keep in it. Tell us how many 3 mL and 10 mL vials you have and we print a case with exactly that many slots.\n\nEvery part gets its own color: lid, lid lines, base, insert, slot rings and latches. Add your own text to the lid and the front, or your logo to the lid. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws. Vials aren't included.",
 		] );
 		$this->create_once( self::PENS_SETUP_OPTION, [
-			'title'       => 'YeffoVault Pen Case',
-			'slug'        => 'yeffovault-pen-case',
+			'title'       => 'YeffoVault Quiver',
+			'slug'        => 'yeffovault-quiver',
 			'status'      => 'draft',
 			'price'       => 26,
 			'vault'       => [ 'style' => 'field', 'holds' => 'pens', 'per_pen' => 6, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
 			'parts'       => array_diff_key( array_merge( self::PARTS, self::PEN_PARTS ), [ 'ring10' => 1 ] ),
-			'photo_alt'   => 'YeffoVault pen case, open, with two injection pens, pen needles and alcohol pads',
-			'description' => "A rugged case for your injection pens, with pen needles and alcohol pads right behind them. Tell us how many pens you carry and we print a case that fits them.\n\nRibs inside the lid keep the pens and pads in their places when the case is turned over. Every part gets its own color, and you can add your own text or logo. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws.\n\nFits pens up to 170 mm long and 21 mm thick, and alcohol pads up to 50 x 50 mm. Pens, needles and pads aren't included.",
+			'photo_alt'   => 'YeffoVault Quiver injection pen case, open, with two injection pens, pen needles and alcohol pads',
+			'description' => "A rugged injection pen case, with pen needles and alcohol pads right behind them. Tell us how many pens you carry and we print a case that fits them.\n\nRibs inside the lid keep the pens and pads in their places when the case is turned over. Every part gets its own color, and you can add your own text or logo. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws.\n\nFits pens up to 170 mm long and 21 mm thick, and alcohol pads up to 50 x 50 mm. Pens, needles and pads aren't included.",
 		] );
 	}
 
