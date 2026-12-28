@@ -3,7 +3,8 @@
  * YeffoVault: the shop's slot limits (class-print-vault.php fits()) must match
  * the model that draws and prints the case (assets/vault/yeffovault-model.js
  * layout()), or a customer could order a case that can't be built. Also checks
- * the size text that carries the counts through the cart and the order.
+ * the size text that carries the counts through the cart and the order, and
+ * that the storage box holds what its page says.
  */
 define( 'ABSPATH', __DIR__ );
 require __DIR__ . '/../yeffoprint-core/includes/woocommerce/class-print-vault.php';
@@ -16,9 +17,17 @@ const vault = new Function( src + ';return createVault;' )()( {}, { w: 1, cap: 1
 const out = [];
 for ( let a = 0; a <= 102; a++ ) for ( let b = 0; b <= 42; b++ ) out.push( a + b && a <= 100 && b <= 40 && vault.layout( 'field', a, b ) ? 1 : 0 );
 for ( let pens = 0; pens <= 7; pens++ ) for ( let needles = 0; needles <= 30; needles++ ) for ( let pads = 0; pads <= 3; pads++ ) out.push( vault.layout( 'field', { pens, needles, pads } ) ? 1 : 0 );
-console.log( out.join( '' ) );
+const box = {};
+for ( const size of [ 's', 'm', 'l' ] ) for ( const set of [ '', 'bins', 'batteries', 'cards' ] ) {
+	const L = vault.layout( 'field', { box: size, set } );
+	const n = ( type ) => L.slots.filter( ( s ) => type === s.type ).length;
+	const room = 'Inside ' + [ L.IW, L.ID, L.H - L.S.floor - L.S.top - 2.7 ].map( ( mm ) => ( mm / 25.4 ).toFixed( 1 ) ).join( ' x ' ) + '"';
+	box[ size + set ] = { room, fits: { '': 'One open space', bins: L.sections + ' sections', batteries: n( 'aa' ) + ' AA + ' + n( 'aaa' ) + ' AAA', cards: n( 'sd' ) + ' SD + ' + n( 'msd' ) + ' microSD' + ( n( 'pocket' ) ? ' + USB pocket' : '' ) }[ set ] };
+}
+console.log( out.join( '' ) + '|' + JSON.stringify( box ) );
 JS;
-$model = trim( (string) shell_exec( 'node -e ' . escapeshellarg( $js ) . ' ' . escapeshellarg( __DIR__ . '/../yeffoprint-core/assets/vault/yeffovault-model.js' ) ) );
+[ $model, $box ] = explode( '|', trim( (string) shell_exec( 'node -e ' . escapeshellarg( $js ) . ' ' . escapeshellarg( __DIR__ . '/../yeffoprint-core/assets/vault/yeffovault-model.js' ) ) ) . '|', 2 );
+$box = json_decode( rtrim( $box, '|' ), true );
 
 $failed = 0;
 $check  = static function ( bool $ok, string $what ) use ( &$failed ): void {
@@ -59,5 +68,16 @@ foreach ( [ '', ' + ', '0 x 3 mL', '08 x 3 mL', ' + 4 x 10 mL', '8 x 3 mL + ', '
 	$check( null === YeffoPrint_Print_Vault::parse_size( $bad ), "size text refused: '$bad'" );
 }
 
-echo $failed ? "YeffoVault: $failed failed\n" : "YeffoVault: PHP and model agree on every slot count, vials and pens\n";
+foreach ( YeffoPrint_Print_Vault::BOXES as $size => [ $name, $room ] ) {
+	foreach ( YeffoPrint_Print_Vault::INSERTS as $set => [ $label, $end, $fits ] ) {
+		$made = $box[ $size . $set ] ?? [];
+		$text = YeffoPrint_Print_Vault::box_text( $size, $set );
+		$check( ( $made['room'] ?? '' ) === $room, "$name box: the page says $room, the model " . ( $made['room'] ?? 'nothing' ) );
+		$check( ( $made['fits'] ?? '' ) === $fits[ $size ], "$text: the page says {$fits[ $size ]}, the model " . ( $made['fits'] ?? 'nothing' ) );
+		$check( [ $size, $set ] === YeffoPrint_Print_Vault::parse_box( $text ) && null === YeffoPrint_Print_Vault::parse_size( $text ) && null === YeffoPrint_Print_Vault::parse_pens( $text ), "storage box text round trip: $text" );
+	}
+}
+$check( null === YeffoPrint_Print_Vault::parse_box( 'Medium box with vials' ), 'storage box text refused' );
+
+echo $failed ? "YeffoVault: $failed failed\n" : "YeffoVault: PHP and model agree on every slot count, vials, pens and storage boxes\n";
 exit( $failed ? 1 : 0 );

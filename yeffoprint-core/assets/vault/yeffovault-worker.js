@@ -3,7 +3,8 @@
  *
  * In : { id, kind: 'preview' | 'print', order }
  *      order = { style, n3, n10, colors: { part: '#rrggbb' or filament id }, art: what art() in yeffovault-art.js returned }
- *      The pen case sends pens: { pens, needles, pads } in place of n3 and n10.
+ *      The pen case sends pens: { pens, needles, pads } in place of n3 and n10,
+ *      the storage box { box: 's' | 'm' | 'l', set: 'bins' | 'batteries' | 'cards' | '' } as box.
  *      A detail in the same color as the part it sits on is cut in instead of
  *      set in, so colors decide the shape too (see inlays()).
  * Out: { id, ok, ... } or { id, error }
@@ -82,8 +83,9 @@ function mesh(v, piece, L) {
 }
 
 /** Where something standing in a slot touches down: the bottom of a vial, needle or pad slot, the V under a pen. */
-function rest(v, L, type) {
+function rest(v, L, { type, dep }) {
 	const face = L.S.floor + 0.2 + L.ins;
+	if (L.box) return dep ? face - dep : L.S.floor;
 	if ('pen' === type) return face - v.N.straight - v.N.r;
 	if ('pad' === type) return L.S.floor;
 	return face - ('ndl' === type ? v.N.ndep : v.T[type].dep);
@@ -91,7 +93,7 @@ function rest(v, L, type) {
 
 async function preview(order) {
 	const v = await engine();
-	const o = v.build(order.style, order.pens || order.n3, order.n10, { inlay: inlays(order.colors), art: order.art });
+	const o = v.build(order.style, order.box || order.pens || order.n3, order.n10, { inlay: inlays(order.colors), art: order.art });
 	if (!o) return { ok: false, tooBig: true };
 	const L = o.L;
 	const parts = v
@@ -105,19 +107,19 @@ async function preview(order) {
 		size: { w: L.w, d: L.d, h: L.H },
 		area,
 		hinge: { y: L.RIM, z: -(L.d / 2 + v.C.hingeOut) },
-		slots: L.slots.map((s) => ({ type: s.type, x: s.x, y: rest(v, L, s.type), z: -s.y })),
+		slots: L.slots.map((s) => ({ type: s.type, x: s.x, y: rest(v, L, s), z: -s.y, w: s.w, d: s.d })),
 	};
 }
 
 async function area(order) {
 	const v = await engine();
-	const L = v.layout(order.style, order.pens || order.n3, order.n10);
+	const L = v.layout(order.style, order.box || order.pens || order.n3, order.n10);
 	return L ? { ok: true, area: v.artArea(L), front: v.frontArea(L), tray: v.trayArea(L), inside: v.insideArea(L) } : { ok: false, tooBig: true };
 }
 
 async function print(order, settings) {
 	const v = await engine();
-	const o = v.build(order.style, order.pens || order.n3, order.n10, { inlay: inlays(order.colors), art: order.art });
+	const o = v.build(order.style, order.box || order.pens || order.n3, order.n10, { inlay: inlays(order.colors), art: order.art });
 	if (!o) return { ok: false, tooBig: true };
 	const profile = await fetch(url('p1s-settings.json')).then((r) => r.json());
 	const out = await loaded.file.project(o, order, profile, settings || {});

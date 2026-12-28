@@ -225,6 +225,21 @@
 			// A YeffoVault: customers pick slot counts instead of a size (class-print-vault.php).
 			var vault = meta[ META.vault ] && meta[ META.vault ].style ? meta[ META.vault ] : null;
 			var holdsPens = !! vault && 'pens' === vault.holds;
+			var holdsGear = !! vault && 'gear' === vault.holds;
+			// The storage box's inserts, in the page's order (INSERTS in class-print-vault.php).
+			var GEAR = [ [ 'bins', 'Compartments' ], [ 'batteries', 'Batteries' ], [ 'cards', 'Memory cards' ] ];
+			var gearPrice = function ( key, size, amount, label ) {
+				return '<div class="yp-field"><label for="yp-pr-gear-' + key + size + '">' + label + '</label><input type="number" step="0.01" min="0" id="yp-pr-gear-' + key + size + '" name="gear_' + key + '_' + size + '" value="' + ( parseFloat( amount ) || 0 ) + '" /></div>';
+			};
+			var gearHtml = function () {
+				var boxes = vault.boxes || {};
+				return '<div class="yp-field"><label>Empty box prices</label><p class="yp-field__hint">The small box is the base price above.</p><div class="yp-form__row">' + gearPrice( 'box', 'm', boxes.m, 'Medium ($)' ) + gearPrice( 'box', 'l', boxes.l, 'Large ($)' ) + '</div></div>' +
+					GEAR.map( function ( g ) {
+						var insert = ( vault.inserts || {} )[ g[ 0 ] ] || {};
+						return '<div class="yp-field"><label><input type="checkbox" name="gear_' + g[ 0 ] + '_on"' + ( insert.on ? ' checked' : '' ) + ' /> Offer the ' + g[ 1 ].toLowerCase() + ' insert</label>' +
+							'<div class="yp-form__row yp-form__row--three">' + gearPrice( g[ 0 ], 's', insert.s, 'Small adds ($)' ) + gearPrice( g[ 0 ], 'm', insert.m, 'Medium adds ($)' ) + gearPrice( g[ 0 ], 'l', insert.l, 'Large adds ($)' ) + '</div></div>';
+					} ).join( '' );
+			};
 			var addons = meta[ META.addons ] || {};
 			var plates = meta[ META.plates ] || {};
 			var activeSlot = slots.length ? 0 : -1;
@@ -259,10 +274,11 @@
 							'</div>' +
 							'<div class="yp-field"><label for="yp-pr-desc">Description</label><textarea id="yp-pr-desc" name="description" rows="3">' + YP.escapeHtml( isEdit ? ( print.content.raw || '' ).replace( /<[^>]+>/g, '' ).trim() : '' ) + '</textarea></div>' +
 							( vault ?
-								'<div class="yp-field"><label>YeffoVault slots</label>' +
-									'<p class="yp-field__hint">' + ( holdsPens ? 'Customers pick how many pens, needles and alcohol pad pockets they need. The price is the base price plus this for every pen, the first one too.' : 'Customers pick how many 3 mL and 10 mL slots they need. The price is the base price plus these.' ) + '</p>' +
+								( holdsGear ? gearHtml() : '' ) +
+								'<div class="yp-field"><label>' + ( holdsGear ? 'Printing' : 'YeffoVault slots' ) + '</label>' +
+									( holdsGear ? '' : '<p class="yp-field__hint">' + ( holdsPens ? 'Customers pick how many pens, needles and alcohol pad pockets they need. The price is the base price plus this for every pen, the first one too.' : 'Customers pick how many 3 mL and 10 mL slots they need. The price is the base price plus these.' ) + '</p>' ) +
 									'<div class="yp-form__row yp-form__row--three">' +
-										( holdsPens ?
+										( holdsGear ? '' : holdsPens ?
 											'<div class="yp-field"><label for="yp-pr-vault-pen">Each pen ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-pen" name="vault_pen" value="' + ( parseFloat( vault.per_pen ) || 0 ) + '" /></div>' :
 											'<div class="yp-field"><label for="yp-pr-vault-3">Each 3 mL slot ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-3" name="vault_3" value="' + ( parseFloat( vault.per_3ml ) || 0 ) + '" /></div>' +
 											'<div class="yp-field"><label for="yp-pr-vault-10">Each 10 mL slot ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-10" name="vault_10" value="' + ( parseFloat( vault.per_10ml ) || 0 ) + '" /></div>' ) +
@@ -733,12 +749,20 @@
 					body.meta[ META.vault ] = {
 						style: vault.style,
 						holds: vault.holds || 'vials',
-						per_3ml: holdsPens ? 0 : Math.max( 0, parseFloat( form.vault_3.value ) || 0 ),
-						per_10ml: holdsPens ? 0 : Math.max( 0, parseFloat( form.vault_10.value ) || 0 ),
+						per_3ml: holdsPens || holdsGear ? 0 : Math.max( 0, parseFloat( form.vault_3.value ) || 0 ),
+						per_10ml: holdsPens || holdsGear ? 0 : Math.max( 0, parseFloat( form.vault_10.value ) || 0 ),
 						per_pen: holdsPens ? Math.max( 0, parseFloat( form.vault_pen.value ) || 0 ) : 0,
 						front_price: Math.max( 0, parseFloat( form.vault_front.value ) || 0 ),
 						max_colors: Math.max( 1, parseInt( form.vault_colors.value, 10 ) || 3 )
 					};
+					if ( holdsGear ) {
+						var amount = function ( key, size ) { return Math.max( 0, parseFloat( form.elements[ 'gear_' + key + '_' + size ].value ) || 0 ); };
+						body.meta[ META.vault ].boxes = { m: amount( 'box', 'm' ), l: amount( 'box', 'l' ) };
+						body.meta[ META.vault ].inserts = {};
+						GEAR.forEach( function ( g ) {
+							body.meta[ META.vault ].inserts[ g[ 0 ] ] = { on: form.elements[ 'gear_' + g[ 0 ] + '_on' ].checked, s: amount( g[ 0 ], 's' ), m: amount( g[ 0 ], 'm' ), l: amount( g[ 0 ], 'l' ) };
+						} );
+					}
 				}
 				var seen = {};
 				body.meta[ META.sizes ] = [];

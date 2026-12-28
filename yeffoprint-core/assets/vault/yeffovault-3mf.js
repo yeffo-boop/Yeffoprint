@@ -36,11 +36,12 @@ const TITLES = {
 	name: 'Front text',
 };
 const PEN_TITLES = { insert: 'Pen insert', ring3: 'Slot outlines' };
+const BOX_TITLES = { insert: 'Insert', ring3: 'Slot outlines' };
 
 /** The color a piece prints in; the nameplate's back is the base's color. */
 const colorKey = (part) => ('nameplate' === part ? 'base' : part);
 const colorOf = (colors, part) => (part.includes(':') ? part.split(':')[1] : colors[colorKey(part)]);
-const titleOf = (part, pens) => (pens && PEN_TITLES[part]) || TITLES[part.split(':')[0]];
+const titleOf = (part, L) => (L.pens && PEN_TITLES[part]) || (L.box && BOX_TITLES[part]) || TITLES[part.split(':')[0]];
 
 function bounds(solids) {
 	const all = solids.map((s) => s.boundingBox());
@@ -59,28 +60,28 @@ export function plan(o, colors, maxColors) {
 	const object = (name, pieces, brim) => ({
 		name,
 		brim,
-		pieces: pieces.map(([part, m]) => ({ part, m, title: titleOf(part, o.L.pens), color: String(colorOf(colors, part)) })),
+		pieces: pieces.map(([part, m]) => ({ part, m, title: titleOf(part, o.L), color: String(colorOf(colors, part)) })),
 		box: bounds(pieces.map(([, m]) => m)),
 	});
 	const own = (kind) => o.parts.map(([n]) => n).filter((n) => n.startsWith(kind)); // 'image:12' = the piece in filament 12
 	add('Lid', ['lid', 'lettering', 'text', 'image', ...own('image:'), 'inside']);
 	add('Base', ['base', 'rim']);
-	add(titleOf('insert', o.L.pens), ['insert', 'ring3', 'ring10', ...own('tray:')]);
+	add(titleOf('insert', o.L), ['insert', 'ring3', 'ring10', ...own('tray:')]);
 	const small = [];
 	o.parts.filter(([n]) => 'latch' === n).forEach((p, i) => small.push(object('Latch ' + (i + 1), [p], true)));
 	const badge = o.parts.filter(([n]) => 'nameplate' === n || 'name' === n);
 	if (badge.length) small.push(object('Front text plate', badge, false));
 
 	const used = (list) => new Set(list.flatMap((x) => x.pieces.map((p) => p.color)));
-	const [lid, base, insert] = objects;
+	const [lid, base, insert] = objects; // An empty storage box has no insert.
 	const plates = [
 		{ name: '1 Lid', objects: [lid] },
 		{ name: '2 Base', objects: [base] },
 	];
-	const together = [insert, ...small];
+	const together = insert ? [insert, ...small] : small;
 	const shared = place({ objects: together });
 	if (used(together).size <= maxColors && shared && shared.tower) {
-		plates.push({ name: '3 Insert and small parts', objects: together });
+		plates.push({ name: insert ? '3 Insert and small parts' : '3 Small parts', objects: together });
 	} else {
 		plates.push({ name: '3 Insert', objects: [insert] }, { name: '4 Small parts', objects: small });
 	}

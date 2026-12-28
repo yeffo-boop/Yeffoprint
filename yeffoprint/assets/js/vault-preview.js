@@ -3,7 +3,7 @@
  * the texture that prints and all"). Draws the pieces yeffovault-worker.js
  * builds: printed layer lines worked out in the shader, light from a window
  * and a room that settles into soft shadows once the case stands still, and
- * sample vials (or pens, pen needles and alcohol pads) in the slots.
+ * sample vials (or pens, batteries, memory cards, small parts) in the slots.
  *
  * window.YPVaultPreview( wrap, { threeUrl, photo } ) resolves with
  * { model, colors, plate, view, vials, pause, resume, snapshot }.
@@ -463,6 +463,114 @@
 		} );
 	}
 
+	/** Standing batteries, a few slots left empty. */
+	function addBatteries( slots, r, h, color, group ) {
+		var steel = new THREE.MeshStandardMaterial( { color: 0xc9ccd0, metalness: 1, roughness: 0.3 } );
+		var wrap = new THREE.MeshStandardMaterial( { color: color, metalness: 0.75, roughness: 0.32 } );
+		var g = new THREE.Group();
+		put( g, lathe( [ [ 0, 0 ], [ r - 1, 0 ], [ r - 0.2, 0.4 ], [ r, 1 ], [ r, h * 0.7 ] ], 40 ), plastic( 0x17191d, 0.32 ) );
+		put( g, lathe( [ [ r, h * 0.7 ], [ r, h - 2.2 ], [ r - 0.7, h - 1.3 ], [ r - 1, h - 1.3 ] ], 40 ), wrap );
+		put( g, lathe( [ [ r - 0.9, h - 1.5 ], [ r * 0.42, h - 1.5 ], [ r * 0.38, h - 0.2 ], [ r * 0.3, h ], [ 0, h ] ], 32 ), steel );
+		slots.forEach( function ( p, i ) {
+			if ( i % 11 !== 7 ) {
+				var one = g.clone();
+				one.position.set( p.x, p.y + 0.1, p.z );
+				group.add( one );
+			}
+		} );
+	}
+
+	/** Memory cards on edge. looks: [ color, words ] each. */
+	function addCards( slots, w, h, t, looks, group ) {
+		if ( ! slots.length ) {
+			return;
+		}
+		var side = plastic( 0x17191d, 0.35 );
+		var geo = new THREE.BoxGeometry( w, h, t );
+		var faces = looks.map( function ( look ) {
+			return soft( new THREE.MeshStandardMaterial( { color: 0xdddddd, roughness: 0.45, map: drawn( 256, 340, function ( c ) {
+				c.fillStyle = look[ 0 ]; c.fillRect( 0, 0, 256, 340 );
+				c.fillStyle = '#fff'; c.font = '800 58px Arial'; c.textAlign = 'center'; c.fillText( look[ 1 ], 128, 80 );
+			} ) } ) );
+		} );
+		slots.forEach( function ( p, i ) {
+			if ( i % 11 !== 7 ) {
+				var face = faces[ Math.floor( Math.abs( Math.sin( i * 7.3 ) ) * faces.length ) % faces.length ];
+				put( group, geo, [ side, side, side, side, face, face ], p.x, p.y + 0.1 + h / 2, p.z ).rotation.x = -0.025;
+			}
+		} );
+	}
+
+	/** USB sticks lying in the memory card insert's pocket. */
+	function addSticks( p, group ) {
+		var steel = new THREE.MeshStandardMaterial( { color: 0xc9ccd0, metalness: 1, roughness: 0.3 } );
+		var colors = [ plastic( 0x17191d, 0.35 ), plastic( 0xb4232b, 0.35 ), plastic( 0xe9ebee, 0.35 ) ];
+		var body = new THREE.BoxGeometry( 17, 8, 34 ), plug = new THREE.BoxGeometry( 12, 4.5, 12 );
+		var n = Math.max( 1, Math.floor( ( p.d - 4 ) / 48 ) );
+		for ( var i = 0; i < n * 3; i++ ) {
+			var one = new THREE.Group();
+			put( one, body, colors[ i % 3 ], 0, 0, -6 );
+			put( one, plug, steel, 0, 0, 17 );
+			one.position.set( p.x, p.y + 4.2 + Math.floor( i / n ) * 8.1, p.z - p.d / 2 + ( i % n + 0.5 ) * p.d / n );
+			one.rotation.y = Math.sin( i * 5 ) * 0.03;
+			group.add( one );
+		}
+	}
+
+	/** Screws, nuts and beads lying loose in the open compartments. */
+	function addSmallParts( slots, group ) {
+		if ( ! slots.length ) {
+			return;
+		}
+		var metal = function ( color, rough ) { return new THREE.MeshStandardMaterial( { color: color, metalness: 1, roughness: rough } ); };
+		var steel = metal( 0xc9ccd0, 0.3 ), brass = metal( 0xd8b45a, 0.32 ), dark = metal( 0x6b7078, 0.42 );
+		// lies along x, centered
+		var screw = function ( l ) {
+			var pts = [ [ 0, 0 ], [ 1.4, 3 ] ];
+			for ( var z = 3; z < l - 2; z += 1.4 ) { pts.push( [ 1.4, z ], [ 2, z + 0.5 ], [ 1.4, z + 1 ] ); }
+			var geo = lathe( pts.concat( [ [ 1.6, l ], [ 3.4, l + 1.8 ], [ 3.2, l + 2.2 ], [ 0, l + 2.2 ] ] ), 14 );
+			geo.translate( 0, -l / 2, 0 );
+			geo.rotateZ( Math.PI / 2 );
+			return geo;
+		};
+		var hex = new THREE.Shape();
+		for ( var q = 0; q < 6; q++ ) { hex[ q ? 'lineTo' : 'moveTo' ]( 4.6 * Math.cos( q * Math.PI / 3 ), 4.6 * Math.sin( q * Math.PI / 3 ) ); }
+		hex.holes.push( new THREE.Path().absarc( 0, 0, 2.5, 0, 6.2832, true ) );
+		var nut = new THREE.ExtrudeGeometry( hex, { depth: 3, bevelSize: 0.3, bevelThickness: 0.3, bevelSegments: 2, curveSegments: 12 } );
+		nut.rotateX( -Math.PI / 2 );
+		var bead = new THREE.TorusGeometry( 2.6, 1.7, 10, 20 );
+		bead.rotateX( Math.PI / 2 );
+		// [ shape, materials, half length, height off the floor ]
+		var kinds = [
+			[ screw( 22 ), [ brass ], 13, 2.6 ],
+			[ nut, [ steel ], 5, 0.4 ],
+			[ bead, [ plastic( 0xec008c, 0.28 ), plastic( 0x00aeef, 0.28 ), plastic( 0xf2c300, 0.28 ) ], 5, 1.8 ],
+			[ screw( 14 ), [ steel ], 9, 2.6 ],
+			[ bead, [ plastic( 0x2f8f5b, 0.28 ), plastic( 0xf2f2ee, 0.28 ) ], 5, 1.8 ],
+			[ screw( 30 ), [ dark ], 17, 2.6 ]
+		];
+		var seed = 5, rnd01 = function () { seed = ( seed * 16807 ) % 2147483647; return seed / 2147483647; };
+		var spot = new THREE.Object3D();
+		slots.forEach( function ( p, i ) {
+			var kind = kinds[ i % kinds.length ], long = kind[ 2 ] > 5;
+			var n = Math.min( 120, Math.round( p.w * p.d / ( long ? 46 : 32 ) ) ), each = Math.ceil( n / kind[ 1 ].length ), k = 0;
+			kind[ 1 ].forEach( function ( material ) {
+				var pile = new THREE.InstancedMesh( kind[ 0 ], material, each );
+				for ( var j = 0; j < each; j++, k++ ) {
+					var turn = long ? ( rnd01() - 0.5 ) * 0.9 + ( rnd01() > 0.5 ? Math.PI : 0 ) : rnd01() * 3;
+					spot.rotation.set( long ? 0 : ( rnd01() - 0.5 ) * 0.5, turn, ( rnd01() - 0.5 ) * ( long ? 0.12 : 0.5 ) );
+					var ex = Math.max( 0, p.w / 2 - 2 - ( long ? kind[ 2 ] : 5 ) ), ez = Math.max( 0, p.d / 2 - 2 - ( long ? kind[ 2 ] * 0.44 + 3 : 5 ) );
+					spot.position.set( p.x + ( rnd01() * 2 - 1 ) * ex, p.y + kind[ 3 ] + Math.floor( k / n * 3 ) * 2.9, p.z + ( rnd01() * 2 - 1 ) * ez );
+					spot.updateMatrix();
+					pile.setMatrixAt( j, spot.matrix );
+				}
+				pile.castShadow = pile.receiveShadow = true;
+				pile.frustumCulled = false;
+				group.add( pile );
+			} );
+		} );
+	}
+
 	/** Shows what the case is for: a sample of everything it holds. */
 	function addContents( slots, group ) {
 		var of = function ( type ) { return slots.filter( function ( s ) { return s.type === type; } ); };
@@ -470,6 +578,12 @@
 		of( 'pen' ).forEach( function ( p, i ) { addPen( p, i, group ); } );
 		addNeedles( of( 'ndl' ), group );
 		addPads( of( 'pad' ), group );
+		addBatteries( of( 'aa' ), 7.05, 50.5, 0xb87333, group );
+		addBatteries( of( 'aaa' ), 5.1, 44.5, 0x1f6fb8, group );
+		addCards( of( 'sd' ), 24, 32, 2.1, [ [ '#1d2a44', '128GB' ], [ '#a32222', '64GB' ], [ '#22252b', '256GB' ] ], group );
+		addCards( of( 'msd' ), 11, 15, 1, [ [ '#22252b', '64' ], [ '#a32222', '32' ] ], group );
+		of( 'pocket' ).forEach( function ( p ) { addSticks( p, group ); } );
+		addSmallParts( of( 'bin' ), group );
 	}
 
 	function addVials( slots, group ) {

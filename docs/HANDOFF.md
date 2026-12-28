@@ -4,7 +4,9 @@
 
 **Open: max sheet length (2026-12-28), branch claude/project-thread-4lo0lz, 0.9.101.** See docs/SITE.md "Max sheet length". Tested on a throwaway WordPress install (Print runs send in a browser, every sticker layout, order status); not on a real print. Next: Jeff says merge, check it's live, he watches the next long order cut.
 
-**Open: Electric and Ghost special designs (2026-12-27), branch claude/project-thread-iydf4z, 0.9.100.** See docs/SITE.md "YeffoVault special designs". Added once by the plugin, hidden, at $10 (a suggestion, not decided). Tested on a throwaway WordPress install (every case in the preview, order, print files); not printed. Next: Jeff says merge, check both appear in Catalog › Special designs, he sets prices and switches them on.
+**Open: YeffoVault Loadout, the storage box (2026-12-28), branch claude/project-thread-iydf4z, 0.9.103.** See docs/SITE.md "YeffoVault Loadout". Tested on a throwaway WordPress install (page on desktop and phone, prices, cart, order, print files, dashboard forms); not printed, not opened in Bambu Studio. Next: Jeff says merge (goes on sale empty and with compartments), check it's live; after his fit test (1 to 3 dots, 2 = the current sizes) set `GEAR` in yeffovault-model.js if needed, then he ticks the battery and memory card inserts on.
+
+Closed: Electric and Ghost special designs (PR #609, 0.9.100), live but hidden 2026-12-27; Jeff sets prices and switches them on.
 
 **Open: YeffoVault Quiver, the pen case (PR #608, 0.9.99, live but hidden as draft 1344).** See docs/SITE.md "YeffoVault Quiver". Next: Jeff prints the fit test and says which needle hole (1 to 4 dots = 15.5, 16.5, 17.5, 18.5 mm) fits and whether pens and pads fit; set `N.needle` (and `np`, hole + 2 mm) in yeffovault-model.js, the same spacing in pens_fit(), and the picture if the look changes; merge, publish 1344, hide print 1086.
 

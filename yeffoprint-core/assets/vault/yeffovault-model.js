@@ -133,8 +133,117 @@ export function createVault(wasm) {
 			.forEach((s) => out.push(box(s.x - 1.3, s.x + 1.3, -s.y - 20, -s.y + 20, top, tray - 1), box(s.x - 20, s.x + 20, -s.y - 1.3, -s.y + 1.3, top, tray - 1)));
 		return out;
 	}
-	// n3 is the number of 3 mL slots, or { pens, needles, pads } for the pen case
+	/* ---- Loadout, the storage box: three fixed sizes, each with a set insert or none ---- */
+	const BOX = { s: [104, 64], m: [150, 104], l: [210, 150] }; // the insert's room, wide x deep
+	// Slot sizes: r = round, w x t = flat (cards stand on edge), px x py = room one takes, dep = how deep it stands in the tray (0 = on the case floor)
+	const GEAR = {
+		aa: { r: 7.6, px: 17.5, py: 17.5, dep: 0 },
+		aaa: { r: 5.7, px: 14, py: 14, dep: 0 },
+		sd: { w: 25.4, t: 2.9, px: 32, py: 8.6, dep: 20 },
+		msd: { w: 12, t: 1.9, px: 17, py: 7.4, dep: 9.5 },
+	};
+	const SETS = {
+		batteries: { s: [['aa', 3], ['aaa', 3]], m: [['aa', 5], ['aaa', 4]], l: [['aa', 7], ['aaa', 6]] },
+		cards: { s: [['sd', 1], ['msd', 2]], m: [['sd', 2], ['msd', 3]], l: [['sd', 3], ['msd', 4]] },
+	};
+	const POCKET = { s: 24, m: 26, l: 36 }; // the memory card insert's open pocket for USB sticks and card readers
+	const BINS = { s: [[1], [1, 1]], m: [[1], [1, 1, 1], [1, 1]], l: [[1, 1], [1, 1, 1, 1], [2, 1, 1]] }; // front to back, widths in each row
+	function boxLayout(style, { box: size, set }) {
+		if (!BOX[size] || (set && 'bins' !== set && !SETS[set])) return null;
+		const S = STYLE[style],
+			P = C.pad,
+			[W, D] = BOX[size],
+			slots = [];
+		if (SETS[set]) {
+			const cols = SETS[set][size],
+				pocket = 'cards' === set ? POCKET[size] : 0,
+				used = cols.reduce((q, [k, n]) => q + n * GEAR[k].px, pocket),
+				gap = (W - used) / (cols.length + (pocket ? 1 : 0));
+			let x = -W / 2;
+			cols.forEach(([k, n]) => {
+				const { px, py, dep } = GEAR[k],
+					rows = Math.floor(D / py);
+				for (let j = 0; j < rows; j++) for (let i = 0; i < n; i++) slots.push({ type: k, x: x + gap / 2 + (i + 0.5) * px, y: (j + 0.5 - rows / 2) * (D / rows), dep });
+				x += n * px + gap;
+			});
+			// clear of the finger notch and the case's cut-off corners
+			if (pocket) slots.push({ type: 'pocket', x: x + gap / 2 + pocket / 2 - 3, y: 0, w: pocket - 4, d: D - 14, dep: 0 });
+		}
+		const IW = W + 1 + 2 * P,
+			ID = D + 1 + 2 * P,
+			ins = T.l.dep + C.cap, // deep enough for a standing AA
+			RIM = S.floor + 0.2 + ins + 4;
+		return { S, box: size, set: set || '', sections: 'bins' === set ? BINS[size].flat().length : 0, slots, notch: 'bins' === set ? [] : pocketNotch(set), IW, ID, w: IW + 2 * C.wall, d: ID + 2 * C.wall, ins, RIM, LH: C.LH, H: RIM + C.LH, rows: [] };
+	}
+	const pocketNotch = (set) => ('cards' === set ? [[-1, 0]] : [[-1, 0], [1, 0]]);
+	/** The open compartments: a tray with a floor and rounded corners. The only insert that prints the right way up. */
+	function binInsert(L, K, ribs) {
+		const e = -(C.wall + C.fit),
+			t = 1.6,
+			X = L.w / 2 + e,
+			Y = L.d / 2 + e,
+			rows = BINS[L.box],
+			h = (2 * Y - t) / rows.length,
+			inner = K.fr([[e - t, 0], [e - t, L.ins + 2]]),
+			cuts = [];
+		rows.forEach((row, j) => {
+			const u = (2 * X - t) / row.reduce((a, b) => a + b, 0);
+			let x = -X + t;
+			row.forEach((n) => {
+				const bw = n * u - t,
+					bd = h - t,
+					cx = x + bw / 2,
+					cy = -Y + t + j * h + bd / 2;
+				// the floor curves up into the walls, so small parts slide out with a finger
+				const ring = (g, z) =>
+					CrossSection.square([bw - 7, bd - 7], true)
+						.offset(3.5 - g, 'Round', 2, 48)
+						.toPolygons()[0]
+						.map(([p, q]) => [p + cx, q + cy, z]);
+				cuts.push(now(Manifold.hull([...ring(3, 1.4), ...ring(0.9, 2.3), ...ring(0, 4.4), ...ring(0, L.ins + 1)]).intersect(inner)));
+				L.slots.push({ type: 'bin', x: cx, y: -cy, w: bw, d: bd, dep: L.ins - 1.4 });
+				x += n * u;
+			});
+		});
+		return U([K.fr([[e - 0.6, 0], [e, 0.6], [e, L.ins]]), ...ribs]).subtract(U(cuts));
+	}
+	function gearInsert(L, K, { plate, skirt, line, ribs, nt }) {
+		const solid = [],
+			cut = L.notch.map(([q, y]) => nt(q, y, 10)),
+			ring = [];
+		const block = (x, y, a, b, z0, z1) => box(x - a, x + a, y - b, y + b, z0, z1);
+		L.slots.forEach((s) => {
+			const { r, w, t } = GEAR[s.type] || { w: s.w, t: s.d },
+				y = -s.y;
+			if (r) {
+				// open tubes: a battery stands on the case floor
+				const tube = (R, z0, z1, R2 = R) => Manifold.cylinder(z1 - z0, R, R2, 48).translate(s.x, y, z0);
+				solid.push(tube(r + 1.2, 0, L.ins));
+				cut.push(tube(r, -1, L.ins + 1), tube(r + 0.9, -0.6, 0.5, r));
+				ring.push(tube(r + 1.2, 0, ART));
+				return;
+			}
+			const a = w / 2,
+				b = t / 2,
+				deep = s.dep || L.ins + 2;
+			solid.push(block(s.x, y, a + 1.4, b + 1.4, 0, s.dep ? s.dep + 1.4 : L.ins));
+			cut.push(block(s.x, y, a, b, -1, deep), Manifold.hull([block(s.x, y, a + 0.7, b + 0.7, -0.1, 0), block(s.x, y, a, b, 0.6, 0.7)]));
+			ring.push(block(s.x, y, a + 1.1, b + 1.1, 0, ART));
+		});
+		L.ring = { s: now(U(ring).intersect(plate)), l: null };
+		const e = -(C.wall + C.fit); // nothing past the outline, where the corners are cut off
+		return U([plate, U(solid).intersect(K.fr([[e - 0.6, 0], [e, 0.6], [e, L.ins]])), skirt, ...line, ...ribs]).subtract(U(cut));
+	}
+	// microSD cards stand too shallow to stay put on their own: a rib inside the lid stops just above each column of them
+	function cardRibs(L) {
+		const cards = L.slots.filter((s) => 'msd' === s.type),
+			top = L.S.top - 0.5,
+			ys = cards.map((s) => -s.y);
+		return [...new Set(cards.map((s) => s.x))].map((x) => box(x - 1.3, x + 1.3, Math.min(...ys) - 2, Math.max(...ys) + 2, top, L.LH + 4 - 6.5));
+	}
+	// n3 is the number of 3 mL slots, { pens, needles, pads } for the pen case, or { box, set } for the storage box
 	function layout(style, n3, n10) {
+		if (n3 && n3.box) return boxLayout(style, n3);
 		if (typeof n3 === 'object') return penLayout(style, n3);
 		const S = STYLE[style],
 			P = C.pad;
@@ -337,6 +446,8 @@ export function createVault(wasm) {
 				return [-q, q].map((c) => K.wall(cw(rib), side, c, 3));
 			};
 		const ribs = g ? [...['f', 'b'].flatMap((s) => at(s, L.w / 2 - C.ch)), ...['l', 'r'].flatMap((s) => at(s, L.d / 2 - C.ch))] : [];
+		if ('bins' === L.set) return binInsert(L, K, ribs);
+		if (L.box) return gearInsert(L, K, { plate, skirt, line, ribs, nt });
 		if (L.pens) return penInsert(L, K, { plate, skirt, line, ribs, nt });
 		L.ring = { s: null, l: null };
 		['s', 'l'].forEach((k) => {
@@ -513,6 +624,12 @@ export function createVault(wasm) {
 	const trayArea = (L) => ({ w: L.IW, h: L.ID });
 	/* where a special design's message goes inside the lid, y = its middle. The pen case keeps it between the ribs that hold the pens */
 	const insideArea = (L) => {
+		if ('cards' === L.set) {
+			// left of the ribs over the microSD cards
+			const right = Math.min(...L.slots.filter((s) => 'msd' === s.type).map((s) => s.x)) - 5;
+			const left = -L.IW / 2 + 8;
+			return { w: right - left, h: Math.min(34, L.ID * 0.5), x: (left + right) / 2, y: 0 };
+		}
 		if (!L.pens) return { w: L.IW * 0.72, h: Math.min(34, L.ID * 0.5), y: 0 };
 		const h = Math.min(30, L.pens * N.p - 5);
 		return { w: 90, h, y: -L.penTop + h / 2 + 2 };
@@ -688,12 +805,13 @@ export function createVault(wasm) {
 					.translate(0, 0, -1);
 			};
 		if (L.pens) inD.push(...penLidRibs(L));
+		if ('cards' === L.set) inD.push(...cardRibs(L));
 		// stiffening ribs inside the lid
 		if (!plain) {
 			const n = Math.max(2, Math.round(L.IW / 38)),
 				y = L.ID / 2 + 0.3,
 				room = insideArea(L),
-				words = art && art.inside && art.inside.length ? box(-room.w / 2 - 2, room.w / 2 + 2, room.y - room.h / 2 - 2, room.y + room.h / 2 + 2, S.top, S.top + 9) : null;
+				words = art && art.inside && art.inside.length ? box((room.x || 0) - room.w / 2 - 2, (room.x || 0) + room.w / 2 + 2, room.y - room.h / 2 - 2, room.y + room.h / 2 + 2, S.top, S.top + 9) : null;
 			for (let i = 1; i < n + 1; i++) {
 				const x = (i / (n + 1) - 0.5) * L.IW;
 				inD.push(
@@ -1022,7 +1140,9 @@ export function createVault(wasm) {
 		if (text && text.volume() > 0.01) extra.push(['text', text, { lid: 1 }]);
 		if (image && image.volume() > 0.01) extra.push(['image', image, { lid: 1 }]);
 		extra.push(...images);
-		let I = insert(L);
+		L.ring = { s: null, l: null };
+		let I = L.box && !L.set ? null : insert(L);
+		const upright = 'bins' === L.set;
 		const rings = [];
 		[
 			['ring3', 's'],
@@ -1035,7 +1155,7 @@ export function createVault(wasm) {
 			}
 		});
 		// a special design's tray picture: whatever the slots and their rings leave of it
-		if (art && art.tray)
+		if (art && art.tray && I && !upright)
 			art.tray.forEach(({ key, loops }) => {
 				const m = now(up(flat2(loops), I));
 				if (m.volume() < 0.05) return;
@@ -1043,7 +1163,7 @@ export function createVault(wasm) {
 				rings.push(['tray:' + key, m, { ins: 1 }]);
 			});
 		if (art && art.inside && art.inside.length)
-			extra.push(['inside', now(flatShape(art.inside).translate(0, insideArea(L).y).extrude(0.6).translate(0, 0, S.top)), { lid: 1 }]);
+			extra.push(['inside', now(flatShape(art.inside).translate(insideArea(L).x || 0, insideArea(L).y).extrude(0.6).translate(0, 0, S.top)), { lid: 1 }]);
 		// the band around the top of the base: one color change at a layer line
 		const band = Math.floor((RIM - 6.1) / 0.2) * 0.2,
 			rim = [];
@@ -1052,7 +1172,7 @@ export function createVault(wasm) {
 			B = now(B.intersect(box(-w, w, -d, d, -9, band)));
 		}
 		if (L.badge) extra.push(['nameplate', L.badge.plate, { badge: L.badge }], ['name', L.badge.word, { badge: L.badge }]);
-		parts.unshift(['base', B, {}], ...rim, ['insert', I, { ins: 1 }], ...rings, ['lid', D, { lid: 1 }], ...extra);
+		parts.unshift(['base', B, {}], ...rim, ...(I ? [['insert', I, { ins: 1, upright }]] : []), ...rings, ['lid', D, { lid: 1 }], ...extra);
 		lx.forEach((x) => parts.push(['latch', springLatch(lw, snap), { latch: x, W: lw }]));
 		return { style, L, parts };
 	}
@@ -1061,7 +1181,7 @@ export function createVault(wasm) {
 		const { L } = o;
 		return o.parts.map(([n, m, p]) => {
 			let q = m;
-			if (p.ins) q = m.rotate([180, 0, 0]).translate(0, 0, L.S.floor + 0.2 + L.ins);
+			if (p.ins) q = p.upright ? m.translate(0, 0, L.S.floor + 0.2) : m.rotate([180, 0, 0]).translate(0, 0, L.S.floor + 0.2 + L.ins);
 			if (p.lid) q = m.rotate([180, 0, 0]).translate(0, 0, L.H);
 			// latch profile is (out, up), extruded along the front edge
 			if (p.badge)
@@ -1096,5 +1216,5 @@ export function createVault(wasm) {
 			return { name: 'Screw', lid: false, len: s.len, m: m.translate(0, y, z) };
 		});
 	}
-	return { N, T, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea, trayArea, insideArea };
+	return { N, T, GEAR, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea, trayArea, insideArea };
 }

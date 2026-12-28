@@ -82,6 +82,7 @@
 			n3: count( '3' ),
 			n10: count( '10' ),
 			pens: 'pens' === cfg.holds ? { pens: count( 'pens' ), needles: count( 'needles' ), pads: count( 'pads' ) } : null,
+			box: 'gear' === cfg.holds ? { box: value( 'input[name="vault_box"]:checked' ), set: value( 'input[name="vault_insert"]:checked' ) } : null,
 			front: addonOn( 'front' ) ? value( '[data-yp-front]' ).trim() : ''
 		};
 		return Object.assign( case_, d ? { design: d, colors: d.parts } : ownLook() );
@@ -109,7 +110,7 @@
 	/** Two orders with the same answer here are the same shape. */
 	function shapeOf( o ) {
 		var c = o.colors;
-		return JSON.stringify( [ o.design && o.design.id, o.n3, o.n10, o.pens, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
+		return JSON.stringify( [ o.design && o.design.id, o.n3, o.n10, o.pens, o.box, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
 	}
 
 	function paint() {
@@ -142,7 +143,7 @@
 	function build() {
 		var o = order();
 		var shape = shapeOf( o );
-		if ( ! preview || ! ( o.pens ? o.pens.pens : o.n3 + o.n10 ) ) {
+		if ( ! preview || ! ( o.box || ( o.pens ? o.pens.pens : o.n3 + o.n10 ) ) ) {
 			return;
 		}
 		if ( shape === built ) {
@@ -155,7 +156,7 @@
 		wanted = shape;
 		var mine = ++token;
 		stageEl.classList.add( 'is-loading' );
-		var base = { style: o.style, n3: o.n3, n10: o.n10, pens: o.pens, colors: o.colors };
+		var base = { style: o.style, n3: o.n3, n10: o.n10, pens: o.pens, box: o.box, colors: o.colors };
 		var art = ! o.text && ! o.front && ! o.picture && ! o.design ? Promise.resolve( null ) : builder.ask( 'area', base ).then( function ( a ) {
 			if ( a.ok && o.design ) {
 				return Promise.all( [ load( o.design.lid ), load( o.design.tray ) ] ).then( function ( p ) {
@@ -283,7 +284,7 @@
 			}
 		} else if ( t.closest( '[data-yp-addons]' ) ) {
 			look( t.closest( '[data-yp-addon="front"]' ) ? 'closed' : 'top' );
-		} else if ( t.hasAttribute( 'data-yp-vault-count' ) ) {
+		} else if ( t.hasAttribute( 'data-yp-vault-count' ) || /^vault_(box|insert)$/.test( t.name ) ) {
 			look( 'open' );
 		} else if ( 'plate' === t.name && preview ) {
 			preview.plate( plate() );

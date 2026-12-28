@@ -26,7 +26,7 @@
 	};
 	var HINTS = {
 		name: 'Used only when a customer adds front text',
-		ring3: 'Slot outlines on the pen case',
+		ring3: 'Slot outlines on the pen case and storage box',
 		latch: 'Also the handle and feet on Carry and Stack',
 		rim: 'A stripe around the top of the base'
 	};
@@ -99,7 +99,7 @@
 			leave();
 			viewEl.innerHTML =
 				'<section class="ypn-card ypn-gw__top"><div><h3 class="ypn-card__title">Special designs</h3>' +
-					'<p class="ypn-muted">Add a look once and customers can pick it on every YeffoVault, in any slot count. New cases get it too when they go on sale.</p></div>' +
+					'<p class="ypn-muted">Add a look once and customers can pick it on every YeffoVault, in any size. New cases get it too when they go on sale.</p></div>' +
 					'<button type="button" class="ypn-btn ypn-btn--primary" data-vd-edit="">Add a design</button></section>' +
 				( data.designs.length ? '<div class="ypn-vd__list">' + cards() + '</div>' : '<p class="ypn-muted">No designs yet. Customers only see “Pick a look” once one is on sale.</p>' );
 		}
@@ -175,11 +175,11 @@
 		/** What the preview's tabs show: every YeffoVault, then the styles still to come. */
 		function cases() {
 			var out = data.items.map( function ( item ) {
-				return { id: item.id, title: item.title, style: item.style, pens: 'pens' === item.holds, live: item.live };
+				return { id: item.id, title: item.title, style: item.style, pens: 'pens' === item.holds, box: 'gear' === item.holds, live: item.live };
 			} ).sort( function ( a, b ) { return b.live - a.live; } ); // On sale first.
 			COMING.forEach( function ( c ) {
 				if ( ! out.some( function ( o ) { return o.style === c.style; } ) ) {
-					out.push( { id: 0, title: c.title, style: c.style, pens: false, live: false } );
+					out.push( { id: 0, title: c.title, style: c.style, pens: false, box: false, live: false } );
 				}
 			} );
 			return out;
@@ -274,7 +274,7 @@
 				var c = cases()[ undefined === which ? at : which ];
 				var colors = {};
 				Object.keys( draft.parts ).forEach( function ( part ) { colors[ part ] = String( draft.parts[ part ] || '' ); } );
-				var order = { style: c.style, n3: c.pens ? 0 : 12, n10: c.pens ? 0 : 4, pens: c.pens ? { pens: 2, needles: 18, pads: 1 } : null, colors: colors };
+				var order = { style: c.style, n3: c.pens ? 0 : 12, n10: c.pens ? 0 : 4, pens: c.pens ? { pens: 2, needles: 18, pads: 1 } : null, box: c.box ? { box: 'm', set: 'batteries' } : null, colors: colors };
 				statusEl.textContent = 'Drawing the case…';
 				return ready.then( function () {
 					return Promise.all( [ builder.ask( 'area', order ), picture( draft.lid ), picture( draft.tray ) ] );
@@ -335,7 +335,7 @@
 				/** The case with its lid shut as a JPG: the design's tile on the product page. */
 				photo: function () {
 					clearTimeout( timer );
-					var first = cases().findIndex( function ( c ) { return ! c.pens; } );
+					var first = cases().findIndex( function ( c ) { return ! c.pens && ! c.box; } );
 					return build( Math.max( 0, first ) ).then( function () {
 						var from = wrap.querySelector( 'canvas' );
 						preview.snapshot( { view: 'top', az: -0.35, el: 0.8, frames: 48 } );
