@@ -355,6 +355,7 @@ add_action( 'wp_enqueue_scripts', function () {
 			}
 			wp_localize_script( 'yeffoprint-print-vault', 'yeffoprintVault', array_merge( YeffoPrint_Print_Vault::script_config(), [
 				'style'    => $print_vault['style'],
+				'holds'    => $print_vault['holds'],
 				'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
 				'photo'    => add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/images/print-3d-desk.jpg' ) ), get_theme_file_uri( 'assets/images/print-3d-desk.jpg' ) ),
 			] ) );

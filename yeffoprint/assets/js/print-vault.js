@@ -33,8 +33,10 @@
 	var preview = null, tools = null, builder = null;
 	var picture = null, view = 'open', built = '', wanted = '', token = 0, timer = null;
 
-	function count( ml ) {
-		return Math.max( 0, parseInt( root.querySelector( '[data-yp-vault-count="' + ml + '"]' ).value, 10 ) || 0 );
+	/** How many the customer picked: '3' and '10' mL vials, or 'pens', 'needles' and 'pads' on the pen case. */
+	function count( what ) {
+		var input = root.querySelector( '[data-yp-vault-count="' + what + '"]' );
+		return input ? Math.max( 0, parseInt( input.value, 10 ) || 0 ) : 0;
 	}
 
 	function value( selector ) {
@@ -71,6 +73,7 @@
 			style: cfg.style,
 			n3: count( '3' ),
 			n10: count( '10' ),
+			pens: 'pens' === cfg.holds ? { pens: count( 'pens' ), needles: count( 'needles' ), pads: count( 'pads' ) } : null,
 			colors: colors,
 			text: addonOn( 'text' ) ? value( '[data-yp-text]' ).trim() : '',
 			front: addonOn( 'front' ) ? value( '[data-yp-front]' ).trim() : '',
@@ -84,7 +87,7 @@
 	/** Two orders with the same answer here are the same shape. */
 	function shapeOf( o ) {
 		var c = o.colors;
-		return JSON.stringify( [ o.n3, o.n10, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
+		return JSON.stringify( [ o.n3, o.n10, o.pens, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
 	}
 
 	function paint() {
@@ -109,7 +112,7 @@
 	function build() {
 		var o = order();
 		var shape = shapeOf( o );
-		if ( ! preview || ! ( o.n3 + o.n10 ) ) {
+		if ( ! preview || ! ( o.pens ? o.pens.pens : o.n3 + o.n10 ) ) {
 			return;
 		}
 		if ( shape === built ) {
@@ -122,7 +125,7 @@
 		wanted = shape;
 		var mine = ++token;
 		stageEl.classList.add( 'is-loading' );
-		var base = { style: o.style, n3: o.n3, n10: o.n10, colors: o.colors };
+		var base = { style: o.style, n3: o.n3, n10: o.n10, pens: o.pens, colors: o.colors };
 		var art = ! o.text && ! o.front && ! o.picture ? Promise.resolve( null ) : builder.ask( 'area', base ).then( function ( a ) {
 			return a.ok ? tools.art( { text: o.text, image: o.picture, match: o.match, scale: o.scale, rotate: o.rotate, area: a.area, front: o.front, frontArea: a.front, font: cfg.font } ) : null;
 		} );

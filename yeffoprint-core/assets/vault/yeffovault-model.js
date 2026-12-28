@@ -46,7 +46,96 @@ export function createVault(wasm) {
 	// colors set into a face that prints on the plate go this deep (four layers)
 	const ART = 0.8;
 	/* ---- layout: 3 mL block on the left, 10 mL block on the right, exact counts, every row spread evenly ---- */
+	/* ---- pen insert: pens lie across the front, needles and alcohol pads behind them ---- */
+	// pen slot 170 x 21 as in the YeffoPen Case; the bottom is a V so any pen up to 21 mm centers itself and nothing needs support
+	const N = { len: 170, r: 10.5, p: 24, straight: 6, flat: 2, w: 178, gap: 9, needle: 8.5, np: 19, ndep: 20, pad: 53, pp: 56 };
+	function penLayout(style, { pens, needles = 0, pads = 0 }) {
+		const S = STYLE[style],
+			P = C.pad,
+			W = N.w,
+			slots = [];
+		if (pens < 1 || pens > 6 || pads < 0 || pads > 2 || needles < 0) return null;
+		// width left for the needles, then how many rows of them
+		const nw = W - pads * N.pp - (pads ? 4 : 0),
+			cols = Math.floor(nw / N.np),
+			rows = Math.ceil(needles / cols);
+		if (rows > 3) return null;
+		const strip = pads ? 57 : rows * N.np,
+			D0 = pens * N.p + (strip ? N.gap + strip : 0) + 6,
+			D = Math.max(50, D0);
+		if (D > C.bed - 2 * C.wall - 2 * P - 1 - 28.8) return null;
+		let y = -D / 2 + (D - D0) / 2 + 3;
+		for (let i = 0; i < pens; i++) slots.push({ type: 'pen', x: 0, y: y + (i + 0.5) * N.p });
+		const penTop = (y += pens * N.p);
+		y += N.gap;
+		for (let r = 0; r < rows; r++) {
+			const m = Math.floor(needles / rows) + (r < needles % rows ? 1 : 0), step = Math.min(nw / m, N.np * 1.35);
+			for (let k = 0; k < m; k++) slots.push({ type: 'ndl', x: -W / 2 + nw / 2 + (k - (m - 1) / 2) * (nw / m > step ? step : nw / m), y: y + strip - (r + 0.5) * (strip / rows) });
+		}
+		for (let k = 0; k < pads; k++) slots.push({ type: 'pad', x: W / 2 - 2 - (k + 0.5) * N.pp, y: y + strip / 2 });
+		const IW = W + 1 + 2 * P, ID = D + 1 + 2 * P, ins = 26.4, RIM = S.floor + 0.2 + ins + 4, H = RIM + C.LH;
+		return { S, slots, pens, penTop, notch: [[-1, strip ? penTop + N.gap / 2 : 0], [1, strip ? penTop + N.gap / 2 : 0]], IW, ID, w: IW + 2 * C.wall, d: ID + 2 * C.wall, ins, RIM, LH: H - RIM, H, rows: [[pens, needles, pads]] };
+	}
+	function penShapes(L, grow = 0) {
+		const out = { solid: [], cut: [], ring: [] }, t = 1.5;
+		const trough = (g, z0, y) => {
+			const h = N.r + g, a = N.straight + g * 0.414, f = N.flat + g * 0.414, len = N.len + 2 * g;
+			return Manifold.hull([box(-len / 2, len / 2, y - h, y + h, z0, a), box(-len / 2, len / 2, y - f, y + f, z0, a + h - f)]);
+		};
+		const round = (x, y, h, r, z = 0) => Manifold.cylinder(h, r, r, 64).translate(x, y, z);
+		L.slots.forEach((s, i) => {
+			const y = -s.y;
+			if (s.type === 'pen') {
+				out.solid.push(trough(t, 0, y));
+				out.cut.push(trough(0, -1, y));
+				out.ring.push(box(-N.len / 2 - 1.2, N.len / 2 + 1.2, y - N.r - 1.2, y + N.r + 1.2, 0, ART));
+			} else if (s.type === 'ndl') {
+				const r = s.r || N.needle, q = 3;
+				out.solid.push(round(s.x, y, i % 3 ? N.ndep + 4 : L.ins, r + C.tube));
+				out.cut.push(Manifold.cylinder(1.1, r + 1, r).translate(s.x, y, -0.6), round(s.x, y, N.ndep + 1, r, -1), Manifold.cylinder(r - q, r, q).translate(s.x, y, N.ndep), round(s.x, y, L.ins, q, N.ndep + r - q - 0.01));
+				out.ring.push(round(s.x, y, ART, r + 0.9));
+			} else {
+				const a = N.pad / 2, fy = y + a - 3; // finger notch on the pens' side
+				out.solid.push(box(s.x - a - t, s.x + a + t, y - a - t, y + a + t, 0, L.ins), round(s.x, fy, L.ins, 11 + t));
+				out.cut.push(box(s.x - a, s.x + a, y - a, y + a, -1, L.ins + 1), round(s.x, fy, L.ins + 2, 11, -1));
+				out.ring.push(box(s.x - a - 1.2, s.x + a + 1.2, y - a - 1.2, y + a + 1.2, 0, ART), round(s.x, fy, ART, 12.2));
+			}
+		});
+		return out;
+	}
+	function penInsert(L, K, tools) {
+		const { plate, skirt, line, ribs, nt } = tools,
+			q = penShapes(L);
+		const y1 = -L.penTop,
+			y0 = y1 + L.pens * N.p,
+			two = L.slots.some((s) => s.type !== 'pen');
+		// thumb scoop across the pens, a little deeper than half a pen
+		const sy = two ? y1 - N.gap + 1.6 : y1 + 2,
+			sx = 14;
+		q.cut.push(box(-sx, sx, sy, y0 - 2, -1, N.straight));
+		if (two) q.solid.push(box(-sx - 1.5, sx + 1.5, sy - 1.5, y1 + 3, 0, N.straight + 1.6));
+		L.ring = { s: now(U(q.ring)), l: null };
+		return U([plate, ...q.solid, skirt, ...line, ...ribs]).subtract(U([...q.cut, ...L.notch.map(([a, y]) => nt(a, y, 10))]));
+	}
+	// Ribs inside the lid that stop just above the pens and the pads, so nothing leaves its slot when the closed case is
+	// turned over. They stand straight up from the lid as it prints. Needles need none: the lid is closer than their holes are deep.
+	function penLidRibs(L) {
+		const top = L.S.top - 0.5,
+			tray = L.LH + 4, // the tray's face, measured from the lid's outside
+			// a pen as thick as its slot rests on the V's two sides and stands this far above the tray
+			tall = N.r * (1 + Math.SQRT2) - (N.straight + N.r),
+			pen = tray - tall - 0.6,
+			y1 = -L.penTop,
+			out = [];
+		[-1, 1].forEach((q) => out.push(box(q * 50 - 1.3, q * 50 + 1.3, y1 + 1, y1 + L.pens * N.p - 1, top, pen)));
+		L.slots
+			.filter((s) => s.type === 'pad')
+			.forEach((s) => out.push(box(s.x - 1.3, s.x + 1.3, -s.y - 20, -s.y + 20, top, tray - 1), box(s.x - 20, s.x + 20, -s.y - 1.3, -s.y + 1.3, top, tray - 1)));
+		return out;
+	}
+	// n3 is the number of 3 mL slots, or { pens, needles, pads } for the pen case
 	function layout(style, n3, n10) {
+		if (typeof n3 === 'object') return penLayout(style, n3);
 		const S = STYLE[style],
 			P = C.pad;
 		let best = null;
@@ -205,6 +294,7 @@ export function createVault(wasm) {
 			cuts = [];
 		// 10 mL tubes are open and the vial stands on the case floor; 3 mL vials rest on a 45 degree ledge. Nothing to bridge.
 		L.slots.forEach((s, i) => {
+			if (!T[s.type]) return;
 			const t = T[s.type],
 				y = -s.y,
 				big = s.type === 'l',
@@ -247,6 +337,7 @@ export function createVault(wasm) {
 				return [-q, q].map((c) => K.wall(cw(rib), side, c, 3));
 			};
 		const ribs = g ? [...['f', 'b'].flatMap((s) => at(s, L.w / 2 - C.ch)), ...['l', 'r'].flatMap((s) => at(s, L.d / 2 - C.ch))] : [];
+		if (L.pens) return penInsert(L, K, { plate, skirt, line, ribs, nt });
 		L.ring = { s: null, l: null };
 		['s', 'l'].forEach((k) => {
 			const at = L.slots.filter((s) => s.type === k);
@@ -587,6 +678,7 @@ export function createVault(wasm) {
 					.extrude(z + 1)
 					.translate(0, 0, -1);
 			};
+		if (L.pens) inD.push(...penLidRibs(L));
 		// stiffening ribs inside the lid
 		if (!plain) {
 			const n = Math.max(2, Math.round(L.IW / 38)),
@@ -975,5 +1067,5 @@ export function createVault(wasm) {
 			return { name: 'Screw', lid: false, len: s.len, m: m.translate(0, y, z) };
 		});
 	}
-	return { T, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea };
+	return { N, T, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea };
 }

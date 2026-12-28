@@ -793,7 +793,7 @@ class YeffoPrint_Print_Meta {
 			// Lid text / image print in any active filament color.
 			'addon_colors' => array_values( self::addon_filaments( $print_id, $filaments ) ),
 			// Slot prices and limits of a YeffoVault, null for any other item.
-			'vault'        => $vault ? array_merge( $vault, [ 'limits' => YeffoPrint_Print_Vault::limits(), 'front_max' => YeffoPrint_Print_Vault::FRONT_MAX ] ) : null,
+			'vault'        => $vault ? array_merge( $vault, [ 'limits' => 'pens' === $vault['holds'] ? YeffoPrint_Print_Vault::pen_limits() : YeffoPrint_Print_Vault::limits(), 'front_max' => YeffoPrint_Print_Vault::FRONT_MAX ] ) : null,
 			'slots'        => $slots,
 		];
 	}
@@ -857,7 +857,7 @@ class YeffoPrint_Print_Meta {
 	 */
 	public static function resolve_size( int $print_id, $size ) {
 		if ( YeffoPrint_Print_Vault::settings( $print_id ) ) {
-			return YeffoPrint_Print_Vault::resolve_size( $size );
+			return YeffoPrint_Print_Vault::resolve_size( $print_id, $size );
 		}
 
 		$sizes = self::get_sizes( $print_id );

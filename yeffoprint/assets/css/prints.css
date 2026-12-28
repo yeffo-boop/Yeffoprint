@@ -1302,6 +1302,11 @@
 	gap: 0.75rem;
 }
 
+/* The pen case: pens on their own row, needles and pads under them. */
+.yp-vault__counters--three .yp-vault__counter:first-child {
+	grid-column: 1 / -1;
+}
+
 .yp-vault__counter {
 	padding: 0.85rem;
 	border: 1px solid var(--wp--preset--color--light-gray);

@@ -16,6 +16,12 @@
  * and colors, for the page's live preview and for the Bambu Studio file
  * staff download on the order, so both are the same shape. fits() is a copy
  * of that file's layout() limits; tools/yeffovault-test.php keeps them equal.
+ *
+ * The pen case (Jeff, 2026-12-27: "holds an injection pen (or multiple if they
+ * customize it) along with pen needles and alcohol pads") is the same thing
+ * with `holds` set to 'pens': customers pick pens, needle holes and alcohol
+ * pad pockets, only the pens change the price, and the size text reads
+ * "2 pens + 18 needles + 1 alcohol pad pocket".
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -24,12 +30,14 @@ class YeffoPrint_Print_Vault {
 
 	/**
 	 * yp_print meta: [ 'style' => 'field', 'per_3ml' => price, 'per_10ml' =>
-	 * price, 'max_colors' => how many filaments the printer loads at once ].
+	 * price, 'max_colors' => how many filaments the printer loads at once ],
+	 * plus 'holds' => 'pens' and 'per_pen' => price of each pen on the pen case.
 	 * Empty = not a YeffoVault.
 	 */
 	public const META = '_yp_print_vault';
 
 	private const SETUP_OPTION = 'yeffoprint_vault_setup_done';
+	private const PENS_SETUP_OPTION = 'yeffoprint_vault_pens_setup_done';
 	private const UPDATE_OPTION = 'yeffoprint_vault_update_098';
 	public const FRONT_MAX = 18;
 
@@ -38,6 +46,10 @@ class YeffoPrint_Print_Vault {
 	/** The biggest counts tried in the model. */
 	public const MAX_3ML  = 100;
 	public const MAX_10ML = 40;
+
+	/** The most the pen insert is drawn for. */
+	public const MAX_PENS    = 6;
+	public const MAX_PADS    = 2;
 
 	/** The build plate (mm), less a small edge. Same as C.bed in yeffovault-model.js. */
 	public const BED = 250.0;
@@ -55,6 +67,12 @@ class YeffoPrint_Print_Vault {
 		'ring3'     => [ '3 mL slot rings', 'The ring around each 3 mL slot', 'Black' ],
 		'ring10'    => [ '10 mL slot rings', 'The ring around each 10 mL slot', 'Black' ],
 		'latch'     => [ 'Latches', '', 'Cyan' ],
+	];
+
+	/** What the pen case calls its tray's parts, where that differs from PARTS. It has no second kind of ring. */
+	private const PEN_PARTS = [
+		'insert' => [ 'Pen insert', 'The tray that holds your pens. It lifts out', 'Cyan' ],
+		'ring3'  => [ 'Slot outlines', 'The line around each slot', 'Black' ],
 	];
 
 	public function __construct() {
@@ -79,6 +97,8 @@ class YeffoPrint_Print_Vault {
 						'style'    => [ 'type' => 'string' ],
 						'per_3ml'  => [ 'type' => 'number' ],
 						'per_10ml' => [ 'type' => 'number' ],
+						'holds'    => [ 'type' => 'string' ],
+						'per_pen'  => [ 'type' => 'number' ],
 						'front_price' => [ 'type' => 'number' ],
 						'max_colors' => [ 'type' => 'integer' ],
 					],
@@ -96,6 +116,8 @@ class YeffoPrint_Print_Vault {
 			'style'    => (string) $value['style'],
 			'per_3ml'  => max( 0.0, round( (float) ( $value['per_3ml'] ?? 0 ), 2 ) ),
 			'per_10ml' => max( 0.0, round( (float) ( $value['per_10ml'] ?? 0 ), 2 ) ),
+			'holds'    => 'pens' === ( $value['holds'] ?? '' ) ? 'pens' : 'vials',
+			'per_pen'  => max( 0.0, round( (float) ( $value['per_pen'] ?? 0 ), 2 ) ),
 			'front_price' => max( 0.0, round( (float) ( $value['front_price'] ?? 3 ), 2 ) ),
 			'max_colors' => max( 1, min( 16, (int) ( $value['max_colors'] ?? self::DEFAULT_MAX_COLORS ) ) ),
 		];
@@ -159,14 +181,62 @@ class YeffoPrint_Print_Vault {
 		return $limits;
 	}
 
-	/** The customer's size text checked, or a WP_Error that says what to change. */
-	public static function resolve_size( $size ) {
-		$size   = is_scalar( $size ) ? sanitize_text_field( (string) $size ) : '';
-		$counts = self::parse_size( $size );
-		if ( ! $counts ) {
-			return new \WP_Error( 'yeffoprint_print_size_missing', __( 'Pick how many vial slots you need.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+	/* ---------- The pen case's counts ---------- */
+
+	/** "2 pens + 18 needles + 1 alcohol pad pocket". */
+	public static function pens_text( int $pens, int $needles, int $pads ): string {
+		return implode( ' + ', array_filter( [
+			$pens ? $pens . ( 1 === $pens ? ' pen' : ' pens' ) : '',
+			$needles ? $needles . ( 1 === $needles ? ' needle' : ' needles' ) : '',
+			$pads ? $pads . ' alcohol pad ' . ( 1 === $pads ? 'pocket' : 'pockets' ) : '',
+		] ) );
+	}
+
+	/** The counts in a pen case's size text: [ pens, needles, pad pockets ], or null when it isn't one. */
+	public static function parse_pens( string $size ): ?array {
+		if ( ! preg_match( '/^(\d) pens?(?: \+ (\d{1,2}) needles?)?(?: \+ (\d) alcohol pad pockets?)?$/', $size, $m ) ) {
+			return null;
 		}
-		if ( ! self::fits( ...$counts ) ) {
+		$counts = [ (int) $m[1], (int) ( $m[2] ?? 0 ), (int) ( $m[3] ?? 0 ) ];
+		return $counts[0] && self::pens_text( ...$counts ) === $size ? $counts : null;
+	}
+
+	/** Whether the pen case prints with these counts. Mirrors penLayout() in yeffovault-model.js. */
+	public static function pens_fit( int $pens, int $needles, int $pads ): bool {
+		if ( $pens < 1 || $pens > self::MAX_PENS || $pads < 0 || $pads > self::MAX_PADS || $needles < 0 ) {
+			return false;
+		}
+		$rows  = (int) ceil( $needles / floor( ( 178 - $pads * 56 - ( $pads ? 4 : 0 ) ) / 19 ) );
+		$strip = $pads ? 57 : $rows * 19;
+		return $rows <= 3 && $pens * 24 + ( $strip ? 9 + $strip : 0 ) + 6 <= self::BED - 5.2 - 5 - 1 - 28.8;
+	}
+
+	/** [ pens - 1 ][ pad pockets ] => the most needles that fit beside them (-1 = that many pockets don't fit). For the page. */
+	public static function pen_limits(): array {
+		$limits = [];
+		for ( $pens = 1; $pens <= self::MAX_PENS; $pens++ ) {
+			for ( $pads = 0; $pads <= self::MAX_PADS; $pads++ ) {
+				$most = -1;
+				while ( self::pens_fit( $pens, $most + 1, $pads ) ) {
+					$most++;
+				}
+				$limits[ $pens - 1 ][ $pads ] = $most;
+			}
+		}
+		return $limits;
+	}
+
+	/* ---------- Size and price ---------- */
+
+	/** The customer's size text checked, or a WP_Error that says what to change. */
+	public static function resolve_size( int $print_id, $size ) {
+		$size   = is_scalar( $size ) ? sanitize_text_field( (string) $size ) : '';
+		$pens   = 'pens' === ( self::settings( $print_id )['holds'] ?? '' );
+		$counts = $pens ? self::parse_pens( $size ) : self::parse_size( $size );
+		if ( ! $counts ) {
+			return new \WP_Error( 'yeffoprint_print_size_missing', $pens ? __( 'Pick how many pens your case should hold.', 'yeffoprint-core' ) : __( 'Pick how many vial slots you need.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		if ( ! ( $pens ? self::pens_fit( ...$counts ) : self::fits( ...$counts ) ) ) {
 			return new \WP_Error( 'yeffoprint_vault_too_big', __( 'That many slots won’t fit in one case. Take some out, or split them over two cases.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 		return $size;
@@ -175,16 +245,21 @@ class YeffoPrint_Print_Vault {
 	/** What a case with these slots sells at, before add-ons. 0 for a size that can't be ordered. */
 	public static function price( int $print_id, string $size ): float {
 		$settings = self::settings( $print_id );
-		$counts   = self::parse_size( $size );
+		$pens     = 'pens' === ( $settings['holds'] ?? '' );
+		$counts   = $pens ? self::parse_pens( $size ) : self::parse_size( $size );
 		if ( ! $settings || ! $counts ) {
 			return 0.0;
 		}
-		$base = (float) get_post_meta( $print_id, YeffoPrint_Print_Meta::PRICE, true );
-		return round( $base + $counts[0] * $settings['per_3ml'] + $counts[1] * $settings['per_10ml'], 2 );
+		$base  = (float) get_post_meta( $print_id, YeffoPrint_Print_Meta::PRICE, true );
+		$slots = $pens ? $counts[0] * $settings['per_pen'] : $counts[0] * $settings['per_3ml'] + $counts[1] * $settings['per_10ml'];
+		return round( $base + $slots, 2 );
 	}
 
 	/** The cheapest case: one slot. */
 	public static function from_price( int $print_id ): float {
+		if ( 'pens' === ( self::settings( $print_id )['holds'] ?? '' ) ) {
+			return self::price( $print_id, '1 pen' );
+		}
 		return min( self::price( $print_id, '1 x 3 mL' ), self::price( $print_id, '1 x 10 mL' ) );
 	}
 
@@ -192,7 +267,7 @@ class YeffoPrint_Print_Vault {
 
 	/** Color choices that do nothing on this case: rings for slots it doesn't have, the front text's color without one. */
 	public static function unused_parts( string $size, string $front_text ): array {
-		$counts = self::parse_size( $size ) ?? [ 1, 1 ];
+		$counts = self::parse_size( $size ) ?? [ 1, 1 ]; // The pen case's outlines always show.
 		return array_values( array_filter( [ $counts[0] ? '' : 'ring3', $counts[1] ? '' : 'ring10', '' !== $front_text ? '' : 'name' ] ) );
 	}
 
@@ -254,8 +329,10 @@ class YeffoPrint_Print_Vault {
 	/** What the dashboard needs to build this line's Bambu Studio file, or null for any other line. */
 	public static function order_payload( \WC_Order_Item_Product $item ): ?array {
 		$snapshot = json_decode( (string) $item->get_meta( '_yp_print_snapshot', true ), true );
-		$counts   = is_array( $snapshot ) && ! empty( $snapshot['vault'] ) ? self::parse_size( (string) ( $snapshot['size'] ?? '' ) ) : null;
-		if ( ! $counts ) {
+		$size     = is_array( $snapshot ) && ! empty( $snapshot['vault'] ) ? (string) ( $snapshot['size'] ?? '' ) : '';
+		$counts   = self::parse_size( $size );
+		$pens     = self::parse_pens( $size );
+		if ( ! $counts && ! $pens ) {
 			return null;
 		}
 
@@ -279,9 +356,11 @@ class YeffoPrint_Print_Vault {
 		return [
 			'style'       => (string) $snapshot['vault'],
 			'max_colors'  => self::settings( (int) ( $snapshot['id'] ?? 0 ) )['max_colors'] ?? self::DEFAULT_MAX_COLORS,
-			'n3'          => $counts[0],
-			'n10'         => $counts[1],
-			'size'        => (string) $snapshot['size'],
+			'n3'          => $counts[0] ?? 0,
+			'n10'         => $counts[1] ?? 0,
+			// The pen case's counts, null on a vial case.
+			'pens'        => $pens ? array_combine( [ 'pens', 'needles', 'pads' ], $pens ) : null,
+			'size'        => $size,
 			'plate'       => YeffoPrint_Print_Meta::plate_name( (string) ( $snapshot['plate'] ?? '' ) ),
 			'colors'      => array_filter( $colors ),
 			'text'        => (string) ( $snapshot['text'] ?? '' ),
@@ -311,23 +390,49 @@ class YeffoPrint_Print_Vault {
 	/* ---------- One-time setup ---------- */
 
 	/**
-	 * Creates the YeffoVault Field item, on sale, the first time this version
-	 * runs. Prices are the ones Jeff approved 2026-12-22. Runs once: after
-	 * that the item is his to edit under Catalog > 3D Prints.
+	 * Creates the store's YeffoVault items the first time a version that has
+	 * them runs. Runs once each: after that they are Jeff's to edit under
+	 * Catalog > 3D Prints. Field goes on sale right away (prices approved
+	 * 2026-12-22). The pen case starts as a draft: Jeff test prints the pen and
+	 * needle fit before it is published.
 	 */
 	public function maybe_setup(): void {
 		$this->maybe_update_items();
-		if ( get_option( self::SETUP_OPTION ) || ! function_exists( 'WC' ) || ! class_exists( 'WC_Product_Simple' ) ) {
+		$this->create_once( self::SETUP_OPTION, [
+			'title'       => 'YeffoVault Field',
+			'slug'        => 'yeffovault-field',
+			'status'      => 'publish',
+			'price'       => 22,
+			'vault'       => [ 'style' => 'field', 'per_3ml' => 0.5, 'per_10ml' => 1, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
+			'parts'       => self::PARTS,
+			'photo_alt'   => 'YeffoVault Field vial case, open, with 3 mL and 10 mL slots',
+			'description' => "A rugged vial case built around what you keep in it. Tell us how many 3 mL and 10 mL vials you have and we print a case with exactly that many slots.\n\nEvery part gets its own color: lid, lid lines, base, insert, slot rings and latches. Add your own text to the lid and the front, or your logo to the lid. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws. Vials aren't included.",
+		] );
+		$this->create_once( self::PENS_SETUP_OPTION, [
+			'title'       => 'YeffoVault Pen Case',
+			'slug'        => 'yeffovault-pen-case',
+			'status'      => 'draft',
+			'price'       => 26,
+			'vault'       => [ 'style' => 'field', 'holds' => 'pens', 'per_pen' => 6, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
+			'parts'       => array_diff_key( array_merge( self::PARTS, self::PEN_PARTS ), [ 'ring10' => 1 ] ),
+			'photo_alt'   => 'YeffoVault pen case, open, with two injection pens, pen needles and alcohol pads',
+			'description' => "A rugged case for your injection pens, with pen needles and alcohol pads right behind them. Tell us how many pens you carry and we print a case that fits them.\n\nRibs inside the lid keep the pens and pads in their places when the case is turned over. Every part gets its own color, and you can add your own text or logo. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws.\n\nFits pens up to 170 mm long and 21 mm thick, and alcohol pads up to 50 x 50 mm. Pens, needles and pads aren't included.",
+		] );
+	}
+
+	/** @param array $item title, slug, status, price, vault (META), parts (see PARTS), photo_alt, description. */
+	private function create_once( string $option, array $item ): void {
+		if ( get_option( $option ) || ! function_exists( 'WC' ) || ! class_exists( 'WC_Product_Simple' ) ) {
 			return;
 		}
 		// add_option() is false when another request got here first.
-		if ( ! add_option( self::SETUP_OPTION, 1 ) ) {
+		if ( ! add_option( $option, 1 ) ) {
 			return;
 		}
 
 		$filaments = array_values( array_filter( YeffoPrint_Print_Meta::get_filaments(), [ __CLASS__, 'is_pla' ] ) );
 		if ( ! $filaments ) {
-			delete_option( self::SETUP_OPTION );
+			delete_option( $option );
 			return;
 		}
 		$ids  = array_column( $filaments, 'id' );
@@ -341,7 +446,7 @@ class YeffoPrint_Print_Vault {
 		};
 
 		$slots = [];
-		foreach ( self::PARTS as $part => $info ) {
+		foreach ( $item['parts'] as $part => $info ) {
 			$slots[] = [ 'name' => $info[0], 'hint' => $info[1], 'x' => null, 'y' => null, 'colors' => $ids, 'default_id' => $find( $info[2] ), 'part' => $part ];
 		}
 
@@ -359,13 +464,13 @@ class YeffoPrint_Print_Vault {
 		$print_id = wp_insert_post( [
 			'post_type'    => 'yp_print',
 			'post_status'  => 'draft',
-			'post_title'   => 'YeffoVault Field',
-			'post_name'    => 'yeffovault-field',
+			'post_title'   => $item['title'],
+			'post_name'    => $item['slug'],
 			'menu_order'   => $order - 1,
-			'post_content' => "A rugged vial case built around what you keep in it. Tell us how many 3 mL and 10 mL vials you have and we print a case with exactly that many slots.\n\nEvery part gets its own color: lid, lid lines, base, insert, slot rings and latches. Add your own text to the lid and the front, or your logo to the lid. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws. Vials aren't included.",
+			'post_content' => $item['description'],
 			'meta_input'   => [
-				YeffoPrint_Print_Meta::PRICE       => 22,
-				self::META                         => [ 'style' => 'field', 'per_3ml' => 0.5, 'per_10ml' => 1, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
+				YeffoPrint_Print_Meta::PRICE       => $item['price'],
+				self::META                         => $item['vault'],
 				YeffoPrint_Print_Meta::COLOR_SLOTS => $slots,
 				YeffoPrint_Print_Meta::PLATES      => [ 'standard' => 0, 'carbon' => 0, 'prism' => 0 ],
 				YeffoPrint_Print_Meta::SHIPPING    => $shipping,
@@ -373,16 +478,16 @@ class YeffoPrint_Print_Vault {
 			],
 		] );
 		if ( ! $print_id || is_wp_error( $print_id ) ) {
-			delete_option( self::SETUP_OPTION );
+			delete_option( $option );
 			return;
 		}
 
-		$photo = self::attach_photo( $print_id );
+		$photo = self::attach_photo( $print_id, $item['slug'], $item['photo_alt'] );
 		if ( $photo ) {
 			set_post_thumbnail( $print_id, $photo );
 		}
-		// Publishing saves again, which makes the hidden product with the right price and picture.
-		wp_update_post( [ 'ID' => $print_id, 'post_status' => 'publish' ] );
+		// Saving again gives the hidden product the right price and picture.
+		wp_update_post( [ 'ID' => $print_id, 'post_status' => $item['status'] ] );
 	}
 
 	/**
@@ -409,7 +514,7 @@ class YeffoPrint_Print_Vault {
 			update_post_meta( $print->ID, YeffoPrint_Print_Meta::COLOR_SLOTS, $slots );
 
 			$old_photo = get_post_thumbnail_id( $print->ID );
-			$photo     = $old_photo && 0 !== strpos( basename( (string) get_attached_file( $old_photo ) ), 'yeffovault-field' ) ? 0 : self::attach_photo( $print->ID );
+			$photo     = $old_photo && 0 !== strpos( basename( (string) get_attached_file( $old_photo ) ), 'yeffovault-field' ) ? 0 : self::attach_photo( $print->ID, 'yeffovault-field', 'YeffoVault Field vial case, open, with 3 mL and 10 mL slots' );
 			if ( $photo ) {
 				set_post_thumbnail( $print->ID, $photo );
 			}
@@ -421,24 +526,25 @@ class YeffoPrint_Print_Vault {
 		}
 	}
 
-	private static function attach_photo( int $print_id ): int {
-		$source = YEFFOPRINT_CORE_PATH . 'assets/vault/yeffovault-field.jpg';
+	/** Adds assets/vault/{name}.jpg to the media library. */
+	private static function attach_photo( int $print_id, string $name, string $alt ): int {
+		$source = YEFFOPRINT_CORE_PATH . 'assets/vault/' . $name . '.jpg';
 		if ( ! file_exists( $source ) ) {
 			return 0;
 		}
 		require_once ABSPATH . 'wp-admin/includes/file.php';
 		require_once ABSPATH . 'wp-admin/includes/media.php';
 		require_once ABSPATH . 'wp-admin/includes/image.php';
-		$tmp = wp_tempnam( 'yeffovault-field.jpg' );
+		$tmp = wp_tempnam( $name . '.jpg' );
 		if ( ! $tmp || ! copy( $source, $tmp ) ) {
 			return 0;
 		}
-		$id = media_handle_sideload( [ 'name' => 'yeffovault-field.jpg', 'tmp_name' => $tmp ], $print_id, 'YeffoVault Field' );
+		$id = media_handle_sideload( [ 'name' => $name . '.jpg', 'tmp_name' => $tmp ], $print_id, get_the_title( $print_id ) );
 		if ( is_wp_error( $id ) ) {
 			wp_delete_file( $tmp );
 			return 0;
 		}
-		update_post_meta( $id, '_wp_attachment_image_alt', 'YeffoVault Field vial case, open, with 3 mL and 10 mL slots' );
+		update_post_meta( $id, '_wp_attachment_image_alt', $alt );
 		return (int) $id;
 	}
 }

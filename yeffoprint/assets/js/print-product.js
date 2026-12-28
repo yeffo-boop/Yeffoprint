@@ -260,25 +260,44 @@
 	/* ---------- YeffoVault slot counts (class-print-vault.php) ---------- */
 
 	var vaultEl = root.querySelector( '[data-yp-vault]' );
-	var vaultInputs = vaultEl ? [ '3', '10' ].map( function ( ml ) { return vaultEl.querySelector( '[data-yp-vault-count="' + ml + '"]' ); } ) : [];
+	// 3 mL and 10 mL slots, or pens, needles and alcohol pad pockets on the pen case.
+	var vaultInputs = vaultEl ? Array.prototype.slice.call( vaultEl.querySelectorAll( '[data-yp-vault-count]' ) ) : [];
+	var holdsPens = !! vaultEl && 'pens' === vaultEl.getAttribute( 'data-holds' );
 	var vaultNote = root.querySelector( '[data-yp-vault-note]' );
 	// Index = 3 mL slots, value = the most 10 mL slots that fit beside them.
+	// Pen case: [ pens - 1 ][ pad pockets ] = the most needles, -1 when that many pockets don't fit.
 	var vaultLimits = vaultEl ? JSON.parse( vaultEl.getAttribute( 'data-limits' ) ) : [];
 
 	function vaultCounts() {
 		return vaultInputs.map( function ( input ) { return Math.max( 0, parseInt( input.value, 10 ) || 0 ); } );
 	}
 
-	/** "8 x 3 mL + 4 x 10 mL": how the cart and the order name the size. */
+	/** "8 x 3 mL + 4 x 10 mL" or "2 pens + 18 needles + 1 alcohol pad pocket": how the cart and the order name the size. */
 	function vaultSize() {
 		var n = vaultCounts();
+		if ( holdsPens ) {
+			return ! n[ 0 ] ? '' : [
+				n[ 0 ] + ( 1 === n[ 0 ] ? ' pen' : ' pens' ),
+				n[ 1 ] ? n[ 1 ] + ( 1 === n[ 1 ] ? ' needle' : ' needles' ) : '',
+				n[ 2 ] ? n[ 2 ] + ' alcohol pad ' + ( 1 === n[ 2 ] ? 'pocket' : 'pockets' ) : ''
+			].filter( Boolean ).join( ' + ' );
+		}
 		return [ n[ 0 ] ? n[ 0 ] + ' x 3 mL' : '', n[ 1 ] ? n[ 1 ] + ' x 10 mL' : '' ].filter( Boolean ).join( ' + ' );
 	}
 
+	/** The pen case: pens come first, then pad pockets, and the needles take the room that's left. */
+	function limitPens( n ) {
+		n[ 0 ] = Math.max( 1, Math.min( n[ 0 ], vaultLimits.length ) );
+		var most = vaultLimits[ n[ 0 ] - 1 ];
+		n[ 2 ] = Math.min( n[ 2 ], most.length - 1 );
+		while ( most[ n[ 2 ] ] < 0 ) {
+			n[ 2 ]--;
+		}
+		n[ 1 ] = Math.min( n[ 1 ], most[ n[ 2 ] ] );
+	}
+
 	/** Keeps the counts to a case that prints, leaving the count being changed alone when it can. */
-	function limitVault( changed ) {
-		var n = vaultCounts();
-		var before = n.slice();
+	function limitVials( n, changed ) {
 		var most = Math.max.apply( null, vaultLimits );
 		n[ 0 ] = Math.min( n[ 0 ], vaultLimits.length - 1 );
 		n[ 1 ] = Math.min( n[ 1 ], most );
@@ -291,6 +310,16 @@
 				n[ 1 ] = vaultLimits[ n[ 0 ] ];
 			}
 		}
+	}
+
+	function limitVault( changed ) {
+		var n = vaultCounts();
+		var before = n.slice();
+		if ( holdsPens ) {
+			limitPens( n );
+		} else {
+			limitVials( n, changed );
+		}
 		vaultInputs.forEach( function ( input, i ) {
 			if ( String( n[ i ] ) !== input.value ) {
 				input.value = n[ i ];
@@ -299,7 +328,9 @@
 		var note = '';
 		if ( ! ( n[ 0 ] + n[ 1 ] ) ) {
 			note = 'Add at least one slot.';
-		} else if ( n[ 0 ] !== before[ 0 ] || n[ 1 ] !== before[ 1 ] ) {
+		} else if ( ! before[ 0 ] && holdsPens ) {
+			note = 'This case holds at least one pen.';
+		} else if ( n.join() !== before.join() ) {
 			note = 'That’s as many as one case holds, so we set it to ' + vaultSize() + '. Need more? Add a second case.';
 		}
 		vaultNote.textContent = note;
@@ -309,7 +340,7 @@
 	/** Rings only matter for slots the case has, the front text's color only with a front text. */
 	function slotUnused( slotEl ) {
 		var part = slotEl.getAttribute( 'data-yp-part' );
-		return !! vaultEl && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) || ( 'name' === part && ! addonOn( frontAddon ) ) );
+		return !! vaultEl && ( ( ! holdsPens && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) ) ) || ( 'name' === part && ! addonOn( frontAddon ) ) );
 	}
 
 	/** Everything on the lid prints together, so it can use only as many colors as the printer loads. */
@@ -527,8 +558,7 @@
 	// "From" price) rather than a base price no size actually sells at.
 	function sizePrice() {
 		if ( vaultEl ) {
-			var n = vaultCounts();
-			return basePrice + n[ 0 ] * parseFloat( vaultEl.getAttribute( 'data-per-3' ) ) + n[ 1 ] * parseFloat( vaultEl.getAttribute( 'data-per-10' ) );
+			return vaultCounts().reduce( function ( sum, n, i ) { return sum + n * ( parseFloat( vaultInputs[ i ].getAttribute( 'data-each' ) ) || 0 ); }, basePrice );
 		}
 		if ( ! sizesEl ) {
 			return basePrice;
@@ -937,7 +967,7 @@
 		}
 
 		if ( vaultEl && ! vaultSize() ) {
-			setStatus( 'Pick how many vial slots you need.', true );
+			setStatus( holdsPens ? 'Pick how many pens your case should hold.' : 'Pick how many vial slots you need.', true );
 			vaultEl.scrollIntoView( { block: 'center', behavior: 'smooth' } );
 			return;
 		}
