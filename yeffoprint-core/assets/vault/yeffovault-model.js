@@ -509,10 +509,19 @@ export function createVault(wasm) {
 	const frontArea = (L) => ({ w: Math.min(frontPlate(L).w - 5.4, (L.w / 2 - C.ch) * 2 - 61.9), h: frontPlate(L).h - 4 });
 	/* the part of the lid's outside that customer art may use */
 	const artArea = (L) => ({ w: L.w - 36, h: L.d - 36 });
+	/* the tray's whole top face: a special design's tray picture runs under the slots, which cut through it */
+	const trayArea = (L) => ({ w: L.IW, h: L.ID });
+	/* where a special design's message goes inside the lid, y = its middle. The pen case keeps it between the ribs that hold the pens */
+	const insideArea = (L) => {
+		if (!L.pens) return { w: L.IW * 0.72, h: Math.min(34, L.ID * 0.5), y: 0 };
+		const h = Math.min(30, L.pens * N.p - 5);
+		return { w: 90, h, y: -L.penTop + h / 2 + 2 };
+	};
 	/* o.snap  latch strength
-   o.inlay { lid, name, ring3, ring10 }: true = that detail is its own color, set flush into the part
+   o.inlay { lid, name, ring3, ring10, rim }: true = that detail is its own color, set flush into the part (rim = the band around the base's top)
    o.art   { text, image, images: [ { key: filament, loops } ] }: customer's lid art as contours in mm (lid center = 0,0, +y = back)
-   o.art.front: their text for the front, center = 0,0, as read from the front. No text = no plate there */
+   o.art.front: their text for the front, center = 0,0, as read from the front. No text = no plate there
+   o.art.tray   [ { key: filament, loops } ] set into the tray's top, o.art.inside: words raised on the inside of the lid. Special designs only */
 	function build(style, n3, n10, o = {}) {
 		const { snap = 0.58, inlay = {}, art = null } = o,
 			plain = false,
@@ -682,7 +691,9 @@ export function createVault(wasm) {
 		// stiffening ribs inside the lid
 		if (!plain) {
 			const n = Math.max(2, Math.round(L.IW / 38)),
-				y = L.ID / 2 + 0.3;
+				y = L.ID / 2 + 0.3,
+				room = insideArea(L),
+				words = art && art.inside && art.inside.length ? box(-room.w / 2 - 2, room.w / 2 + 2, room.y - room.h / 2 - 2, room.y + room.h / 2 + 2, S.top, S.top + 9) : null;
 			for (let i = 1; i < n + 1; i++) {
 				const x = (i / (n + 1) - 0.5) * L.IW;
 				inD.push(
@@ -693,6 +704,7 @@ export function createVault(wasm) {
 						]),
 					),
 				);
+				if (words) inD.push(inD.pop().subtract(words)); // Nothing behind the message.
 			}
 		}
 		const sides = (gap) => {
@@ -979,12 +991,12 @@ export function createVault(wasm) {
 		const flat2 = (c) => {
 				return flatShape(c.map((p) => p.map(([x, y]) => [x, -y]).reverse()));
 			},
-			up = (c) =>
+			up = (c, from = D) =>
 				now(
 					c
 						.extrude(ART + 0.001)
 						.translate(0, 0, -0.001)
-						.intersect(D),
+						.intersect(from),
 				);
 		const area = artArea(L),
 			frame = CrossSection.square([area.w, area.h], true);
@@ -1022,8 +1034,25 @@ export function createVault(wasm) {
 				rings.push([k, m, { ins: 1 }]);
 			}
 		});
+		// a special design's tray picture: whatever the slots and their rings leave of it
+		if (art && art.tray)
+			art.tray.forEach(({ key, loops }) => {
+				const m = now(up(flat2(loops), I));
+				if (m.volume() < 0.05) return;
+				I = now(I.subtract(m));
+				rings.push(['tray:' + key, m, { ins: 1 }]);
+			});
+		if (art && art.inside && art.inside.length)
+			extra.push(['inside', now(flatShape(art.inside).translate(0, insideArea(L).y).extrude(0.6).translate(0, 0, S.top)), { lid: 1 }]);
+		// the band around the top of the base: one color change at a layer line
+		const band = Math.floor((RIM - 6.1) / 0.2) * 0.2,
+			rim = [];
+		if (inlay.rim) {
+			rim.push(['rim', now(B.intersect(box(-w, w, -d, d, band, RIM + 9))), {}]);
+			B = now(B.intersect(box(-w, w, -d, d, -9, band)));
+		}
 		if (L.badge) extra.push(['nameplate', L.badge.plate, { badge: L.badge }], ['name', L.badge.word, { badge: L.badge }]);
-		parts.unshift(['base', B, {}], ['insert', I, { ins: 1 }], ...rings, ['lid', D, { lid: 1 }], ...extra);
+		parts.unshift(['base', B, {}], ...rim, ['insert', I, { ins: 1 }], ...rings, ['lid', D, { lid: 1 }], ...extra);
 		lx.forEach((x) => parts.push(['latch', springLatch(lw, snap), { latch: x, W: lw }]));
 		return { style, L, parts };
 	}
@@ -1067,5 +1096,5 @@ export function createVault(wasm) {
 			return { name: 'Screw', lid: false, len: s.len, m: m.translate(0, y, z) };
 		});
 	}
-	return { N, T, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea };
+	return { N, T, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea, trayArea, insideArea };
 }

@@ -337,16 +337,39 @@
 		vaultNote.classList.toggle( 'is-warning', !! note );
 	}
 
+	/* A special design settles every color, the lid picture and the lid text (class-vault-designs.php). */
+	var designsEl = root.querySelector( '[data-yp-vault-designs]' );
+	var designs = designsEl ? JSON.parse( designsEl.getAttribute( 'data-designs' ) ) : [];
+
+	/** The picked special design, or null for the customer's own colors. */
+	function vaultDesign() {
+		var input = designsEl ? designsEl.querySelector( 'input:checked' ) : null;
+		return input && input.value ? designs.filter( function ( d ) { return d.id === input.value; } )[ 0 ] || null : null;
+	}
+
+	if ( designsEl ) {
+		// A link straight to a design: ?design=d3
+		var linked = /[?&]design=(d\d+)/.exec( window.location.search );
+		var linkedInput = linked ? designsEl.querySelector( 'input[value="' + linked[ 1 ] + '"]' ) : null;
+		if ( linkedInput ) {
+			linkedInput.checked = true;
+		}
+	}
+	root.ypVaultDesign = vaultDesign; // For print-vault.js.
+
 	/** Rings only matter for slots the case has, the front text's color only with a front text. */
 	function slotUnused( slotEl ) {
 		var part = slotEl.getAttribute( 'data-yp-part' );
+		if ( vaultDesign() ) {
+			return true;
+		}
 		return !! vaultEl && ( ( ! holdsPens && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) ) ) || ( 'name' === part && ! addonOn( frontAddon ) ) );
 	}
 
 	/** Everything on the lid prints together, so it can use only as many colors as the printer loads. */
 	function tooManyLidColors() {
 		var max = vaultEl ? parseInt( vaultEl.getAttribute( 'data-max-colors' ), 10 ) || 3 : 0;
-		if ( ! max ) {
+		if ( ! max || vaultDesign() ) {
 			return '';
 		}
 		var ids = {};
@@ -600,7 +623,7 @@
 
 	function addonOn( addonEl ) {
 		var toggle = addonEl ? addonEl.querySelector( '[data-yp-addon-toggle]' ) : null;
-		return !! toggle && toggle.checked;
+		return !! toggle && toggle.checked && ( addonEl === frontAddon || ! vaultDesign() );
 	}
 
 	function addonPrice( addonEl ) {
@@ -753,6 +776,15 @@
 			rotateOut.textContent = rotateInput.value + '°';
 		}
 		var parts = vaultEl ? [ vaultSize() || 'No slots yet' ] : sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
+
+		var design = vaultDesign();
+		if ( designsEl ) {
+			root.querySelectorAll( '[data-yp-vault-own], [data-yp-addon="text"], [data-yp-addon="image"]' ).forEach( function ( el ) { el.hidden = !! design; } );
+		}
+		if ( design ) {
+			unit += design.price;
+			parts.push( design.name + ' design' );
+		}
 
 		pickers.forEach( renderChosen );
 
@@ -1045,6 +1077,7 @@
 				size: pickedSize(),
 				plate: pickedPlate() ? pickedPlate().value : '',
 				colors: colors,
+				design: vaultDesign() ? vaultDesign().id : '',
 				text: lidText(),
 				front_text: frontText(),
 				text_color: lidText() && addonColor( textAddon ) ? parseInt( addonColor( textAddon ).value, 10 ) : 0,

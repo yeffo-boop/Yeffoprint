@@ -2,6 +2,8 @@
 
 **Open: YeffoVault Quiver, the pen case (2026-12-27), branch claude/project-thread-iydf4z, 0.9.99.** See docs/SITE.md "YeffoVault Quiver". Tested on a throwaway WordPress install (page on desktop and phone, limits, cart, order, print files) and for collisions, lid swing and upside down at 10 sizes; vial cases come out identical to before. Not printed, not opened in Bambu Studio. Next: Jeff prints the fit test and says which needle hole (1 to 4 dots = 15.5, 16.5, 17.5, 18.5 mm) fits and whether pens and pads fit; set `N.needle` (and `np`, hole + 2 mm) in yeffovault-model.js, the same spacing in pens_fit(), and the picture if the look changes; merge, publish the draft, hide print 1086.
 
+**Open: YeffoVault special designs (2026-12-27), same branch and PR #608, 0.9.99.** See docs/SITE.md "YeffoVault special designs". Tested on a throwaway WordPress install (add a design with SVGs, all cases in the preview, phone size, cart, order, print files on Field and the pen case); not sliced in Bambu Studio or printed. Merging before the pen fit test is fine: the Quiver stays a draft. Next: Jeff says merge, check it's live, he adds his own designs.
+
 Closed: YeffoVault Field (PRs #606, #607, 0.9.98), live and on sale 2026-12-27. Not yet printed from the site: 10 mL slots, the glued front plate, a several-color logo. Later: H3C files once Jeff sends an H3C project, Carry and Stack.
 
 **Open: Venmo/Zelle amount on the pay page (2026-12-27), branch claude/project-thread-c4xxrp, 0.9.96.** See docs/SITE.md "Amount on the pay page". Tested on a throwaway WordPress install (shipping, Express, switching methods, part-paid order, leftover fee, lost connection, thank-you page, on-hold and invoice emails). Next: merge, check it's live.

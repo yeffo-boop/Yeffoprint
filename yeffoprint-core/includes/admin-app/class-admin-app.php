@@ -230,7 +230,12 @@ class YeffoPrint_Admin_App {
 			// 3D Prints editor: each size's "3D model" select (theme case models).
 			'printModels'     => class_exists( 'YeffoPrint_Print_Meta' ) ? YeffoPrint_Print_Meta::models() : [],
 			// Order page: builds a YeffoVault's Bambu Studio file (next/vault.js).
-			'vault'           => YeffoPrint_Print_Vault::script_config(),
+			'vault'           => array_merge( YeffoPrint_Print_Vault::script_config(), [
+				// Special designs (next/vault-designs.js) draws the same live case as the product page.
+				'preview'  => add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/js/vault-preview.js' ) ), get_theme_file_uri( 'assets/js/vault-preview.js' ) ),
+				'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
+				'photo'    => get_theme_file_uri( 'assets/images/print-3d-desk.jpg' ),
+			] ),
 			// Materials screen's "Swatch finish" select.
 			'swatchFinishes'          => YeffoPrint_Commerce_Record_Meta::SWATCH_FINISHES,
 			'badges'                  => $badges,
@@ -396,6 +401,14 @@ class YeffoPrint_Admin_App {
 				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/vault.js',
 				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next' ],
 				yeffoprint_core_asset_version( 'assets/admin-app/next/vault.js' ),
+				[ 'strategy' => 'defer' ]
+			);
+			// Special designs for every YeffoVault (Catalog › Special designs).
+			wp_enqueue_script(
+				'yeffoprint-admin-app-vault-designs',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/vault-designs.js',
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/vault-designs.js' ),
 				[ 'strategy' => 'defer' ]
 			);
 			// The weekly YeffoVault giveaway (Customers › Giveaway).

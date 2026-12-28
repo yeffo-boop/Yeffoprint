@@ -387,7 +387,7 @@ class YeffoPrint_Order_Item_Meta {
 		// Extra charges as priced right now (same live read as the cart's
 		// own price), not whatever they were when it was added.
 		foreach ( $picks as &$pick ) {
-			$pick['extra'] = (float) get_post_meta( (int) ( $pick['filament_id'] ?? 0 ), YeffoPrint_Print_Meta::EXTRA_CHARGE, true );
+			$pick['extra'] = ! empty( $values[ YeffoPrint_Cart_Item_Keys::PRINT_DESIGN ] ) ? 0.0 : (float) get_post_meta( (int) ( $pick['filament_id'] ?? 0 ), YeffoPrint_Print_Meta::EXTRA_CHARGE, true );
 		}
 		unset( $pick );
 
@@ -398,6 +398,7 @@ class YeffoPrint_Order_Item_Meta {
 		$plate    = (string) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' );
 		$style    = $image_id && isset( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) ? YeffoPrint_Print_Meta::sanitize_image_style( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) : null;
 		$vault    = YeffoPrint_Print_Vault::settings( $print_id );
+		$design   = $values[ YeffoPrint_Cart_Item_Keys::PRINT_DESIGN ] ?? null;
 
 		$text_color  = $values[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR ] ?? null;
 		$image_color = $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? null;
@@ -418,7 +419,7 @@ class YeffoPrint_Order_Item_Meta {
 			'id'          => $print_id,
 			'title'       => get_the_title( $print_id ),
 			'base_price'  => YeffoPrint_Print_Meta::price_for_size( $print_id, $size ),
-			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate, $style['mode'] ?? 'single', $front ),
+			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate, $style['mode'] ?? 'single', $front, $design ),
 			'size'        => $size,
 			'vault'       => $vault['style'] ?? '',
 			'plate'       => $plate,
@@ -429,12 +430,14 @@ class YeffoPrint_Order_Item_Meta {
 			'text_price'  => '' !== $text ? $addons['text_price'] : 0,
 			'text_color'  => $text_color,
 			'front_text'  => $front,
+			// A special design (class-vault-designs.php) with today's price; null for the customer's own colors.
+			'design'      => $design ? array_merge( $design, [ 'price' => YeffoPrint_Vault_Designs::price( $design ) ] ) : null,
 			'image_id'    => $image_id,
 			'image_url'   => $image_id ? (string) wp_get_attachment_url( $image_id ) : '',
-			'image_price' => $image_id ? $addons['image_price'] : 0,
+			'image_price' => $image_id && ! $design ? $addons['image_price'] : 0,
 			'image_color' => $image_color,
 			'image_style' => $style,
-			'image_multi_price' => $style && 'match' === $style['mode'] ? $addons['image_multi_price'] : 0,
+			'image_multi_price' => ! $design && $style && 'match' === $style['mode'] ? $addons['image_multi_price'] : 0,
 		] ), true );
 
 		if ( '' !== $size ) {

@@ -353,8 +353,19 @@ class YeffoPrint_Print_Vault {
 			}
 		}
 
+		// What only a special design has (class-vault-designs.php).
+		$design = is_array( $snapshot['design'] ?? null ) ? $snapshot['design'] : [];
+		foreach ( [ 'rim' => 'rim', 'inside' => 'inside_color' ] as $part => $key ) {
+			if ( ! empty( $design[ $key ] ) ) {
+				$colors[ $part ] = $color( $design[ $key ] );
+			}
+		}
+
 		return [
 			'style'       => (string) $snapshot['vault'],
+			'design'      => (string) ( $design['name'] ?? '' ),
+			'inside'      => (string) ( $design['inside'] ?? '' ),
+			'tray'        => $design['tray'] ?? null,
 			'max_colors'  => self::settings( (int) ( $snapshot['id'] ?? 0 ) )['max_colors'] ?? self::DEFAULT_MAX_COLORS,
 			'n3'          => $counts[0] ?? 0,
 			'n10'         => $counts[1] ?? 0,

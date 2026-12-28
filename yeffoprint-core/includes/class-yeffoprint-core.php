@@ -81,6 +81,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-profit-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-remakes-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-giveaway-controller.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-vault-designs-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/giveaway/class-giveaway.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-pack-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-payments-controller.php';
@@ -165,6 +166,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-cap-stickers.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-product.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-vault.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-vault-designs.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-print-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/uploads/class-secure-upload.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/custom-orders/class-custom-order-meta.php';
@@ -376,6 +378,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Order_Costs();
 		new YeffoPrint_Admin_Remakes_Controller();
 		new YeffoPrint_Admin_Giveaway_Controller();
+		new YeffoPrint_Admin_Vault_Designs_Controller();
 		new YeffoPrint_Giveaway();
 		new YeffoPrint_Admin_Pack_Controller();
 		new YeffoPrint_Remake_Request_Account();

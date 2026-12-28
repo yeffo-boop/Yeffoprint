@@ -41,7 +41,7 @@ async function engine() {
 /** Which details are their own color. */
 export function inlays(colors) {
 	const own = (part, on) => !!colors[part] && !!colors[on] && colors[part] !== colors[on];
-	return { lid: own('lettering', 'lid'), name: own('name', 'base'), ring3: own('ring3', 'insert'), ring10: own('ring10', 'insert') };
+	return { lid: own('lettering', 'lid'), name: own('name', 'base'), ring3: own('ring3', 'insert'), ring10: own('ring10', 'insert'), rim: own('rim', 'base') };
 }
 
 /** One piece as triangles for three.js, smooth where faces nearly meet, plate faces first. */
@@ -112,7 +112,7 @@ async function preview(order) {
 async function area(order) {
 	const v = await engine();
 	const L = v.layout(order.style, order.pens || order.n3, order.n10);
-	return L ? { ok: true, area: v.artArea(L), front: v.frontArea(L) } : { ok: false, tooBig: true };
+	return L ? { ok: true, area: v.artArea(L), front: v.frontArea(L), tray: v.trayArea(L), inside: v.insideArea(L) } : { ok: false, tooBig: true };
 }
 
 async function print(order, settings) {

@@ -433,7 +433,53 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					</fieldset>
 				<?php endif; ?>
 
+				<?php
+				// Ready-made looks for a YeffoVault (yeffoprint-core's class-vault-designs.php). Picking one hides the color choices below.
+				$designs = $vault && class_exists( 'YeffoPrint_Vault_Designs' ) ? YeffoPrint_Vault_Designs::for_item( (int) $print_id ) : [];
+				if ( $designs ) :
+					?>
+					<fieldset class="yp-vault-designs" data-yp-vault-designs data-designs="<?php echo esc_attr( wp_json_encode( $designs ) ); ?>">
+						<legend class="yp-print__section-title"><?php esc_html_e( 'Pick a look', 'yeffoprint' ); ?></legend>
+						<div class="yp-vault-designs__grid">
+							<label class="yp-vault-design">
+								<input type="radio" name="vault_design" value="" checked />
+								<span class="yp-vault-design__card">
+									<span class="yp-vault-design__own" aria-hidden="true"><i></i><i></i><i></i><i></i></span>
+									<strong><?php esc_html_e( 'Your own colors', 'yeffoprint' ); ?></strong>
+									<small><?php esc_html_e( 'Color every part yourself', 'yeffoprint' ); ?></small>
+								</span>
+							</label>
+							<?php foreach ( $designs as $design ) : ?>
+								<label class="yp-vault-design">
+									<input type="radio" name="vault_design" value="<?php echo esc_attr( $design['id'] ); ?>" data-name="<?php echo esc_attr( $design['name'] ); ?>" />
+									<span class="yp-vault-design__card">
+										<?php if ( '' !== $design['thumb_url'] ) : ?>
+											<img src="<?php echo esc_url( $design['thumb_url'] ); ?>" alt="" loading="lazy" decoding="async" />
+										<?php else : ?>
+											<span class="yp-vault-design__own" aria-hidden="true">
+												<?php foreach ( array_slice( array_values( (array) $design['filaments'] ), 0, 4 ) as $filament ) : ?>
+													<i style="background:<?php echo esc_attr( $filament['hex'] ); ?>"></i>
+												<?php endforeach; ?>
+											</span>
+										<?php endif; ?>
+										<strong>
+											<?php echo esc_html( $design['name'] ); ?>
+											<?php if ( $design['price'] > 0 ) : ?>
+												<em>+<?php echo esc_html( $money( $design['price'] ) ); ?></em>
+											<?php endif; ?>
+										</strong>
+										<?php if ( '' !== $design['note'] ) : ?>
+											<small><?php echo esc_html( $design['note'] ); ?></small>
+										<?php endif; ?>
+									</span>
+								</label>
+							<?php endforeach; ?>
+						</div>
+					</fieldset>
+				<?php endif; ?>
+
 				<?php if ( $slots ) : ?>
+					<div data-yp-vault-own>
 					<p class="yp-print__section-title">
 						<?php echo esc_html( $vault ? __( 'Color every part', 'yeffoprint' ) : __( 'Choose your filament', 'yeffoprint' ) ); ?>
 					</p>
@@ -449,6 +495,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					<?php endforeach; ?>
 
 					<p class="yp-print__note"><?php esc_html_e( 'Photos come from each filament brand. Colors can look slightly different in person.', 'yeffoprint' ); ?></p>
+					</div>
 				<?php endif; ?>
 
 				<?php if ( count( $plates ) > 1 ) : ?>

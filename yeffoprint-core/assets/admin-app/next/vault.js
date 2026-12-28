@@ -25,7 +25,7 @@
 		}
 		var pdf = item.vault.image_url && ! /\.(png|jpe?g|svg|webp)(\?|$)/i.test( item.vault.image_url );
 		return '<div class="ypn-vault" data-ypn-vault="' + escAttr( JSON.stringify( item.vault ) ) + '" data-order="' + escAttr( String( orderNumber || '' ) ) + '" data-quantity="' + escAttr( String( item.quantity ) ) + '">' +
-			'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( item.vault.size ) + '</span></div>' +
+			'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( ( item.vault.design ? item.vault.design + ' design, ' : '' ) + item.vault.size ) + '</span></div>' +
 			'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-vault-file>Download print file</button>' +
 			( pdf ? '<p class="ypn-vault__warn">Their lid image is a PDF, so it isn’t in the print file. Add it in Bambu Studio, or ask them for a PNG or SVG.</p>' : '' ) +
 			'<div class="ypn-vault__out" data-ypn-vault-out role="status"></div>' +
@@ -34,18 +34,23 @@
 
 	function art( v, room ) {
 		var printable = v.image_url && /\.(png|jpe?g|svg|webp)(\?|$)/i.test( v.image_url );
-		if ( ! v.text && ! v.front_text && ! printable ) {
+		if ( ! v.text && ! v.front_text && ! printable && ! v.inside && ! v.tray ) {
 			return Promise.resolve( null );
 		}
 		var style = v.image_style || {};
-		return ( printable ? tools.loadImage( v.image_url ) : Promise.resolve( null ) ).then( function ( img ) {
+		// A color that matches the piece it sits on needs no piece of its own.
+		var match = function ( matches, on ) {
+			return ( matches || [] ).map( function ( m ) {
+				var id = String( m.filament_id || '' );
+				return { from: m.from, key: on && String( on.id ) === id ? '' : id };
+			} );
+		};
+		return Promise.all( [ printable ? tools.loadImage( v.image_url ) : null, v.tray ? tools.loadImage( v.tray.url ) : null ] ).then( function ( pictures ) {
 			return tools.art( {
-				text: v.text, image: img, scale: style.scale, rotate: style.rotate, area: room.area, front: v.front_text, frontArea: room.front, font: cfg.font,
-				match: 'match' === style.mode ? ( style.matches || [] ).map( function ( m ) {
-					// A color that matches the lid needs no piece of its own.
-					var id = String( m.filament_id || '' );
-					return { from: m.from, key: v.colors.lid && String( v.colors.lid.id ) === id ? '' : id };
-				} ) : null
+				text: v.text, image: pictures[ 0 ], scale: style.scale, rotate: style.rotate, area: room.area, front: v.front_text, frontArea: room.front, font: cfg.font,
+				match: 'match' === style.mode ? match( style.matches, v.colors.lid ) : null,
+				inside: v.inside, insideArea: room.inside,
+				tray: v.tray ? { image: pictures[ 1 ], match: match( v.tray.matches, v.colors.insert ), scale: v.tray.scale } : null, trayArea: room.tray
 			} );
 		} );
 	}
@@ -62,7 +67,7 @@
 		Object.keys( v.colors ).forEach( function ( part ) { use( part, v.colors[ part ] ); } );
 		use( 'text', v.text_color );
 		use( 'image', v.image_color );
-		( ( v.image_style && v.image_style.matches ) || [] ).forEach( function ( m ) {
+		( ( v.image_style && v.image_style.matches ) || [] ).concat( v.tray ? v.tray.matches : [] ).forEach( function ( m ) {
 			if ( m.filament_id ) {
 				palette[ m.filament_id ] = { hex: m.hex, name: m.name };
 			}
