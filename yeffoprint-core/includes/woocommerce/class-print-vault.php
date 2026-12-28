@@ -409,6 +409,7 @@ class YeffoPrint_Print_Vault {
 	 */
 	public function maybe_setup(): void {
 		$this->maybe_update_items();
+		YeffoPrint_Vault_Designs::add_starters();
 		$this->create_once( self::SETUP_OPTION, [
 			'title'       => 'YeffoVault Field',
 			'slug'        => 'yeffovault-field',
