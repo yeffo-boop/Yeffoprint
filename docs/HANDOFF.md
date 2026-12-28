@@ -1,12 +1,14 @@
 # Current handoff
 
-**Open: 3D print weights and live rates on pay links (2026-12-28), branch claude/project-thread-5qjpgc, PR #613, 0.9.104.** See docs/SITE.md "3D print weights" and "Live rates on pay links". Tested on a throwaway WordPress install with a stand-in for Shippo (cart, linked order, remake, Ship screen, edit form, pay page on desktop and phone, US and Canada, Shippo down, a paid order); no real quote or label. Next: Jeff says merge; once live, save `_yp_print_packed` on prints 516, 428, 1088, 1086, 526, 523, 519 and 511 (numbers in docs/print-weights.json) and compare real checkout and pay link prices.
+**Open: photo lids for every YeffoVault (2026-12-28), branch claude/project-thread-z6imbh, 0.9.105, switched off.** See docs/SITE.md "YeffoVault photo lids". Tested on a throwaway WordPress install (product pages on desktop and phone, cart, order, print files, proof email with a stand-in mailer, the switch) and by checking the model in 25 case sizes; nothing printed, no file opened in Bambu Studio, no real email. Next: Jeff says merge, check it's live and still hidden; after his fit test set `PHOTO.snap` in yeffovault-model.js if 2 dots isn't the one; he switches it on in Catalog > Special designs.
+
+**Open: 3D print weights and live rates on pay links (PR #613, 0.9.104, merged).** See docs/SITE.md. Next: save `_yp_print_packed` on prints 516, 428, 1088, 1086, 526, 523, 519 and 511 (numbers in docs/print-weights.json) if not done, then compare real checkout and pay link prices.
 
 **Open: Extra Text on Label (2026-12-28), branch claude/project-thread-rx2q9w, 0.9.102.** See docs/SITE.md "Extra Text on Label". Tested on a throwaway WordPress install (form on desktop and phone, vial view, cart, box copy, Production view for new and old orders, Print runs) and by drawing all 74 live label drawings; not on a real print. Next: Jeff says merge, check the field is on a live template page and that 999, 373 and 267 changed.
 
 **Open: max sheet length (2026-12-28), branch claude/project-thread-4lo0lz, 0.9.101.** See docs/SITE.md "Max sheet length". Tested on a throwaway WordPress install (Print runs send in a browser, every sticker layout, order status); not on a real print. Next: Jeff says merge, check it's live, he watches the next long order cut.
 
-**Open: YeffoVault Loadout, the storage box (2026-12-28), branch claude/project-thread-iydf4z, 0.9.103.** See docs/SITE.md "YeffoVault Loadout". Tested on a throwaway WordPress install (page on desktop and phone, prices, cart, order, print files, dashboard forms); not printed, not opened in Bambu Studio. Next: Jeff says merge (goes on sale empty and with compartments), check it's live; after his fit test (1 to 3 dots, 2 = the current sizes) set `GEAR` in yeffovault-model.js if needed, then he ticks the battery and memory card inserts on.
+**Open: YeffoVault Loadout (PR #612, 0.9.103), live 2026-12-28.** Next: after Jeff's fit test (1 to 3 dots, 2 = the current sizes) set `GEAR` in yeffovault-model.js if needed, then he ticks the battery and memory card inserts on.
 
 Closed: Electric and Ghost special designs (PR #609, 0.9.100), live but hidden 2026-12-27; Jeff sets prices and switches them on.
 

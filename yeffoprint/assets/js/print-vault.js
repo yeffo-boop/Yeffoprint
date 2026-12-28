@@ -66,6 +66,11 @@
 		return root.ypVaultDesign ? root.ypVaultDesign() : null; // print-product.js
 	}
 
+	/** Their photo for the lid (print-photo.js), or null. */
+	function photo() {
+		return root.ypVaultPhoto && ! design() ? root.ypVaultPhoto() : null;
+	}
+
 	/** A design's picture, loaded once. */
 	function load( place ) {
 		if ( ! place ) {
@@ -91,6 +96,7 @@
 	/** Their own colors, lid text and logo. */
 	function ownLook() {
 		var chosen = picks();
+		var framed = photo();
 		var colors = {};
 		Object.keys( chosen ).forEach( function ( part ) {
 			if ( chosen[ part ] ) {
@@ -99,8 +105,9 @@
 		} );
 		return {
 			colors: colors,
-			text: addonOn( 'text' ) ? value( '[data-yp-text]' ).trim() : '',
-			picture: addonOn( 'image' ) ? picture : null,
+			photo: !! ( framed && framed.area && framed.img ),
+			text: ! framed && addonOn( 'text' ) ? value( '[data-yp-text]' ).trim() : '',
+			picture: ! framed && addonOn( 'image' ) ? picture : null,
 			match: root.ypVaultMatch ? root.ypVaultMatch() : null, // print-product.js
 			scale: parseInt( value( '[data-yp-image-scale]' ), 10 ) || 100,
 			rotate: parseInt( value( '[data-yp-image-rotate]' ), 10 ) || 0
@@ -110,7 +117,7 @@
 	/** Two orders with the same answer here are the same shape. */
 	function shapeOf( o ) {
 		var c = o.colors;
-		return JSON.stringify( [ o.design && o.design.id, o.n3, o.n10, o.pens, o.box, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
+		return JSON.stringify( [ o.design && o.design.id, !! o.photo, o.n3, o.n10, o.pens, o.box, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
 	}
 
 	function paint() {
@@ -136,6 +143,23 @@
 		preview.colors( colors );
 	}
 
+	/** The photo in the lid's frame. Redrawn when it's moved; the case itself doesn't change. */
+	var frame = null, tileTimer = null;
+	function tile() {
+		clearTimeout( tileTimer );
+		tileTimer = setTimeout( function () {
+			var p = photo();
+			if ( ! preview || ! frame || ! p || ! p.img || ! p.area ) {
+				return;
+			}
+			import( cfg.photoTools ).then( function ( photoTools ) {
+				if ( frame ) {
+					preview.tile( Object.assign( photoTools.likeness( p.img, p.area, p.view ), frame ) );
+				}
+			} ).catch( function () {} );
+		}, 60 );
+	}
+
 	function inches( mm ) {
 		return ( Math.round( mm / 25.4 * 10 ) / 10 ).toFixed( 1 );
 	}
@@ -148,6 +172,7 @@
 		}
 		if ( shape === built ) {
 			paint();
+			tile();
 			return;
 		}
 		if ( shape === wanted ) {
@@ -156,7 +181,7 @@
 		wanted = shape;
 		var mine = ++token;
 		stageEl.classList.add( 'is-loading' );
-		var base = { style: o.style, n3: o.n3, n10: o.n10, pens: o.pens, box: o.box, colors: o.colors };
+		var base = { style: o.style, n3: o.n3, n10: o.n10, pens: o.pens, box: o.box, colors: o.colors, photo: !! o.photo };
 		var art = ! o.text && ! o.front && ! o.picture && ! o.design ? Promise.resolve( null ) : builder.ask( 'area', base ).then( function ( a ) {
 			if ( a.ok && o.design ) {
 				return Promise.all( [ load( o.design.lid ), load( o.design.tray ) ] ).then( function ( p ) {
@@ -182,7 +207,9 @@
 			}
 			built = shape;
 			preview.model( model );
+			frame = model.photo;
 			paint();
+			tile();
 			if ( ! noteEl.classList.contains( 'is-warning' ) ) {
 				noteEl.textContent = 'Outside size: ' + [ model.size.w, model.size.d, model.size.h ].map( inches ).join( ' x ' ) + ' in (wide, deep, tall).';
 			}
@@ -319,6 +346,14 @@
 
 	// The logo's filaments were matched, or the customer changed one.
 	root.addEventListener( 'yp:vault-match', function () { buildSoon( 30 ); } );
+
+	// Their photo was chosen, moved or taken off.
+	root.addEventListener( 'yp:vault-photo', function () {
+		if ( photo() && photo().img ) {
+			look( 'top' );
+		}
+		buildSoon( 30 );
+	} );
 
 	viewsEl.hidden = false;
 	show( 'open' );

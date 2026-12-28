@@ -5503,7 +5503,24 @@ a.ypn-floor__step:focus {
 	font-size: 13px;
 }
 
+/* A photo lid's tile and proof. */
+.ypn-vault__photo { display: grid; grid-template-columns: minmax(0, 200px) minmax(0, 1fr); gap: 14px; margin-bottom: 14px; font-size: 13px; }
+.ypn-vault__photo canvas { width: 100%; height: auto; border: 1px solid var(--ypn-line); border-radius: 6px; }
+.ypn-vault__photo p { margin: 6px 0; }
+.ypn-vault__photo a { color: inherit; text-decoration: underline; }
+.ypn-vault__photo.is-busy { opacity: 0.5; pointer-events: none; }
+.ypn-vault__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ypn-vault__status { font-weight: 600; }
+.ypn-vault__hint { opacity: 0.75; }
+@media (max-width: 640px) {
+	.ypn-vault__photo { grid-template-columns: minmax(0, 1fr); }
+	.ypn-vault__photo canvas { max-width: 240px; }
+}
+
 /* ---------- Catalog › Special designs (next/vault-designs.js) ---------- */
+
+.ypn-vd__photo { display: flex; flex-wrap: wrap; align-items: end; gap: 14px; margin-bottom: 14px; }
+.ypn-vd__photo > div { flex: 1 1 320px; }
 
 .ypn-vd__list { display: grid; grid-template-columns: repeat(auto-fill, minmax(min(100%, 300px), 1fr)); gap: 14px; }
 .ypn-vd__card { padding: 0; overflow: hidden; }

@@ -162,4 +162,6 @@ class YeffoPrint_Cart_Item_Keys {
 	public const PRINT_IMAGE_STYLE = 'yp_print_image_style';
 	// The special design picked for a YeffoVault (YeffoPrint_Vault_Designs::resolve()), or null.
 	public const PRINT_DESIGN      = 'yp_print_design';
+	// The photo for a YeffoVault's lid (YeffoPrint_Vault_Photo::resolve()), or null.
+	public const PRINT_PHOTO       = 'yp_print_photo';
 }

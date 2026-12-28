@@ -1513,3 +1513,53 @@
 	margin-top: 0.15rem;
 	color: var(--wp--preset--color--charcoal);
 }
+
+/* A photo printed into a YeffoVault's lid (print-photo.js). */
+.yp-print-photo__staff {
+	margin: 0 0 0.6rem;
+	padding: 0.45rem 0.7rem;
+	border-radius: var(--wp--custom--radius--input);
+	background: var(--wp--preset--color--near-black);
+	color: var(--wp--preset--color--white);
+	font-size: 0.8rem;
+}
+
+.yp-print-photo__place {
+	margin: 0.75rem 0 0;
+}
+
+.yp-print-photo__crop {
+	display: block;
+	width: 100%;
+	max-width: 420px;
+	border-radius: var(--wp--custom--radius--input);
+	cursor: grab;
+	touch-action: none;
+}
+
+.yp-print-photo__place .yp-print-image-place__row {
+	margin-top: 0.6rem;
+}
+
+.yp-print-photo__crop:active {
+	cursor: grabbing;
+}
+
+.yp-print-photo__crop:focus-visible {
+	outline: 2px solid var(--wp--custom--focus-ring);
+	outline-offset: 2px;
+}
+
+.yp-print-photo__hint {
+	margin: 0.5rem 0 0;
+	font-size: var(--wp--preset--font-size--small);
+	font-weight: 600;
+}
+
+.yp-print-photo__hint:empty {
+	display: none;
+}
+
+.yp-print-photo__hint.is-warning {
+	color: var(--wp--preset--color--magenta-deep);
+}

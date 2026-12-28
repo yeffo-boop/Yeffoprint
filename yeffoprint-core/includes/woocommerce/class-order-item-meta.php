@@ -399,6 +399,7 @@ class YeffoPrint_Order_Item_Meta {
 		$style    = $image_id && isset( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) ? YeffoPrint_Print_Meta::sanitize_image_style( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) : null;
 		$vault    = YeffoPrint_Print_Vault::settings( $print_id );
 		$design   = $values[ YeffoPrint_Cart_Item_Keys::PRINT_DESIGN ] ?? null;
+		$photo    = $values[ YeffoPrint_Cart_Item_Keys::PRINT_PHOTO ] ?? null;
 
 		$text_color  = $values[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR ] ?? null;
 		$image_color = $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? null;
@@ -419,7 +420,7 @@ class YeffoPrint_Order_Item_Meta {
 			'id'          => $print_id,
 			'title'       => get_the_title( $print_id ),
 			'base_price'  => YeffoPrint_Print_Meta::price_for_size( $print_id, $size ),
-			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate, $style['mode'] ?? 'single', $front, $design ),
+			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate, $style['mode'] ?? 'single', $front, $design, $photo ),
 			'size'        => $size,
 			'vault'       => $vault['style'] ?? '',
 			'plate'       => $plate,
@@ -432,6 +433,8 @@ class YeffoPrint_Order_Item_Meta {
 			'front_text'  => $front,
 			// A special design (class-vault-designs.php) with today's price; null for the customer's own colors.
 			'design'      => $design ? array_merge( $design, [ 'price' => YeffoPrint_Vault_Designs::price( $design ) ] ) : null,
+			// A photo lid (class-vault-photo.php) with today's price.
+			'photo'       => YeffoPrint_Vault_Photo::snapshot( $photo ),
 			'image_id'    => $image_id,
 			'image_url'   => $image_id ? (string) wp_get_attachment_url( $image_id ) : '',
 			'image_price' => $image_id && ! $design ? $addons['image_price'] : 0,
@@ -1097,6 +1100,7 @@ class YeffoPrint_Order_Item_Meta {
 			'_yp_row_values',
 			'_yp_row_fields',
 			'_yp_print_snapshot',
+			YeffoPrint_Vault_Photo::PROOF_META,
 		] );
 	}
 }

@@ -1672,7 +1672,7 @@
 								'<div data-ypn-label-form hidden></div>' +
 								( order.items.length ? '<div class="ypn-labs">' + order.items.map( labelCardHtml ).join( '' ) + '</div>' : '<p class="yp-field__hint">No items on this order.</p>' ) +
 								// YeffoVault cases: their Bambu Studio file (vault.js).
-								( YP.vaultHtml ? order.items.map( function ( item ) { return YP.vaultHtml( item, order.number || order.id ); } ).join( '' ) : '' ) +
+								( YP.vaultHtml ? order.items.map( function ( item ) { return YP.vaultHtml( item, order.number || order.id, order.id ); } ).join( '' ) : '' ) +
 							'</section>' +
 							'</div>' +
 							// One spot for print-ready files: what the customer uploaded, plus

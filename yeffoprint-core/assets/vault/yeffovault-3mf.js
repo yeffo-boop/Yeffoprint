@@ -25,6 +25,7 @@ const TITLES = {
 	text: 'Lid text',
 	image: 'Lid image',
 	inside: 'Message inside the lid',
+	photoback: 'Photo back (clicks in behind the photo)',
 	base: 'Base',
 	rim: 'Base rim',
 	insert: 'Vial insert',
@@ -38,8 +39,8 @@ const TITLES = {
 const PEN_TITLES = { insert: 'Pen insert', ring3: 'Slot outlines' };
 const BOX_TITLES = { insert: 'Insert', ring3: 'Slot outlines' };
 
-/** The color a piece prints in; the nameplate's back is the base's color. */
-const colorKey = (part) => ('nameplate' === part ? 'base' : part);
+/** The color a piece prints in; the nameplate's back is the base's color, a photo's back the lid's. */
+const colorKey = (part) => ({ nameplate: 'base', photoback: 'lid' })[part] || part;
 const colorOf = (colors, part) => (part.includes(':') ? part.split(':')[1] : colors[colorKey(part)]);
 const titleOf = (part, L) => (L.pens && PEN_TITLES[part]) || (L.box && BOX_TITLES[part]) || TITLES[part.split(':')[0]];
 
@@ -85,6 +86,9 @@ export function plan(o, colors, maxColors) {
 	} else {
 		plates.push({ name: '3 Insert', objects: [insert] }, { name: '4 Small parts', objects: small });
 	}
+	// As big as the lid's window, so it gets a plate of its own. The photo itself comes from HueForge.
+	const back = o.parts.find(([n]) => 'photoback' === n);
+	if (back) plates.push({ name: plates.length + 1 + ' Photo back', objects: [object('Photo back', [back], false)] });
 	plates.forEach((plate) => {
 		plate.colors = [...used(plate.objects)];
 		plate.at = place(plate);

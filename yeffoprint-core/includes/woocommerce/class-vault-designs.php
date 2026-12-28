@@ -428,6 +428,7 @@ class YeffoPrint_Vault_Designs {
 			'items'      => $items,
 			'parts'      => $labels,
 			'inside_max' => self::INSIDE_MAX,
+			'photo'      => YeffoPrint_Vault_Photo::settings(),
 			'filaments'  => array_values( array_filter( $filaments, [ 'YeffoPrint_Print_Vault', 'is_pla' ] ) ),
 		];
 	}
