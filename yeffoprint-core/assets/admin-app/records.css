@@ -2448,6 +2448,42 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	align-items: center;
 }
 
+/* Weight and closed size of a print, on its own line under the size. */
+.yp-print-packed {
+	grid-column: 1 / -1;
+	display: grid;
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+	gap: 0.35rem 0.75rem;
+	max-width: 40rem;
+	margin-bottom: 0.6rem;
+	order: 6;
+}
+
+.yp-form .yp-print-packed label {
+	display: grid;
+	grid-template-columns: minmax(0, 1fr) auto;
+	align-items: center;
+	gap: 0.1rem 0.4rem;
+	margin: 0;
+	font-size: 0.78rem;
+	font-weight: 500;
+}
+
+.yp-print-packed label > span {
+	grid-column: 1 / -1;
+}
+
+.yp-form .yp-print-packed input {
+	width: 100%;
+	min-width: 0;
+}
+
+@media (max-width: 640px) {
+	.yp-print-packed {
+		grid-template-columns: repeat(2, minmax(0, 1fr));
+	}
+}
+
 /* Phones: the size name gets its own line instead of shrinking beside
    the price, photo and buttons. */
 @media (max-width: 640px) {

@@ -7,7 +7,8 @@
  *
  * Two steps, both on a box the Pack screen marked done with nothing short
  * (class-admin-pack-controller.php):
- * - quote(): rates the box with the default package, picks the rate the
+ * - quote(): rates the box with the default package (the prints' own box
+ *   when it holds 3D prints, class-print-parcel.php), picks the rate the
  *   Ship screen would pre-select (the carrier service saved by live
  *   checkout rates, else the best match for the checkout shipping
  *   method, else the cheapest) and says why it must not be bought
@@ -136,7 +137,7 @@ class YeffoPrint_Station_Auto_Ship {
 		// A remake box isn't the order's value: no automatic insurance.
 		$insured = ! $remake && class_exists( 'YeffoPrint_Shipping_Insurance' ) && YeffoPrint_Shipping_Insurance::should_insure( $root ) ? round( (float) $value['value'], 2 ) : 0.0;
 		$insured = min( 10000.0, max( 0.0, $insured ) );
-		$result  = $client->get_rates( $address, YeffoPrint_Shippo_Settings::get_default_package(), $customs, [
+		$result  = $client->get_rates( $address, YeffoPrint_Print_Parcel::for_order( $root, $remake ), $customs, [
 			'insurance_amount' => $insured,
 			'currency'         => $value['currency'],
 			'content'          => YeffoPrint_Admin_Shippo_Controller::generic_contents( $root ),

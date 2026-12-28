@@ -1,10 +1,10 @@
 /**
  * Address + shipping-method step on the classic "Pay for order" page
- * (class-order-pay-address.php): shows/hides the billing fields, only
- * offers shipping methods that fit the shipping country (domestic ones
- * for the store's own country, international ones everywhere else), and
- * refreshes the totals table and the amount in the Venmo and Zelle
- * instructions when one is picked or the Express box is ticked. The card-surcharge
+ * (class-order-pay-address.php): shows/hides the billing fields, asks the
+ * server for the shipping options and live prices whenever the shipping
+ * address changes, and refreshes the totals table and the amount in the
+ * Venmo and Zelle instructions when one is picked or the Express box is
+ * ticked. The card-surcharge
  * script (pay-order-surcharge.js) is then re-run by re-firing the checked
  * payment radio's change event, so its fee is sized from the new total.
  * Also saves the address and phone once they're complete, and keeps the
@@ -33,6 +33,8 @@
 
 	var orderKey = new URLSearchParams( window.location.search ).get( 'key' ) || '';
 	var saves    = 0;
+	var sending  = false;
+	var pending  = null;
 
 	/** Shows what's missing in place of the Venmo and Zelle details, or the details when nothing is. */
 	function showMissing( errors ) {
@@ -63,6 +65,10 @@
 	}
 
 	function saveAddress() {
+		// The shipping options are being worked out; sync() saves after.
+		if ( sending ) {
+			return;
+		}
 		var turn = ++saves;
 		var body = new URLSearchParams( {
 			action: 'yeffoprint_pay_order_address',
@@ -96,45 +102,41 @@
 			} );
 	}
 
-	var saveTimer = null;
+	var shippingBlock = root.querySelector( '[data-yp-pay-shipping]' );
+	var expressBox    = root.querySelector( 'input[name="yp_pay_express"]' );
+	var saveTimer     = null;
+	var syncTimer     = null;
 	function saveSoon() {
 		window.clearTimeout( saveTimer );
 		// Autofill changes many boxes at once.
 		saveTimer = window.setTimeout( saveAddress, 400 );
 	}
+	/** A change to where it ships can change the shipping prices, so those come first. */
+	function changed( event ) {
+		var name = event.target.name || '';
+		if ( shippingBlock && /^shipping_(country|state|postcode|city|address_1|address_2)$/.test( name ) ) {
+			window.clearTimeout( syncTimer );
+			syncTimer = window.setTimeout( sync, 400 );
+		} else if ( 'yp_pay_shipping' === name ) {
+			sync();
+		} else {
+			saveSoon();
+		}
+	}
 	// jQuery's change event also covers WooCommerce's country and state dropdowns.
 	if ( $ ) {
-		$( root ).on( 'change', 'input, select', saveSoon );
+		$( root ).on( 'change', 'input, select', changed );
 	} else {
-		root.addEventListener( 'change', saveSoon );
+		root.addEventListener( 'change', changed );
 	}
-	// After the shipping options below have settled on a pick.
 	saveSoon();
 
-	var shippingBlock = root.querySelector( '[data-yp-pay-shipping]' );
-	var expressBox    = root.querySelector( 'input[name="yp_pay_express"]' );
 	if ( ! shippingBlock && ! expressBox ) {
 		return;
 	}
 
-	var emptyNote = shippingBlock ? shippingBlock.querySelector( '[data-yp-shipping-empty]' ) : null;
-	var tfoot     = document.querySelector( 'table.shop_table tfoot' );
-
-	function country() {
-		var field = document.getElementById( 'shipping_country' );
-		return field ? String( field.value || '' ).toUpperCase() : '';
-	}
-
-	function regionFits( region ) {
-		var current = country();
-		if ( ! current || 'any' === region ) {
-			return true;
-		}
-		return ( current === settings.domesticCountry ) === ( 'domestic' === region );
-	}
-
-	var sending = false;
-	var pending = null;
+	var optionsBox = shippingBlock ? shippingBlock.querySelector( '[data-yp-shipping-options]' ) : null;
+	var tfoot      = document.querySelector( 'table.shop_table tfoot' );
 
 	/** The "Please send $X" line under Venmo and Zelle. */
 	function showAmount( html ) {
@@ -159,11 +161,14 @@
 			action: 'yeffoprint_pay_order_shipping',
 			nonce: settings.nonce,
 			order_id: settings.orderId,
-			order_key: orderKey,
-			country: country()
+			order_key: orderKey
 		};
-		if ( shippingBlock ) {
-			fields.option = checkedOption();
+		if ( optionsBox ) {
+			fields.yp_pay_shipping = checkedOption();
+			root.querySelectorAll( 'input[name^="shipping_"], select[name^="shipping_"]' ).forEach( function ( field ) {
+				fields[ field.name ] = field.value;
+			} );
+			optionsBox.classList.add( 'is-loading' );
 		}
 		if ( expressBox ) {
 			fields.express = expressBox.checked ? '1' : '0';
@@ -181,6 +186,11 @@
 				if ( ! json || ! json.success || ! json.data ) {
 					showAmount( settings.amountUnknown );
 					return;
+				}
+				// Unless they changed something while this was on its way: the
+				// next answer is already coming.
+				if ( optionsBox && null === pending && 'string' === typeof json.data.optionsHtml ) {
+					showOptions( json.data.optionsHtml );
 				}
 				if ( tfoot && 'string' === typeof json.data.totalsHtml ) {
 					tfoot.innerHTML = json.data.totalsHtml;
@@ -202,75 +212,40 @@
 				if ( null !== pending ) {
 					pending = null;
 					sync();
+					return;
 				}
+				if ( optionsBox ) {
+					optionsBox.classList.remove( 'is-loading' );
+				}
+				saveSoon();
 			} );
 	}
 
+	/** Swaps the list in, keeping the keyboard on the option it was on. */
+	function showOptions( html ) {
+		var active  = document.activeElement;
+		var focused = active && 'yp_pay_shipping' === active.name ? active.value : null;
+		optionsBox.innerHTML = html;
+		if ( null !== focused ) {
+			optionsBox.querySelectorAll( 'input[name="yp_pay_shipping"]' ).forEach( function ( radio ) {
+				if ( radio.value === focused ) {
+					radio.focus( { preventScroll: true } );
+				}
+			} );
+		}
+	}
+
 	function checkedOption() {
-		if ( ! shippingBlock ) {
-			return '';
-		}
-		var checked = shippingBlock.querySelector( 'input[name="yp_pay_shipping"]:checked' );
+		var checked = optionsBox.querySelector( 'input[name="yp_pay_shipping"]:checked' );
 		return checked ? checked.value : '';
-	}
-
-	function filterOptions( sendChange ) {
-		if ( ! shippingBlock ) {
-			return;
-		}
-		var visible     = 0;
-		var lostChecked = false;
-
-		shippingBlock.querySelectorAll( '[data-yp-region]' ).forEach( function ( row ) {
-			var fits  = regionFits( row.getAttribute( 'data-yp-region' ) );
-			var radio = row.querySelector( 'input' );
-			row.hidden = ! fits;
-			if ( fits ) {
-				visible++;
-			} else if ( radio.checked ) {
-				radio.checked = false;
-				lostChecked = true;
-			}
-		} );
-
-		// One option left for this country: pick it for them.
-		var visibleRadios = shippingBlock.querySelectorAll( '[data-yp-region]:not([hidden]) input' );
-		if ( 1 === visibleRadios.length && ! visibleRadios[ 0 ].checked ) {
-			visibleRadios[ 0 ].checked = true;
-			lostChecked = true;
-		}
-
-		if ( emptyNote ) {
-			emptyNote.hidden = visible > 0;
-		}
-
-		if ( sendChange && lostChecked ) {
-			sync();
-		}
-	}
-
-	if ( shippingBlock ) {
-		shippingBlock.querySelectorAll( 'input[name="yp_pay_shipping"]' ).forEach( function ( radio ) {
-			radio.addEventListener( 'change', sync );
-		} );
 	}
 
 	if ( expressBox ) {
 		expressBox.addEventListener( 'change', sync );
 	}
 
-	// WooCommerce's country dropdown is a selectWoo widget, which fires
-	// jQuery change events rather than native ones.
-	if ( $ ) {
-		$( document.body ).on( 'change', '#shipping_country', function () {
-			filterOptions( true );
-		} );
-	} else {
-		var countryField = document.getElementById( 'shipping_country' );
-		if ( countryField ) {
-			countryField.addEventListener( 'change', function () { filterOptions( true ); } );
-		}
+	// Pick the only option for them, or bring an earlier pick up to date.
+	if ( optionsBox && ( checkedOption() || 1 === optionsBox.querySelectorAll( 'input[name="yp_pay_shipping"]' ).length ) ) {
+		sync();
 	}
-
-	filterOptions( true );
 } )( window.jQuery );

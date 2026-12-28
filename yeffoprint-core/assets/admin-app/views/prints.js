@@ -31,6 +31,7 @@
 		sizeImages: '_yp_print_size_images',
 		sizeModels: '_yp_print_size_models',
 		shipping: '_yp_print_shipping',
+		packed: '_yp_print_packed',
 		addons: '_yp_print_addons',
 		plates: '_yp_print_plates'
 	};
@@ -41,6 +42,24 @@
 		[ 'carbon', 'Carbon fiber' ],
 		[ 'prism', 'Prism' ]
 	];
+
+	// Weight and closed size of each size, for shipping (class-print-parcel.php).
+	var PACKED = [ [ 'oz', 'Weight', 'oz' ], [ 'l', 'Length', 'in' ], [ 'w', 'Width', 'in' ], [ 'h', 'Height', 'in' ] ];
+
+	function packedInputs( values, attribute, label ) {
+		return '<span class="yp-print-packed">' + PACKED.map( function ( f ) {
+			return '<label><span>' + f[ 1 ] + '</span><input type="number" step="0.1" min="0" ' + attribute + '="' + f[ 0 ] + '" value="' + YP.escapeAttr( values[ f[ 0 ] ] || '' ) + '" aria-label="' + YP.escapeAttr( f[ 1 ] + ' of ' + label ) + '" /> ' + f[ 2 ] + '</label>';
+		} ).join( '' ) + '</span>';
+	}
+
+	/** { oz, l, w, h } as numbers, or null unless all four are filled in. */
+	function packedValue( values ) {
+		var out = {};
+		return PACKED.every( function ( f ) {
+			out[ f[ 0 ] ] = Math.round( ( parseFloat( values[ f[ 0 ] ] ) || 0 ) * 100 ) / 100;
+			return out[ f[ 0 ] ] > 0;
+		} ) ? out : null;
+	}
 
 	var MAX_SLOTS = 8;
 
@@ -205,8 +224,9 @@
 			var sizePrices = meta[ META.sizePrices ] || {};
 			var sizeImages = meta[ META.sizeImages ] || {};
 			var sizeModels = meta[ META.sizeModels ] || {};
+			var packed = meta[ META.packed ] || {};
 			var sizes = ( meta[ META.sizes ] || [] ).map( function ( name ) {
-				return { name: name, price: sizePrices[ name ] ? String( sizePrices[ name ] ) : '', imageId: parseInt( sizeImages[ name ], 10 ) || 0, imageUrl: '', model: sizeModels[ name ] || '' };
+				return Object.assign( {}, packed[ name ], { name: name, price: sizePrices[ name ] ? String( sizePrices[ name ] ) : '', imageId: parseInt( sizeImages[ name ], 10 ) || 0, imageUrl: '', model: sizeModels[ name ] || '' } );
 			} );
 			// Theme case models for the live 3D preview (assets/models/cases).
 			var printModels = ( window.yeffoprintAdminApp && window.yeffoprintAdminApp.printModels ) || {};
@@ -263,7 +283,7 @@
 								'<div class="yp-field"><label for="yp-pr-ships">Ships in</label><input type="text" id="yp-pr-ships" name="ships_in" placeholder="3 to 5 days" value="' + YP.escapeAttr( meta[ META.shipsIn ] || '' ) + '" /></div>' +
 							'</div>' +
 							'<div class="yp-field"><label>Shipping prices</label>' +
-								'<p class="yp-field__hint">For items that cost more to ship. When this item is in the cart, each shipping option costs at least the price set here. An order only ever pays its highest shipping price, never two added together, and an add-on order pays just the difference. Free shipping and local pickup stay free. Leave a box empty to use that option\u2019s normal rate.</p>' +
+								'<p class="yp-field__hint">For items that cost more to ship. When this item is in the cart, each shipping option costs at least the price set here. An order only ever pays its highest shipping price, never two added together, and an add-on order pays just the difference. Free shipping and local pickup stay free. Leave a box empty to use that option\u2019s normal rate.' + ( vault ? ' Shipping weight and size are worked out from the slots or box the customer picks.' : '' ) + '</p>' +
 								'<div class="yp-print-shipping-editor">' +
 									( shippingOptions.length ? shippingOptions.map( function ( option ) {
 										var value = parseFloat( ( meta[ META.shipping ] || {} )[ option.id ] ) || '';
@@ -287,9 +307,10 @@
 									'</div>' +
 								'</div>' : '' ) +
 							'<div class="yp-field"' + ( vault ? ' hidden' : '' ) + '><label>Sizes</label>' +
-								'<p class="yp-field__hint">The customer picks one. Give a size its own price, or leave the price empty to use the base price. A size\u2019s photo replaces the main photo while it\u2019s picked. No sizes means the item comes in one size.</p>' +
+								'<p class="yp-field__hint">The customer picks one. Give a size its own price, or leave the price empty to use the base price. A size\u2019s photo replaces the main photo while it\u2019s picked. No sizes means the item comes in one size. Weight and measurements are for the finished item, closed, without a box: checkout adds the box and quotes shipping from it. Fill in all four, or it\u2019s quoted as your usual label mailer.</p>' +
 								'<div class="yp-print-sizes-editor" data-yp-sizes></div>' +
 								'<button type="button" class="yp-row-action" data-yp-size-add>+ Add size</button>' +
+								'<div class="yp-field__hint">Sold in one size? Its weight and measurements: ' + packedInputs( packed[ '*' ] || {}, 'data-yp-packed', 'the item' ) + '</div>' +
 								( Object.keys( printModels ).length ?
 									'<p class="yp-field__hint" data-yp-item-model>Sold in one size? Its 3D model: ' +
 										'<select name="item_model" aria-label="3D model when there are no sizes" title="Live 3D preview on the product page">' +
@@ -383,6 +404,7 @@
 						modelSelect( size.model ) +
 						'<button type="button" class="yp-row-action" data-yp-size-up aria-label="Move up"' + ( i ? '' : ' disabled' ) + '>&uarr;</button>' +
 						'<button type="button" class="yp-row-action" data-yp-size-remove>Remove</button>' +
+						packedInputs( size, 'data-yp-size-field', size.name || 'this size' ) +
 					'</div>';
 				} ).join( '' );
 			}
@@ -769,6 +791,7 @@
 				body.meta[ META.sizePrices ] = {};
 				body.meta[ META.sizeImages ] = {};
 				body.meta[ META.sizeModels ] = {};
+				body.meta[ META.packed ] = {};
 				sizes.forEach( function ( size ) {
 					var name = size.name.trim();
 					var price = parseFloat( size.price );
@@ -783,10 +806,20 @@
 					if ( size.imageId ) {
 						body.meta[ META.sizeImages ][ name ] = size.imageId;
 					}
+					if ( packedValue( size ) ) {
+						body.meta[ META.packed ][ name ] = packedValue( size );
+					}
 					if ( size.model ) {
 						body.meta[ META.sizeModels ][ name ] = size.model;
 					}
 				} );
+				var whole = {};
+				drawer.querySelectorAll( '[data-yp-packed]' ).forEach( function ( input ) {
+					whole[ input.getAttribute( 'data-yp-packed' ) ] = input.value;
+				} );
+				if ( packedValue( whole ) ) {
+					body.meta[ META.packed ][ '*' ] = packedValue( whole );
+				}
 				// One-size items keep their 3D model under '*'.
 				if ( form.item_model && form.item_model.value ) {
 					body.meta[ META.sizeModels ][ '*' ] = form.item_model.value;

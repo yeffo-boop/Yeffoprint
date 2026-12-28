@@ -728,6 +728,7 @@ class YeffoPrint_Order_Remakes {
 			'ship_label'   => self::SHIPS[ $remake['ship'] ] ?? $remake['ship'],
 			'status_label' => self::STATUSES[ $remake['status'] ] ?? $remake['status'],
 			'noun'         => self::noun( (array) $remake['items'] ),
+			'package'      => YeffoPrint_Print_Parcel::for_order( $order, $remake ),
 		] );
 	}
 

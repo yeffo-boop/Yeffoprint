@@ -2458,6 +2458,9 @@
 				if ( remakeId && ! remake ) {
 					throw new Error( 'Remake ' + remakeId + ' wasn’t found on this order.' );
 				}
+				if ( remake && remake.package ) {
+					order.shippo_default_package = remake.package;
+				}
 				if ( ! insure ) {
 					// A remake box isn't worth the order's value: insurance starts off.
 					insure = { on: ! remake && !! order.shippo_auto_insure, amount: ( order.shippo_package_value || {} ).value || '' };
