@@ -63,6 +63,10 @@
 			.then( function ( json ) {
 				if ( json && json.success && json.data && typeof json.data.totalsHtml === 'string' ) {
 					tfoot.innerHTML = json.data.totalsHtml;
+					// The "Please send $X" line under Venmo and Zelle.
+					document.querySelectorAll( '.yp-pay-amount' ).forEach( function ( amount ) {
+						amount.innerHTML = json.data.amountHtml;
+					} );
 				}
 			} )
 			.catch( function () {
@@ -87,4 +91,11 @@
 			sync( radio.value );
 		} );
 	} );
+
+	if ( settings.hasFee ) {
+		var selected = Array.prototype.find.call( radios, function ( radio ) { return radio.checked; } );
+		if ( selected ) {
+			sync( selected.value );
+		}
+	}
 } )();

@@ -113,7 +113,7 @@ abstract class YeffoPrint_Manual_Payment_Gateway extends \WC_Payment_Gateway {
 			return;
 		}
 
-		echo '<div class="yp-blocks-payment-handle">' . wp_kses_post( $this->instructions_text( $order ) ) . '</div>';
+		echo '<div class="yp-blocks-payment-handle">' . wp_kses_post( $this->instructions_text( $order, null, true ) ) . '</div>';
 		echo wp_kses_post( $this->payment_action_html( 'button' ) );
 	}
 
@@ -148,14 +148,22 @@ abstract class YeffoPrint_Manual_Payment_Gateway extends \WC_Payment_Gateway {
 	/**
 	 * Asks for what's still owed, which is the full total unless part of
 	 * it already came in (YeffoPrint_Partial_Payments).
+	 *
+	 * @param bool $live Pay page only: marks the amount so the page's scripts
+	 *   can replace it when the customer picks shipping, ticks Express or
+	 *   switches payment method.
 	 */
-	private function instructions_text( \WC_Order $order, ?float $amount = null ): string {
-		$handle = $this->get_option( 'handle' );
+	private function instructions_text( \WC_Order $order, ?float $amount = null, bool $live = false ): string {
+		$handle      = $this->get_option( 'handle' );
+		$amount_html = null === $amount ? YeffoPrint_Partial_Payments::balance_due_html( $order ) : wc_price( $amount );
+		if ( $live ) {
+			$amount_html = '<span class="yp-pay-amount">' . $amount_html . '</span>';
+		}
 
 		return sprintf(
 			/* translators: 1: amount owed, 2: Venmo/Zelle handle, 3: order number */
 			__( 'Please send %1$s to %2$s. Include your order number, %3$s, in the payment note so it\'s matched automatically — otherwise it may take us longer to confirm.', 'yeffoprint-core' ),
-			wc_price( $amount ?? YeffoPrint_Partial_Payments::balance_due( $order ) ),
+			$amount_html,
 			$handle ? '<strong>' . esc_html( $handle ) . '</strong>' : __( 'the account shown at checkout', 'yeffoprint-core' ),
 			'#' . $order->get_order_number()
 		);

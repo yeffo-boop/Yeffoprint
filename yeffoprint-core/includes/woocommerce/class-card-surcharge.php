@@ -95,7 +95,16 @@ class YeffoPrint_Card_Surcharge {
 			true
 		);
 
+		// A fee left from an earlier visit may belong to a payment method
+		// that isn't the one selected now, so the page re-checks it on load.
+		$order   = wc_get_order( $order_id );
+		$has_fee = false;
+		foreach ( $order instanceof \WC_Order ? $order->get_items( 'fee' ) : [] as $item ) {
+			$has_fee = $has_fee || '1' === $item->get_meta( self::ORDER_FEE_META_KEY );
+		}
+
 		wp_localize_script( 'yeffoprint-pay-order-surcharge', 'yeffoprintPayOrderSurcharge', [
+			'hasFee'  => $has_fee ? '1' : '',
 			'ajaxUrl' => admin_url( 'admin-ajax.php' ),
 			'orderId' => $order_id,
 			'nonce'   => wp_create_nonce( 'yeffoprint_pay_order_surcharge' ),
@@ -133,6 +142,7 @@ class YeffoPrint_Card_Surcharge {
 
 		wp_send_json_success( [
 			'totalsHtml' => self::order_totals_rows_html( $order ),
+			'amountHtml' => YeffoPrint_Partial_Payments::balance_due_html( $order ),
 		] );
 	}
 

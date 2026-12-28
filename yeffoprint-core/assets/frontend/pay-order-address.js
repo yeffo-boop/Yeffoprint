@@ -3,8 +3,8 @@
  * (class-order-pay-address.php): shows/hides the billing fields, only
  * offers shipping methods that fit the shipping country (domestic ones
  * for the store's own country, international ones everywhere else), and
- * refreshes the totals table when one is picked or the Express box is
- * ticked. The card-surcharge
+ * refreshes the totals table and the amount in the Venmo and Zelle
+ * instructions when one is picked or the Express box is ticked. The card-surcharge
  * script (pay-order-surcharge.js) is then re-run by re-firing the checked
  * payment radio's change event, so its fee is sized from the new total.
  * Also saves the address and phone once they're complete, and keeps the
@@ -136,6 +136,13 @@
 	var sending = false;
 	var pending = null;
 
+	/** The "Please send $X" line under Venmo and Zelle. */
+	function showAmount( html ) {
+		document.querySelectorAll( '.yp-pay-amount' ).forEach( function ( amount ) {
+			amount.innerHTML = html;
+		} );
+	}
+
 	// Always sends the page's current shipping pick and Express choice,
 	// so a queued call never replays a stale one.
 	function sync() {
@@ -145,6 +152,8 @@
 		}
 		sending = true;
 		pending = null;
+		// Never leave the old amount up while the new one is worked out.
+		showAmount( '…' );
 
 		var fields = {
 			action: 'yeffoprint_pay_order_shipping',
@@ -169,9 +178,14 @@
 		} )
 			.then( function ( response ) { return response.json(); } )
 			.then( function ( json ) {
-				if ( tfoot && json && json.success && json.data && 'string' === typeof json.data.totalsHtml ) {
+				if ( ! json || ! json.success || ! json.data ) {
+					showAmount( settings.amountUnknown );
+					return;
+				}
+				if ( tfoot && 'string' === typeof json.data.totalsHtml ) {
 					tfoot.innerHTML = json.data.totalsHtml;
 				}
+				showAmount( json.data.amountHtml );
 				// Re-size the card fee from the new total.
 				var checkedPayment = document.querySelector( '.wc_payment_methods input[name="payment_method"]:checked' );
 				if ( checkedPayment ) {
@@ -181,6 +195,7 @@
 			.catch( function () {
 				// Only the live preview is lost; the pick is still
 				// validated and applied when the form is submitted.
+				showAmount( settings.amountUnknown );
 			} )
 			.finally( function () {
 				sending = false;
