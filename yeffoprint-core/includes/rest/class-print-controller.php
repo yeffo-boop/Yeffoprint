@@ -128,7 +128,7 @@ class YeffoPrint_Print_Controller {
 			return $plate;
 		}
 
-		$picks = YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ) );
+		$picks = YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size ) : [] );
 		if ( is_wp_error( $picks ) ) {
 			return $picks;
 		}
@@ -143,6 +143,11 @@ class YeffoPrint_Print_Controller {
 		);
 		if ( is_wp_error( $addons ) ) {
 			return $addons;
+		}
+
+		$too_many = YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::lid_colors_error( $print_id, $picks, $addons ) : null;
+		if ( $too_many ) {
+			return $too_many;
 		}
 
 		$product_id = YeffoPrint_Print_Product::get_linked_product_id( $print_id );

@@ -1246,3 +1246,116 @@
 	border-radius: 50%;
 	border: 1px solid rgba(0, 0, 0, 0.15);
 }
+
+/* ---------- YeffoVault slot counts (blocks/print-product, assets/js/print-vault.js) ---------- */
+
+.yp-vault {
+	border: 0;
+	padding: 0;
+	margin: 0 0 1.4rem;
+	min-width: 0;
+}
+
+.yp-vault__counters {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0.75rem;
+}
+
+.yp-vault__counter {
+	padding: 0.85rem;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--card);
+	background: var(--wp--preset--color--white);
+}
+
+.yp-vault__counter label {
+	display: block;
+	font-weight: 700;
+}
+
+.yp-vault__counter small {
+	display: block;
+	margin-bottom: 0.6rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-vault__stepper {
+	display: grid;
+	grid-template-columns: 44px minmax(0, 1fr) 44px;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--input);
+	overflow: hidden;
+}
+
+.yp-vault__stepper button {
+	min-height: 44px;
+	border: 0;
+	background: var(--wp--preset--color--off-white, #f5f5f7);
+	color: inherit;
+	font-size: 1.25rem;
+	line-height: 1;
+	cursor: pointer;
+	touch-action: manipulation;
+}
+
+.yp-vault__stepper input {
+	width: 100%;
+	border: 0;
+	background: transparent;
+	font: inherit;
+	font-size: 1.15rem;
+	font-weight: 700;
+	text-align: center;
+	-moz-appearance: textfield;
+	appearance: textfield;
+}
+
+.yp-vault__stepper input::-webkit-inner-spin-button,
+.yp-vault__stepper input::-webkit-outer-spin-button {
+	-webkit-appearance: none;
+	margin: 0;
+}
+
+.yp-vault__stepper :focus-visible {
+	outline: 2px solid var(--wp--custom--focus-ring);
+	outline-offset: -2px;
+}
+
+.yp-vault__quick {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.4rem;
+	margin-top: 0.75rem;
+}
+
+.yp-vault__quick button {
+	min-height: 40px;
+	padding: 0.35rem 0.8rem;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: 999px;
+	background: var(--wp--preset--color--white);
+	color: inherit;
+	font: inherit;
+	font-size: 0.85rem;
+	cursor: pointer;
+}
+
+.yp-vault__quick button:hover {
+	border-color: var(--wp--preset--color--charcoal);
+}
+
+.yp-vault__note {
+	min-height: 1.4em;
+	margin: 0.6rem 0 0;
+	font-size: 0.875rem;
+}
+
+.yp-vault__note.is-warning {
+	font-weight: 600;
+	color: var(--wp--preset--color--magenta-deep);
+}
+
+.yp-print-slot[hidden] {
+	display: none;
+}

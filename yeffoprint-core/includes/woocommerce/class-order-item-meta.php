@@ -396,6 +396,22 @@ class YeffoPrint_Order_Item_Meta {
 		$addons   = YeffoPrint_Print_Meta::get_addons( $print_id );
 		$plate    = (string) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' );
 		$style    = $image_id && isset( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) ? YeffoPrint_Print_Meta::sanitize_image_style( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) : null;
+		$vault    = YeffoPrint_Print_Vault::settings( $print_id );
+
+		$text_color  = $values[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR ] ?? null;
+		$image_color = $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? null;
+		if ( $vault ) {
+			// The order's print file is colored from these.
+			$with_hex = static function ( $pick ) {
+				if ( is_array( $pick ) ) {
+					$pick['hex'] = YeffoPrint_Print_Meta::sanitize_hex( get_post_meta( (int) ( $pick['filament_id'] ?? 0 ), YeffoPrint_Print_Meta::HEX, true ) );
+				}
+				return $pick;
+			};
+			$picks       = array_map( $with_hex, $picks );
+			$text_color  = $with_hex( $text_color );
+			$image_color = $with_hex( $image_color );
+		}
 
 		$item->add_meta_data( '_yp_print_snapshot', wp_json_encode( [
 			'id'          => $print_id,
@@ -403,17 +419,18 @@ class YeffoPrint_Order_Item_Meta {
 			'base_price'  => YeffoPrint_Print_Meta::price_for_size( $print_id, $size ),
 			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate, $style['mode'] ?? 'single' ),
 			'size'        => $size,
+			'vault'       => $vault['style'] ?? '',
 			'plate'       => $plate,
 			'plate_price' => YeffoPrint_Print_Meta::plate_price( $print_id, $plate ),
 			'shipping'    => YeffoPrint_Print_Meta::get_shipping( $print_id ),
 			'colors'      => array_values( $picks ),
 			'text'        => $text,
 			'text_price'  => '' !== $text ? $addons['text_price'] : 0,
-			'text_color'  => $values[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR ] ?? null,
+			'text_color'  => $text_color,
 			'image_id'    => $image_id,
 			'image_url'   => $image_id ? (string) wp_get_attachment_url( $image_id ) : '',
 			'image_price' => $image_id ? $addons['image_price'] : 0,
-			'image_color' => $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? null,
+			'image_color' => $image_color,
 			'image_style' => $style,
 			'image_multi_price' => $style && 'match' === $style['mode'] ? $addons['image_multi_price'] : 0,
 		] ), true );

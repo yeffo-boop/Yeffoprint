@@ -164,6 +164,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-qr-report-prompt.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-cap-stickers.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-product.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-vault.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-print-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/uploads/class-secure-upload.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/custom-orders/class-custom-order-meta.php';
@@ -308,6 +309,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Web_Design_Addon_Meta();
 		new YeffoPrint_Sticker_Size_Meta();
 		new YeffoPrint_Print_Meta();
+		new YeffoPrint_Print_Vault();
 		new YeffoPrint_Label_Color_Meta();
 		new YeffoPrint_Label_Svg();
 		new YeffoPrint_Customer_Template();

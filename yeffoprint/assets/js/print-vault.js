@@ -1,0 +1,272 @@
+/**
+ * The YeffoVault page's live case. print-product.js runs the form (counts,
+ * price, Add to Cart); this rebuilds the case in a worker whenever the slots,
+ * the lid art or a detail's own-color choice changes, and only recolors it
+ * for any other color pick. Without WebGL or module workers the page still
+ * sells the case, just with the photo.
+ */
+
+( function () {
+	'use strict';
+
+	var root = document.getElementById( 'yp-print' );
+	var cfg = window.yeffoprintVault;
+	var stageEl = root && root.querySelector( '[data-yp-3d]' );
+	if ( ! cfg || ! stageEl || ! window.YPVaultPreview ) {
+		return;
+	}
+	try {
+		if ( ! document.createElement( 'canvas' ).getContext( 'webgl2' ) ) {
+			return;
+		}
+	} catch ( e ) {
+		return;
+	}
+
+	var mediaEl = root.querySelector( '.yp-print__media' );
+	var form = root.querySelector( '[data-yp-print-form]' );
+	var viewsEl = root.querySelector( '[data-yp-3d-views]' );
+	var viewButtons = Array.prototype.slice.call( root.querySelectorAll( '[data-yp-3d-view]' ) );
+	var badgeEl = stageEl.querySelector( '[data-yp-3d-badge]' );
+	var noteEl = root.querySelector( '[data-yp-vault-note]' );
+	var fileInput = root.querySelector( '[data-yp-image-file]' );
+	var preview = null, tools = null, builder = null;
+	var picture = null, view = 'open', built = '', wanted = '', token = 0, timer = null;
+
+	function count( ml ) {
+		return Math.max( 0, parseInt( root.querySelector( '[data-yp-vault-count="' + ml + '"]' ).value, 10 ) || 0 );
+	}
+
+	function value( selector ) {
+		var input = root.querySelector( selector );
+		return input ? input.value : '';
+	}
+
+	function addonOn( kind ) {
+		var box = root.querySelector( '[data-yp-addon="' + kind + '"] [data-yp-addon-toggle]' );
+		return !! ( box && box.checked );
+	}
+
+	/** Part => the picked filament's radio button. */
+	function picks() {
+		var out = {};
+		root.querySelectorAll( '[data-yp-part]' ).forEach( function ( slot ) {
+			out[ slot.getAttribute( 'data-yp-part' ) ] = slot.querySelector( 'input[type="radio"]:checked' );
+		} );
+		var spare = out.lettering;
+		out.text = root.querySelector( 'input[name="text_color"]:checked' ) || spare;
+		out.image = root.querySelector( 'input[name="image_color"]:checked' ) || spare;
+		return out;
+	}
+
+	function order() {
+		var chosen = picks();
+		var colors = {};
+		Object.keys( chosen ).forEach( function ( part ) {
+			if ( chosen[ part ] ) {
+				colors[ part ] = chosen[ part ].value;
+			}
+		} );
+		return {
+			style: cfg.style,
+			n3: count( '3' ),
+			n10: count( '10' ),
+			colors: colors,
+			text: addonOn( 'text' ) ? value( '[data-yp-text]' ).trim() : '',
+			picture: addonOn( 'image' ) ? picture : null,
+			scale: parseInt( value( '[data-yp-image-scale]' ), 10 ) || 100,
+			rotate: parseInt( value( '[data-yp-image-rotate]' ), 10 ) || 0
+		};
+	}
+
+	/** Two orders with the same answer here are the same shape. */
+	function shapeOf( o ) {
+		var c = o.colors;
+		return JSON.stringify( [ o.n3, o.n10, c.lettering !== c.lid, c.name !== c.base, c.ring3 !== c.insert, c.ring10 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate ] : 0 ] );
+	}
+
+	function paint() {
+		var chosen = picks();
+		var colors = {};
+		Object.keys( chosen ).forEach( function ( part ) {
+			var input = chosen[ part ];
+			if ( input ) {
+				colors[ part ] = { name: input.getAttribute( 'data-name' ), hex: input.getAttribute( 'data-hex' ), finish: input.getAttribute( 'data-finish' ) };
+			}
+		} );
+		preview.colors( colors );
+	}
+
+	function inches( mm ) {
+		return ( Math.round( mm / 25.4 * 10 ) / 10 ).toFixed( 1 );
+	}
+
+	function build() {
+		var o = order();
+		var shape = shapeOf( o );
+		if ( ! preview || ! ( o.n3 + o.n10 ) ) {
+			return;
+		}
+		if ( shape === built ) {
+			paint();
+			return;
+		}
+		if ( shape === wanted ) {
+			return; // Already on its way.
+		}
+		wanted = shape;
+		var mine = ++token;
+		stageEl.classList.add( 'is-loading' );
+		var base = { style: o.style, n3: o.n3, n10: o.n10, colors: o.colors };
+		var art = ! o.text && ! o.picture ? Promise.resolve( null ) : builder.ask( 'area', base ).then( function ( a ) {
+			return a.ok ? tools.art( { text: o.text, image: o.picture, scale: o.scale, rotate: o.rotate, area: a.area, font: cfg.font } ) : null;
+		} );
+		art.then( function ( outlines ) {
+			if ( mine !== token ) {
+				return null;
+			}
+			base.art = outlines;
+			return builder.ask( 'preview', base );
+		} ).then( function ( model ) {
+			if ( mine !== token ) {
+				return; // The customer has changed something since.
+			}
+			stageEl.classList.remove( 'is-loading' );
+			wanted = '';
+			if ( ! model || ! model.ok ) {
+				return;
+			}
+			built = shape;
+			preview.model( model );
+			paint();
+			if ( ! noteEl.classList.contains( 'is-warning' ) ) {
+				noteEl.textContent = 'Outside size: ' + [ model.size.w, model.size.d, model.size.h ].map( inches ).join( ' x ' ) + ' in (wide, deep, tall).';
+			}
+		} ).catch( function () {
+			if ( mine === token ) {
+				stageEl.classList.remove( 'is-loading' );
+				wanted = '';
+				if ( ! built ) {
+					show( 'photo' ); // Never drew anything: keep the photo.
+					viewsEl.hidden = true;
+				}
+			}
+		} );
+	}
+
+	function buildSoon( wait ) {
+		clearTimeout( timer );
+		timer = setTimeout( build, wait );
+	}
+
+	var starting = null;
+	function start() {
+		if ( ! starting ) {
+			starting = Promise.all( [ import( cfg.art ), window.YPVaultPreview( stageEl.querySelector( '[data-yp-3d-canvas]' ), cfg ) ] ).then( function ( both ) {
+				tools = both[ 0 ];
+				builder = tools.builder( cfg.worker );
+				preview = both[ 1 ];
+				preview.plate( plate() );
+			} );
+		}
+		return starting;
+	}
+
+	function plate() {
+		return value( 'input[name="plate"]:checked, input[type="hidden"][name="plate"]' );
+	}
+
+	function show( next ) {
+		var is3d = 'photo' !== next;
+		mediaEl.classList.toggle( 'is-3d', is3d );
+		stageEl.hidden = ! is3d;
+		if ( is3d ) {
+			view = next;
+		}
+		viewButtons.forEach( function ( b ) {
+			var on = b.getAttribute( 'data-yp-3d-view' ) === next;
+			b.classList.toggle( 'is-on', on );
+			b.setAttribute( 'aria-pressed', on ? 'true' : 'false' );
+		} );
+		if ( ! is3d ) {
+			if ( preview ) {
+				preview.pause();
+			}
+			return;
+		}
+		start().then( function () {
+			preview.view( view );
+			preview.resume();
+			build();
+		} ).catch( function () {
+			stageEl.hidden = true;
+			mediaEl.classList.remove( 'is-3d' );
+			viewsEl.hidden = true;
+		} );
+	}
+
+	viewButtons.forEach( function ( b ) {
+		b.addEventListener( 'click', function () { show( b.getAttribute( 'data-yp-3d-view' ) ); } );
+	} );
+
+	function flash( text ) {
+		if ( badgeEl ) {
+			badgeEl.textContent = text;
+			clearTimeout( flash.t );
+			flash.t = setTimeout( function () { badgeEl.textContent = badgeEl.getAttribute( 'data-default' ); }, 1800 );
+		}
+	}
+
+	// The side of the case a choice shows on.
+	var SEEN_FROM = { lid: 'top', lettering: 'top', insert: 'open', ring3: 'open', ring10: 'open' };
+
+	function look( next ) {
+		if ( ! stageEl.hidden && view !== next ) {
+			show( next );
+		}
+	}
+
+	form.addEventListener( 'change', function ( event ) {
+		var t = event.target;
+		var slot = t.closest( '[data-yp-part]' );
+		if ( slot ) {
+			flash( slot.querySelector( '.yp-print-slot__label strong' ).textContent + ': ' + ( t.getAttribute( 'data-name' ) || '' ) );
+			var from = SEEN_FROM[ slot.getAttribute( 'data-yp-part' ) ];
+			if ( from ) {
+				look( from );
+			}
+		} else if ( t.closest( '[data-yp-addons]' ) ) {
+			look( 'top' );
+		} else if ( t.hasAttribute( 'data-yp-vault-count' ) ) {
+			look( 'open' );
+		} else if ( 'plate' === t.name && preview ) {
+			preview.plate( plate() );
+			look( 'top' );
+		}
+		buildSoon( t.hasAttribute( 'data-yp-vault-count' ) ? 250 : 30 );
+	} );
+	form.addEventListener( 'input', function ( event ) {
+		if ( event.target.matches( '[data-yp-text], [data-yp-image-scale], [data-yp-image-rotate]' ) ) {
+			look( 'top' );
+			buildSoon( 450 );
+		}
+	} );
+
+	if ( fileInput ) {
+		fileInput.addEventListener( 'change', function () {
+			var file = fileInput.files && fileInput.files[ 0 ];
+			picture = null;
+			// A PDF can't be drawn here; the order still has the file.
+			if ( file && /^image\/(png|jpeg|svg\+xml)$/.test( file.type ) ) {
+				start().then( function () { return tools.loadImage( URL.createObjectURL( file ) ); } ).then( function ( img ) {
+					picture = img;
+					look( 'top' );
+					build();
+				} ).catch( function () {} );
+			}
+		} );
+	}
+
+	viewsEl.hidden = false;
+	show( 'open' );
+}() );

@@ -254,11 +254,109 @@
 		pickerEl.querySelector( '[data-yp-fil-list]' ).addEventListener( 'scroll', hideZoom, { passive: true } );
 	} );
 
+	/* ---------- YeffoVault slot counts (class-print-vault.php) ---------- */
+
+	var vaultEl = root.querySelector( '[data-yp-vault]' );
+	var vaultInputs = vaultEl ? [ '3', '10' ].map( function ( ml ) { return vaultEl.querySelector( '[data-yp-vault-count="' + ml + '"]' ); } ) : [];
+	var vaultNote = root.querySelector( '[data-yp-vault-note]' );
+	// Index = 3 mL slots, value = the most 10 mL slots that fit beside them.
+	var vaultLimits = vaultEl ? JSON.parse( vaultEl.getAttribute( 'data-limits' ) ) : [];
+
+	function vaultCounts() {
+		return vaultInputs.map( function ( input ) { return Math.max( 0, parseInt( input.value, 10 ) || 0 ); } );
+	}
+
+	/** "8 x 3 mL + 4 x 10 mL": how the cart and the order name the size. */
+	function vaultSize() {
+		var n = vaultCounts();
+		return [ n[ 0 ] ? n[ 0 ] + ' x 3 mL' : '', n[ 1 ] ? n[ 1 ] + ' x 10 mL' : '' ].filter( Boolean ).join( ' + ' );
+	}
+
+	/** Keeps the counts to a case that prints, leaving the count being changed alone when it can. */
+	function limitVault( changed ) {
+		var n = vaultCounts();
+		var before = n.slice();
+		var most = Math.max.apply( null, vaultLimits );
+		n[ 0 ] = Math.min( n[ 0 ], vaultLimits.length - 1 );
+		n[ 1 ] = Math.min( n[ 1 ], most );
+		if ( n[ 1 ] > Math.max( 0, vaultLimits[ n[ 0 ] ] ) && n[ 0 ] + n[ 1 ] > 0 ) {
+			if ( vaultInputs[ 1 ] === changed ) {
+				while ( n[ 0 ] > 0 && n[ 1 ] > vaultLimits[ n[ 0 ] ] ) {
+					n[ 0 ]--;
+				}
+			} else if ( n[ 0 ] > 0 ) {
+				n[ 1 ] = vaultLimits[ n[ 0 ] ];
+			}
+		}
+		vaultInputs.forEach( function ( input, i ) {
+			if ( String( n[ i ] ) !== input.value ) {
+				input.value = n[ i ];
+			}
+		} );
+		var note = '';
+		if ( ! ( n[ 0 ] + n[ 1 ] ) ) {
+			note = 'Add at least one slot.';
+		} else if ( n[ 0 ] !== before[ 0 ] || n[ 1 ] !== before[ 1 ] ) {
+			note = 'That’s as many as one case holds, so we set it to ' + vaultSize() + '. Need more? Add a second case.';
+		}
+		vaultNote.textContent = note;
+		vaultNote.classList.toggle( 'is-warning', !! note );
+	}
+
+	/** Rings only matter for slots the case has. */
+	function slotUnused( slotEl ) {
+		var part = slotEl.getAttribute( 'data-yp-part' );
+		return !! vaultEl && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) );
+	}
+
+	/** Everything on the lid prints together, so it can use only as many colors as the printer loads. */
+	function tooManyLidColors() {
+		var max = vaultEl ? parseInt( vaultEl.getAttribute( 'data-max-colors' ), 10 ) || 3 : 0;
+		if ( ! max ) {
+			return '';
+		}
+		var ids = {};
+		slots.forEach( function ( slotEl ) {
+			if ( /^(lid|lettering)$/.test( slotEl.getAttribute( 'data-yp-part' ) ) && picked( slotEl ) ) {
+				ids[ picked( slotEl ).value ] = true;
+			}
+		} );
+		if ( lidText() && addonColor( textAddon ) ) {
+			ids[ addonColor( textAddon ).value ] = true;
+		}
+		if ( addonOn( imageAddon ) && addonColor( imageAddon ) ) {
+			ids[ addonColor( imageAddon ).value ] = true;
+		}
+		return Object.keys( ids ).length > max ? 'The lid can use up to ' + max + ' colors. Use the same color for two of these: lid, lid lettering, your text, your image.' : '';
+	}
+
+	if ( vaultEl ) {
+		vaultInputs.forEach( function ( input ) {
+			input.addEventListener( 'change', function () { limitVault( input ); } );
+			input.addEventListener( 'focus', function () { input.select(); } );
+		} );
+		vaultEl.addEventListener( 'click', function ( event ) {
+			var step = event.target.closest( '[data-yp-vault-step]' );
+			var quick = event.target.closest( '[data-yp-vault-quick]' );
+			if ( step ) {
+				var input = step.parentNode.querySelector( 'input' );
+				input.value = Math.max( 0, ( parseInt( input.value, 10 ) || 0 ) + parseInt( step.getAttribute( 'data-yp-vault-step' ), 10 ) );
+				input.dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			} else if ( quick ) {
+				quick.getAttribute( 'data-yp-vault-quick' ).split( ',' ).forEach( function ( n, i ) { vaultInputs[ i ].value = n; } );
+				vaultInputs[ 0 ].dispatchEvent( new Event( 'change', { bubbles: true } ) );
+			}
+		} );
+	}
+
 	function picked( slotEl ) {
 		return slotEl.querySelector( 'input[type="radio"]:checked' );
 	}
 
 	function pickedSize() {
+		if ( vaultEl ) {
+			return vaultSize();
+		}
 		var input = sizesEl ? sizesEl.querySelector( 'input[type="radio"]:checked' ) : null;
 		return input ? input.value : '';
 	}
@@ -266,6 +364,10 @@
 	// Until a size is picked, the total shows the cheapest size (the
 	// "From" price) rather than a base price no size actually sells at.
 	function sizePrice() {
+		if ( vaultEl ) {
+			var n = vaultCounts();
+			return basePrice + n[ 0 ] * parseFloat( vaultEl.getAttribute( 'data-per-3' ) ) + n[ 1 ] * parseFloat( vaultEl.getAttribute( 'data-per-10' ) );
+		}
 		if ( ! sizesEl ) {
 			return basePrice;
 		}
@@ -449,12 +551,16 @@
 		if ( rotateOut && rotateInput ) {
 			rotateOut.textContent = rotateInput.value + '°';
 		}
-		var parts = sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
+		var parts = vaultEl ? [ vaultSize() || 'No slots yet' ] : sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
 
 		pickers.forEach( renderChosen );
 
 		slots.forEach( function ( slotEl ) {
 			var index = slotEl.getAttribute( 'data-yp-slot' );
+			slotEl.hidden = slotUnused( slotEl );
+			if ( slotEl.hidden ) {
+				return;
+			}
 			var input = picked( slotEl );
 			var dotColor = root.querySelector( '[data-yp-dot="' + index + '"] .yp-print__dot-color' );
 			var extra = input ? parseFloat( input.getAttribute( 'data-extra' ) ) || 0 : 0;
@@ -531,7 +637,8 @@
 	} );
 
 	form.addEventListener( 'change', function () {
-		setStatus( '', false ); // A fresh pick clears an old "Pick a size." message.
+		// A fresh pick clears an old "Pick a size." message.
+		setStatus( tooManyLidColors(), true );
 		showSizePhoto();
 		if ( sizesEl && pickedSize() ) {
 			sizesEl.classList.remove( 'is-missing' );
@@ -643,7 +750,16 @@
 			return;
 		}
 
+		if ( vaultEl && ! vaultSize() ) {
+			setStatus( 'Pick how many vial slots you need.', true );
+			vaultEl.scrollIntoView( { block: 'center', behavior: 'smooth' } );
+			return;
+		}
+
 		slots.forEach( function ( slotEl ) {
+			if ( slotUnused( slotEl ) ) {
+				return;
+			}
 			var input = picked( slotEl );
 			if ( input ) {
 				colors[ slotEl.getAttribute( 'data-yp-slot' ) ] = parseInt( input.value, 10 );
@@ -683,6 +799,11 @@
 
 		if ( addonOn( imageAddon ) && ! imageId ) {
 			setStatus( 'Choose your image, or untick "Add an image".', true );
+			return;
+		}
+
+		if ( tooManyLidColors() ) {
+			setStatus( tooManyLidColors(), true );
 			return;
 		}
 
