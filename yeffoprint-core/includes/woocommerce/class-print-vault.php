@@ -323,7 +323,7 @@ class YeffoPrint_Print_Vault {
 	/* ---------- Weight and size, for shipping ---------- */
 
 	/** What each storage box weighs in grams, in the order of INSERTS. */
-	private const BOX_GRAMS = [ 's' => [ 161, 205, 233, 236 ], 'm' => [ 275, 367, 439, 450 ], 'l' => [ 453, 611, 765, 784 ] ];
+	private const BOX_GRAMS = [ 's' => [ 161, 205, 233, 236 ], 'm' => [ 275, 367, 439, 450 ], 'l' => [ 453, 611, 782, 784 ] ];
 
 	/** The insert's room in the storage box: BOX in yeffovault-model.js. */
 	private const BOX_ROOM = [ 's' => [ 104, 64 ], 'm' => [ 150, 104 ], 'l' => [ 210, 150 ] ];

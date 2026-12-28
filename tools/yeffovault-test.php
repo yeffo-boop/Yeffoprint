@@ -101,7 +101,7 @@ foreach ( $outside as $key => $mm ) {
 // Grams from slicing the model (PrusaSlicer, 3 walls, 8 top and bottom layers, 15% infill, PLA 1.32 g/cc).
 $sliced = [
 	'bl,' => 453, 'bl,bins' => 611, 'bm,bins' => 367, 'bl,cards' => 784, 'bm,cards' => 450, 'bm,' => 275,
-	'bs,bins' => 205, 'bs,cards' => 236, 'bs,' => 161, 'bs,batteries' => 233, 'bm,batteries' => 439, 'p1,0,0' => 258,
+	'bs,bins' => 205, 'bs,cards' => 236, 'bs,' => 161, 'bs,batteries' => 233, 'bm,batteries' => 439, 'bl,batteries' => 782, 'p1,0,0' => 258,
 	'p2,0,0' => 269, 'p1,9,0' => 295, 'p3,0,2' => 515, 'v1,0' => 173, 'v10,0' => 189, 'v0,4' => 193,
 	'v25,0' => 306, 'v0,12' => 264, 'v8,4' => 262, 'v60,0' => 604, 'v0,40' => 664, 'v20,10' => 464,
 	'p2,18,1' => 482, 'p4,18,1' => 610, 'p6,0,0' => 527, 'v100,0' => 892, 'v50,14' => 762,
