@@ -980,9 +980,10 @@
 						};
 					} );
 					// About 200 labels a file (Sheet setup "Labels per file").
-					var parts = printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
+					var sizes = { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.maxLen, panels: panelsOn(), jobName: 'x' };
+					var parts = printer.splitSheets( items, s.perFile, sizes );
 					// Each order's sheets numbered across every file (Scan-to-pack needs them all).
-					var numbers = parts.length > 1 && printer.sheetNumbers ? printer.sheetNumbers( parts, { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.length, panels: panelsOn(), jobName: 'x' } ) : [];
+					var numbers = parts.length > 1 && printer.sheetNumbers ? printer.sheetNumbers( parts, sizes ) : [];
 					parts.forEach( function ( part, j ) {
 						var partName = parts.length > 1 ? ' · file ' + ( j + 1 ) + ' of ' + parts.length : '';
 						var n = part.reduce( function ( a, it ) { return a + it.quantity; }, 0 );
@@ -992,7 +993,7 @@
 								sheetWidthIn: s.width,
 								marginIn: s.margin,
 								gapIn: s.gapMm / 25.4,
-								maxLengthIn: s.length,
+								maxLengthIn: s.maxLen,
 								cornerIn: tools.cornerIn( s ),
 								qrSvgs: {},
 								panels: panelsOn(),

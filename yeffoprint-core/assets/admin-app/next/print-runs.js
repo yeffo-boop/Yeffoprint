@@ -416,10 +416,12 @@
 			var baseName = 'run-' + rows.map( function ( r ) { return tools.slug( r.order.number ); } ).slice( 0, 6 ).join( '-' ) + ( rows.length > 6 ? '-and-more' : '' ) + '-' + tools.slug( material );
 			var everything = countText( items.concat( ownFiles.map( function ( f ) { return f.label; } ) ) );
 			// About 200 labels a file (direct request 2026-12-17; Sheet setup
-			// "Labels per file"); an order stays in one file when it fits.
-			var parts = ! items.length ? [] : printer.splitItems ? printer.splitItems( items, s.perFile ) : [ items ];
+			// "Labels per file"), none longer than "Max sheet length"; an order
+			// stays in one file when it fits.
+			var sizes = { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.maxLen, panels: panelsOn(), jobName: 'x' };
+			var parts = items.length ? printer.splitSheets( items, s.perFile, sizes ) : [];
 			// Each order's sheets numbered across every file (Scan-to-pack needs them all).
-			var numbers = parts.length > 1 && printer.sheetNumbers ? printer.sheetNumbers( parts, { sheetWidthIn: s.width, marginIn: s.margin, gapIn: s.gapMm / 25.4, maxLengthIn: s.length, panels: panelsOn(), jobName: 'x' } ) : [];
+			var numbers = parts.length > 1 && printer.sheetNumbers ? printer.sheetNumbers( parts, sizes ) : [];
 			state.busy = true;
 			toast( 'Making the ' + esc( material ) + ' run…', 600000 );
 			var lines = [];
@@ -459,7 +461,7 @@
 						sheetWidthIn: s.width,
 						marginIn: s.margin,
 						gapIn: s.gapMm / 25.4,
-						maxLengthIn: s.length,
+						maxLengthIn: s.maxLen,
 						cornerIn: tools.cornerIn( s ),
 						qrSvgs: state.qrSvgs,
 						panels: panelsOn(),

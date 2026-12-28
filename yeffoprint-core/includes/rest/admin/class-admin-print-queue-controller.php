@@ -266,8 +266,16 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 
 	private function save_jobs( array $jobs ): void {
 		$jobs = array_values( $jobs );
-		$keep = array_slice( $jobs, -self::MAX_JOBS );
-		$now  = time();
+		// The last MAX_JOBS, plus any still waiting: a big order split into
+		// many short sheets must not push out files that haven't printed.
+		$oldest = count( $jobs ) - self::MAX_JOBS;
+		$keep   = [];
+		foreach ( $jobs as $i => $job ) {
+			if ( $i >= $oldest || in_array( $job['status'] ?? '', [ 'pending', 'uploading' ], true ) ) {
+				$keep[] = $job;
+			}
+		}
+		$now = time();
 		// Sheet PDFs leave the disk with their job, or after a few days.
 		foreach ( $jobs as $job ) {
 			if ( 'sheet' !== ( $job['kind'] ?? '' ) || empty( $job['file'] ) ) {
@@ -627,8 +635,9 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 	}
 
 	/**
-	 * `{ custom_order_id, remake }` (remake R1: only its copies, counted
-	 * toward that remake instead of the order): a sticker, food label, pack, decal or skin's
+	 * `{ custom_order_id, remake, max_length_in }` (remake R1: only its
+	 * copies, counted toward that remake instead of the order;
+	 * max_length_in: longest file, more copies go in more files): a sticker, food label, pack, decal or skin's
 	 * print file (YeffoPrint_Cut_Pdf: every copy ordered, laid out with
 	 * its cut and perf lines) built here and queued straight for the
 	 * station, which drops it in that material's VersaWorks hot folder
@@ -676,45 +685,50 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 				$keys[] = 'sticker:' . $item->get_id();
 			}
 		}
-		$pdf = $remake
-			? YeffoPrint_Cut_Pdf::build( $id, 0, $remake )
-			: YeffoPrint_Cut_Pdf::build( $id, 1 === count( $keys ) ? (int) substr( $keys[0], strlen( 'sticker:' ) ) : 0 );
-		if ( is_wp_error( $pdf ) ) {
-			return $pdf;
+		$max  = isset( $params['max_length_in'] ) ? max( 0.0, (float) $params['max_length_in'] ) : null;
+		$pdfs = YeffoPrint_Cut_Pdf::build_files( $id, $remake || 1 !== count( $keys ) ? 0 : (int) substr( $keys[0], strlen( 'sticker:' ) ), $remake, $max );
+		if ( is_wp_error( $pdfs ) ) {
+			return $pdfs;
 		}
-		if ( strlen( $pdf ) > self::SHEET_MAX_BYTES ) {
+		if ( array_filter( $pdfs, static fn( array $file ): bool => strlen( $file['pdf'] ) > self::SHEET_MAX_BYTES ) ) {
 			return new \WP_Error( 'yeffoprint_sheet_size', __( 'That print file is too big to send.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
-		$pages = preg_match_all( '#/Type /Page /Parent#', $pdf );
-		$job   = [
-			'id'              => strtolower( wp_generate_password( 12, false, false ) ),
-			'order_id'        => $order->get_id(),
-			'number'          => $remake ? $remake['number'] : (string) $order->get_order_number(),
-			'customer'        => trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ),
-			'tracking_number' => '',
-			'kind'            => 'sheet',
-			'material'        => substr( $info['material'], 0, 80 ),
-			'filename'        => ( $remake ? 'remake-' . strtolower( $remake['id'] ) . '-' : '' ) . YeffoPrint_Cut_Pdf::filename( $id ),
-			'size'            => strlen( $pdf ),
-			'received'        => strlen( $pdf ),
-			'pages'           => (int) $pages,
-			'length_in'       => 0,
-			'file'            => strtolower( wp_generate_password( 24, false, false ) ),
-			'status'          => 'pending',
-			'note'            => '',
-			'created'         => gmdate( 'c' ),
-			'updated'         => gmdate( 'c' ),
-			'sent_keys'       => $remake ? [] : [ (string) $order->get_id() => YeffoPrint_Order_Print_Progress::clean_keys( $keys ) ],
-			'sent_remakes'    => $remake ? [ (string) $order->get_id() => [ $remake['id'] => [ $remake['key'] ] ] ] : [],
-			'alone'           => ! $remake && 1 === count( $keys ),
-		];
-		if ( false === file_put_contents( $this->sheet_path( $job ), $pdf ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
-			return new \WP_Error( 'yeffoprint_sheet_copy', __( 'The print file couldn’t be saved for the station.', 'yeffoprint-core' ), [ 'status' => 500 ] );
+		$name = ( $remake ? 'remake-' . strtolower( $remake['id'] ) . '-' : '' ) . YeffoPrint_Cut_Pdf::filename( $id );
+		$jobs = $this->jobs();
+		$made = [];
+		foreach ( $pdfs as $i => $file ) {
+			$last = $i === count( $pdfs ) - 1;
+			$job  = [
+				'id'              => strtolower( wp_generate_password( 12, false, false ) ),
+				'order_id'        => $order->get_id(),
+				'number'          => $remake ? $remake['number'] : (string) $order->get_order_number(),
+				'customer'        => trim( $order->get_formatted_shipping_full_name() ) ?: trim( $order->get_formatted_billing_full_name() ),
+				'tracking_number' => '',
+				'kind'            => 'sheet',
+				'material'        => substr( $info['material'], 0, 80 ),
+				'filename'        => count( $pdfs ) > 1 ? preg_replace( '/\.pdf$/', '', $name ) . '-part-' . ( $i + 1 ) . '-of-' . count( $pdfs ) . '.pdf' : $name,
+				'size'            => strlen( $file['pdf'] ),
+				'received'        => strlen( $file['pdf'] ),
+				'pages'           => 1,
+				'length_in'       => round( $file['length_in'], 1 ),
+				'file'            => strtolower( wp_generate_password( 24, false, false ) ),
+				'status'          => 'pending',
+				'note'            => '',
+				'created'         => gmdate( 'c' ),
+				'updated'         => gmdate( 'c' ),
+				// All the files are queued together: the last one counts the line as sent.
+				'sent_keys'       => $remake ? [] : [ (string) $order->get_id() => $last ? YeffoPrint_Order_Print_Progress::clean_keys( $keys ) : null ],
+				'sent_remakes'    => $remake && $last ? [ (string) $order->get_id() => [ $remake['id'] => [ $remake['key'] ] ] ] : [],
+				'alone'           => ! $remake && 1 === count( $keys ),
+			];
+			if ( false === file_put_contents( $this->sheet_path( $job ), $file['pdf'] ) ) { // phpcs:ignore WordPress.WP.AlternativeFunctions
+				array_map( [ $this, 'delete_sheet_file' ], $made );
+				return new \WP_Error( 'yeffoprint_sheet_copy', __( 'The print file couldn’t be saved for the station.', 'yeffoprint-core' ), [ 'status' => 500 ] );
+			}
+			$made[] = $job;
 		}
-		$jobs   = $this->jobs();
-		$jobs[] = $job;
-		$this->save_jobs( $jobs );
+		$this->save_jobs( array_merge( $jobs, $made ) );
 		if ( $keys ) {
 			$this->record_sent( $job );
 		}
@@ -723,14 +737,16 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 
 	/**
 	 * `{ order_id: [keys] }` from the request's `sent_keys` (a print run) or
-	 * `keys` (one order). An order the page named without keys maps to []
-	 * (every label on the sheet's material).
+	 * `keys` (one order). An order without keys maps to null (the sheet
+	 * finishes none of its labels), or to [] (every label on the sheet's
+	 * material) when the page sent no keys at all.
 	 */
 	private function sent_keys( array $params, ?\WC_Order $order, array $run_ids ): array {
 		$ids = $run_ids ?: ( $order ? [ $order->get_id() ] : [] );
 		$out = [];
 		$map     = is_array( $params['sent_keys'] ?? null ) ? $params['sent_keys'] : [];
 		$remakes = self::sent_remakes( $params );
+		$named   = isset( $params['sent_keys'] ) || isset( $params['keys'] );
 		foreach ( array_slice( $ids, 0, 40 ) as $id ) {
 			// An order that's only on the sheet for its remake: its own
 			// labels weren't sent.
@@ -738,7 +754,10 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 				continue;
 			}
 			$keys = $map[ $id ] ?? $map[ (string) $id ] ?? ( 1 === count( $ids ) ? ( $params['keys'] ?? [] ) : [] );
-			$out[ (string) $id ] = YeffoPrint_Order_Print_Progress::clean_keys( $keys );
+			$keys = YeffoPrint_Order_Print_Progress::clean_keys( $keys );
+			// A big label split over several files is finished by its last
+			// one only; the files before it name no labels (null).
+			$out[ (string) $id ] = $keys || ! $named ? $keys : null;
 		}
 		return $out;
 	}
@@ -771,7 +790,7 @@ class YeffoPrint_Admin_Print_Queue_Controller {
 		foreach ( (array) ( $job['sent_keys'] ?? [] ) as $id => $keys ) {
 			$order = wc_get_order( (int) $id );
 			if ( $order instanceof \WC_Order ) {
-				YeffoPrint_Order_Print_Progress::record( $order, (array) $keys, (string) ( $job['material'] ?? '' ), ! empty( $job['alone'] ) );
+				YeffoPrint_Order_Print_Progress::record( $order, null === $keys ? null : (array) $keys, (string) ( $job['material'] ?? '' ), ! empty( $job['alone'] ) );
 			}
 		}
 	}
