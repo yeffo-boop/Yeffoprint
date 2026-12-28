@@ -392,6 +392,7 @@ class YeffoPrint_Order_Item_Meta {
 		unset( $pick );
 
 		$text     = (string) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT ] ?? '' );
+		$front    = (string) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_FRONT_TEXT ] ?? '' );
 		$image_id = (int) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE ] ?? 0 );
 		$addons   = YeffoPrint_Print_Meta::get_addons( $print_id );
 		$plate    = (string) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' );
@@ -417,7 +418,7 @@ class YeffoPrint_Order_Item_Meta {
 			'id'          => $print_id,
 			'title'       => get_the_title( $print_id ),
 			'base_price'  => YeffoPrint_Print_Meta::price_for_size( $print_id, $size ),
-			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate, $style['mode'] ?? 'single' ),
+			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate, $style['mode'] ?? 'single', $front ),
 			'size'        => $size,
 			'vault'       => $vault['style'] ?? '',
 			'plate'       => $plate,
@@ -427,6 +428,7 @@ class YeffoPrint_Order_Item_Meta {
 			'text'        => $text,
 			'text_price'  => '' !== $text ? $addons['text_price'] : 0,
 			'text_color'  => $text_color,
+			'front_text'  => $front,
 			'image_id'    => $image_id,
 			'image_url'   => $image_id ? (string) wp_get_attachment_url( $image_id ) : '',
 			'image_price' => $image_id ? $addons['image_price'] : 0,

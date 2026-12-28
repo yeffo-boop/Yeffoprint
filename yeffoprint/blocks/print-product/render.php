@@ -216,6 +216,26 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
  * A lid add-on's filament (text or image). Nothing starts picked: text
  * in the lid's own color would vanish, so the customer chooses on purpose.
  */
+/** One part's color choice. */
+$slot_fieldset = static function ( int $index, array $slot, int $number ) use ( $filament_picker, $pick_for ): void {
+	?>
+	<fieldset class="yp-print-slot" data-yp-slot="<?php echo (int) $index; ?>"<?php echo '' !== ( $slot['part'] ?? '' ) ? ' data-yp-part="' . esc_attr( $slot['part'] ) . '"' : ''; ?>>
+		<legend class="yp-print-slot__head">
+			<?php if ( $number ) : ?>
+				<span class="yp-print-slot__num" aria-hidden="true"><?php echo (int) $number; ?></span>
+			<?php endif; ?>
+			<span class="yp-print-slot__label">
+				<strong><?php echo esc_html( $slot['name'] ); ?></strong>
+				<?php if ( '' !== $slot['hint'] ) : ?>
+					<span><?php echo esc_html( $slot['hint'] ); ?></span>
+				<?php endif; ?>
+			</span>
+		</legend>
+		<?php $filament_picker( 'color_' . $index, $slot['colors'], $pick_for( $slot ) ); ?>
+	</fieldset>
+	<?php
+};
+
 $addon_swatches = static function ( string $name, string $label ) use ( $print, $filament_picker ): void {
 	?>
 	<div class="yp-print-addon__colors" data-yp-addon-colors>
@@ -409,19 +429,14 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 						<?php echo esc_html( $vault ? __( 'Color every part', 'yeffoprint' ) : __( 'Choose your filament', 'yeffoprint' ) ); ?>
 					</p>
 
+					<?php $slot_number = 0; ?>
 					<?php foreach ( $slots as $index => $slot ) : ?>
-						<fieldset class="yp-print-slot" data-yp-slot="<?php echo (int) $index; ?>"<?php echo '' !== ( $slot['part'] ?? '' ) ? ' data-yp-part="' . esc_attr( $slot['part'] ) . '"' : ''; ?>>
-							<legend class="yp-print-slot__head">
-								<span class="yp-print-slot__num" aria-hidden="true"><?php echo (int) $index + 1; ?></span>
-								<span class="yp-print-slot__label">
-									<strong><?php echo esc_html( $slot['name'] ); ?></strong>
-									<?php if ( '' !== $slot['hint'] ) : ?>
-										<span><?php echo esc_html( $slot['hint'] ); ?></span>
-									<?php endif; ?>
-								</span>
-							</legend>
-							<?php $filament_picker( 'color_' . $index, $slot['colors'], $pick_for( $slot ) ); ?>
-						</fieldset>
+						<?php
+						if ( 'name' === ( $slot['part'] ?? '' ) ) {
+							continue; // The front text's color sits with the front text below.
+						}
+						$slot_fieldset( $index, $slot, ++$slot_number );
+						?>
 					<?php endforeach; ?>
 
 					<p class="yp-print__note"><?php esc_html_e( 'Photos come from each filament brand. Colors can look slightly different in person.', 'yeffoprint' ); ?></p>
@@ -460,7 +475,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					<div class="yp-print-addons" data-yp-addons>
 						<p class="yp-print__section-title">
 							<?php /* translators: %s: where on the print, e.g. "lid" */ ?>
-							<?php echo esc_html( sprintf( __( 'Personalize the %s', 'yeffoprint' ), $area ) ); ?>
+							<?php echo esc_html( $vault ? __( 'Personalize it', 'yeffoprint' ) : sprintf( __( 'Personalize the %s', 'yeffoprint' ), $area ) ); ?>
 							<span class="yp-print-addons__optional"><?php esc_html_e( 'Optional', 'yeffoprint' ); ?></span>
 						</p>
 
@@ -483,6 +498,34 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 										<span data-yp-text-count>0</span>/<?php echo (int) $addons['text_max']; ?> <?php esc_html_e( 'characters. We print it exactly as typed.', 'yeffoprint' ); ?>
 									</p>
 									<?php $addon_swatches( 'text_color', __( 'Text color', 'yeffoprint' ) ); ?>
+								</div>
+							</div>
+						<?php endif; ?>
+
+						<?php if ( $vault ) : ?>
+							<div class="yp-print-addon" data-yp-addon="front">
+								<label class="yp-print-addon__toggle">
+									<input type="checkbox" data-yp-addon-toggle data-price="<?php echo esc_attr( (string) $vault['front_price'] ); ?>" />
+									<span>
+										<strong><?php esc_html_e( 'Add text to the front', 'yeffoprint' ); ?></strong>
+										<?php if ( $vault['front_price'] > 0 ) : ?>
+											<em>+<?php echo esc_html( $money( $vault['front_price'] ) ); ?></em>
+										<?php endif; ?>
+									</span>
+								</label>
+								<div class="yp-print-addon__body" data-yp-addon-body hidden>
+									<label class="screen-reader-text" for="yp-print-front"><?php esc_html_e( 'Your front text', 'yeffoprint' ); ?></label>
+									<input type="text" id="yp-print-front" name="front_text" maxlength="<?php echo (int) $vault['front_max']; ?>" placeholder="<?php esc_attr_e( 'e.g. Jess’s Lab', 'yeffoprint' ); ?>" autocomplete="off" data-yp-front />
+									<p class="yp-print-addon__hint">
+										<span data-yp-front-count>0</span>/<?php echo (int) $vault['front_max']; ?> <?php esc_html_e( 'characters. It sits between the latches, so shorter text prints bigger.', 'yeffoprint' ); ?>
+									</p>
+									<?php
+									foreach ( $slots as $index => $slot ) {
+										if ( 'name' === ( $slot['part'] ?? '' ) ) {
+											$slot_fieldset( $index, $slot, 0 );
+										}
+									}
+									?>
 								</div>
 							</div>
 						<?php endif; ?>
@@ -531,7 +574,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 												</span>
 											</label>
 											<div class="yp-print-image-mode__match" data-yp-image-match hidden>
-												<p class="yp-print-addon__hint"><?php esc_html_e( 'We’ll match each color in your logo with the closest filament we have.', 'yeffoprint' ); ?></p>
+												<p class="yp-print-addon__hint" data-yp-logo-note><?php esc_html_e( 'We’ll match each color in your logo with the closest filament we have.', 'yeffoprint' ); ?></p>
 												<div class="yp-print-image-mode__chips" data-yp-image-palette></div>
 											</div>
 										</fieldset>

@@ -793,7 +793,7 @@ class YeffoPrint_Print_Meta {
 			// Lid text / image print in any active filament color.
 			'addon_colors' => array_values( self::addon_filaments( $print_id, $filaments ) ),
 			// Slot prices and limits of a YeffoVault, null for any other item.
-			'vault'        => $vault ? array_merge( $vault, [ 'limits' => YeffoPrint_Print_Vault::limits() ] ) : null,
+			'vault'        => $vault ? array_merge( $vault, [ 'limits' => YeffoPrint_Print_Vault::limits(), 'front_max' => YeffoPrint_Print_Vault::FRONT_MAX ] ) : null,
 			'slots'        => $slots,
 		];
 	}
@@ -804,7 +804,7 @@ class YeffoPrint_Print_Meta {
 	 * name, 'extra' => charge ], … ] in slot order, or a WP_Error.
 	 *
 	 * @param array $picks slot index => filament ID.
-	 * @param array $skip  YeffoVault parts this case doesn't have (rings for slots it lacks).
+	 * @param array $skip  YeffoVault parts this case doesn't have (rings for slots it lacks, the front text's color without one).
 	 */
 	public static function resolve_picks( int $print_id, array $picks, array $skip = [] ) {
 		$payload = self::get_item_payload( $print_id );
@@ -902,12 +902,29 @@ class YeffoPrint_Print_Meta {
 				$palette[] = strtolower( $hex );
 			}
 		}
-		return [
+		$out = [
 			'scale'   => max( 25, min( 200, (int) ( $style['scale'] ?? 100 ) ) ),
 			'rotate'  => max( -180, min( 180, (int) ( $style['rotate'] ?? 0 ) ) ),
 			'mode'    => 'match' === ( $style['mode'] ?? '' ) ? 'match' : 'single',
 			'palette' => array_values( array_unique( $palette ) ),
 		];
+		// YeffoVault only: the filament each logo color prints in (0 = left out). See resolve_logo_matches().
+		$matches = [];
+		foreach ( array_slice( (array) ( $style['matches'] ?? [] ), 0, 8 ) as $match ) {
+			$from = is_array( $match ) && is_string( $match['from'] ?? null ) ? sanitize_hex_color( $match['from'] ) : '';
+			if ( $from && 7 === strlen( $from ) ) {
+				$matches[] = [
+					'from'        => strtolower( $from ),
+					'filament_id' => absint( $match['filament_id'] ?? 0 ),
+					'name'        => sanitize_text_field( (string) ( $match['name'] ?? '' ) ),
+					'hex'         => self::sanitize_hex( $match['hex'] ?? '' ),
+				];
+			}
+		}
+		if ( $matches ) {
+			$out['matches'] = $matches;
+		}
+		return $out;
 	}
 
 	public static function resolve_addons( int $print_id, $text, $image_id, $text_color = 0, $image_color = 0, $image_style = [] ) {
@@ -949,6 +966,13 @@ class YeffoPrint_Print_Meta {
 		if ( $image_style && 'match' === $image_style['mode'] && ! $addons['image_multi'] ) {
 			return new \WP_Error( 'yeffoprint_print_addon_off', __( "This item doesn't offer matching your logo's colors. Pick one filament color for it.", 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
+		if ( $image_id && 'match' === $image_style['mode'] && YeffoPrint_Print_Vault::settings( $print_id ) ) {
+			$matches = self::resolve_logo_matches( $print_id, $image_style['matches'] ?? [] );
+			if ( is_wp_error( $matches ) ) {
+				return $matches;
+			}
+			$image_style['matches'] = $matches;
+		}
 		if ( $image_id && 'match' !== $image_style['mode'] ) {
 			/* translators: %s: where on the print, e.g. "lid" */
 			$image_pick = self::resolve_addon_color( $print_id, $image_color, sprintf( __( 'your %s image', 'yeffoprint-core' ), $area ) );
@@ -964,6 +988,30 @@ class YeffoPrint_Print_Meta {
 			'image_color' => $image_pick,
 			'image_style' => $image_style,
 		];
+	}
+
+	/** A YeffoVault logo's filaments checked and named; the print file is built from them. */
+	private static function resolve_logo_matches( int $print_id, array $matches ) {
+		$filaments = self::get_filaments();
+		$any       = false;
+		foreach ( $matches as $i => $match ) {
+			if ( ! $match['filament_id'] ) {
+				$matches[ $i ]['name'] = '';
+				$matches[ $i ]['hex']  = '';
+				continue;
+			}
+			$pick = self::resolve_addon_color( $print_id, $match['filament_id'], __( 'your logo', 'yeffoprint-core' ) );
+			if ( is_wp_error( $pick ) ) {
+				return $pick;
+			}
+			$any                   = true;
+			$matches[ $i ]['name'] = $pick['name'];
+			$matches[ $i ]['hex']  = $filaments[ $match['filament_id'] ]['hex'];
+		}
+		if ( ! $any ) {
+			return new \WP_Error( 'yeffoprint_print_logo_colors', __( 'We couldn’t match your logo’s colors. Upload a PNG, JPG or SVG, or pick one filament color for it.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+		}
+		return $matches;
 	}
 
 	/** The filaments lid text and images can use: every active one, or only PLA on a YeffoVault, where they print into the lid. */
@@ -1012,6 +1060,11 @@ class YeffoPrint_Print_Meta {
 		$image_color = (array) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? [] );
 		$image_style = isset( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) ? self::sanitize_image_style( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) : null;
 
+		$front = (string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_FRONT_TEXT ] ?? '' );
+		if ( '' !== $front ) {
+			$rows[] = [ 'label' => __( 'Front text', 'yeffoprint-core' ), 'value' => $front, 'url' => '' ];
+		}
+
 		if ( '' !== $text ) {
 			/* translators: %s: where on the print, e.g. "Lid" */
 			$rows[] = [ 'label' => sprintf( __( '%s text', 'yeffoprint-core' ), $area ), 'value' => $text, 'url' => '' ];
@@ -1026,9 +1079,10 @@ class YeffoPrint_Print_Meta {
 			/* translators: %s: where on the print, e.g. "Lid" */
 			$rows[] = [ 'label' => sprintf( __( '%s image', 'yeffoprint-core' ), $area ), 'value' => $url ? wp_basename( $url ) : __( 'Uploaded image', 'yeffoprint-core' ), 'url' => $url ];
 			if ( $image_style && 'match' === $image_style['mode'] ) {
+				$names  = array_unique( array_filter( array_column( $image_style['matches'] ?? [], 'name' ) ) );
 				$colors = $image_style['palette'] ? ' (' . implode( ', ', $image_style['palette'] ) . ')' : '';
 				/* translators: %s: where on the print, e.g. "Lid" */
-				$rows[] = [ 'label' => sprintf( __( '%s image colors', 'yeffoprint-core' ), $area ), 'value' => __( 'Match the logo colors', 'yeffoprint-core' ) . $colors, 'url' => '' ];
+				$rows[] = [ 'label' => sprintf( __( '%s image colors', 'yeffoprint-core' ), $area ), 'value' => $names ? implode( ', ', $names ) : __( 'Match the logo colors', 'yeffoprint-core' ) . $colors, 'url' => '' ];
 			} elseif ( ! empty( $image_color['name'] ) ) {
 				/* translators: %s: where on the print, e.g. "Lid" */
 				$rows[] = [ 'label' => sprintf( __( '%s image color', 'yeffoprint-core' ), $area ), 'value' => (string) $image_color['name'], 'url' => '' ];
@@ -1070,8 +1124,8 @@ class YeffoPrint_Print_Meta {
 	 * charge plus any lid text / image charge, per item — read live,
 	 * never cached in the cart.
 	 */
-	public static function unit_price( int $print_id, array $picks, string $size = '', string $text = '', int $image_id = 0, string $plate = '', string $image_mode = 'single' ): float {
-		$price = self::price_for_size( $print_id, $size ) + self::addons_price( $print_id, $text, $image_id, $image_mode ) + self::plate_price( $print_id, $plate );
+	public static function unit_price( int $print_id, array $picks, string $size = '', string $text = '', int $image_id = 0, string $plate = '', string $image_mode = 'single', string $front_text = '' ): float {
+		$price = self::price_for_size( $print_id, $size ) + self::addons_price( $print_id, $text, $image_id, $image_mode ) + YeffoPrint_Print_Vault::front_price( $print_id, $front_text ) + self::plate_price( $print_id, $plate );
 
 		foreach ( $picks as $pick ) {
 			$filament_id = absint( $pick['filament_id'] ?? 0 );

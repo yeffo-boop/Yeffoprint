@@ -264,6 +264,7 @@
 										'<div class="yp-field"><label for="yp-pr-vault-3">Each 3 mL slot ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-3" name="vault_3" value="' + ( parseFloat( vault.per_3ml ) || 0 ) + '" /></div>' +
 										'<div class="yp-field"><label for="yp-pr-vault-10">Each 10 mL slot ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-10" name="vault_10" value="' + ( parseFloat( vault.per_10ml ) || 0 ) + '" /></div>' +
 										'<div class="yp-field"><label for="yp-pr-vault-colors">Spools your printer loads at once</label><input type="number" step="1" min="1" max="16" id="yp-pr-vault-colors" name="vault_colors" value="' + ( parseInt( vault.max_colors, 10 ) || 3 ) + '" /></div>' +
+										'<div class="yp-field"><label for="yp-pr-vault-front">Front text charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-front" name="vault_front" value="' + ( undefined === vault.front_price ? 3 : parseFloat( vault.front_price ) || 0 ) + '" /></div>' +
 									'</div>' +
 								'</div>' : '' ) +
 							'<div class="yp-field"' + ( vault ? ' hidden' : '' ) + '><label>Sizes</label>' +
@@ -730,6 +731,7 @@
 						style: vault.style,
 						per_3ml: Math.max( 0, parseFloat( form.vault_3.value ) || 0 ),
 						per_10ml: Math.max( 0, parseFloat( form.vault_10.value ) || 0 ),
+						front_price: Math.max( 0, parseFloat( form.vault_front.value ) || 0 ),
 						max_colors: Math.max( 1, parseInt( form.vault_colors.value, 10 ) || 3 )
 					};
 				}

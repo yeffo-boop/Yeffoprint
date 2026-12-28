@@ -2,7 +2,7 @@
  * YeffoVault background worker: runs the solid modeller off the main thread.
  *
  * In : { id, kind: 'preview' | 'print', order }
- *      order = { style, n3, n10, colors: { part: '#rrggbb' or filament id }, art: { text, image } }
+ *      order = { style, n3, n10, colors: { part: '#rrggbb' or filament id }, art: what art() in yeffovault-art.js returned }
  *      A detail in the same color as the part it sits on is cut in instead of
  *      set in, so colors decide the shape too (see inlays()).
  * Out: { id, ok, ... } or { id, error }
@@ -18,20 +18,19 @@ let uses = 0;
 
 async function engine() {
 	if (!loaded) {
-		const [mod, model, file, word, wasmFile] = await Promise.all([
+		const [mod, model, file, wasmFile] = await Promise.all([
 			import(url('manifold/manifold.js')),
 			import(url('yeffovault-model.js')),
 			import(url('yeffovault-3mf.js')),
-			fetch(url('wordmark.json')).then((r) => r.json()),
 			fetch(url('manifold/manifold.wasm')).then((r) => r.arrayBuffer()),
 		]);
-		loaded = { mod: mod.default, model, file, word, wasmFile };
+		loaded = { mod: mod.default, model, file, wasmFile };
 	}
 	// The modeller never gives memory back, so start a clean one now and then.
 	if (!vault || uses >= 6) {
 		const wasm = await loaded.mod({ wasmBinary: loaded.wasmFile, locateFile: (f) => url('manifold/' + f) });
 		wasm.setup();
-		vault = loaded.model.createVault(wasm, loaded.word);
+		vault = loaded.model.createVault(wasm);
 		uses = 0;
 	}
 	uses++;
@@ -104,7 +103,7 @@ async function preview(order) {
 async function area(order) {
 	const v = await engine();
 	const L = v.layout(order.style, order.n3, order.n10);
-	return L ? { ok: true, area: v.artArea(L) } : { ok: false, tooBig: true };
+	return L ? { ok: true, area: v.artArea(L), front: v.frontArea(L) } : { ok: false, tooBig: true };
 }
 
 async function print(order, settings) {

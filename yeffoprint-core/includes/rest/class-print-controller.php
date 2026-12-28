@@ -128,7 +128,12 @@ class YeffoPrint_Print_Controller {
 			return $plate;
 		}
 
-		$picks = YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size ) : [] );
+		$front = YeffoPrint_Print_Vault::resolve_front_text( $print_id, $request->get_param( 'front_text' ) );
+		if ( is_wp_error( $front ) ) {
+			return $front;
+		}
+
+		$picks = YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size, $front ) : [] );
 		if ( is_wp_error( $picks ) ) {
 			return $picks;
 		}
@@ -162,6 +167,7 @@ class YeffoPrint_Print_Controller {
 			YeffoPrint_Cart_Item_Keys::PRINT_SIZE   => $size,
 			YeffoPrint_Cart_Item_Keys::PRINT_COLORS => $picks,
 			YeffoPrint_Cart_Item_Keys::PRINT_TEXT   => $addons['text'],
+			YeffoPrint_Cart_Item_Keys::PRINT_FRONT_TEXT => $front,
 			YeffoPrint_Cart_Item_Keys::PRINT_IMAGE  => $addons['image_id'],
 			YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR  => $addons['text_color'],
 			YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR => $addons['image_color'],
