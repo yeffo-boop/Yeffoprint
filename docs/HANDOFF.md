@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: 3D print weights for shipping (2026-12-28), branch claude/project-thread-5qjpgc, 0.9.104.** See docs/SITE.md "3D print weights". Tested on a throwaway WordPress install with a stand-in for Shippo (cart, linked order, remake, Ship screen, edit form); no real quote or label. Next: Jeff says merge; once live, save `_yp_print_packed` on prints 516, 428, 1088, 1086, 526, 523, 519 and 511 (numbers in docs/print-weights.json) and compare real checkout prices.
+
 **Open: Extra Text on Label (2026-12-28), branch claude/project-thread-rx2q9w, 0.9.102.** See docs/SITE.md "Extra Text on Label". Tested on a throwaway WordPress install (form on desktop and phone, vial view, cart, box copy, Production view for new and old orders, Print runs) and by drawing all 74 live label drawings; not on a real print. Next: Jeff says merge, check the field is on a live template page and that 999, 373 and 267 changed.
 
 **Open: max sheet length (2026-12-28), branch claude/project-thread-4lo0lz, 0.9.101.** See docs/SITE.md "Max sheet length". Tested on a throwaway WordPress install (Print runs send in a browser, every sticker layout, order status); not on a real print. Next: Jeff says merge, check it's live, he watches the next long order cut.

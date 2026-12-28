@@ -267,13 +267,14 @@
 						'<div class="yp-field"><label for="yp-set-live-markup">Add to every rate ($)</label><input type="number" min="0" step="0.01" inputmode="decimal" id="yp-set-live-markup" value="' + YP.escapeAttr( liveRates.markup ) + '" /></div>' +
 					'</div>' +
 					'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-set-live-keep-free"' + ( liveRates.keep_free ? ' checked' : '' ) + ' /><label for="yp-set-live-keep-free">Keep free shipping on orders over the free shipping minimum</label></div>' +
+					'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-set-live-prints"' + ( liveRates.prints ? ' checked' : '' ) + ' /><label for="yp-set-live-prints">3D prints pay the live price for their weight, even when it’s lower than the item’s own shipping price</label></div>' +
 					'<div class="yp-field"><label>Services customers can pick</label>' +
 						( liveRates.all || [] ).map( function ( service ) {
 							var id = 'yp-set-live-service-' + service.key;
 							return '<div class="yp-field--checkbox yp-field"><input type="checkbox" id="' + id + '" data-yp-live-service="' + YP.escapeAttr( service.key ) + '"' + ( liveRates.services.indexOf( service.key ) !== -1 ? ' checked' : '' ) + ' /><label for="' + id + '">' + YP.escapeHtml( service.label ) + '</label></div>';
 						} ).join( '' ) +
 					'</div>' +
-					'<p class="yp-panel__hint">Prices are quoted for the Shippo default package below, so set it to your usual mailer and weight. A 3D print with its own shipping price still charges that price when it’s higher.</p>' +
+					'<p class="yp-panel__hint">Prices are quoted for the Shippo default package below, so set it to your usual mailer and weight. A cart with 3D prints is quoted for their weight and size, set in Catalog › 3D Prints. With the 3D print box above unticked, an item’s own shipping price is the least the customer pays.</p>' +
 				'</div>' +
 
 				// Direct request: insurance added automatically to orders over
@@ -642,6 +643,7 @@
 					enabled: viewEl.querySelector( '#yp-set-live-enabled' ).checked,
 					markup: Math.max( 0, parseFloat( viewEl.querySelector( '#yp-set-live-markup' ).value ) || 0 ),
 					keep_free: viewEl.querySelector( '#yp-set-live-keep-free' ).checked,
+					prints: viewEl.querySelector( '#yp-set-live-prints' ).checked,
 					services: Array.prototype.filter.call( viewEl.querySelectorAll( '[data-yp-live-service]' ), function ( input ) { return input.checked; } )
 						.map( function ( input ) { return input.getAttribute( 'data-yp-live-service' ); } )
 				},

@@ -320,6 +320,91 @@ class YeffoPrint_Print_Vault {
 		return [ 'boxes' => $boxes, 'inserts' => $inserts ];
 	}
 
+	/* ---------- Weight and size, for shipping ---------- */
+
+	/** What each storage box weighs in grams, in the order of INSERTS. */
+	private const BOX_GRAMS = [ 's' => [ 161, 205, 233, 236 ], 'm' => [ 275, 367, 439, 450 ], 'l' => [ 453, 611, 765, 784 ] ];
+
+	/** The insert's room in the storage box: BOX in yeffovault-model.js. */
+	private const BOX_ROOM = [ 's' => [ 104, 64 ], 'm' => [ 150, 104 ], 'l' => [ 210, 150 ] ];
+
+	/**
+	 * The slot block's width and depth (mm) and whether it has 10 mL slots,
+	 * as layout(), penLayout() and boxLayout() in yeffovault-model.js place
+	 * them. Null when the size text isn't a case that can be made.
+	 */
+	private static function room( string $size ): ?array {
+		$box = self::parse_box( $size );
+		if ( $box ) {
+			return self::BOX_ROOM[ $box[0] ];
+		}
+		$pens = self::parse_pens( $size );
+		if ( $pens ) {
+			[ $count, $needles, $pads ] = $pens;
+			$strip = $pads ? 57 : ceil( $needles / 9 ) * 19;
+			return [ 178, max( 50, $count * 24 + ( $strip ? 9 + $strip : 0 ) + 6 ) ];
+		}
+		$slots = self::parse_size( $size );
+		if ( ! $slots || ! self::fits( ...$slots ) ) {
+			return null;
+		}
+		[ $n3, $n10 ] = $slots;
+		$best = null;
+		for ( $a = $n3 ? 1 : 0; $a <= min( $n3, 11 ); $a++ ) {
+			for ( $b = $n10 ? 1 : 0; $b <= min( $n10, 8 ); $b++ ) {
+				$rows3  = $a ? (int) ceil( $n3 / $a ) : 0;
+				$rows10 = $b ? (int) ceil( $n10 / $b ) : 0;
+				$w      = max( 104, $a * 20 + $b * 26.5 + ( $a && $b ? 2 : 0 ) );
+				$d      = max( 50, $rows3 * 20, $rows10 * 26.5 );
+				if ( $w > self::BED - 22 || $d > self::BED - 40 || ( $w > 213.5 && $d > 185.5 ) ) {
+					continue;
+				}
+				$waste = ( $rows3 * $a - $n3 ) * 20 ** 2 + ( $rows10 * $b - $n10 ) * 26.5 ** 2;
+				$score = ( ( $w + 22 ) * ( $d + 22 ) + $waste * 0.5 ) * ( 1 + 0.55 * abs( log( $w / $d / 1.12 ) ) );
+				if ( ! $best || $score < $best[0] - 1e-6 ) {
+					$best = [ $score, $w, $d ];
+				}
+			}
+		}
+		return [ $best[1], $best[2] ];
+	}
+
+	/**
+	 * What a finished case weighs and its closed size, hinges and latches
+	 * included, for shipping (class-print-parcel.php).
+	 *
+	 * The weight is a fit to sliced files of the real model with the
+	 * settings its print files carry (three walls, eight top and bottom
+	 * layers, 15% infill, PLA). tools/yeffovault-test.php checks it against
+	 * those slices and the size against the model.
+	 *
+	 * @return array{grams:float,w:float,d:float,h:float}|null millimeters
+	 */
+	public static function measure( string $size ): ?array {
+		$room = self::room( $size );
+		if ( ! $room ) {
+			return null;
+		}
+		[ $w, $d ] = $room;
+		$box   = self::parse_box( $size );
+		$pens  = self::parse_pens( $size );
+		$slots = self::parse_size( $size );
+		$tall  = $box || ( $slots && $slots[1] );
+		if ( $box ) {
+			$grams = self::BOX_GRAMS[ $box[0] ][ array_search( $box[1], array_keys( self::INSERTS ), true ) ];
+		} elseif ( $pens ) {
+			$grams = 124 + 2.655 * $d + 0.8 * $pens[0] + 1.87 * $pens[1] + 3.3 * $pens[2];
+		} else {
+			$grams = -11.0 + 0.01260 * $w * $d + 0.772 * ( $w + $d ) + 0.940 * $slots[0] + 0.562 * $slots[1] + ( $slots[1] ? 18.4 : 0 );
+		}
+		return [
+			'grams' => (float) round( $grams ),
+			'w'     => $w + 18.0,
+			'd'     => $d + 35.9,
+			'h'     => $tall ? 62.0 : 57.0,
+		];
+	}
+
 	/** This item's settings plus what its page needs to offer it. */
 	public static function page_payload( int $print_id, array $settings ): array {
 		$more = [ 'front_max' => self::FRONT_MAX, 'limits' => [], 'options' => null, 'others' => self::others( $print_id, $settings['holds'] ) ];

@@ -65,6 +65,7 @@ if (hasPHP) check('php', ['tools/template-change-test.php']);
 if (hasPHP) check('php', ['tools/vial-strength-test.php']);
 if (hasPHP) check('php', ['tools/phone-number-test.php']);
 if (hasPHP) check('php', ['tools/yeffovault-test.php']);
+if (hasPHP) check('php', ['tools/print-parcel-test.php']);
 check(process.execPath, ['tools/sheet-length-test.js']);
 for (const suite of ['barcode', 'cycle', 'import']) {
   const result = spawnSync(process.execPath, ['tools/tracker-' + suite + '-test.js'], {encoding:'utf8'});

@@ -139,6 +139,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-order-print-progress.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-local-pickup.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-shipping.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-parcel.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-live-shipping-rates.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-shipping-insurance.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-production-time.php';
@@ -345,6 +346,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Express_Order();
 		new YeffoPrint_Local_Pickup();
 		new YeffoPrint_Print_Shipping();
+		new YeffoPrint_Print_Parcel();
 		new YeffoPrint_Live_Shipping_Rates();
 		new YeffoPrint_Shipping_Insurance();
 		new YeffoPrint_Production_Time();

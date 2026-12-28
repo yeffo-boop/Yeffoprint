@@ -15,7 +15,9 @@
  * $6 with a $12 print becomes $12, and two $12 prints still ship for
  * $12. An option a print sets no price for keeps its normal rate. Free
  * shipping ("truly free shipping over $200") and local pickup are left
- * alone.
+ * alone. With "3D prints pay the live price" on (Settings › Shipping), a
+ * rate Shippo quoted for the prints' real box stays as quoted, and these
+ * prices only stand in for a rate it couldn't quote.
  *
  * An add-on order (class-order-addon-checkout.php) pays only the
  * difference between what the whole group now needs on the root order's
@@ -145,7 +147,12 @@ class YeffoPrint_Print_Shipping {
 			return $rates;
 		}
 
+		$live = YeffoPrint_Live_Shipping_Rates::prints_pay_live() && YeffoPrint_Print_Parcel::cart_is_measured( (array) ( $package['contents'] ?? [] ) );
+
 		foreach ( $rates as $rate ) {
+			if ( $live && $rate instanceof \WC_Shipping_Rate && isset( $rate->get_meta_data()['_yp_live_rate'] ) ) {
+				continue;
+			}
 			if ( ! $rate instanceof \WC_Shipping_Rate || in_array( $rate->get_method_id(), self::UNTOUCHED_METHODS, true ) ) {
 				continue;
 			}
@@ -170,16 +177,19 @@ class YeffoPrint_Print_Shipping {
 	 */
 	public static function addon_shipping_due( \WC_Order $root, array $new_prices ): float {
 		$instance = '';
+		$live     = false;
 		foreach ( $root->get_shipping_methods() as $method ) {
 			$method_id = $method->get_method_id();
 			if ( in_array( $method_id, self::UNTOUCHED_METHODS, true ) || YeffoPrint_Local_Pickup::METHOD_ID === $method_id ) {
 				return 0.0;
 			}
 			$instance = (string) $method->get_instance_id();
+			$live     = YeffoPrint_Live_Shipping_Rates::prints_pay_live() && '' !== (string) $method->get_meta( '_yp_live_rate' );
 		}
 
 		$paid   = (float) $root->get_shipping_total();
-		$prices = self::keep_highest( self::order_shipping( $root ), $new_prices );
+		// A root that paid the live price for its box has paid for its prints.
+		$prices = $live ? $new_prices : self::keep_highest( self::order_shipping( $root ), $new_prices );
 
 		foreach ( YeffoPrint_Order_Addon::addon_ids_for_root( $root->get_id() ) as $addon_id ) {
 			$addon = wc_get_order( $addon_id );

@@ -7,7 +7,8 @@
  * to turn live rates on/off."
  *
  * Once the customer's address (at least a ZIP) is known, Shippo is asked
- * for real prices for the Settings › Shipping default package, and each
+ * for real prices for the Settings › Shipping default package (or, with 3D
+ * prints in the cart, the box class-print-parcel.php works out), and each
  * of the zone's own flat rates is repriced in place: USPS Ground
  * Advantage, UPS 2nd Day Air and International keep their rate ids and
  * instance ids, so everything keyed by those (3D print shipping prices in
@@ -35,6 +36,13 @@ class YeffoPrint_Live_Shipping_Rates {
 	public const MARKUP_OPTION    = 'yeffoprint_live_rates_markup';
 	public const KEEP_FREE_OPTION = 'yeffoprint_live_rates_keep_free';
 	public const SERVICES_OPTION  = 'yeffoprint_live_rates_services';
+
+	/**
+	 * On: a cart whose 3D prints all have a weight pays the live price, and
+	 * the prints' own shipping prices only stand in when Shippo gives none.
+	 * Off (default): those prices stay the least a customer pays.
+	 */
+	public const PRINTS_OPTION = 'yeffoprint_live_rates_prints';
 
 	/** Rate id prefix for services added on top of the zone's flat rates. */
 	public const METHOD_ID = 'yp_live_rate';
@@ -99,7 +107,7 @@ class YeffoPrint_Live_Shipping_Rates {
 		// block shows a rate's delivery_time under its name.
 		add_filter( 'woocommerce_package_rates', [ $this, 'add_delivery_times' ], 120, 2 );
 
-		foreach ( [ self::ENABLED_OPTION, self::MARKUP_OPTION, self::KEEP_FREE_OPTION, self::SERVICES_OPTION ] as $option ) {
+		foreach ( [ self::ENABLED_OPTION, self::MARKUP_OPTION, self::KEEP_FREE_OPTION, self::SERVICES_OPTION, self::PRINTS_OPTION ] as $option ) {
 			add_action( 'add_option_' . $option, [ YeffoPrint_Local_Pickup::class, 'bust_rate_cache' ] );
 			add_action( 'update_option_' . $option, [ YeffoPrint_Local_Pickup::class, 'bust_rate_cache' ] );
 		}
@@ -115,6 +123,16 @@ class YeffoPrint_Live_Shipping_Rates {
 
 	public static function keep_free_shipping(): bool {
 		return (bool) get_option( self::KEEP_FREE_OPTION, true );
+	}
+
+	public static function prints_pay_live(): bool {
+		return self::is_enabled() && (bool) get_option( self::PRINTS_OPTION, false );
+	}
+
+	/** Whether this cart's prints keep their own shipping prices as the least it pays. */
+	private static function keeps_print_prices( array $package ): bool {
+		return ! empty( $package[ YeffoPrint_Print_Shipping::PACKAGE_KEY ] )
+			&& ! ( self::prints_pay_live() && YeffoPrint_Print_Parcel::cart_is_measured( (array) $package['contents'] ) );
 	}
 
 	/** @return string[] Every key the services checkboxes can hold. */
@@ -146,6 +164,7 @@ class YeffoPrint_Live_Shipping_Rates {
 			'enabled'    => self::is_enabled(),
 			'markup'     => self::markup(),
 			'keep_free'  => self::keep_free_shipping(),
+			'prints'     => (bool) get_option( self::PRINTS_OPTION, false ),
 			'services'   => self::services(),
 			'all'        => array_merge(
 				array_map( static fn( string $key, array $service ): array => [ 'key' => $key, 'label' => $service['label'] ], array_keys( self::SERVICES ), self::SERVICES ),
@@ -160,6 +179,7 @@ class YeffoPrint_Live_Shipping_Rates {
 		update_option( self::ENABLED_OPTION, (int) ! empty( $params['enabled'] ) );
 		update_option( self::MARKUP_OPTION, round( max( 0.0, (float) ( $params['markup'] ?? self::DEFAULT_MARKUP ) ), 2 ) );
 		update_option( self::KEEP_FREE_OPTION, (int) ! empty( $params['keep_free'] ) );
+		update_option( self::PRINTS_OPTION, (int) ! empty( $params['prints'] ) );
 		update_option( self::SERVICES_OPTION, array_values( array_intersect( self::service_keys(), array_map( 'strval', (array) ( $params['services'] ?? [] ) ) ) ) );
 		update_option( self::SERVICES_OPTION . '_choice_seen', 1 );
 	}
@@ -191,7 +211,7 @@ class YeffoPrint_Live_Shipping_Rates {
 			}
 		}
 
-		$quotes = self::quotes( $destination, $domestic, (float) ( $package['contents_cost'] ?? 0 ) );
+		$quotes = self::quotes( $destination, $domestic, (float) ( $package['contents_cost'] ?? 0 ), YeffoPrint_Print_Parcel::for_cart( (array) $package['contents'] ) );
 		if ( null === $quotes ) {
 			return $rates;
 		}
@@ -199,6 +219,7 @@ class YeffoPrint_Live_Shipping_Rates {
 		$services = self::services();
 		$markup   = self::markup();
 		$repriced = [];
+		$floors   = self::keeps_print_prices( $package );
 
 		foreach ( $rates as $id => $rate ) {
 			if ( 'flat_rate' !== $rate->get_method_id() ) {
@@ -219,7 +240,7 @@ class YeffoPrint_Live_Shipping_Rates {
 			// Not for carts with a 3D print priced per shipping option: that
 			// price is keyed by this flat rate, so it stays the only option.
 			$choices = $domestic ? [] : (array) ( $quotes[ self::INTERNATIONAL_RATE_PREFIX ] ?? [] );
-			if ( $choices && self::international_choice() && empty( $package[ YeffoPrint_Print_Shipping::PACKAGE_KEY ] ) ) {
+			if ( $choices && self::international_choice() && ! $floors ) {
 				unset( $rates[ $id ] );
 				foreach ( $choices as $token => $choice ) {
 					$option = new WC_Shipping_Rate( self::METHOD_ID . ':' . self::INTERNATIONAL_RATE_PREFIX . $token, $choice['service'], 0, [], self::METHOD_ID );
@@ -237,8 +258,8 @@ class YeffoPrint_Live_Shipping_Rates {
 
 		// Extra services the zone has no flat rate for. Not for carts with a
 		// 3D print priced per shipping option: those prices only cover the
-		// zone's own options, and the quote is for a label-sized mailer.
-		if ( $domestic && empty( $package[ YeffoPrint_Print_Shipping::PACKAGE_KEY ] ) ) {
+		// zone's own options.
+		if ( $domestic && ! $floors ) {
 			foreach ( $services as $key ) {
 				if ( self::INTERNATIONAL === $key || in_array( $key, $repriced, true ) || ! isset( $quotes[ $key ] ) ) {
 					continue;
@@ -342,7 +363,7 @@ class YeffoPrint_Live_Shipping_Rates {
 	 *
 	 * @return array<string, array{amount:float, days:?int}>|null
 	 */
-	private static function quotes( array $destination, bool $domestic, float $value ): ?array {
+	private static function quotes( array $destination, bool $domestic, float $value, array $parcel ): ?array {
 		$address = [
 			'street1' => (string) ( $destination['address_1'] ?? $destination['address'] ?? '' ),
 			'street2' => (string) ( $destination['address_2'] ?? '' ),
@@ -351,7 +372,6 @@ class YeffoPrint_Live_Shipping_Rates {
 			'zip'     => (string) ( $destination['postcode'] ?? '' ),
 			'country' => strtoupper( (string) ( $destination['country'] ?? '' ) ),
 		];
-		$parcel = YeffoPrint_Shippo_Settings::get_default_package();
 
 		$customs = null;
 		if ( ! $domestic ) {

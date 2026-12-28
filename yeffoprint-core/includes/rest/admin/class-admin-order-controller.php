@@ -708,7 +708,8 @@ class YeffoPrint_Admin_Order_Controller {
 			// "can we build something with the shippo API to replace it? ... I'd like to run
 			// alongside it a bit." Shown next to, not instead of, the row above.
 			'shippo_configured'        => YeffoPrint_Shippo_Settings::is_configured(),
-			'shippo_default_package'   => YeffoPrint_Shippo_Settings::get_default_package(),
+			// Sized from the 3D prints in the box, when there are any.
+			'shippo_default_package'   => YeffoPrint_Print_Parcel::for_order( $order ),
 			'shippo_customs'           => YeffoPrint_Admin_Shippo_Controller::customs_payload( $order ),
 			'shippo_package_value'     => YeffoPrint_Order_Value::package_value( $order ),
 			// Pre-ticks "Add Shippo insurance": the customer paid for it at checkout, or the order is over the auto-insure amount.
