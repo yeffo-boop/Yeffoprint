@@ -314,6 +314,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Print_Vault();
 		new YeffoPrint_Label_Color_Meta();
 		new YeffoPrint_Label_Svg();
+		add_action( 'init', [ 'YeffoPrint_Field_Schema', 'maybe_add_extra_text' ], 32 );
 		new YeffoPrint_Customer_Template();
 		new YeffoPrint_Design_Ready_Notice();
 		new YeffoPrint_Vial_Box_Setup();

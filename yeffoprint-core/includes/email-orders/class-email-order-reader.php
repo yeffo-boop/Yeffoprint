@@ -497,6 +497,8 @@ Two kinds of label line items:
 
 The <email> block is the newest message only. <earlier_in_thread>, when present, is the older back-and-forth quoted below it: past orders, proofs, questions. Never add items from it. Only order what the newest message asks for, and use the earlier messages just to understand references in it ("same as last time", "the second one", a size or brand agreed earlier) and to find the customer's details. If the newest message doesn't ask for labels, return no items and say so in notes_for_owner.
 
+Of the template_label_fields, extra-text prints on the label word for word: fill it only with words the customer wants printed (dosing or storage directions). design-notes never prints: it is for a wish about that label the owner must read ("make the name bigger").
+
 One line item per distinct label (each compound or strength is its own item), with the quantity of labels for it. If the customer gives one quantity for a list ("100 of each"), repeat it on every item. Use 0 for an unknown quantity.
 
 Spell compound names the way compound_names lists them when one clearly matches (e.g. "bpc157" is "BPC-157"), but keep the customer's strengths and wording, apart from the next two rules.

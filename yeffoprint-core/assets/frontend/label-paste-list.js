@@ -35,6 +35,7 @@
 		strength: /strength|dose|potency|\bmg\b/i,
 		batch: /batch|lot/i,
 		exp: /exp/i,
+		extra: /extra text/i,
 		notes: /note|instruction/i
 	};
 
@@ -43,6 +44,7 @@
 		strength: [ 'strength', 'dose', 'dosage', 'mg', 'potency', 'concentration', 'amount' ],
 		batch: [ 'batch', 'batchnumber', 'batchno', 'lot', 'lotnumber', 'lotno' ],
 		exp: [ 'exp', 'expdate', 'expiry', 'expirydate', 'expiration', 'expirationdate', 'expires', 'bestby', 'useby' ],
+		extra: [ 'extratext', 'extratextonlabel', 'labeltext', 'directions' ],
 		notes: [ 'notes', 'note', 'designnotes', 'comments', 'comment', 'instructions' ],
 		qr: [ 'qr', 'qrcode', 'url', 'link', 'website' ]
 	};

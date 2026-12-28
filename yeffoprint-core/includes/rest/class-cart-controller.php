@@ -393,6 +393,14 @@ class YeffoPrint_Cart_Controller {
 			return '';
 		}
 
+		// No Vial Box drawing has room for extra text, so the box line doesn't list any.
+		if ( ! YeffoPrint_Label_Svg::has_note_spot( $template_id, 'box' ) ) {
+			foreach ( $variants as &$variant ) {
+				unset( $variant['values'][ YeffoPrint_Field_Schema::EXTRA_TEXT_ID ] );
+			}
+			unset( $variant );
+		}
+
 		$variants = self::scale_variants( array_values( $variants ), min( 10000, $quantity ) );
 		$total    = array_sum( array_column( $variants, 'quantity' ) );
 		$data     = [

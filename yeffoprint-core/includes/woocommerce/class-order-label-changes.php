@@ -325,7 +325,7 @@ class YeffoPrint_Order_Label_Changes {
 				$strength = (string) $field['id'];
 			} elseif ( $is_cmp && '' === $compound ) {
 				$compound = (string) $field['id'];
-			} elseif ( '' === $first && ! preg_match( '/brand|batch|lot|exp|date|code|url|note|warning|direction|instruction/i', $label ) ) {
+			} elseif ( '' === $first && ! preg_match( '/brand|batch|lot|exp|date|code|url|note|extra|warning|direction|instruction/i', $label ) ) {
 				$first = (string) $field['id'];
 			}
 		}

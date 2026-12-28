@@ -563,8 +563,15 @@
 			|| ( schema.sizes || [] ).some( isPenSize );
 	}
 
+	// "Extra Text on Label" (YeffoPrint_Field_Schema::EXTRA_TEXT_ID): prints in the design's note spot.
+	var EXTRA_TEXT_ID = 'extra-text';
+
+	function extraTextField() {
+		return schema.field_schema.filter( function ( field ) { return EXTRA_TEXT_ID === field.id; } )[ 0 ] || null;
+	}
+
 	function doseNotesField() {
-		return schema.field_schema.filter( function ( field ) {
+		return extraTextField() || schema.field_schema.filter( function ( field ) {
 			return ( 'text' === field.type || 'textarea' === field.type ) && /note/i.test( field.label );
 		} )[ 0 ] || null;
 	}
@@ -588,7 +595,7 @@
 		var body = isPen
 			? ' A pen gets dialed by units every time, so put how much BAC water went in and what a dose measures right on the label.'
 			: ' Printing how the vial was mixed and what a dose measures saves guesswork later.';
-		var where = notesField
+		var where = notesField && fieldFitsSize( notesField )
 			? ' Add it in the <strong>' + escapeHtml( notesField.label ) + '</strong> field, like <em>' + escapeHtml( DOSE_TIP_EXAMPLE ) + '</em>.'
 			: ' For example: <em>' + escapeHtml( DOSE_TIP_EXAMPLE ) + '</em>.';
 		var calculatorLink = yeffoprintConfigurator.calculatorUrl
@@ -900,7 +907,9 @@
 			control = '<input type="url" placeholder="https://" data-field-id="' + field.id + '" maxlength="' + field.max_chars + '" class="widefat" />';
 		} else if ( 'textarea' === field.type || field.multiline ) {
 			control = '<textarea data-field-id="' + field.id + '" maxlength="' + field.max_chars + '" rows="' + ( field.max_chars > 200 ? 4 : 2 ) + '" class="widefat"' +
-				( field.example ? ' placeholder="e.g. ' + escapeHtml( field.example ).replace( /"/g, '&quot;' ) + '"' : '' ) + '></textarea>';
+				( field.example || ( showsDoseTip() && field === doseNotesField() )
+					? ' placeholder="e.g. ' + escapeHtml( field.example || DOSE_TIP_EXAMPLE ).replace( /"/g, '&quot;' ) + '"'
+					: '' ) + '></textarea>';
 		} else if ( 'choice' === field.type ) {
 			control = '<select id="yp-field-' + field.id + '" data-field-id="' + field.id + '" class="widefat"><option value="">None</option>' +
 				( field.options || [] ).map( function ( option ) {
@@ -921,7 +930,9 @@
 			isWide = field.max_chars > 60;
 		}
 
-		var hasTooltip = !! field.admin_description;
+		// Extra text prints and Design Notes don't, so they say so up front, not behind a "?".
+		var showsHelp = 'textarea' === field.type && !! field.admin_description;
+		var hasTooltip = !! field.admin_description && ! showsHelp;
 		var tooltip = hasTooltip
 			? ' <button type="button" class="yp-field__tooltip-trigger" data-tooltip-trigger="' + field.id + '" aria-expanded="false" aria-controls="yp-field-tooltip-' + field.id + '" aria-label="More info about ' + escapeHtml( field.label ) + '">?</button>'
 			: '';
@@ -941,7 +952,8 @@
 				( hasTooltip
 					? '<div class="yp-field__tooltip" id="yp-field-tooltip-' + field.id + '" hidden><p>' + escapeHtml( field.admin_description ) + '</p></div>'
 					: '' ) +
-				control.replace( '<textarea', '<textarea id="yp-field-' + field.id + '"' ).replace( '<input', '<input id="yp-field-' + field.id + '"' ) +
+				( showsHelp || EXTRA_TEXT_ID === field.id ? '<p class="yp-field__help" id="yp-field-help-' + field.id + '">' + escapeHtml( field.admin_description ) + '</p>' : '' ) +
+				control.replace( '<textarea', '<textarea id="yp-field-' + field.id + '"' + ( showsHelp ? ' aria-describedby="yp-field-help-' + field.id + '"' : '' ) ).replace( '<input', '<input id="yp-field-' + field.id + '"' ) +
 				( field.times ? '<p class="yp-field__vial-total" data-yp-vial-total aria-live="polite"></p>' : '' ) +
 				autofillToggleHtml( field ) +
 				autofillPanelHtml( field ) +
@@ -2141,8 +2153,15 @@
 		} );
 	}
 
-	/** A field for some sizes only (a bag's tablet count): is it asked for on the picked one? YeffoPrint_Field_Schema::for_size(). */
+	/**
+	 * A field for some sizes only (a bag's tablet count): is it asked for on
+	 * the picked one? YeffoPrint_Field_Schema::for_size(). Extra text needs
+	 * a drawing with a spot for it (the Vial Box ones have none).
+	 */
 	function fieldFitsSize( field ) {
+		if ( EXTRA_TEXT_ID === field.id && usesSvg() && ! window.YPLabelSvg.hasNoteSpot( activeSvg() ) ) {
+			return false;
+		}
 		var size = selectedSize();
 		return ! field.for_size || ( !! size && String( size.name ).toLowerCase().indexOf( field.for_size ) !== -1 );
 	}
@@ -2158,7 +2177,23 @@
 		return values;
 	}
 
+	/** Says whether the extra text prints on the picked size; where it can't, the box is locked but keeps its words. */
+	function syncExtraText() {
+		var field = extraTextField();
+		var help = field && document.getElementById( 'yp-field-help-' + EXTRA_TEXT_ID );
+		if ( ! help ) {
+			return;
+		}
+		var fits = fieldFitsSize( field );
+		help.textContent = fits
+			? field.admin_description
+			: 'This design has no room for extra text in this size, so it won\u2019t print here.';
+		help.classList.toggle( 'is-off', ! fits );
+		fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' ).disabled = ! fits;
+	}
+
 	function syncFieldsToSize() {
+		syncExtraText();
 		schema.field_schema.forEach( function ( field ) {
 			var input = field.for_size ? fieldInputsEl.querySelector( '[data-field-id="' + field.id + '"]' ) : null;
 			if ( input ) {
@@ -2345,6 +2380,12 @@
 		return schema.svg;
 	}
 
+	/** What the preview draws in the design's note spot. */
+	function extraTextId() {
+		var field = extraTextField();
+		return field ? field.id : '';
+	}
+
 	/** Each part's current pick on the active label, as { part: hex }. */
 	function svgColors() {
 		var colors = {};
@@ -2401,6 +2442,7 @@
 			values: stageValues(),
 			placeholders: svgPlaceholders(),
 			font: schema.preview_font || '',
+			noteField: extraTextId(),
 			qrUrl: function ( text ) {
 				return yeffoprintConfigurator.restUrl + 'qr?format=png&text=' + encodeURIComponent( text );
 			},
@@ -2624,6 +2666,7 @@
 				values: stageValues(),
 				placeholders: svgPlaceholders(),
 				font: schema.preview_font || '',
+				noteField: extraTextId(),
 				qrUrl: function ( text ) {
 					return yeffoprintConfigurator.restUrl + 'qr?format=png&text=' + encodeURIComponent( text );
 				},
