@@ -42,6 +42,8 @@ $start_total  = $sizes ? ( 1 === count( $sizes ) ? $sizes[0]['price'] : $print['
 $area         = $addons['area'];
 // A YeffoVault: slot counts instead of a size list (yeffoprint-core's class-print-vault.php).
 $vault       = $print['vault'] ?? null;
+// A stacking bin: look, size, pattern and one or a set (class-print-bins.php).
+$bins        = $print['bins'] ?? null;
 $vault_counts = []; // [ key, label, price each, note, starts at, least, most ]
 if ( $vault && 'pens' === $vault['holds'] ) {
 	/* translators: %s: price of one more pen, e.g. "$6.00" */
@@ -65,6 +67,9 @@ if ( $vault ) {
 		$insert_start = isset( $vault['options']['inserts']['bins'] ) ? 'bins' : '';
 		$start_total  = $vault['options']['boxes'][ $box_start ]['price'] + $vault['options']['inserts'][ $insert_start ]['prices'][ $box_start ];
 	}
+}
+if ( $bins ) {
+	$start_total = $bins['prices']['one'][1]; // Starts as one medium in one color.
 }
 // Build plate finish (top & bottom pattern): Standard starts picked when
 // offered, so the price shown never jumps on a choice the customer skipped.
@@ -102,11 +107,12 @@ $pick_for = static function ( array $slot ): int {
 
 foreach ( $slots as $slot ) {
 	$picked_id = $pick_for( $slot );
+	$counts    = ! $bins || 'bin' === $slot['part']; // A bin starts without panels or a name.
 	foreach ( $slot['colors'] as $color ) {
 		if ( $color['extra_charge'] > 0 ) {
 			$has_extras = true;
 		}
-		if ( $color['id'] === $picked_id ) {
+		if ( $counts && $color['id'] === $picked_id ) {
 			$start_total += $color['extra_charge'];
 		}
 	}
@@ -293,7 +299,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 			// one of Jeff's case models; the photo stays one tap away.
 			// An item without sizes can have one model of its own.
 			$item_model = ! $sizes && class_exists( 'YeffoPrint_Print_Meta' ) ? YeffoPrint_Print_Meta::item_model( (int) $print_id ) : '';
-			$has_models = $vault || $item_model || array_filter( array_column( $sizes, 'model' ) );
+			$has_models = $vault || $bins || $item_model || array_filter( array_column( $sizes, 'model' ) );
 			if ( $has_models ) :
 				?>
 				<div class="yp-print-3d" data-yp-3d<?php echo $item_model ? ' data-yp-3d-model="' . esc_attr( $item_model ) . '"' : ''; ?> hidden>
@@ -342,11 +348,17 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 			<?php if ( $has_models ) : ?>
 				<?php // After the photo, so the buttons stay under the picture in 3D and photo views. ?>
 				<div class="yp-print-3d__views" role="group" aria-label="<?php esc_attr_e( 'Preview', 'yeffoprint' ); ?>" data-yp-3d-views hidden>
-					<button type="button" data-yp-3d-view="open" aria-pressed="false"><?php esc_html_e( 'Open', 'yeffoprint' ); ?></button>
-					<?php if ( $vault ) : ?>
-						<button type="button" data-yp-3d-view="top" aria-pressed="false"><?php esc_html_e( 'Lid', 'yeffoprint' ); ?></button>
+					<?php if ( $bins ) : ?>
+						<button type="button" data-yp-3d-view="front" aria-pressed="false"><?php esc_html_e( 'Front', 'yeffoprint' ); ?></button>
+						<button type="button" data-yp-3d-view="side" aria-pressed="false"><?php esc_html_e( 'Side', 'yeffoprint' ); ?></button>
+						<button type="button" data-yp-3d-view="back" aria-pressed="false"><?php esc_html_e( 'Back', 'yeffoprint' ); ?></button>
+					<?php else : ?>
+						<button type="button" data-yp-3d-view="open" aria-pressed="false"><?php esc_html_e( 'Open', 'yeffoprint' ); ?></button>
+						<?php if ( $vault ) : ?>
+							<button type="button" data-yp-3d-view="top" aria-pressed="false"><?php esc_html_e( 'Lid', 'yeffoprint' ); ?></button>
+						<?php endif; ?>
+						<button type="button" data-yp-3d-view="closed" aria-pressed="false"><?php esc_html_e( 'Closed', 'yeffoprint' ); ?></button>
 					<?php endif; ?>
-					<button type="button" data-yp-3d-view="closed" aria-pressed="false"><?php esc_html_e( 'Closed', 'yeffoprint' ); ?></button>
 					<?php if ( $plates ) : ?>
 						<button type="button" data-yp-3d-view="bottom" aria-pressed="false"><?php esc_html_e( 'Bottom', 'yeffoprint' ); ?></button>
 					<?php endif; ?>
@@ -364,7 +376,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 			<h1 class="yp-print__title"><?php echo esc_html( $print['title'] ); ?></h1>
 			<?php echo function_exists( 'yeffoprint_render_rating_jump' ) ? yeffoprint_render_rating_jump( 'print:' . (int) get_the_ID() ) : ''; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped inside the helper. ?>
 			<p class="yp-print__price">
-				<?php if ( $varied_sizes || $vault ) : ?>
+				<?php if ( $varied_sizes || $vault || $bins ) : ?>
 					<?php /* translators: %s: lowest price, e.g. "$18.00" */ ?>
 					<?php echo esc_html( sprintf( __( 'From %s', 'yeffoprint' ), $money( $print['from_price'] ) ) ); ?>
 				<?php else : ?>
@@ -425,7 +437,89 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 						</fieldset>
 					<?php endif; ?>
 
-				<?php if ( $vault && $vault['options'] ) : ?>
+				<?php if ( $bins ) : ?>
+					<?php
+					$bin_sides = [ // side => [ label, starts at ]
+						'w' => [ __( 'Width', 'yeffoprint' ), $bins['presets']['m'][1] ],
+						'd' => [ __( 'Depth', 'yeffoprint' ), $bins['presets']['m'][2] ],
+						'h' => [ __( 'Height', 'yeffoprint' ), $bins['presets']['m'][3] ],
+					];
+					$bin_art   = add_query_arg( 'ver', yeffoprint_asset_version( 'assets/images/bin-patterns.svg' ), get_theme_file_uri( 'assets/images/bin-patterns.svg' ) );
+					?>
+					<div class="yp-vault yp-bins" data-yp-bins="<?php echo esc_attr( wp_json_encode( $bins ) ); ?>">
+						<fieldset class="yp-print-sizes">
+							<legend class="yp-print__section-title"><?php esc_html_e( 'Pick a look', 'yeffoprint' ); ?></legend>
+							<div class="yp-vault__cards">
+								<label class="yp-print-size">
+									<input type="radio" name="bin_look" value="swell" checked />
+									<span><?php esc_html_e( 'One color', 'yeffoprint' ); ?> <small><?php esc_html_e( 'One piece, soft rounded shape', 'yeffoprint' ); ?></small></span>
+								</label>
+								<label class="yp-print-size">
+									<input type="radio" name="bin_look" value="swap" />
+									<span><?php esc_html_e( 'Two colors', 'yeffoprint' ); ?> <small><?php /* translators: %s: price, e.g. "$6.00" */ echo esc_html( sprintf( __( '+%s a bin. Side panels drop in, and can carry a name', 'yeffoprint' ), $money( $bins['two_color'] ) ) ); ?></small></span>
+								</label>
+							</div>
+						</fieldset>
+
+						<fieldset class="yp-print-sizes">
+							<legend class="yp-print__section-title"><?php esc_html_e( 'Set your size', 'yeffoprint' ); ?></legend>
+							<div class="yp-vault__counters yp-bins__sides">
+								<?php foreach ( $bin_sides as $side => [ $label, $start ] ) : ?>
+									<div class="yp-vault__counter">
+										<label for="yp-bin-<?php echo esc_attr( $side ); ?>"><?php echo esc_html( $label ); ?></label>
+										<small><?php /* translators: 1: smallest, 2: largest, in inches */ echo esc_html( sprintf( __( '%1$s to %2$s in', 'yeffoprint' ), $bins['limits'][ $side ][0], $bins['limits'][ $side ][1] ) ); ?></small>
+										<div class="yp-vault__stepper">
+											<?php /* translators: %s: width, depth or height */ ?>
+											<button type="button" data-yp-bin-step="-1" aria-label="<?php echo esc_attr( sprintf( __( 'Less %s', 'yeffoprint' ), strtolower( $label ) ) ); ?>">&minus;</button>
+											<input type="number" id="yp-bin-<?php echo esc_attr( $side ); ?>" value="<?php echo esc_attr( (string) $start ); ?>" min="<?php echo esc_attr( (string) $bins['limits'][ $side ][0] ); ?>" max="<?php echo esc_attr( (string) $bins['limits'][ $side ][1] ); ?>" step="any" inputmode="decimal" data-yp-bin-side="<?php echo esc_attr( $side ); ?>" data-label="<?php echo esc_attr( $label ); ?>" />
+											<?php /* translators: %s: width, depth or height */ ?>
+											<button type="button" data-yp-bin-step="1" aria-label="<?php echo esc_attr( sprintf( __( 'More %s', 'yeffoprint' ), strtolower( $label ) ) ); ?>">+</button>
+										</div>
+									</div>
+								<?php endforeach; ?>
+							</div>
+							<div class="yp-vault__quick" role="group" aria-label="<?php esc_attr_e( 'Popular sizes', 'yeffoprint' ); ?>">
+								<?php foreach ( $bins['presets'] as [ $name, $w, $d, $h ] ) : ?>
+									<button type="button" aria-pressed="false" data-yp-bin-preset="<?php echo esc_attr( "$w,$d,$h" ); ?>"><?php echo esc_html( "$name $w x $d x $h" ); ?></button>
+								<?php endforeach; ?>
+							</div>
+							<p class="yp-vault__note" data-yp-bins-note role="status" aria-live="polite"></p>
+							<p class="yp-print__note"><?php esc_html_e( 'Outside sizes in inches. Bins with the same look, width and depth stack, and their heights can differ. The front lip is flat for a label: 2.25 x 0.875 in fits on bins 3.5 in wide or more.', 'yeffoprint' ); ?></p>
+						</fieldset>
+
+						<fieldset class="yp-print-sizes">
+							<legend class="yp-print__section-title"><?php esc_html_e( 'Pick the side pattern', 'yeffoprint' ); ?></legend>
+							<div class="yp-bins__patterns">
+								<?php foreach ( $bins['patterns'] as $key => [ $name, $needs ] ) : ?>
+									<label class="yp-print-size<?php echo '' !== $needs ? ' is-off' : ''; ?>">
+										<input type="radio" name="bin_pattern" value="<?php echo esc_attr( $key ); ?>" data-needs="<?php echo esc_attr( $needs ); ?>"<?php checked( 'honeycomb', $key ); ?><?php disabled( '' !== $needs ); ?> />
+										<span>
+											<svg viewBox="0 0 70 44" aria-hidden="true" focusable="false"><use href="<?php echo esc_url( $bin_art . '#' . $key ); ?>"></use></svg>
+											<?php echo esc_html( $name ); ?>
+											<?php if ( '' !== $needs ) : ?>
+												<small><?php esc_html_e( 'Two-color only', 'yeffoprint' ); ?></small>
+											<?php endif; ?>
+										</span>
+									</label>
+								<?php endforeach; ?>
+							</div>
+						</fieldset>
+
+						<fieldset class="yp-print-sizes">
+							<legend class="yp-print__section-title"><?php esc_html_e( 'How many?', 'yeffoprint' ); ?></legend>
+							<div class="yp-vault__cards">
+								<label class="yp-print-size">
+									<input type="radio" name="bin_count" value="1" checked />
+									<span><?php esc_html_e( 'One bin', 'yeffoprint' ); ?> <small data-yp-bin-one><?php echo esc_html( $money( $bins['prices']['one'][1] ) ); ?></small></span>
+								</label>
+								<label class="yp-print-size">
+									<input type="radio" name="bin_count" value="<?php echo (int) $bins['set']; ?>" />
+									<span><?php /* translators: %d: how many bins */ echo esc_html( sprintf( __( 'Set of %d, all alike', 'yeffoprint' ), $bins['set'] ) ); ?> <small data-yp-bin-set><?php echo esc_html( $money( $bins['prices']['set'][1] ) ); ?></small></span>
+								</label>
+							</div>
+						</fieldset>
+					</div>
+				<?php elseif ( $vault && $vault['options'] ) : ?>
 					<div class="yp-vault" data-yp-vault data-holds="gear" data-max-colors="<?php echo (int) $vault['max_colors']; ?>" data-limits="[]">
 						<fieldset class="yp-print-sizes">
 							<legend class="yp-print__section-title"><?php esc_html_e( 'Choose your size', 'yeffoprint' ); ?></legend>
@@ -528,14 +622,14 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 				<?php if ( $slots ) : ?>
 					<div data-yp-vault-own>
 					<p class="yp-print__section-title">
-						<?php echo esc_html( $vault ? __( 'Color every part', 'yeffoprint' ) : __( 'Choose your filament', 'yeffoprint' ) ); ?>
+						<?php echo esc_html( $vault || $bins ? __( 'Color every part', 'yeffoprint' ) : __( 'Choose your filament', 'yeffoprint' ) ); ?>
 					</p>
 
 					<?php $slot_number = 0; ?>
 					<?php foreach ( $slots as $index => $slot ) : ?>
 						<?php
-						if ( 'name' === ( $slot['part'] ?? '' ) ) {
-							continue; // The front text's color sits with the front text below.
+						if ( in_array( $slot['part'] ?? '', [ 'name', 'panelname' ], true ) ) {
+							continue; // The front text's or the name's color sits with its text below.
 						}
 						$slot_fieldset( $index, $slot, ++$slot_number );
 						?>
@@ -577,6 +671,38 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 				// A photo printed into the lid (yeffoprint-core's class-vault-photo.php). Only staff see it until it's switched on.
 				$photo_lid = $vault && class_exists( 'YeffoPrint_Vault_Photo' ) && YeffoPrint_Vault_Photo::offered( (int) $print_id ) ? YeffoPrint_Vault_Photo::settings() : null;
 				?>
+				<?php if ( $bins ) : ?>
+					<?php // Two-color bins only: print-bins.js shows it for those and keeps its price to one or three bins. ?>
+					<div class="yp-print-addons" data-yp-addons hidden>
+						<p class="yp-print__section-title">
+							<?php esc_html_e( 'Personalize it', 'yeffoprint' ); ?>
+							<span class="yp-print-addons__optional"><?php esc_html_e( 'Optional', 'yeffoprint' ); ?></span>
+						</p>
+						<div class="yp-print-addon" data-yp-addon="front">
+							<label class="yp-print-addon__toggle">
+								<input type="checkbox" data-yp-addon-toggle data-price="<?php echo esc_attr( (string) $bins['name'] ); ?>" />
+								<span>
+									<strong><?php esc_html_e( 'Add a name to the sides', 'yeffoprint' ); ?></strong>
+									<em>+<?php echo esc_html( $money( $bins['name'] ) ); ?></em>
+								</span>
+							</label>
+							<div class="yp-print-addon__body" data-yp-addon-body hidden>
+								<label class="screen-reader-text" for="yp-print-front"><?php esc_html_e( 'The name', 'yeffoprint' ); ?></label>
+								<input type="text" id="yp-print-front" name="front_text" maxlength="<?php echo (int) $bins['name_max']; ?>" placeholder="<?php esc_attr_e( 'e.g. SCREWS', 'yeffoprint' ); ?>" autocomplete="off" data-yp-front />
+								<p class="yp-print-addon__hint">
+									<span data-yp-front-count>0</span>/<?php echo (int) $bins['name_max']; ?> <?php esc_html_e( 'characters. It goes on both sides of every bin, with the pattern around it. Shorter names print bigger.', 'yeffoprint' ); ?>
+								</p>
+								<?php
+								foreach ( $slots as $index => $slot ) {
+									if ( 'panelname' === ( $slot['part'] ?? '' ) ) {
+										$slot_fieldset( $index, $slot, 0 );
+									}
+								}
+								?>
+							</div>
+						</div>
+					</div>
+				<?php endif; ?>
 				<?php if ( $addons['text'] || $addons['image'] || $photo_lid ) : ?>
 					<?php // Both off until ticked, so the upcharge is always the customer's own choice. ?>
 					<div class="yp-print-addons" data-yp-addons>
@@ -745,7 +871,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 
 				<p class="yp-print__status" role="status" aria-live="polite" data-yp-status></p>
 
-				<?php if ( $slots || $sizes || $plates || $addons['text'] || $addons['image'] ) : ?>
+				<?php if ( $slots || $sizes || $bins || $plates || $addons['text'] || $addons['image'] ) : ?>
 					<p class="yp-print__summary" data-yp-summary></p>
 				<?php endif; ?>
 			</form>

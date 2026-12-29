@@ -46,7 +46,7 @@ const colorKey = (part) => ({ nameplate: 'base', photoback: 'lid', Handle: 'latc
 const colorOf = (colors, part) => (part.includes(':') ? part.split(':')[1] : colors[colorKey(part)]);
 const titleOf = (part, L) => (L.pens && PEN_TITLES[part]) || (L.box && BOX_TITLES[part]) || TITLES[part.split(':')[0]];
 
-function bounds(solids) {
+export function bounds(solids) {
 	const all = solids.map((s) => s.boundingBox());
 	const min = [0, 1, 2].map((i) => Math.min(...all.map((b) => b.min[i])));
 	const max = [0, 1, 2].map((i) => Math.max(...all.map((b) => b.max[i])));
@@ -213,14 +213,14 @@ function projectSettings(profile, slots, tower, plates) {
 }
 
 /**
- * o        what model build() returned
+ * o        what model build() returned. A stacking bin brings its own o.plates, laid out by stacking-bin.js
  * order    { title, colors: { part: key }, palette: { key: { hex, name, material } } }
  * settings { maxColors } how many spools the printer can load at once
  * Returns { blob, plates: [ { name, colors: [ key ] } ], tower }
  */
 export async function project(o, order, profile, { maxColors = 3 } = {}) {
 	const materials = Object.fromEntries(Object.entries(order.palette).map(([key, c]) => [key, c.material]));
-	const plates = plan(o, order.colors, maxColors, materials);
+	const plates = o.plates || plan(o, order.colors, maxColors, materials);
 	const lost = plates.find((p) => !p.at);
 	if (lost) throw new Error(lost.name + ' does not fit on the plate');
 	const keys = [...new Set(plates.flatMap((p) => p.colors))];

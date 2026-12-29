@@ -114,12 +114,12 @@ class YeffoPrint_Admin_Filament_Controller {
 		];
 	}
 
-	/** Grams per part of every 3D print with fixed sizes. YeffoVaults work theirs out from the slots. */
+	/** Grams per part of every 3D print with fixed sizes. YeffoVaults and stacking bins work theirs out. */
 	private static function prints(): array {
 		$out = [];
 		foreach ( get_posts( [ 'post_type' => 'yp_print', 'post_status' => [ 'publish', 'draft' ], 'posts_per_page' => -1, 'orderby' => 'menu_order title', 'order' => 'ASC' ] ) as $post ) {
 			$slots = YeffoPrint_Print_Meta::get_slots( $post->ID );
-			if ( ! $slots || YeffoPrint_Print_Vault::settings( $post->ID ) ) {
+			if ( ! $slots || YeffoPrint_Print_Vault::settings( $post->ID ) || YeffoPrint_Print_Bins::settings( $post->ID ) ) {
 				continue;
 			}
 			$typed = YeffoPrint_Filament_Orders::saved_grams( $post->ID );

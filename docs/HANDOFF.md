@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: stacking bins (2026-12-29), branch claude/project-thread-vjfe3c, 0.9.114.** See docs/SITE.md "Stacking bins". Jeff approved launching it. Tested on a throwaway WordPress install (page on desktop and phone, cart, order, print file, price editor, filament and box weights) and by slicing 96 sizes; nothing printed, no file opened in Bambu Studio. Next: check it's live and on sale, then Jeff's test print; if the stack or the panels are tight or loose set `K.clear` or `SWAP.cl` in stacking-bin.js.
+
 **Open: old 3D prints off the shop (2026-12-29), branch claude/project-thread-y4flgu, 0.9.113.** See docs/SITE.md "Old 3D prints off the shop". The items are already hidden live. This branch adds the homepage photo and the redirect for old links. Next: Jeff OKs the photo, merge, check it's live.
 
 **Open: space designs (2026-12-29), branch claude/project-thread-imbiyu, 0.9.112.** See docs/SITE.md "Space designs". Tested on a throwaway WordPress install (Special designs screen on Field, Quiver and Loadout, product page on desktop and phone, cart) and by slicing the week 2 giveaway Carry in PrusaSlicer; nothing printed, no file opened in Bambu Studio. Next: Jeff says merge, check the three are listed and hidden; he switches them on in Catalog > Special designs.

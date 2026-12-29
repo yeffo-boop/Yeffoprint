@@ -785,7 +785,7 @@
 			return mesh;
 		} );
 		addContents( m.slots, vialGroup );
-		dims = { W: m.size.w, D: m.size.d, H: m.hinge.y, T: m.size.h - m.hinge.y };
+		dims = { W: m.size.w, D: m.size.d, H: m.hinge.y, T: m.size.h - m.hinge.y, open: !! m.open }; // open: nothing covers what's inside
 		frame();
 		dirty++;
 	}
@@ -800,6 +800,9 @@
 
 	/* ---------- Camera, drag, open / close ---------- */
 
+	// Where a stacking bin is looked at from: [ around, up ].
+	var BIN_VIEWS = { front: [ -0.55, 0.42 ], side: [ -1.2, 0.26 ], back: [ 2.6, 0.42 ] };
+
 	function frame() {
 		if ( ! dims ) {
 			return;
@@ -809,7 +812,7 @@
 		var across = Math.hypot( dims.W, dims.D * ( open ? 1.2 : 1 ) );
 		var tall = open ? dims.H + dims.D * 0.95 : dims.H + dims.T + dims.D * 0.55;
 		var aspect = camera.aspect || 1.16;
-		dist = Math.max( across * 1.32 / aspect, tall * 1.55 ) * ( open ? 1.1 : 1 ) / ( 2 * Math.tan( 14 * Math.PI / 180 ) ) + dims.D * 0.4;
+		dist = Math.max( across * 1.32 / aspect, tall * 1.55 ) * ( open ? 1.1 : dims.open ? 0.88 : 1 ) / ( 2 * Math.tan( 14 * Math.PI / 180 ) ) + dims.D * 0.4;
 		target.set( 0, open ? dims.H * 0.75 + dims.D * 0.16 : ( dims.H + dims.T ) * 0.5, open ? -dims.D * 0.2 : 0 );
 	}
 
@@ -820,6 +823,9 @@
 		el = 'open' === name ? 0.62 : 'top' === name ? 0.95 : 0.5;
 		if ( 'top' === name ) {
 			az = -0.12;
+		} else if ( BIN_VIEWS[ name ] ) {
+			az = BIN_VIEWS[ name ][ 0 ];
+			el = BIN_VIEWS[ name ][ 1 ];
 		}
 		frame();
 	}
@@ -858,7 +864,7 @@
 		rootGroup.rotation.x = flip;
 		rootGroup.position.set( 0, h * ( 1 - Math.cos( flip ) ), -h * Math.sin( flip ) );
 		// Loose vials would fall out of an upturned case, and a shut lid hides them.
-		vialGroup.visible = state.vials && lidAngle < -0.35;
+		vialGroup.visible = state.vials && ( lidAngle < -0.35 || dims && dims.open );
 		camera.position.set( target.x + dist * Math.cos( el ) * Math.sin( az ), target.y + dist * Math.sin( el ), target.z + dist * Math.cos( el ) * Math.cos( az ) );
 		camera.lookAt( target );
 	}

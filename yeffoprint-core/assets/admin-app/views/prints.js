@@ -25,6 +25,7 @@
 
 	var META = {
 		vault: '_yp_print_vault',
+		bins: '_yp_print_bins',
 		price: '_yp_print_price',
 		shipsIn: '_yp_print_ships_in',
 		slots: '_yp_print_color_slots',
@@ -262,6 +263,21 @@
 							'<div class="yp-form__row yp-form__row--three">' + gearPrice( g[ 0 ], 's', insert.s, 'Small adds ($)' ) + gearPrice( g[ 0 ], 'm', insert.m, 'Medium adds ($)' ) + gearPrice( g[ 0 ], 'l', insert.l, 'Large adds ($)' ) + '</div></div>';
 					} ).join( '' );
 			};
+			// Stacking bins: customers set the size and pattern (class-print-bins.php). Same keys as its META.
+			var bins = meta[ META.bins ] && meta[ META.bins ].m ? meta[ META.bins ] : null;
+			var BINS = [
+				[ [ 'm', 'One medium, 6 x 7 x 4 in ($)' ], [ 'l', 'One large, 8 x 9 x 5 in ($)' ] ],
+				[ [ 'set_s', 'Set of 3 small ($)' ], [ 'set_m', 'Set of 3 medium ($)' ], [ 'set_l', 'Set of 3 large ($)' ] ],
+				[ [ 'two_color', 'Two colors adds, each bin ($)' ], [ 'name', 'A name adds, each bin ($)' ] ]
+			];
+			var binsHtml = function () {
+				return '<div class="yp-field"><label>Bin prices</label><p class="yp-field__hint">The base price above is one small bin, 4 x 5 x 3 in. Any other size is priced between these by how much filament it takes, rounded up to a whole dollar.</p>' +
+					BINS.map( function ( row ) {
+						return '<div class="yp-form__row' + ( 3 === row.length ? ' yp-form__row--three' : '' ) + '">' + row.map( function ( f ) {
+							return '<div class="yp-field"><label for="yp-pr-bins-' + f[ 0 ] + '">' + f[ 1 ] + '</label><input type="number" step="0.01" min="0" id="yp-pr-bins-' + f[ 0 ] + '" name="bins_' + f[ 0 ] + '" value="' + ( parseFloat( bins[ f[ 0 ] ] ) || 0 ) + '" /></div>';
+						} ).join( '' ) + '</div>';
+					} ).join( '' ) + '</div>';
+			};
 			var addons = meta[ META.addons ] || {};
 			var plates = meta[ META.plates ] || {};
 			var activeSlot = slots.length ? 0 : -1;
@@ -285,7 +301,7 @@
 								'<div class="yp-field"><label for="yp-pr-ships">Ships in</label><input type="text" id="yp-pr-ships" name="ships_in" placeholder="3 to 5 days" value="' + YP.escapeAttr( meta[ META.shipsIn ] || '' ) + '" /></div>' +
 							'</div>' +
 							'<div class="yp-field"><label>Shipping prices</label>' +
-								'<p class="yp-field__hint">For items that cost more to ship. When this item is in the cart, each shipping option costs at least the price set here. An order only ever pays its highest shipping price, never two added together, and an add-on order pays just the difference. Free shipping and local pickup stay free. Leave a box empty to use that option\u2019s normal rate.' + ( vault ? ' Shipping weight and size are worked out from the slots or box the customer picks.' : '' ) + '</p>' +
+								'<p class="yp-field__hint">For items that cost more to ship. When this item is in the cart, each shipping option costs at least the price set here. An order only ever pays its highest shipping price, never two added together, and an add-on order pays just the difference. Free shipping and local pickup stay free. Leave a box empty to use that option\u2019s normal rate.' + ( vault || bins ? ' Shipping weight and size are worked out from the ' + ( bins ? 'size' : 'slots or box' ) + ' the customer picks.' : '' ) + '</p>' +
 								'<div class="yp-print-shipping-editor">' +
 									( shippingOptions.length ? shippingOptions.map( function ( option ) {
 										var value = parseFloat( ( meta[ META.shipping ] || {} )[ option.id ] ) || '';
@@ -295,6 +311,7 @@
 								'</div>' +
 							'</div>' +
 							'<div class="yp-field"><label for="yp-pr-desc">Description</label><textarea id="yp-pr-desc" name="description" rows="3">' + YP.escapeHtml( isEdit ? ( print.content.raw || '' ).replace( /<[^>]+>/g, '' ).trim() : '' ) + '</textarea></div>' +
+							( bins ? binsHtml() : '' ) +
 							( vault ?
 								( holdsGear ? gearHtml() : '' ) +
 								'<div class="yp-field"><label>' + ( holdsGear ? 'Printing' : 'YeffoVault slots' ) + '</label>' +
@@ -308,7 +325,7 @@
 										'<div class="yp-field"><label for="yp-pr-vault-front">Front text charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-front" name="vault_front" value="' + ( undefined === vault.front_price ? 3 : parseFloat( vault.front_price ) || 0 ) + '" /></div>' +
 									'</div>' +
 								'</div>' : '' ) +
-							'<div class="yp-field"' + ( vault ? ' hidden' : '' ) + '><label>Sizes</label>' +
+							'<div class="yp-field"' + ( vault || bins ? ' hidden' : '' ) + '><label>Sizes</label>' +
 								'<p class="yp-field__hint">The customer picks one. Give a size its own price, or leave the price empty to use the base price. A size\u2019s photo replaces the main photo while it\u2019s picked. No sizes means the item comes in one size. Weight and measurements are for the finished item, closed, without a box: checkout adds the box and quotes shipping from it. Fill in all four, or it\u2019s quoted as your usual label mailer.</p>' +
 								'<div class="yp-print-sizes-editor" data-yp-sizes></div>' +
 								'<button type="button" class="yp-row-action" data-yp-size-add>+ Add size</button>' +
@@ -322,7 +339,7 @@
 											} ).join( '' ) +
 										'</select></p>' : '' ) +
 							'</div>' +
-							'<div class="yp-field"><label>Personalization</label>' +
+							'<div class="yp-field"' + ( bins ? ' hidden' : '' ) + '><label>Personalization</label>' +
 								'<p class="yp-field__hint">Paid extras the customer can tick on the product page. Both start unticked.</p>' +
 								'<div class="yp-print-addons-editor">' +
 									'<div class="yp-field"><label for="yp-pr-area">Where it goes</label><input type="text" id="yp-pr-area" name="addon_area" placeholder="lid" value="' + YP.escapeAttr( addons.area || 'lid' ) + '" /></div>' +
@@ -751,6 +768,12 @@
 							body.meta[ META.vault ].inserts[ g[ 0 ] ] = { on: form.elements[ 'gear_' + g[ 0 ] + '_on' ].checked, s: amount( g[ 0 ], 's' ), m: amount( g[ 0 ], 'm' ), l: amount( g[ 0 ], 'l' ) };
 						} );
 					}
+				}
+				if ( bins ) {
+					body.meta[ META.bins ] = {};
+					BINS.forEach( function ( row ) {
+						row.forEach( function ( f ) { body.meta[ META.bins ][ f[ 0 ] ] = Math.max( 0, parseFloat( form.elements[ 'bins_' + f[ 0 ] ].value ) || 0 ); } );
+					} );
 				}
 				var seen = {};
 				body.meta[ META.sizes ] = [];

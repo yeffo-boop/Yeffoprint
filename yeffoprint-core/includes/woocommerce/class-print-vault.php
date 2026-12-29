@@ -705,7 +705,7 @@ class YeffoPrint_Print_Vault {
 	public function maybe_setup(): void {
 		$this->maybe_update_items();
 		YeffoPrint_Vault_Designs::add_starters();
-		$this->create_once( self::SETUP_OPTION, [
+		self::create_once( self::SETUP_OPTION, [
 			'title'       => 'YeffoVault Field',
 			'slug'        => 'yeffovault-field',
 			'status'      => 'publish',
@@ -715,7 +715,7 @@ class YeffoPrint_Print_Vault {
 			'photo_alt'   => 'YeffoVault Field vial case, open, with 3 mL and 10 mL slots',
 			'description' => "A rugged vial case built around what you keep in it. Tell us how many 3 mL and 10 mL vials you have and we print a case with exactly that many slots.\n\nEvery part gets its own color: lid, lid lines, base, insert, slot rings and latches. Add your own text to the lid and the front, or your logo to the lid. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws. Vials aren't included.",
 		] );
-		$this->create_once( self::PENS_SETUP_OPTION, [
+		self::create_once( self::PENS_SETUP_OPTION, [
 			'title'       => 'YeffoVault Quiver',
 			'slug'        => 'yeffovault-quiver',
 			'status'      => 'draft',
@@ -725,7 +725,7 @@ class YeffoPrint_Print_Vault {
 			'photo_alt'   => 'YeffoVault Quiver injection pen case, open, with two injection pens, pen needles and alcohol pads',
 			'description' => "A rugged injection pen case, with pen needles and alcohol pads right behind them. Tell us how many pens you carry and we print a case that fits them.\n\nRibs inside the lid keep the pens and pads in their places when the case is turned over. Every part gets its own color, and you can add your own text or logo. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws.\n\nFits pens up to 170 mm long and 21 mm thick, and alcohol pads up to 50 x 50 mm. Pens, needles and pads aren't included.",
 		] );
-		$this->create_once( self::GEAR_SETUP_OPTION, [
+		self::create_once( self::GEAR_SETUP_OPTION, [
 			'title'       => 'YeffoVault Loadout',
 			'slug'        => 'yeffovault-loadout',
 			'status'      => 'publish',
@@ -748,8 +748,13 @@ class YeffoPrint_Print_Vault {
 		] );
 	}
 
-	/** @param array $item title, slug, status, price, vault (META), parts (see PARTS), photo_alt, description. */
-	private function create_once( string $option, array $item ): void {
+	/**
+	 * Adds one 3D print to the shop, once. Also used by class-print-bins.php.
+	 *
+	 * @param array $item title, slug, status, price, parts (see PARTS), photo_alt, description, and
+	 *                    vault (META), or meta, addons and plates for a print that isn't a YeffoVault.
+	 */
+	public static function create_once( string $option, array $item ): void {
 		if ( get_option( $option ) || ! function_exists( 'WC' ) || ! class_exists( 'WC_Product_Simple' ) ) {
 			return;
 		}
@@ -798,12 +803,11 @@ class YeffoPrint_Print_Vault {
 			'post_content' => $item['description'],
 			'meta_input'   => [
 				YeffoPrint_Print_Meta::PRICE       => $item['price'],
-				self::META                         => $item['vault'],
 				YeffoPrint_Print_Meta::COLOR_SLOTS => $slots,
-				YeffoPrint_Print_Meta::PLATES      => [ 'standard' => 0, 'carbon' => 0, 'prism' => 0 ],
+				YeffoPrint_Print_Meta::PLATES      => $item['plates'] ?? [ 'standard' => 0, 'carbon' => 0, 'prism' => 0 ],
 				YeffoPrint_Print_Meta::SHIPPING    => $shipping,
-				YeffoPrint_Print_Meta::ADDONS      => [ 'area' => 'lid', 'text' => true, 'text_price' => 3, 'text_max' => 30, 'image' => true, 'image_price' => 6, 'image_multi' => true ],
-			],
+				YeffoPrint_Print_Meta::ADDONS      => $item['addons'] ?? [ 'area' => 'lid', 'text' => true, 'text_price' => 3, 'text_max' => 30, 'image' => true, 'image_price' => 6, 'image_multi' => true ],
+			] + ( $item['meta'] ?? [ self::META => $item['vault'] ] ),
 		] );
 		if ( ! $print_id || is_wp_error( $print_id ) ) {
 			delete_option( $option );
