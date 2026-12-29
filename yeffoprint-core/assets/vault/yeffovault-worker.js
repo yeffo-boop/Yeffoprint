@@ -9,6 +9,8 @@
  *      The pen station sends what it holds as station (plan() in yeffovault-station.js).
  *      A detail in the same color as the part it sits on is cut in instead of
  *      set in, so colors decide the shape too (see inlays()).
+ *      kind 'binArea' | 'bin' | 'binPrint' is a stacking bin (stacking-bin.js):
+ *      { bin: { w, d, h (inches), look, pattern }, count, name: outlines from art() or null, colors }
  * Out: { id, ok, ... } or { id, error }
  *
  * Preview pieces are in the closed case's pose, in three.js axes (y up, front +z), mm.
@@ -18,6 +20,7 @@ const url = (file) => new URL(file + ver, self.location.href).href;
 
 let loaded = null;
 let vault = null;
+let bins = null;
 let station = null;
 let uses = 0;
 
@@ -38,6 +41,7 @@ async function engine() {
 		wasm.setup();
 		vault = loaded.model.createVault(wasm);
 		station = loaded.stand.createStation(wasm);
+		bins = (await import(url('stacking-bin.js'))).createBins(wasm);
 		uses = 0;
 	}
 	uses++;
@@ -159,10 +163,31 @@ async function print(order, settings) {
 	return Object.assign({ ok: true, screws: order.station ? [] : v.screwSolids(o).map((s) => s.len) }, out);
 }
 
+async function binArea({ bin }) {
+	await engine();
+	const l = bins.layout(bin);
+	return l ? { ok: true, area: bins.nameArea(l) } : { ok: false };
+}
+
+async function bin(order) {
+	await engine();
+	const out = bins.preview(order.bin, order.name, order.count || 1);
+	return out ? Object.assign({ ok: true }, out) : { ok: false };
+}
+
+async function binPrint(order, settings) {
+	await engine();
+	const o = bins.build(order.bin, order.name);
+	if (!o) return { ok: false };
+	const profile = await fetch(url('p1s-settings.json')).then((r) => r.json());
+	o.plates = bins.plates(o, order.colors, loaded.file.bounds);
+	return Object.assign({ ok: true }, await loaded.file.project(o, order, profile, settings || {}));
+}
+
 self.onmessage = async (event) => {
 	const { id, kind, order, settings } = event.data;
 	try {
-		const out = await { preview, area, print }[kind](order, settings);
+		const out = await { preview, area, print, binArea, bin, binPrint }[kind](order, settings);
 		const move = [];
 		(out.parts || []).forEach((p) => p.pos && move.push(p.pos.buffer, p.nrm.buffer, p.index.buffer));
 		self.postMessage(Object.assign({ id }, out), move);

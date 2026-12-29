@@ -6,6 +6,7 @@
  * YP.vaultHtml( item ) is the block under the line on the order page; the
  * Download button is handled for every page here. A photo lid adds the picture
  * to open in HueForge, the tile's size and the customer's proof.
+ * Stacking bins (class-print-bins.php, item.bins) get the same block.
  */
 ( function () {
 	'use strict';
@@ -129,6 +130,13 @@
 	} );
 
 	YP.vaultHtml = function ( item, orderNumber, orderId ) {
+		if ( item.bins ) {
+			return '<div class="ypn-vault" data-ypn-vault="' + escAttr( JSON.stringify( item.bins ) ) + '" data-order="' + escAttr( String( orderNumber || '' ) ) + '" data-quantity="' + escAttr( String( item.quantity ) ) + '">' +
+				'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( item.bins.size + ( item.bins.name ? ', “' + item.bins.name + '” on the sides' : '' ) ) + '</span></div>' +
+				'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-vault-file>Download print file</button>' +
+				'<div class="ypn-vault__out" data-ypn-vault-out role="status"></div>' +
+			'</div>';
+		}
 		if ( ! item.vault ) {
 			return '';
 		}
@@ -210,6 +218,34 @@
 		} );
 	}
 
+	/** A stacking bin: resolves with { blob, plates, slots, palette }. The file is one bin. */
+	function buildBin( v, title ) {
+		var colors = {}, palette = {};
+		Object.keys( v.colors ).forEach( function ( part ) {
+			colors[ part ] = String( v.colors[ part ].id );
+			palette[ v.colors[ part ].id ] = v.colors[ part ];
+		} );
+		return import( cfg.art ).then( function ( mod ) {
+			tools = mod;
+			var builder = tools.builder( cfg.worker );
+			var done = function () { builder.stop(); };
+			var bin = { w: v.w, d: v.d, h: v.h, look: v.look, pattern: v.pattern };
+			var made = ( ! v.name ? Promise.resolve( null ) : builder.ask( 'binArea', { bin: bin } ).then( function ( room ) {
+				return tools.art( { text: v.name, area: room.area, font: cfg.font } );
+			} ) ).then( function ( outlines ) {
+				return builder.ask( 'binPrint', { bin: bin, name: outlines && outlines.text, colors: colors, palette: palette, title: title } );
+			} ).then( function ( out ) {
+				if ( ! out.ok ) {
+					throw new Error( 'this size no longer fits the plate' );
+				}
+				out.palette = palette;
+				return out;
+			} );
+			made.then( done, done );
+			return made;
+		} );
+	}
+
 	/** What it takes to finish a printed one: a case's screws, or the pen station's name plate. */
 	function finishHtml( out, v, screws ) {
 		if ( v.station ) {
@@ -224,7 +260,7 @@
 
 	function resultHtml( out, v, quantity ) {
 		var screws = {};
-		out.screws.forEach( function ( len ) { screws[ len ] = ( screws[ len ] || 0 ) + 1; } );
+		( out.screws || [] ).forEach( function ( len ) { screws[ len ] = ( screws[ len ] || 0 ) + 1; } );
 		var lines = out.plates.map( function ( plate ) {
 			return '<li><strong>' + esc( plate.name ) + '</strong> ' + plate.colors.map( function ( id ) {
 				var c = out.palette[ id ];
@@ -233,10 +269,18 @@
 		} ).join( '' );
 		// Anything but PLA needs the spool's own preset.
 		var other = out.slots.filter( function ( id ) { return 'PLA' !== ( out.palette[ id ].material || 'PLA' ); } ).map( function ( id ) { return out.slots.indexOf( id ) + 1 + ' ' + out.palette[ id ].name + ' is ' + out.palette[ id ].material; } );
-		return '<p>Downloaded. Open it in Bambu Studio, match each numbered color to its spool, and slice every plate.' + ( quantity > 1 ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
+		var bins = v.look ? quantity * v.count : 0;
+		var after = bins ?
+			'<p>' + ( bins > 1 ? 'The file is one bin. <strong>Print every plate ' + bins + ' times.</strong> ' : '' ) + ( 'swap' === v.look ? 'Slide the panels into the frame from the top' + ( v.name ? ', name facing out' : '' ) + '. No glue.' : 'Nothing to put together.' ) + '</p>' :
+			finishHtml( out, v, screws );
+		return '<p>Downloaded. Open it in Bambu Studio, match each numbered color to its spool, and slice every plate.' + ( quantity > 1 && ! bins ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
 			'<ul>' + lines + '</ul>' +
 			( other.length ? '<p class="ypn-vault__warn">' + esc( other.join( ', ' ) ) + '. In Bambu Studio, set that slot to your spool’s own preset. It never shares a plate with PLA.</p>' : '' ) +
-			finishHtml( out, v, screws );
+			after;
+	}
+
+	function vaultFile( v ) {
+		return 'YeffoVault-' + ( v.box || v.station ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL' ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf';
 	}
 
 	document.addEventListener( 'click', function ( event ) {
@@ -251,8 +295,9 @@
 		button.disabled = true;
 		button.textContent = 'Building…';
 		outEl.innerHTML = '';
-		build( v, 'YeffoVault ' + number + ' ' + v.size ).then( function ( out ) {
-			save( out.blob, ( number ? number + '-' : '' ) + 'YeffoVault-' + ( v.box || v.station ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL' ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf' );
+		var file = v.look ? 'bin-' + [ v.w, v.d, v.h ].join( 'x' ) + 'in-' + v.pattern + ( v.name ? '-' + v.name.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf' : vaultFile( v );
+		( v.look ? buildBin( v, 'Stacking bin ' + number + ' ' + v.size ) : build( v, 'YeffoVault ' + number + ' ' + v.size ) ).then( function ( out ) {
+			save( out.blob, ( number ? number + '-' : '' ) + file );
 			outEl.innerHTML = resultHtml( out, v, parseInt( box.getAttribute( 'data-quantity' ), 10 ) || 1 );
 		} ).catch( function ( error ) {
 			outEl.innerHTML = '<p class="ypn-vault__warn">Couldn’t build the file: ' + esc( error.message ) + '</p>';

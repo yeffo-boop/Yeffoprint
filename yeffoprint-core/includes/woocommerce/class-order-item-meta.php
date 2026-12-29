@@ -398,12 +398,13 @@ class YeffoPrint_Order_Item_Meta {
 		$plate    = (string) ( $values[ YeffoPrint_Cart_Item_Keys::PRINT_PLATE ] ?? '' );
 		$style    = $image_id && isset( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) ? YeffoPrint_Print_Meta::sanitize_image_style( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) : null;
 		$vault    = YeffoPrint_Print_Vault::settings( $print_id );
+		$bins     = (bool) YeffoPrint_Print_Bins::settings( $print_id );
 		$design   = $values[ YeffoPrint_Cart_Item_Keys::PRINT_DESIGN ] ?? null;
 		$photo    = $values[ YeffoPrint_Cart_Item_Keys::PRINT_PHOTO ] ?? null;
 
 		$text_color  = $values[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR ] ?? null;
 		$image_color = $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? null;
-		if ( $vault ) {
+		if ( $vault || $bins ) {
 			// The order's print file is colored from these.
 			$with_hex = static function ( $pick ) {
 				if ( is_array( $pick ) ) {
@@ -428,6 +429,7 @@ class YeffoPrint_Order_Item_Meta {
 			'unit_price'  => YeffoPrint_Print_Meta::unit_price( $print_id, $picks, $size, $text, $image_id, $plate, $style['mode'] ?? 'single', $front, $design, $photo ),
 			'size'        => $size,
 			'vault'       => $vault['style'] ?? '',
+			'bins'        => $bins,
 			'plate'       => $plate,
 			'plate_price' => YeffoPrint_Print_Meta::plate_price( $print_id, $plate ),
 			'shipping'    => YeffoPrint_Print_Meta::get_shipping( $print_id ),

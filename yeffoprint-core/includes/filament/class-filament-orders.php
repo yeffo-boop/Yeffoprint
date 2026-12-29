@@ -19,7 +19,8 @@
  *
  * Grams per part, first one that exists:
  *  1. what staff typed in ( PART_GRAMS on the 3D print, "size" => part => g )
- *  2. a YeffoVault: worked out from its slots (YeffoPrint_Print_Vault::part_grams())
+ *  2. a YeffoVault or a stacking bin: worked out from its slots or its size
+ *     (YeffoPrint_Print_Vault::part_grams(), YeffoPrint_Print_Bins::part_grams())
  *  3. a case with a 3D model: its sliced weight split by the model's own parts
  *  4. an item with a single color: its sliced weight
  * Otherwise the part has no grams, and every screen says so.
@@ -203,6 +204,7 @@ class YeffoPrint_Filament_Orders {
 	public static function part_grams( int $print_id, string $size, array $slots ): array {
 		$typed  = self::saved_grams( $print_id )[ '' !== $size ? $size : '*' ] ?? [];
 		$vault  = YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::part_grams( $size ) : null;
+		$vault  = YeffoPrint_Print_Bins::settings( $print_id ) ? YeffoPrint_Print_Bins::part_grams( $size ) : $vault;
 		$packed = null === $vault ? YeffoPrint_Print_Parcel::measure( $print_id, $size ) : null;
 		$total  = $packed ? $packed['oz'] * 28.3495 : 0.0;
 		$models = YeffoPrint_Print_Meta::sanitize_size_models( get_post_meta( $print_id, YeffoPrint_Print_Meta::SIZE_MODELS, true ) );
@@ -215,7 +217,7 @@ class YeffoPrint_Filament_Orders {
 			if ( isset( $typed[ $name ] ) ) {
 				$out[ $name ] = $typed[ $name ];
 			} elseif ( null !== $vault ) {
-				$out[ $name ] = $vault ? ( $vault[ $part ] ?? 1.0 ) : null; // The front text's plate: about a gram.
+				$out[ $name ] = $vault ? ( $vault[ $part ] ?? 1.0 ) : null; // The front text's plate, or the name on a bin: about a gram.
 			} elseif ( $total && 1 === count( $slots ) ) {
 				$out[ $name ] = round( $total, 1 );
 			} elseif ( $total && isset( $split[ self::model_part( $name ) ] ) ) {

@@ -84,8 +84,9 @@ class YeffoPrint_Print_Parcel {
 
 	/** One print's weight and closed size, or null when it hasn't been measured. */
 	public static function measure( int $print_id, string $size ): ?array {
-		if ( YeffoPrint_Print_Vault::settings( $print_id ) ) {
-			$made = YeffoPrint_Print_Vault::measure( $size );
+		$vault = YeffoPrint_Print_Vault::settings( $print_id );
+		if ( $vault || YeffoPrint_Print_Bins::settings( $print_id ) ) {
+			$made = $vault ? YeffoPrint_Print_Vault::measure( $size ) : YeffoPrint_Print_Bins::measure( $size );
 			if ( ! $made ) {
 				return null;
 			}

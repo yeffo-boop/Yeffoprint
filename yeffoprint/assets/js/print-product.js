@@ -415,6 +415,9 @@
 		vaultNote.classList.toggle( 'is-warning', !! note );
 	}
 
+	/* Stacking bins: size, price and color rules come from print-bins.js. */
+	var bins = root.ypBins || null;
+
 	/* A special design settles every color, the lid picture and the lid text (class-vault-designs.php). */
 	var designsEl = root.querySelector( '[data-yp-vault-designs]' );
 	var designs = designsEl ? JSON.parse( designsEl.getAttribute( 'data-designs' ) ) : [];
@@ -458,6 +461,9 @@
 	/** Rings only matter for slots the case has, the front text's color only with a front text. */
 	function slotUnused( slotEl ) {
 		var part = slotEl.getAttribute( 'data-yp-part' );
+		if ( bins ) {
+			return bins.unused( part, addonOn( frontAddon ) );
+		}
 		if ( vaultDesign() ) {
 			return true;
 		}
@@ -793,6 +799,9 @@
 	}
 
 	function pickedSize() {
+		if ( bins ) {
+			return bins.size();
+		}
 		if ( vaultEl ) {
 			return vaultSize();
 		}
@@ -803,6 +812,9 @@
 	// Until a size is picked, the total shows the cheapest size (the
 	// "From" price) rather than a base price no size actually sells at.
 	function sizePrice() {
+		if ( bins ) {
+			return bins.price();
+		}
 		if ( holdsGear ) {
 			return ( parseFloat( gearPick( 'vault_box' ).getAttribute( 'data-price' ) ) || 0 ) + insertPrice( gearPick( 'vault_insert' ) );
 		}
@@ -850,7 +862,7 @@
 
 	function addonOn( addonEl ) {
 		var toggle = addonEl ? addonEl.querySelector( '[data-yp-addon-toggle]' ) : null;
-		return !! toggle && toggle.checked && ( addonEl === frontAddon || ! ( vaultDesign() || vaultPhoto() ) );
+		return !! toggle && toggle.checked && ( ! bins || bins.canName() ) && ( addonEl === frontAddon || ! ( vaultDesign() || vaultPhoto() ) );
 	}
 
 	function addonPrice( addonEl ) {
@@ -1002,7 +1014,7 @@
 		if ( rotateOut && rotateInput ) {
 			rotateOut.textContent = rotateInput.value + '°';
 		}
-		var parts = vaultEl ? [ vaultSize() || 'No slots yet' ] : sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
+		var parts = bins ? [ bins.size() ] : vaultEl ? [ vaultSize() || 'No slots yet' ] : sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
 
 		if ( holdsGear ) {
 			renderInserts();
@@ -1064,7 +1076,7 @@
 			wait = Math.max( wait, waitOf( addonColor( textAddon ) ) );
 		}
 		if ( frontText() ) {
-			parts.push( 'Front text “' + frontText() + '”' );
+			parts.push( ( bins ? 'Name' : 'Front text' ) + ' “' + frontText() + '”' );
 		}
 		if ( frontCount ) {
 			frontCount.textContent = frontInput.value.length;
@@ -1284,7 +1296,7 @@
 		}
 
 		if ( addonOn( frontAddon ) && ! frontText() ) {
-			setStatus( 'Type your front text, or untick "Add text to the front".', true );
+			setStatus( bins ? 'Type the name, or untick “Add a name to the sides”.' : 'Type your front text, or untick "Add text to the front".', true );
 			frontInput.focus();
 			return;
 		}

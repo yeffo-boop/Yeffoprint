@@ -1586,3 +1586,82 @@
 .yp-print-photo__hint.is-warning {
 	color: var(--wp--preset--color--magenta-deep);
 }
+
+/* ---------- Stacking bins (blocks/print-product, assets/js/print-bins.js) ---------- */
+
+.yp-bins .yp-print-sizes {
+	margin-bottom: 1.4rem;
+}
+
+.yp-bins .yp-print-size {
+	display: block;
+}
+
+.yp-bins__sides {
+	grid-template-columns: repeat(3, minmax(0, 1fr));
+}
+
+.yp-vault__quick button.is-on {
+	border-color: var(--wp--preset--color--near-black);
+	box-shadow: inset 0 0 0 1px var(--wp--preset--color--near-black);
+}
+
+.yp-bins__patterns {
+	display: grid;
+	grid-template-columns: repeat(5, minmax(0, 1fr));
+	gap: 0.5rem;
+}
+
+.yp-bins__patterns .yp-print-size span {
+	display: block;
+	height: 100%;
+	padding: 0.45rem 0.45rem 0.5rem;
+	font-size: 0.8rem;
+	text-align: center;
+}
+
+.yp-bins__patterns .yp-print-size small {
+	font-size: 0.7rem;
+}
+
+.yp-bins__patterns svg {
+	display: block;
+	width: 100%;
+	margin-bottom: 0.35rem;
+	border-radius: 5px;
+	fill: var(--wp--preset--color--near-black);
+	fill-rule: evenodd;
+}
+
+.yp-bins__patterns .yp-print-size.is-off {
+	cursor: not-allowed;
+	opacity: 0.5;
+}
+
+.yp-print-addons[hidden] {
+	display: none;
+}
+
+@media (max-width: 640px) {
+	.yp-bins__patterns {
+		grid-template-columns: repeat(3, minmax(0, 1fr));
+	}
+
+	.yp-bins__sides {
+		gap: 0.5rem;
+	}
+
+	.yp-bins__sides .yp-vault__counter {
+		padding: 0.6rem 0.5rem;
+	}
+
+	.yp-bins__sides .yp-vault__stepper {
+		grid-template-columns: 1fr 1fr;
+	}
+
+	.yp-bins__sides .yp-vault__stepper input {
+		grid-column: 1 / -1;
+		grid-row: 1;
+		min-height: 44px;
+	}
+}
