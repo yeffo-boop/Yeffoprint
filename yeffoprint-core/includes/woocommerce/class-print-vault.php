@@ -119,7 +119,7 @@ class YeffoPrint_Print_Vault {
 	private const DEFAULT_MAX_COLORS = 8;
 
 	/** What a 30 mL slot adds until the item says otherwise. */
-	private const DEFAULT_PER_30ML = 2.0;
+	private const DEFAULT_PER_30ML = 1.5;
 
 	/** Part key => [ name, hint, default filament ] in the order customers pick them. */
 	public const PARTS = [
@@ -806,7 +806,8 @@ class YeffoPrint_Print_Vault {
 			// Rounded up to a whole dollar.
 			return ceil( round( $base + $slots + ( $counts[3] + $counts[4] ) * $settings['per_cup'], 2 ) );
 		}
-		return round( $base + $slots, 2 );
+		// Rounded up to a whole dollar, like the caddy. print-product.js and print-product/render.php do the same.
+		return (float) ceil( round( $base + $slots, 2 ) );
 	}
 
 	/** The cheapest case: one slot, one pen, or the small box with nothing in it. */
@@ -1010,7 +1011,7 @@ class YeffoPrint_Print_Vault {
 			'slug'        => 'yeffovault-field',
 			'status'      => 'publish',
 			'price'       => 22,
-			'vault'       => [ 'style' => 'field', 'per_3ml' => 0.5, 'per_10ml' => 1, 'per_30ml' => self::DEFAULT_PER_30ML, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
+			'vault'       => [ 'style' => 'field', 'per_3ml' => 0.5, 'per_10ml' => 0.75, 'per_30ml' => self::DEFAULT_PER_30ML, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
 			'parts'       => self::PARTS,
 			'photo_alt'   => 'YeffoVault Field vial case, open, with 3 mL and 10 mL slots',
 			'description' => "A rugged vial case built around what you keep in it. Tell us how many 3 mL, 10 mL and 30 mL vials you have and we print a case with exactly that many slots.\n\nEvery part gets its own color: lid, lid lines, base, insert, slot rings and latches. Add your own text to the lid and the front, or your logo to the lid. The insert lifts out, two latches click it shut, and the hinges and latches turn on steel screws. Vials aren't included.",
@@ -1051,7 +1052,7 @@ class YeffoPrint_Print_Vault {
 			'slug'        => 'yeffovault-outpost',
 			'status'      => 'draft',
 			'price'       => 18,
-			'vault'       => [ 'style' => 'field', 'holds' => 'station', 'per_pen' => 2, 'per_3ml' => 0.5, 'per_10ml' => 1, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
+			'vault'       => [ 'style' => 'field', 'holds' => 'station', 'per_pen' => 2, 'per_3ml' => 0.5, 'per_10ml' => 0.75, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
 			'parts'       => self::STATION_PARTS,
 			'addons'      => false,
 			'photo_alt'   => 'YeffoVault Outpost pen station holding four injection pens, vials, pen needles and alcohol pads',
@@ -1211,7 +1212,7 @@ class YeffoPrint_Print_Vault {
 			$slots[0] = array_merge( $slots[0], [ 'name' => 'Color', 'part' => 'base' ] );
 			update_post_meta( $print->ID, YeffoPrint_Print_Meta::COLOR_SLOTS, $slots );
 			update_post_meta( $print->ID, YeffoPrint_Print_Meta::PRICE, 12 );
-			update_post_meta( $print->ID, self::META, self::sanitize( [ 'style' => 'field', 'holds' => 'caddy', 'per_3ml' => 0.5, 'per_10ml' => 1, 'per_30ml' => self::DEFAULT_PER_30ML, 'per_cup' => 3 ] ) );
+			update_post_meta( $print->ID, self::META, self::sanitize( [ 'style' => 'field', 'holds' => 'caddy', 'per_3ml' => 0.5, 'per_10ml' => 0.75, 'per_30ml' => self::DEFAULT_PER_30ML, 'per_cup' => 3 ] ) );
 			wp_update_post( wp_slash( [
 				'ID'           => $print->ID,
 				'post_content' => "A counter organizer for your vials and supplies, built around what you use. Pick how many 3 mL, 10 mL and 30 mL slots you want, add tall cups for syringes and pen needles, and see it as you go.\n\nEvery YeffoCaddy has a tray across the front for alcohol pads and small things. It prints in one piece in the color you pick. Vials and supplies aren't included.",

@@ -837,7 +837,7 @@
 		}
 		if ( vaultEl ) {
 			var slots = vaultCounts().reduce( function ( sum, n, i ) { return sum + n * ( parseFloat( vaultInputs[ i ].getAttribute( 'data-each' ) ) || 0 ); }, basePrice );
-			return holdsCaddy || holdsStation ? Math.ceil( Math.round( slots * 100 ) / 100 ) : slots;
+			return Math.ceil( Math.round( slots * 100 ) / 100 ); // Whole dollars, as YeffoPrint_Print_Vault::price() does.
 		}
 		if ( ! sizesEl ) {
 			return basePrice;

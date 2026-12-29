@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: lower 10 mL and 30 mL slot prices (2026-12-29), branch claude/project-thread-51khzr, 0.9.125.** See docs/SITE.md "Slot prices". The code only rounds the Field up to whole dollars; the prices themselves are saved on prints 1332, 526 and 1407. Next: once live, set them there and check the three pages.
+
 **Open: categories on the 3D Prints page (2026-12-29), branch claude/project-thread-0754wb, 0.9.124.** See docs/SITE.md "3D Prints categories". Tested on a throwaway WordPress install (desktop, phone, jump links, the Category box). His new top photo is in (photo-print-workshop). Next: he says merge, then set each live item's category and order: For vials and pens (1332, 1344, 1407, 526, 511), Storage for anything (1357, 1410), Fun for your desk (1425, 1427, 1429, 406).
 
 **Open: special designs by date (2026-12-29), branch claude/project-thread-imbiyu, 0.9.122.** See docs/SITE.md "Special designs by date". Tested on a throwaway WordPress install (screen on desktop and phone, before and on the day, switched off again). Next: Jeff says merge, check it's live, then set Crossed Blades, Light Speed and Desert World (d3, d4, d5) to 2027-01-03.
