@@ -790,6 +790,75 @@
 	white-space: nowrap;
 }
 
+.yp-fil__sub {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.1rem 0.35rem;
+	min-width: 0;
+}
+
+.yp-fil__type {
+	flex: none;
+	padding: 0.05rem 0.35rem;
+	border-radius: 5px;
+	background: var(--wp--preset--color--cyan-deep);
+	color: var(--wp--preset--color--white);
+	font-size: 0.66rem;
+	font-weight: 700;
+	line-height: 1.4;
+	letter-spacing: 0.02em;
+}
+
+.yp-fil__type.is-pla {
+	background: #e9e6e0;
+	color: var(--wp--preset--color--near-black);
+}
+
+/* What each type is good at, above the pickers. */
+.yp-fil-guide {
+	margin: 0 0 1rem;
+	font-size: var(--wp--preset--font-size--small);
+}
+
+.yp-fil-guide summary {
+	color: var(--wp--preset--color--cyan-deep);
+	font-weight: 600;
+	cursor: pointer;
+}
+
+.yp-fil-guide dl {
+	margin: 0.6rem 0 0;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: 12px;
+	background: #fcfbf9;
+}
+
+.yp-fil-guide dl div {
+	padding: 0.65rem 0.8rem;
+}
+
+.yp-fil-guide dl div + div {
+	border-top: 1px solid var(--wp--preset--color--light-gray);
+}
+
+.yp-fil-guide dt {
+	margin-bottom: 0.25rem;
+}
+
+.yp-fil-guide .yp-fil__type {
+	font-size: 0.75rem;
+}
+
+.yp-fil-guide dd {
+	margin: 0;
+	line-height: 1.45;
+}
+
+.yp-fil-guide p {
+	margin: 0.6rem 0 0;
+}
+
 .yp-fil__text .yp-fil__wait {
 	white-space: normal;
 	font-weight: 600;
@@ -877,6 +946,16 @@
 
 	.yp-fil__text b {
 		font-size: 0.8rem;
+		white-space: normal;
+	}
+
+	/* Two cards a row leave no room beside the type. */
+	.yp-fil .yp-fil__sub {
+		flex-direction: column;
+		align-items: flex-start;
+	}
+
+	.yp-fil.is-out .yp-fil__text small {
 		white-space: normal;
 	}
 

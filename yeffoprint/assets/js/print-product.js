@@ -63,7 +63,7 @@
 
 	var pickers = Array.prototype.slice.call( root.querySelectorAll( '[data-yp-fil-picker]' ) );
 
-	// The picked filament's row: same tile as its card, name, then brand
+	// The picked filament's row: same tile as its card, name, then type, brand
 	// and any extra charge.
 	/** Extra days a filament takes while it runs low; it can still be ordered. */
 	function waitOf( input ) {
@@ -96,8 +96,12 @@
 			var small = document.createElement( 'small' );
 			name.textContent = input.getAttribute( 'data-name' );
 			small.textContent = [ input.getAttribute( 'data-brand' ), extra > 0 ? '+' + money( extra ) : '' ].filter( Boolean ).join( ' · ' );
+			var sub = document.createElement( 'span' );
+			sub.className = 'yp-fil__sub';
+			sub.appendChild( input.parentNode.querySelector( '.yp-fil__type' ).cloneNode( true ) );
+			sub.appendChild( small );
 			text.appendChild( name );
-			text.appendChild( small );
+			text.appendChild( sub );
 			if ( waitOf( input ) ) {
 				var wait = document.createElement( 'small' );
 				wait.className = 'yp-fil__wait';
@@ -541,6 +545,11 @@
 		return input ? input.getAttribute( 'data-material' ) : '';
 	}
 
+	/** Its material in words: ASA bonds like ABS, but its tag says ASA. */
+	function materialName( input ) {
+		return 'ABS' === materialOf( input ) ? input.getAttribute( 'data-type' ).split( '-' )[ 0 ] : materialOf( input );
+	}
+
 	/** This piece's in-stock filaments in the deciding part's material. */
 	function sameMaterial( lead ) {
 		var material = materialOf( picked( lead ) );
@@ -564,7 +573,7 @@
 		var names = piece.slice( 1 ).filter( function ( box ) { return box.hasAttribute( 'data-yp-slot' ) ? ! slotUnused( box ) : ! vaultPhoto(); } ).map( function ( box ) {
 			return box.hasAttribute( 'data-yp-slot' ) ? 'the ' + slotName( box ).toLowerCase().replace( / color$/, '' ) : textAddon && textAddon.contains( box ) ? 'your text' : 'your image';
 		} );
-		var material = materialOf( input );
+		var material = input ? materialName( input ) : '';
 		var show = !! names.length && !! material && 'PLA' !== material;
 		note.hidden = ! show;
 		if ( show ) {
@@ -591,13 +600,15 @@
 					if ( apart !== card.hasAttribute( 'data-yp-apart' ) ) {
 						if ( apart ) {
 							card.setAttribute( 'data-yp-apart', small.textContent );
-							small.textContent = 'Won’t stick to ' + material;
 						} else {
 							small.textContent = card.getAttribute( 'data-yp-apart' );
 							card.removeAttribute( 'data-yp-apart' );
 						}
 						card.classList.toggle( 'is-out', apart );
 						input.disabled = apart;
+					}
+					if ( apart ) {
+						small.textContent = 'Won’t stick to ' + materialName( picked( lead ) );
 					}
 				} );
 				// Their earlier pick comes back once it sticks again.
@@ -623,7 +634,7 @@
 		if ( ! lead || vaultDesign() || ! ( addonOn( textAddon ) || addonOn( imageAddon ) ) || ! picked( lead ) || sameMaterial( lead ).length > 1 ) {
 			return '';
 		}
-		return picked( lead ).getAttribute( 'data-name' ) + ' is our only ' + materialOf( picked( lead ) ) + ' color, so text or an image wouldn’t show on it. Pick another ' + slotName( lead ).toLowerCase() + ' color, or untick them.';
+		return picked( lead ).getAttribute( 'data-name' ) + ' is our only ' + materialName( picked( lead ) ) + ' color, so text or an image wouldn’t show on it. Pick another ' + slotName( lead ).toLowerCase() + ' color, or untick them.';
 	}
 
 	// Before every other listener on the form, so they all see picks that go together.
