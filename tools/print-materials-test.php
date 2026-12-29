@@ -40,6 +40,12 @@ $check  = static function ( bool $ok, string $what ) use ( &$failed ): void {
 foreach ( [ 1 => 'PLA', 2 => 'PLA', 3 => 'PETG', 4 => 'PETG', 5 => 'PLA', 6 => 'TPU', 7 => 'PLA' ] as $id => $material ) {
 	$check( $material === YeffoPrint_Print_Meta::material( [ 'name' => $meta[ $id ][0], 'line' => $meta[ $id ][1] ] ), "{$meta[ $id ][0]} {$meta[ $id ][1]} is $material" );
 }
+// The type customers read, and its pros and cons.
+foreach ( [ 'PLA Basic' => 'PLA', '' => 'PLA', 'PLA-CF' => 'PLA-CF', 'ASA' => 'ASA', 'ABS' => 'ABS', 'PETG HF' => 'PETG', 'PETG-CF10' => 'PETG-CF', 'PAHT-CF' => 'Nylon-CF', 'ABS-GF' => 'ABS-GF', 'TPU 95A' => 'TPU' ] as $line => $type ) {
+	$check( $type === YeffoPrint_Print_Meta::type( [ 'name' => 'Black', 'line' => $line ] ), "'$line' reads as $type" );
+}
+$guide = YeffoPrint_Print_Meta::type_guide( [ [ 'type' => 'Nylon-CF', 'in_stock' => true ], [ 'type' => 'PETG', 'in_stock' => true ], [ 'type' => 'PLA', 'in_stock' => true ], [ 'type' => 'TPU', 'in_stock' => false ] ] );
+$check( [ 'PLA', 'PETG', 'Nylon-CF' ] === array_keys( $guide ) && 2 === count( $guide['Nylon-CF'] ), 'the guide lists only types in stock, in order' );
 $check( ! array_diff_key( YeffoPrint_Print_Vault::PARTS, YeffoPrint_Print_Vault::PIECES ), 'every YeffoVault part belongs to a piece' );
 
 // The shop sells what has a spool on the filament list; staff screens see the rest as out of stock.

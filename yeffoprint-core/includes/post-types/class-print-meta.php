@@ -92,6 +92,23 @@ class YeffoPrint_Print_Meta {
 		'PC'    => '/\bpc\b|polycarbonate/i',
 	];
 
+	/**
+	 * What each type is good at and what to know first, on the product
+	 * page's filament picker, in this order. Heat and toughness are from
+	 * Bambu Lab's filament guide (softens at 0.45 MPa, rounded to 5 F).
+	 */
+	public const TYPES = [
+		'PLA'     => [ 'The most colors, and the sharpest detail. Stiff, and great for anything that stays indoors.', 'Softens at about 135°F, so don’t leave it in a hot car or full sun.' ],
+		'PLA-CF'  => [ 'PLA with bits of carbon fiber. A matte, textured look that hides the print lines.', 'Can snap instead of bending if dropped. Softens in heat like PLA.' ],
+		'PETG'    => [ 'About twice as tough as PLA, and it bends a little before it breaks. Good for bags, travel and daily use.', 'Softens at about 155°F. Fewer colors, and fine detail is a little softer.' ],
+		'PETG-CF' => [ 'PETG with bits of carbon fiber. Stiffer, with a matte, textured look.', 'Few colors, mostly dark. Softens in heat like PETG.' ],
+		'ASA'     => [ 'Made for outdoors. Holds up in sun, and takes heat to about 210°F, so a hot car is fine.', 'Few colors. More likely to split along its print lines if dropped hard.' ],
+		'ABS'     => [ 'Tough, and takes heat to about 190°F, so a hot car is fine.', 'Fades and gets brittle in long sun. Few colors.' ],
+		'TPU'     => [ 'Soft and flexible like rubber. Very hard to break.', 'It bends, so it won’t hold a stiff shape. Few colors.' ],
+		'Nylon'   => [ 'Very tough, and slides well against other parts.', 'Soaks up moisture from the air, which can change its size a little. Few colors.' ],
+		'PC'      => [ 'Very strong, and takes heat to about 240°F.', 'Few colors, and fine detail is a little softer.' ],
+	];
+
 	public const ZOOM_MIN = 100;
 	public const ZOOM_MAX = 800;
 
@@ -800,6 +817,7 @@ class YeffoPrint_Print_Meta {
 			'brand'        => (string) get_post_meta( $post->ID, self::BRAND, true ),
 			'line'         => $line,
 			'material'     => self::material( [ 'name' => $name, 'line' => $line ] ),
+			'type'         => self::type( [ 'name' => $name, 'line' => $line ] ),
 			'hex'          => self::sanitize_hex( get_post_meta( $post->ID, self::HEX, true ) ),
 			'finish'       => isset( self::FINISHES[ $finish ] ) ? $finish : 'solid',
 			'extra_charge' => (float) get_post_meta( $post->ID, self::EXTRA_CHARGE, true ),
@@ -1116,6 +1134,32 @@ class YeffoPrint_Print_Meta {
 		return 'PLA';
 	}
 
+	/**
+	 * The type a customer reads: material(), except that ASA isn't called ABS
+	 * (they bond, so material() treats them alike) and carbon or glass fiber
+	 * shows: "PLA-CF".
+	 */
+	public static function type( array $filament ): string {
+		$text  = $filament['name'] . ' ' . ( $filament['line'] ?? '' );
+		$type  = self::material( $filament );
+		$type  = 'ABS' === $type && preg_match( '/\basa\b/i', $text ) ? 'ASA' : $type;
+		$fiber = preg_match( '/\bcf\d*\b|carbon fib/i', $text ) ? '-CF' : ( preg_match( '/\bgf\d*\b|glass fib/i', $text ) ? '-GF' : '' );
+		return $type . $fiber;
+	}
+
+	/** Pros and cons of the types among these filaments: type => [ good, watch ]. A fiber type without its own words uses its plain type's. */
+	public static function type_guide( array $filaments ): array {
+		$guide = [];
+		foreach ( $filaments as $filament ) {
+			if ( $filament['in_stock'] ) {
+				$guide[ $filament['type'] ] = self::TYPES[ $filament['type'] ] ?? self::TYPES[ strtok( $filament['type'], '-' ) ];
+			}
+		}
+		$order = array_flip( array_keys( self::TYPES ) );
+		uksort( $guide, static fn( string $a, string $b ): int => ( $order[ $a ] ?? 99 ) <=> ( $order[ $b ] ?? 99 ) );
+		return $guide;
+	}
+
 	/** The printed piece a color choice belongs to. Lid text and images are always part of the piece called 'lid'. */
 	private static function piece( int $print_id, string $name, string $part ): string {
 		if ( '' !== $part ) {
@@ -1175,19 +1219,19 @@ class YeffoPrint_Print_Meta {
 			$used[] = [ 'lid', $image, (int) $match['filament_id'] ];
 		}
 
-		$first = []; // piece => [ name, material ]
+		$first = []; // piece => [ name, material, type ]
 		foreach ( $used as [ $piece, $name, $id ] ) {
 			if ( ! isset( $filaments[ $id ] ) ) {
 				continue; // Nothing there, or resolve_picks() has already refused it.
 			}
 			$material = $filaments[ $id ]['material'];
 			if ( ! isset( $first[ $piece ] ) ) {
-				$first[ $piece ] = [ $name, $material ];
+				$first[ $piece ] = [ $name, $material, $filaments[ $id ]['type'] ];
 			} elseif ( $first[ $piece ][1] !== $material ) {
 				return new \WP_Error(
 					'yeffoprint_print_materials',
 					/* translators: 1: part, e.g. "Lid", 2: its material, e.g. "PETG", 3: other part, 4: its material */
-					sprintf( __( '%1$s is %2$s and %3$s is %4$s. They print as one piece, and those two don’t stick to each other. Pick the same material for both.', 'yeffoprint-core' ), $first[ $piece ][0], $first[ $piece ][1], $name, $material ),
+					sprintf( __( '%1$s is %2$s and %3$s is %4$s. They print as one piece, and those two don’t stick to each other. Pick the same material for both.', 'yeffoprint-core' ), $first[ $piece ][0], $first[ $piece ][2], $name, $filaments[ $id ]['type'] ),
 					[ 'status' => 400 ]
 				);
 			}
@@ -1198,7 +1242,7 @@ class YeffoPrint_Print_Meta {
 			return new \WP_Error(
 				'yeffoprint_print_materials',
 				/* translators: 1: filament name, 2: material, 3: where on the print, e.g. "lid" */
-				sprintf( __( '%1$s is our only %2$s filament, so text or an image on the %3$s wouldn’t show. Pick another %3$s color, or leave the text and image off.', 'yeffoprint-core' ), $filaments[ $lid ]['name'], $filaments[ $lid ]['material'], strtolower( $area ) ),
+				sprintf( __( '%1$s is our only %2$s filament, so text or an image on the %3$s wouldn’t show. Pick another %3$s color, or leave the text and image off.', 'yeffoprint-core' ), $filaments[ $lid ]['name'], $filaments[ $lid ]['type'], strtolower( $area ) ),
 				[ 'status' => 400 ]
 			);
 		}

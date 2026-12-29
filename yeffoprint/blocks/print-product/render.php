@@ -166,6 +166,11 @@ $filament_tile = static function ( array $color, string $class = 'yp-fil__tile' 
 	return $html . '</span>';
 };
 
+/** PLA, PETG, ASA… as a small tag. Anything but PLA stands out. */
+$filament_type = static function ( array $filament ): string {
+	return '<span class="yp-fil__type' . ( 'PLA' === $filament['type'] ? ' is-pla' : '' ) . '">' . esc_html( $filament['type'] ) . '</span>';
+};
+
 /** Search / filter / pinned-group chrome only once a list is long enough to need it. */
 $picker_tools_from = 8;
 
@@ -175,7 +180,7 @@ $picker_tools_from = 8;
  * $picked_id 0 means nothing starts picked (lid text / image color),
  * so the panel starts open with "Pick a filament".
  */
-$filament_picker = static function ( string $name, array $colors, int $picked_id ) use ( $groups, $filament_tile, $money, $picker_tools_from ): void {
+$filament_picker = static function ( string $name, array $colors, int $picked_id ) use ( $groups, $filament_tile, $filament_type, $money, $picker_tools_from ): void {
 	$picked  = null;
 	$grouped = [];
 	foreach ( $colors as $color ) {
@@ -193,7 +198,10 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
 				<?php echo $filament_tile( $picked ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>
 				<span class="yp-fil__text">
 					<b><?php echo esc_html( $picked['name'] ); ?></b>
-					<small><?php echo esc_html( implode( ' · ', array_filter( [ $picked['brand'], $picked['extra_charge'] > 0 ? '+' . $money( $picked['extra_charge'] ) : '' ] ) ) ); ?></small>
+					<span class="yp-fil__sub">
+						<?php echo $filament_type( $picked ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>
+						<small><?php echo esc_html( implode( ' · ', array_filter( [ $picked['brand'], $picked['extra_charge'] > 0 ? '+' . $money( $picked['extra_charge'] ) : '' ] ) ) ); ?></small>
+					</span>
 					<?php if ( ! empty( $picked['wait_days'] ) ) : ?>
 						<small class="yp-fil__wait"><?php echo esc_html( YeffoPrint_Filament_Orders::wait_text( $picked['wait_days'] ) ); ?></small>
 					<?php endif; ?>
@@ -213,7 +221,7 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
 					<label class="yp-fil-picker__search">
 						<span class="screen-reader-text"><?php esc_html_e( 'Search filaments', 'yeffoprint' ); ?></span>
 						<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/></svg>
-						<input type="search" placeholder="<?php esc_attr_e( 'Search blue, silk, Bambu…', 'yeffoprint' ); ?>" autocomplete="off" data-yp-fil-search />
+						<input type="search" placeholder="<?php esc_attr_e( 'Search blue, silk, PETG…', 'yeffoprint' ); ?>" autocomplete="off" data-yp-fil-search />
 					</label>
 					<?php if ( count( $grouped ) > 1 ) : ?>
 						<div class="yp-fil-picker__chips" role="group" aria-label="<?php esc_attr_e( 'Filament type', 'yeffoprint' ); ?>">
@@ -234,7 +242,7 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
 						<div class="yp-fil-picker__grid">
 							<?php foreach ( $group_colors as $color ) : ?>
 								<?php $out = ! $color['in_stock']; ?>
-								<label class="yp-fil<?php echo $out ? ' is-out' : ''; ?>" data-yp-fil data-search="<?php echo esc_attr( strtolower( implode( ' ', [ $color['name'], $color['brand'], $color['line'], $groups[ $key ] ] ) ) ); ?>">
+								<label class="yp-fil<?php echo $out ? ' is-out' : ''; ?>" data-yp-fil data-search="<?php echo esc_attr( strtolower( implode( ' ', [ $color['name'], $color['brand'], $color['line'], $color['type'], $groups[ $key ] ] ) ) ); ?>">
 									<input
 										type="radio"
 										class="screen-reader-text"
@@ -249,13 +257,17 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
 										data-extra="<?php echo esc_attr( (string) $color['extra_charge'] ); ?>"
 										data-wait="<?php echo (int) ( $color['wait_days'] ?? 0 ); ?>"
 										data-material="<?php echo esc_attr( $color['material'] ); ?>"
+										data-type="<?php echo esc_attr( $color['type'] ); ?>"
 										<?php checked( $color['id'], $picked_id ); ?>
 										<?php disabled( $out ); ?>
 									/>
 									<?php echo $filament_tile( $color ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>
 									<span class="yp-fil__text">
 										<b><?php echo esc_html( $color['name'] ); ?></b>
-										<small><?php echo esc_html( $out ? __( 'Out of stock', 'yeffoprint' ) : ( '' !== $color['brand'] ? $color['brand'] : $color['line'] ) ); ?></small>
+										<span class="yp-fil__sub">
+											<?php echo $filament_type( $color ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?>
+											<small><?php echo esc_html( $out ? __( 'Out of stock', 'yeffoprint' ) : ( '' !== $color['brand'] ? $color['brand'] : $color['line'] ) ); ?></small>
+										</span>
 										<?php if ( ! $out && ! empty( $color['wait_days'] ) ) : ?>
 											<small class="yp-fil__wait"><?php echo esc_html( YeffoPrint_Filament_Orders::wait_text( $color['wait_days'] ) ); ?></small>
 										<?php endif; ?>
@@ -655,6 +667,25 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					<p class="yp-print__section-title">
 						<?php echo esc_html( $is_caddy ? __( 'Choose your color', 'yeffoprint' ) : ( $vault || $bins ? __( 'Color every part', 'yeffoprint' ) : __( 'Choose your filament', 'yeffoprint' ) ) ); ?>
 					</p>
+
+					<?php $type_guide = YeffoPrint_Print_Meta::type_guide( $slots[0]['colors'] ); ?>
+					<?php if ( $type_guide ) : ?>
+						<details class="yp-fil-guide">
+							<summary><?php echo esc_html( count( $type_guide ) > 1 ? __( 'Which filament type should I pick?', 'yeffoprint' ) : __( 'About this filament type', 'yeffoprint' ) ); ?></summary>
+							<dl>
+								<?php foreach ( $type_guide as $type => [ $good, $watch ] ) : ?>
+									<div>
+										<dt><?php echo $filament_type( [ 'type' => $type ] ); // phpcs:ignore WordPress.Security.EscapeOutput -- escaped inside. ?></dt>
+										<dd><b><?php esc_html_e( 'Good:', 'yeffoprint' ); ?></b> <?php echo esc_html( $good ); ?></dd>
+										<dd><b><?php esc_html_e( 'Keep in mind:', 'yeffoprint' ); ?></b> <?php echo esc_html( $watch ); ?></dd>
+									</div>
+								<?php endforeach; ?>
+							</dl>
+							<?php if ( isset( $type_guide['PLA'] ) && count( $type_guide ) > 1 ) : ?>
+								<p><?php esc_html_e( 'Not sure? PLA is the right pick for most people.', 'yeffoprint' ); ?></p>
+							<?php endif; ?>
+						</details>
+					<?php endif; ?>
 
 					<?php $slot_number = 0; ?>
 					<?php foreach ( $slots as $index => $slot ) : ?>
