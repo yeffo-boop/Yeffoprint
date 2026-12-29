@@ -5446,6 +5446,7 @@ a.ypn-floor__step:focus {
 .ypn-gw__fields { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; align-content: start; }
 .ypn-gw__f span { display: block; margin-bottom: 4px; font-size: 12.5px; color: var(--ypn-mute); }
 .ypn-gw__f input { width: 100%; }
+.ypn-gw__f[hidden] { display: none; }
 .ypn-gw__f--wide { grid-column: 1 / -1; }
 .ypn-gw__coupon { display: block; max-width: 320px; }
 .ypn-gw__scroll { overflow-x: auto; }

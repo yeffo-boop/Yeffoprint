@@ -44,6 +44,11 @@
 		return '$' + ( n % 1 ? Number( n ).toFixed( 2 ) : Number( n ) );
 	}
 
+	/** '2027-01-03' => 'Jan 3' */
+	function day( ymd ) {
+		return new Date( ymd + 'T12:00:00' ).toLocaleDateString( 'en-US', { month: 'short', day: 'numeric' } );
+	}
+
 	function script( src ) {
 		return new Promise( function ( resolve, reject ) {
 			if ( window.YPVaultPreview ) {
@@ -81,7 +86,7 @@
 				var page = data.items.filter( function ( item ) { return item.live && ! d.problems[ item.id ]; } )[ 0 ];
 				return '<section class="ypn-card ypn-vd__card">' +
 					( d.thumb_url ? '<img src="' + escAttr( d.thumb_url ) + '" alt="">' : '<span class="ypn-vd__none">No picture yet</span>' ) +
-					'<div class="ypn-vd__info"><h3 class="ypn-card__title">' + esc( d.name ) + ' <span class="ypn-pill' + ( d.live ? ' ypn-pill--grn' : '' ) + '">' + ( d.live ? 'On sale' : 'Hidden' ) + '</span></h3>' +
+					'<div class="ypn-vd__info"><h3 class="ypn-card__title">' + esc( d.name ) + ' <span class="ypn-pill' + ( d.live ? ' ypn-pill--grn' : '' ) + '">' + ( d.live ? 'On sale' : d.starts ? 'On sale ' + day( d.starts ) : 'Hidden' ) + '</span></h3>' +
 					'<p>' + ( d.price ? '+' + money( d.price ) : 'No extra charge' ) + ( d.note ? ' · ' + esc( d.note ) : '' ) + '</p>' +
 					( where.length ? '<p class="ypn-muted">Fits: ' + where.join( ', ' ) + '</p>' : '' ) +
 					bad.map( function ( item ) { return '<p class="ypn-vd__bad">' + esc( item.title ) + ': ' + esc( d.problems[ item.id ] ) + '</p>'; } ).join( '' ) +
@@ -124,7 +129,7 @@
 			};
 			var dark = like( 'black', 0 ), light = like( 'white', 1 );
 			return {
-				id: '', name: '', note: '', price: 10, live: false, inside: '', thumb: 0, skip: [], lid: null, tray: null,
+				id: '', name: '', note: '', price: 10, live: false, starts: '', inside: '', thumb: 0, skip: [], lid: null, tray: null,
 				parts: { lid: dark, lettering: light, base: dark, name: light, insert: light, ring3: light, ring10: light, ring30: light, latch: dark, rim: 0, inside: light }
 			};
 		}
@@ -216,7 +221,8 @@
 						'<label class="ypn-gw__f"><span>Name</span><input type="text" maxlength="40" required data-vd-field="name" value="' + escAttr( draft.name ) + '"></label>' +
 						'<label class="ypn-gw__f"><span>Added to the case price ($)</span><input type="number" min="0" max="500" step="0.5" data-vd-field="price" value="' + escAttr( draft.price ) + '"></label>' +
 						'<label class="ypn-gw__f ypn-gw__f--wide"><span>Short description (optional)</span><input type="text" maxlength="80" data-vd-field="note" value="' + escAttr( draft.note ) + '"></label></div>' +
-						'<label class="ypn-switch"><input type="checkbox" data-vd-live' + ( draft.live ? ' checked' : '' ) + '><i></i><span>On sale</span></label></section>' +
+						'<label class="ypn-switch"><input type="checkbox" data-vd-live' + ( draft.live ? ' checked' : '' ) + '><i></i><span>On sale</span></label>' +
+						'<label class="ypn-gw__f" data-vd-starts' + ( draft.live ? ' hidden' : '' ) + '><span>Goes on sale by itself on (optional)</span><input type="date" data-vd-field="starts" value="' + escAttr( draft.starts ) + '"><small class="ypn-muted">At midnight Pacific that day. Until then it stays hidden.</small></label></section>' +
 					'<section class="ypn-card"><h3 class="ypn-card__title">Colors</h3><div class="ypn-vd__parts">' +
 						partList.map( function ( part ) { return partRow( part, data.parts[ part ] ); } ).join( '' ) + partRow( 'rim', 'Band around the base', 'No band' ) + '</div></section>' +
 					pictureCard( 'lid' ) + pictureCard( 'tray' ) +
@@ -485,6 +491,7 @@
 				refresh();
 			} else if ( t.hasAttribute( 'data-vd-live' ) ) {
 				draft.live = t.checked;
+				viewEl.querySelector( '[data-vd-starts]' ).hidden = t.checked;
 			} else if ( item ) {
 				draft.skip = draft.skip.filter( function ( id ) { return id !== item; } ).concat( t.checked ? [] : [ item ] );
 			} else if ( t.hasAttribute( 'data-vd-upload' ) && t.files[ 0 ] ) {
