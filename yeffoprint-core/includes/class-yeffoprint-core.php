@@ -87,6 +87,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-filament-colors.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-filament-photos.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-filament-orders.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-print-jobs.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-filament-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-pack-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-payments-controller.php';

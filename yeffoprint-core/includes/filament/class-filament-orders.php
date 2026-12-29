@@ -342,7 +342,10 @@ class YeffoPrint_Filament_Orders {
 		}
 		$item->update_meta_data( self::PRINTED . '_round', $round );
 		$item->update_meta_data( self::PRINTED, wp_json_encode( [ 'at' => time(), 'taken' => $taken ] ) );
+		$item->delete_meta_data( YeffoPrint_Print_Jobs::STARTED );
 		$item->save();
+		// Read again, so it sees the mark just saved.
+		YeffoPrint_Order_Print_Progress::print_done( wc_get_order( $order_id ), $item->get_name() );
 		self::changed();
 		return true;
 	}
@@ -359,6 +362,7 @@ class YeffoPrint_Filament_Orders {
 		$item->save();
 		/* translators: %s: order number */
 		YeffoPrint_Filament_Stock::give_back( (array) ( $printed['taken'] ?? [] ), sprintf( __( 'Printed undone, order %s', 'yeffoprint-core' ), $order->get_order_number() ), $order_id );
+		YeffoPrint_Order_Print_Progress::print_undone( wc_get_order( $order_id ), $item->get_name() );
 		self::changed();
 		return true;
 	}
@@ -394,6 +398,7 @@ class YeffoPrint_Filament_Orders {
 		return [
 			'wait'      => (int) $item->get_meta( self::WAIT ),
 			'needs'     => array_map( static fn( int $id ): array => [
+				'id'    => $id,
 				'name'  => (string) get_post_field( 'post_title', $id, 'raw' ) ?: __( 'Removed filament', 'yeffoprint-core' ),
 				'hex'   => YeffoPrint_Print_Meta::sanitize_hex( get_post_meta( $id, YeffoPrint_Print_Meta::HEX, true ) ),
 				'grams' => $needs['grams'][ $id ],

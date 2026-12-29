@@ -1,4 +1,5 @@
 using System;
+using System.Collections.Generic;
 using System.Diagnostics;
 using System.Drawing;
 using System.IO;
@@ -30,6 +31,11 @@ namespace YeffoPrintStation
         private CoreWebView2Environment env;
         private Task starting;
         private string pending;
+        private readonly FlowLayoutPanel flow = new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Theme.Bg, WrapContents = false };
+        private bool? threeD;
+
+        /// <summary>A .3mf is saved and Bambu Studio should show it.</summary>
+        public Action<string> OpenPrintFile = BambuStudio.Open;
 
         public DashboardView(Site site)
         {
@@ -37,26 +43,45 @@ namespace YeffoPrintStation
             BackColor = Theme.Bg;
             Dock = DockStyle.Fill;
 
-            var buttons = new (string text, Action go)[]
-            {
-                ("‹ Back", () => { if (web?.CoreWebView2?.CanGoBack == true) web.CoreWebView2.GoBack(); }),
-                ("Print runs", () => Go("print-runs")),
-                ("Board", () => Go("production")),
-                ("All orders", () => Go("order-history")),
-                ("Reload", () => web?.CoreWebView2?.Reload()),
-                ("Open in browser", () => Open(web?.Source?.ToString() ?? site.Dashboard("print-runs"))),
-            };
-            var flow = new FlowLayoutPanel { Dock = DockStyle.Fill, BackColor = Theme.Bg, WrapContents = false };
+            bar.Controls.Add(flow);
+            host.Controls.Add(message);
+            Controls.Add(host);
+            Controls.Add(bar);
+            SetShortcuts(false);
+        }
+
+        /// <summary>The row of shortcuts on top: the 3D Print tab has its own.</summary>
+        public void SetShortcuts(bool forThreeD)
+        {
+            if (threeD == forThreeD) return;
+            threeD = forThreeD;
+            var middle = forThreeD
+                ? new (string text, Action go)[]
+                {
+                    ("3D prints", () => Go("print-3d")),
+                    ("Filament", () => Go("filament")),
+                    ("Reorder list", () => Go("filament/reorder")),
+                }
+                : new (string text, Action go)[]
+                {
+                    ("Print runs", () => Go("print-runs")),
+                    ("Board", () => Go("production")),
+                    ("All orders", () => Go("order-history")),
+                };
+            var buttons = new List<(string text, Action go)> { ("‹ Back", () => { if (web?.CoreWebView2?.CanGoBack == true) web.CoreWebView2.GoBack(); }) };
+            buttons.AddRange(middle);
+            buttons.Add(("Reload", () => web?.CoreWebView2?.Reload()));
+            buttons.Add(("Open in browser", () => Open(web?.Source?.ToString() ?? site.Dashboard("print-runs"))));
+
+            flow.SuspendLayout();
+            while (flow.Controls.Count > 0) flow.Controls[0].Dispose();
             foreach (var (text, go) in buttons)
             {
                 var b = new FlatButton(text, Theme.NavOn, Theme.Text) { Width = text.Length > 10 ? 160 : 120, Height = 38, Margin = new Padding(0, 0, 10, 0), Font = Theme.Body };
                 b.Click += (s, e) => go();
                 flow.Controls.Add(b);
             }
-            bar.Controls.Add(flow);
-            host.Controls.Add(message);
-            Controls.Add(host);
-            Controls.Add(bar);
+            flow.ResumeLayout();
         }
 
         /// <summary>Shows a dashboard route ("print-runs", "ship/123", "order/123").</summary>
@@ -105,6 +130,26 @@ namespace YeffoPrintStation
         {
             core.Settings.IsStatusBarEnabled = false;
             core.Settings.AreDevToolsEnabled = true;
+            // The dashboard's print file button says "Open in Bambu Studio" here (next/vault.js).
+            if (!core.Settings.UserAgent.Contains("YeffoStation/")) core.Settings.UserAgent += " YeffoStation/" + App.Version;
+            // A print file takes a few seconds to build, so by then the browser no longer counts the click.
+            core.PermissionRequested += (s, e) =>
+            {
+                if (e.PermissionKind == CoreWebView2PermissionKind.MultipleAutomaticDownloads && IsOurs(e.Uri)) e.State = CoreWebView2PermissionState.Allow;
+            };
+            core.DownloadStarting += (s, e) =>
+            {
+                // Everything goes to Downloads as usual; a 3D print file made by the site then opens by itself.
+                var path = e.ResultFilePath;
+                if (!path.EndsWith(".3mf", StringComparison.OrdinalIgnoreCase)) return;
+                e.Handled = true; // No download bubble.
+                var download = e.DownloadOperation;
+                download.StateChanged += (a, b) =>
+                {
+                    if (download.State == CoreWebView2DownloadState.Completed) OpenPrintFile(download.ResultFilePath);
+                    else if (download.State == CoreWebView2DownloadState.Interrupted) Log.Warn("3D print file wasn't saved: " + download.InterruptReason);
+                };
+            };
             // Pop-outs on our own site (production view, label PDFs) open in
             // an app window; anything else opens in the normal browser.
             core.NewWindowRequested += async (s, e) =>

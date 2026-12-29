@@ -20,9 +20,11 @@
  *   Stickers, food labels, packs, decals and skins with a site-made
  *   print file count once their file is sent ("sticker:<item id>", Send
  *   to VersaWorks on the order page or Production view, added
- *   2026-12-16). 3D prints and other items that never go through the
- *   station can't be tracked here, so an order with any of them stays In
- *   Production until staff move it (Jeff's call, ONLY_WHEN_NOTHING_ELSE).
+ *   2026-12-16). A 3D print counts once Printed was pressed on it (3D
+ *   prints screen, Filament, order page; print_done(), 2026-12-29).
+ *   Other items that never go through the station can't be tracked here,
+ *   so an order with any of them stays In Production until staff move it
+ *   (Jeff's call, ONLY_WHEN_NOTHING_ELSE).
  * - Shipped still comes from buying the label (class-order-shipment-status.php).
  *
  * Only ever moves forward: an order in any other status (on hold, curing,
@@ -161,20 +163,56 @@ class YeffoPrint_Order_Print_Progress {
 				return;
 			}
 		}
-		$untracked = array_filter( YeffoPrint_Order_Design_Sheet::sheet( $order )['other_items'], static function ( $item ) {
-			return empty( $item['print_file'] );
-		} );
-		if ( self::ONLY_WHEN_NOTHING_ELSE && $untracked ) {
-			$order->add_order_note( __( 'Every label and sticker file is at VersaWorks. The order also has 3D prints or other items, so it stays In Production until you move it.', 'yeffoprint-core' ) );
+		if ( self::ONLY_WHEN_NOTHING_ELSE && self::untracked( $order ) ) {
+			$order->add_order_note( __( 'Every label and sticker file is at VersaWorks. The order also has 3D prints or other items, so it stays In Production until those are marked printed or you move it.', 'yeffoprint-core' ) );
 			return;
 		}
 
+		self::finish( $order, __( 'Every label is at VersaWorks', 'yeffoprint-core' ) );
+	}
+
+	/** Other items nothing says are made yet: no print file sent, and not a 3D print marked printed. */
+	private static function untracked( \WC_Order $order ): array {
+		return array_filter( YeffoPrint_Order_Design_Sheet::sheet( $order )['other_items'], static function ( $other ) use ( $order ) {
+			$item = $order->get_item( (int) $other['item_id'] );
+			return empty( $other['print_file'] ) && ! ( $item && YeffoPrint_Filament_Orders::printed( $item ) );
+		} );
+	}
+
+	/** A 3D print went on a printer: Processing → In Production. */
+	public static function print_started( \WC_Order $order, string $name ): void {
+		if ( 'processing' === $order->get_status() ) {
+			/* translators: %s: 3D print name */
+			$order->set_status( YeffoPrint_Order_Production_Status::STATUS, sprintf( __( 'Printing %s: moved to In Production.', 'yeffoprint-core' ), $name ) );
+			$order->save();
+		}
+	}
+
+	/** A 3D print was marked printed: on to Preparing once nothing else on the order is left to make. */
+	public static function print_done( \WC_Order $order, string $name ): void {
+		self::print_started( $order, $name );
+		if ( YeffoPrint_Order_Production_Status::STATUS !== $order->get_status() || self::unsent( $order ) || array_diff_key( self::sticker_lines( $order ), self::sent( $order ) ) || self::untracked( $order ) ) {
+			return;
+		}
+		self::finish( $order, __( 'Everything on the order is printed', 'yeffoprint-core' ) );
+	}
+
+	/** Printed was undone: the order isn't ready to ship after all. */
+	public static function print_undone( \WC_Order $order, string $name ): void {
+		if ( YeffoPrint_Order_Preparing_Status::STATUS === $order->get_status() ) {
+			/* translators: %s: 3D print name */
+			$order->set_status( YeffoPrint_Order_Production_Status::STATUS, sprintf( __( '%s isn’t printed after all: back to In Production.', 'yeffoprint-core' ), $name ) );
+			$order->save();
+		}
+	}
+
+	private static function finish( \WC_Order $order, string $why ): void {
 		$cure = class_exists( 'YeffoPrint_Holographic_Vinyl' ) && YeffoPrint_Holographic_Vinyl::needs_cure_day( $order );
 		$order->set_status(
 			$cure ? YeffoPrint_Order_Curing_Status::STATUS : YeffoPrint_Order_Preparing_Status::STATUS,
-			$cure
-				? __( 'Every label is at VersaWorks: moved to Curing (holographic, 24 hours before it ships).', 'yeffoprint-core' )
-				: __( 'Every label is at VersaWorks: moved to Preparing for Shipment.', 'yeffoprint-core' )
+			$why . ( $cure
+				? __( ': moved to Curing (holographic, 24 hours before it ships).', 'yeffoprint-core' )
+				: __( ': moved to Preparing for Shipment.', 'yeffoprint-core' ) )
 		);
 		$order->save();
 	}

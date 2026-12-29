@@ -38,7 +38,7 @@ key, jobs and Print station page settings.
 
 ## 3.0 look (plugin 0.9.64)
 
-Chrome.cs draws the side rail brand (the logo's cyan/magenta/yellow stripes and "YeffoDesign"), icon rail items (Segoe Fluent Icons / Segoe MDL2 Assets glyphs, magenta bar on the open tab) and the status bar along the bottom (scanner, label printer, VersaWorks hot folders, site). Theme colors match the dashboard. Rail: Pack, Print (dashboard on Print runs), Admin (the same dashboard view on Home, so the whole admin is in the app), Print queue, Settings. Print queue lists the site's last 30 jobs (GET admin/next/print-queue?history=1 with the station key) with Again, which sets the job back to pending and checks right away.
+Chrome.cs draws the side rail brand (the logo's cyan/magenta/yellow stripes and "YeffoDesign"), icon rail items (Segoe Fluent Icons / Segoe MDL2 Assets glyphs, magenta bar on the open tab) and the status bar along the bottom (scanner, label printer, VersaWorks hot folders, site). Theme colors match the dashboard. Rail: Pack, Print (dashboard on Print runs), 3D Print (3.5.0), Admin (the same dashboard view on Home, so the whole admin is in the app), Print queue, Settings. Print queue lists the site's last 30 jobs (GET admin/next/print-queue?history=1 with the station key) with Again, which sets the job back to pending and checks right away.
 
 ## Vinyl swap prompt (3.1.0)
 
@@ -55,3 +55,7 @@ A remake prints its own slip when it's made. The slip job's `/slip` answer carri
 ## QR codes on slips (3.4.0, plugin 0.9.79)
 
 The `/slip` answer also carries `qr`, the code's squares as rows of 1 and 0, and `Printing.cs` DrawQr draws them at the top right (up to 0.52", whole printer dots). The text inside is the same as `barcode`, so `Pack.cs` reads old and new prints alike. Without `qr` (an older site) the slip falls back to Code 128 bars.
+
+## 3D Print tab (3.5.0, plugin 0.9.119)
+
+The same dashboard view on `#/print-3d` (every 3D print to make), with its own shortcuts on top: 3D prints, Filament, Reorder list. `DashboardView.cs` saves a downloaded `.3mf` to Downloads like any other file, without the download bubble, and `BambuStudio.cs` opens it: in the copy that's running, else in Program Files, else with whatever Windows opens .3mf files with. If nothing opens it, a message says where the file is. The dashboard knows it's inside the app by `YeffoStation/<version>` at the end of the browser name.

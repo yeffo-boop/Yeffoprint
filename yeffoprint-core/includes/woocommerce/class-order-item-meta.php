@@ -1112,6 +1112,7 @@ class YeffoPrint_Order_Item_Meta {
 			YeffoPrint_Filament_Orders::WAIT,
 			YeffoPrint_Filament_Orders::PRINTED,
 			YeffoPrint_Filament_Orders::PRINTED . '_round',
+			YeffoPrint_Print_Jobs::STARTED,
 			YeffoPrint_Vault_Photo::PROOF_META,
 		] );
 	}

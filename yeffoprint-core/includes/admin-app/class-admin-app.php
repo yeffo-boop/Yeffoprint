@@ -427,6 +427,14 @@ class YeffoPrint_Admin_App {
 				yeffoprint_core_asset_version( 'assets/admin-app/next/filament.js' ),
 				[ 'strategy' => 'defer' ]
 			);
+			// Every 3D print to make (Print floor › 3D prints).
+			wp_enqueue_script(
+				'yeffoprint-admin-app-print-3d',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/print-3d.js',
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next', 'yeffoprint-admin-app-filament' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/print-3d.js' ),
+				[ 'strategy' => 'defer' ]
+			);
 			// Scan-to-pack (Orders › Pack).
 			wp_enqueue_script(
 				'yeffoprint-admin-app-pack',
