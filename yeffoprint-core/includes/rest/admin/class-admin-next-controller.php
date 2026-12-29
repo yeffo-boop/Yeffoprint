@@ -470,7 +470,6 @@ class YeffoPrint_Admin_Next_Controller {
 				'label-colors'    => $count( 'yp_label_color' ),
 				'compound-list'   => [ 'live' => count( YeffoPrint_Compound_List::get_compounds() ), 'draft' => 0 ],
 				'prints'          => $count( 'yp_print' ),
-				'filament-colors' => $count( 'yp_filament' ),
 				'pricing'         => $count( 'yp_pricing_rule' ),
 			],
 			'best_sellers' => $this->best_sellers(),

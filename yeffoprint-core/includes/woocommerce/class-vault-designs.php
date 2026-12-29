@@ -167,7 +167,7 @@ class YeffoPrint_Vault_Designs {
 			return;
 		}
 		$ids = [];
-		foreach ( YeffoPrint_Print_Meta::get_filaments() as $filament ) {
+		foreach ( YeffoPrint_Print_Meta::get_filaments( true ) as $filament ) {
 			if ( YeffoPrint_Print_Vault::is_pla( $filament ) ) {
 				$ids[ $filament['name'] ] = $filament['id'];
 			}
@@ -391,7 +391,7 @@ class YeffoPrint_Vault_Designs {
 	/* ---------- Dashboard ---------- */
 
 	public static function admin_payload(): array {
-		$filaments = YeffoPrint_Print_Meta::get_filaments();
+		$filaments = YeffoPrint_Print_Meta::get_filaments( true );
 		$items     = [];
 		foreach ( get_posts( [ 'post_type' => 'yp_print', 'post_status' => [ 'publish', 'draft' ], 'posts_per_page' => -1, 'orderby' => 'menu_order', 'order' => 'ASC', 'meta_key' => YeffoPrint_Print_Vault::META ] ) as $post ) {
 			$settings = YeffoPrint_Print_Vault::settings( $post->ID );

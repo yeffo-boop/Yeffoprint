@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: filament tracker (2026-12-29), branch claude/project-thread-hneqmd, 0.9.107.** See docs/SITE.md "Filament tracker". Tested on a throwaway WordPress install (spools, waits, stickers signed in and out, Printed and undo, shipping, printer reports sent by hand, shop to order on a phone); no real printer, Home Assistant, NFC sticker or push was tried, and the H3C's slot names are a guess. Next: Jeff says merge, check it's live, he adds his spools; then Home Assistant on his home server with the settings from Filament › Printers, one test print per printer, and stickers.
+**Open: one filament list for shop and tracker, and Find photo (2026-12-29), branch claude/project-thread-hneqmd, 0.9.108.** See docs/SITE.md "One filament list". Tested on a throwaway WordPress install (add colors and spools, shop page, refused picks, empty and removed spools, phone) and by finding photos for 14 filaments; stores may block the live server, not tried. Jeff started his list over the same day (old colors set to private, no spools), so 3D prints are out of stock until he adds a spool. Next: he adds colors and spools and tries Find photo; Electric and Ghost need their filaments picked again.
+
+**Open: filament tracker (PR #616, 0.9.107), live 2026-12-29.** The P1S reports through Home Assistant. Next: Jeff adds his spools, one test print on the P1S (check its grams came off), then the H3C (its slot names are a guess) and stickers.
 
 Closed: every filament on every 3D print (PR #615, 0.9.106), live 2026-12-29; the PETG print file was not opened in Bambu Studio.
 

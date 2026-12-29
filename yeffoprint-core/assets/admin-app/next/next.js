@@ -3121,14 +3121,13 @@
 			[ 'compound-list', 'Compound List', '“Did you mean” spelling checks at checkout.', GRN ],
 			[ 'prints', '3D Prints', 'Can holders, vial boxes, sizes and add-ons.', ORA ],
 			[ 'vault-designs', 'Special designs', 'Premium looks customers can pick on any YeffoVault.', ORA ],
-			[ 'filament-colors', 'Filaments', 'Brand colors for the 3D print picker.', ORA ],
 			[ 'pricing', 'Pricing Rules', 'Quantity tiers and price rules.', INK ]
 		] );
 
 		var COUNT_WORDS = {
 			templates: [ 'live', 'drafts' ], prints: [ 'live', 'drafts' ],
 			sizes: [ 'sizes' ], 'sticker-sizes': [ 'sizes' ], materials: [ 'materials' ],
-			'label-colors': [ 'colors' ], 'compound-list': [ 'names' ], 'filament-colors': [ 'filaments' ], pricing: [ 'rules' ]
+			'label-colors': [ 'colors' ], 'compound-list': [ 'names' ], pricing: [ 'rules' ]
 		};
 
 		YP.request( api( 'admin/next/catalog' ) ).then( function ( data ) {

@@ -177,7 +177,7 @@ class YeffoPrint_Email_Order_Reader {
 		$catalog = [];
 		foreach ( get_posts( [ 'post_type' => 'yp_print', 'post_status' => 'publish', 'posts_per_page' => 100 ] ) as $post ) {
 			$payload = YeffoPrint_Print_Meta::get_item_payload( $post->ID );
-			if ( ! $payload || $payload['vault'] || YeffoPrint_Print_Meta::from_price( $post->ID ) <= 0 ) {
+			if ( ! $payload || $payload['vault'] || $payload['sold_out'] || YeffoPrint_Print_Meta::from_price( $post->ID ) <= 0 ) {
 				continue;
 			}
 			$catalog[ $post->ID ] = [

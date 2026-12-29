@@ -291,7 +291,7 @@ class YeffoPrint_Meta_Catalog_Feed {
 					$print->post_content,
 					__( '3D printed to order in your choice of colors.', 'yeffoprint-core' )
 				),
-				'availability'   => 'in stock', // 3D prints stay open when label sales are paused.
+				'availability'   => YeffoPrint_Print_Meta::no_colors( $print->ID ) ? 'out of stock' : 'in stock', // 3D prints stay open when label sales are paused.
 				'condition'      => 'new',
 				'price'          => self::price( $price ),
 				'link'           => (string) get_permalink( $print ),

@@ -282,6 +282,29 @@ class YeffoPrint_Filament_Stock {
 		return $out;
 	}
 
+	/** @var array<int,int>|null */
+	private static $listed = null;
+
+	/**
+	 * Whether the shop sells this color: it has a spool on the list, an empty
+	 * one included, so a color that ran out keeps selling with its longer
+	 * wait. With no spools at all nothing sells (owner's pick): see
+	 * YeffoPrint_Print_Meta::no_colors().
+	 */
+	public static function for_sale( int $filament_id ): bool {
+		global $wpdb;
+		if ( null === self::$listed ) {
+			$ids          = get_option( self::DB_VERSION_OPTION ) ? $wpdb->get_col( 'SELECT DISTINCT filament_id FROM ' . self::spools_table() . " WHERE status <> 'removed'" ) : []; // phpcs:ignore WordPress.DB
+			self::$listed = array_fill_keys( array_map( 'intval', $ids ), 1 );
+		}
+		return isset( self::$listed[ $filament_id ] );
+	}
+
+	/** Spools came or went. */
+	public static function forget_listed(): void {
+		self::$listed = null;
+	}
+
 	/* ---------- Changing ---------- */
 
 	private static function update( int $id, array $data ): void {
@@ -362,6 +385,7 @@ class YeffoPrint_Filament_Stock {
 		add_option( self::SINCE_OPTION, time(), '', false );
 		self::write_log( [ 'spool_id' => $id, 'filament_id' => $filament, 'grams' => $grams ?? 0, 'kind' => 'added', 'note' => __( 'New spool', 'yeffoprint-core' ) ] );
 		YeffoPrint_Filament_Orders::arrived( $filament );
+		YeffoPrint_Meta_Catalog_Feed::flush(); // 3D prints may be back in stock.
 		YeffoPrint_Filament_Orders::changed();
 		return $id;
 	}
@@ -404,6 +428,7 @@ class YeffoPrint_Filament_Stock {
 			return self::error( __( 'That spool was not found.', 'yeffoprint-core' ) );
 		}
 		self::update( $id, [ 'status' => 'removed', 'slot' => '', 'tag' => '' ] );
+		YeffoPrint_Meta_Catalog_Feed::flush();
 		return true;
 	}
 

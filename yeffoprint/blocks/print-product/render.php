@@ -378,10 +378,10 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 			<ul class="yp-print__bubbles">
 				<li>
 					<?php
-					echo esc_html( $slots
+					echo esc_html( ! empty( $print['sold_out'] ) ? __( 'Out of stock', 'yeffoprint' ) : ( $slots
 						/* translators: %d: number of filament choices */
 						? sprintf( _n( '%d filament choice', '%d filament choices', count( $slots ), 'yeffoprint' ), count( $slots ) )
-						: __( 'One color', 'yeffoprint' ) );
+						: __( 'One color', 'yeffoprint' ) ) );
 					?>
 				</li>
 				<?php if ( '' !== $print['ships_in'] ) : ?>
@@ -729,13 +729,16 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					</div>
 				<?php endif; ?>
 
+				<?php if ( ! empty( $print['sold_out'] ) ) : ?>
+					<p class="yp-print__status is-error"><?php esc_html_e( 'We’re restocking our filament, so this can’t be ordered right now. Please check back soon.', 'yeffoprint' ); ?></p>
+				<?php endif; ?>
 				<div class="yp-print__buy">
 					<div class="yp-print__qty">
 						<button type="button" data-yp-qty="-1" aria-label="<?php esc_attr_e( 'Decrease quantity', 'yeffoprint' ); ?>">&minus;</button>
 						<input type="number" name="quantity" value="1" min="1" max="100" inputmode="numeric" aria-label="<?php esc_attr_e( 'Quantity', 'yeffoprint' ); ?>" data-yp-qty-input />
 						<button type="button" data-yp-qty="1" aria-label="<?php esc_attr_e( 'Increase quantity', 'yeffoprint' ); ?>">+</button>
 					</div>
-					<button type="submit" class="wp-block-button__link yp-print__add" data-yp-add>
+					<button type="submit" class="wp-block-button__link yp-print__add" data-yp-add<?php disabled( ! empty( $print['sold_out'] ) ); ?>>
 						<?php esc_html_e( 'Add to Cart', 'yeffoprint' ); ?> &middot; <span data-yp-total><?php echo esc_html( $money( $start_total ) ); ?></span>
 					</button>
 				</div>

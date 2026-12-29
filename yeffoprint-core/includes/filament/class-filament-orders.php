@@ -9,7 +9,7 @@
  * wait clears. A wait set (or switched off) by hand wins until it goes back to
  * automatic. A color with no spools in the tracker, or with one nobody has
  * weighed, is never given a wait automatically. The color stays orderable
- * either way: only "In stock" off (YeffoPrint_Print_Meta::IN_STOCK) stops it.
+ * either way: only switching it off, or having no spool on the list, stops it.
  *
  * Nothing is stored as "held". What orders need is worked out from the open
  * paid orders each time, so a cancelled or shipped order lets go by itself.
@@ -481,6 +481,7 @@ class YeffoPrint_Filament_Orders {
 	/** Something moved: work the waits out again once this request is done. */
 	public static function changed(): void {
 		self::$changed = true;
+		YeffoPrint_Filament_Stock::forget_listed();
 	}
 
 	public static function flush(): void {
@@ -516,6 +517,8 @@ class YeffoPrint_Filament_Orders {
 			$at    = is_numeric( $own ) ? (int) $own : $settings['reorder_at'];
 			$out[ $post->ID ] = array_merge( YeffoPrint_Print_Meta::filament_data( $post ), [
 				'active'      => 'publish' === $post->post_status,
+				// What shoppers can pick right now.
+				'for_sale'    => 'publish' === $post->post_status && YeffoPrint_Filament_Stock::for_sale( $post->ID ) && (bool) get_post_meta( $post->ID, YeffoPrint_Print_Meta::IN_STOCK, true ),
 				'tracked'     => $total['tracked'],
 				'known'       => $known,
 				'unknown'     => $total['unknown'],
