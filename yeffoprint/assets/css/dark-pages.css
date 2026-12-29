@@ -977,6 +977,19 @@ body.yp-dark-page .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 		transform-origin: 50% 100%;
 	}
 
+	/* The products get the top of the screen, the words go under them. */
+	.yp-ph--prints .yp-ph__bg {
+		height: 62%;
+	}
+
+	.yp-ph--prints .yp-ph__shade {
+		background: linear-gradient(0deg, var(--yp-dk-ink) 40%, rgba(6, 8, 22, 0.1) 62%, rgba(6, 8, 22, 0.1) 80%, rgba(6, 8, 22, 0.8));
+	}
+
+	.yp-ph.yp-ph--prints .yp-ph__inner {
+		padding-top: calc(var(--yp-header-height, 80px) + 42svh);
+	}
+
 	.yp-ph__inner {
 		flex-direction: column;
 		align-items: flex-start;
