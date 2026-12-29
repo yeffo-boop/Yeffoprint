@@ -253,21 +253,27 @@ function projectSettings(profile, printer, slots, tower, plates) {
 	return JSON.stringify(s, null, 4);
 }
 
+/** A stacking bin's plates are laid out for the P1S. A bigger plate takes them as they are, moved to its middle. */
+const centered = (plates, { w, d }) => plates.map((p) => ({ ...p, at: { ...p.at, at: p.at.at.map(([x, y]) => [x + (w - PRINTERS.P1S.w) / 2, y + (d - PRINTERS.P1S.d) / 2]) } }));
+
 /**
  * o        what model build() returned. A stacking bin brings its own o.plates, laid out by stacking-bin.js
  * order    { title, colors: { part: key }, palette: { key: { hex, name, material } } }
  * profiles { P1S, H3C } p1s-settings.json and h3c-settings.json
- * settings { maxColors } how many spools the printer can load at once
+ * settings { maxColors, printer } how many spools the printer can load at once, and 'P1S' or 'H3C' when staff picked one
  * Returns { blob, plates: [ { name, colors: [ key ] } ], tower, printer: 'P1S' | 'H3C' }
  */
-export async function project(o, order, profiles, { maxColors = 3 } = {}) {
+export async function project(o, order, profiles, { maxColors = 3, printer: picked = '' } = {}) {
 	const materials = Object.fromEntries(Object.entries(order.palette).map(([key, c]) => [key, c.material]));
 	const planFor = (name) => plan(o, order.colors, Math.min(maxColors, PRINTERS[name].colors), materials, PRINTERS[name]);
-	let printer = 'P1S';
-	let plates = o.plates || planFor(printer);
-	if (!o.plates && plates.some((p) => !p.at || p.colors.length > PRINTERS.P1S.colors)) plates = planFor((printer = 'H3C'));
+	const crowded = (p) => p.colors.length > PRINTERS[printer].colors;
+	let printer = PRINTERS[picked] ? picked : 'P1S';
+	let plates = o.plates ? centered(o.plates, PRINTERS[printer]) : planFor(printer);
+	if (!picked && !o.plates && plates.some((p) => !p.at || crowded(p))) plates = planFor((printer = 'H3C'));
 	const lost = plates.find((p) => !p.at);
-	if (lost) throw new Error(lost.name + ' does not fit on the plate');
+	if (lost) throw new Error(lost.name + ' does not fit on the ' + printer + ' plate');
+	const many = picked && plates.find(crowded);
+	if (many) throw new Error(many.name + ' needs ' + many.colors.length + ' colors and the ' + printer + ' loads ' + PRINTERS[printer].colors);
 	const keys = [...new Set(plates.flatMap((p) => p.colors))];
 	const slot = (key) => keys.indexOf(key) + 1;
 	const tower = plates.every((p) => p.at.tower);

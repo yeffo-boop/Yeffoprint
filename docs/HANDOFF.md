@@ -1,8 +1,14 @@
 # Current handoff
 
+**Open: speaker covers for the Echo Dot (2026-12-29), branch claude/project-thread-0754wb, 0.9.121.** See docs/SITE.md "Speaker covers". Tested on a throwaway WordPress install (pages on desktop and phone, cart, a stand-in order, order page, 3D prints screen, file download) and by slicing; nothing printed, no fit test on a real speaker, no file opened in Bambu Studio. Next: Jeff OKs the pages and prices, merge, publish the three hidden items; after his fit rings change the gaps in docs/speaker-covers/kit.mjs if needed.
+
+**Open: 3D prints screen and station app 3D Print tab, plus "Print on" (2026-12-29), PR #626, branch claude/project-thread-r30o56, 0.9.119, station app 3.5.0.** See docs/SITE.md "3D prints screen". Tested on a throwaway WordPress install (list, remake, Started, Printed, Undo, order status, files, phone size) and the app's layout under Mono; WebView2 and opening Bambu Studio were not tried, they need Windows. Next: Jeff says merge, check it's live and station-v3.5.0 is published, then he opens one file from the tab.
+
+**Open: car decals on sale (2026-12-29), PR #628 live and opened; phone Add to cart fix 0.9.120.** See docs/SITE.md "Car decals open". Next: check the lettering tab on a phone live, then Jeff's first real print (no VersaWorks send tried yet).
+
 **Open: descriptions on the 3D Prints page (2026-12-29), branch claude/project-thread-ocjery, 0.9.117.** See docs/SITE.md "3D Prints page blurbs". Checked by drawing the live page's eight items with the changed card on desktop and phone. Next: Jeff says merge, check it's live.
 
-**Open: 30 mL slots, H3C sizes and the pick-your-slots YeffoCaddy (2026-12-29), branch claude/project-thread-r30o56, 0.9.116.** See docs/SITE.md "30 mL slots, H3C sizes and the YeffoCaddy". Tested on a throwaway WordPress install (all five pages, phone, cart, stand-in orders, print files, dashboard forms, the one-time update) and by slicing in PrusaSlicer; Jeff opened and sliced an H3C sample in Bambu Studio; nothing printed. Next: Jeff says merge, check both pages live and that print 526 changed; after a test print set the 30 mL hole in yeffovault-model.js if 37.5 mm is wrong.
+**Open: 30 mL slots, H3C sizes and the pick-your-slots YeffoCaddy (PR #625, 0.9.116, merged 2026-12-29).** See docs/SITE.md. Next: after a test print set the 30 mL hole in yeffovault-model.js if 37.5 mm is wrong.
 
 **Open: stacking bins (2026-12-29), branch claude/project-thread-vjfe3c, 0.9.115.** See docs/SITE.md "Stacking bins". Jeff approved launching it. Tested on a throwaway WordPress install (page on desktop and phone, cart, order, print file, price editor, filament and box weights) and by slicing 96 sizes; nothing printed, no file opened in Bambu Studio. Next: check it's live and on sale, then Jeff's test print; if the stack or the panels are tight or loose set `K.clear` or `SWAP.cl` in stacking-bin.js.
 

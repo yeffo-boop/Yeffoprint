@@ -22,8 +22,29 @@
 	var escAttr = YP.escapeAttr;
 	var tools = null;
 
+	/** Inside the station app (3.5.0 on) a downloaded .3mf opens in Bambu Studio by itself. */
+	var opens = /YeffoStation\//.test( navigator.userAgent );
+	var FILE_LABEL = opens ? 'Open in Bambu Studio' : 'Download print file';
+
 	function mm( n ) {
 		return String( Math.round( n * 10 ) / 10 );
+	}
+
+	/** The printer staff picked for print files, remembered in this browser: '' = whichever the plates fit. */
+	function printer() {
+		try {
+			return localStorage.getItem( 'ypVaultPrinter' ) || '';
+		} catch ( e ) {
+			return '';
+		}
+	}
+
+	function fileHtml() {
+		var picked = printer();
+		return '<div class="ypn-vault__acts"><button type="button" class="ypn-btn ypn-btn--primary" data-ypn-vault-file>' + FILE_LABEL + '</button>' +
+			'<label class="ypn-vault__printer">Print on <select data-ypn-vault-printer>' + [ [ '', 'Whichever fits' ], [ 'P1S', 'P1S' ], [ 'H3C', 'H3C' ] ].map( function ( p ) {
+				return '<option value="' + p[ 0 ] + '"' + ( p[ 0 ] === picked ? ' selected' : '' ) + '>' + p[ 1 ] + '</option>';
+			} ).join( '' ) + '</select></label></div>';
 	}
 
 	/** The photo lid's tile and proof (class-vault-photo.php). */
@@ -136,7 +157,7 @@
 		var other = c.slots.filter( function ( s ) { return 'PLA' !== s.material; } );
 		return '<div class="ypn-vault">' +
 			'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( c.size ) + '</span></div>' +
-			'<a class="ypn-btn ypn-btn--primary" href="' + escAttr( c.url ) + '" download="' + escAttr( ( orderNumber ? orderNumber + '-' : '' ) + c.file ) + '">Download print file</a>' +
+			'<a class="ypn-btn ypn-btn--primary" href="' + escAttr( c.url ) + '" download="' + escAttr( ( orderNumber ? orderNumber + '-' : '' ) + c.file ) + '">' + FILE_LABEL + '</a>' +
 			'<div class="ypn-vault__out"><p>Set up for the <strong>P1S</strong>. The file opens in our usual colors, so load these spools instead:</p><ul>' +
 				c.slots.map( function ( s ) { return '<li><strong>Slot ' + s.slot + '</strong> <span class="ypn-vault__color"><i style="background:' + escAttr( s.hex ) + '"></i>' + esc( s.name ) + '</span> ' + esc( s.part ) + '</li>'; } ).join( '' ) + '</ul>' +
 				( other.length ? '<p class="ypn-vault__warn">This one is ' + esc( other[ 0 ].material ) + '. In Bambu Studio, set each slot to the spool’s own preset.</p>' : '' ) +
@@ -151,7 +172,7 @@
 		if ( item.bins ) {
 			return '<div class="ypn-vault" data-ypn-vault="' + escAttr( JSON.stringify( item.bins ) ) + '" data-order="' + escAttr( String( orderNumber || '' ) ) + '" data-quantity="' + escAttr( String( item.quantity ) ) + '">' +
 				'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( item.bins.size + ( item.bins.name ? ', “' + item.bins.name + '” on the sides' : '' ) ) + '</span></div>' +
-				'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-vault-file>Download print file</button>' +
+				fileHtml() +
 				'<div class="ypn-vault__out" data-ypn-vault-out role="status"></div>' +
 			'</div>';
 		}
@@ -162,7 +183,7 @@
 		return '<div class="ypn-vault" data-ypn-vault="' + escAttr( JSON.stringify( item.vault ) ) + '" data-order="' + escAttr( String( orderNumber || '' ) ) + '" data-quantity="' + escAttr( String( item.quantity ) ) + '">' +
 			'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( ( item.vault.design ? item.vault.design + ' design, ' : '' ) + item.vault.size ) + '</span></div>' +
 			( item.vault.photo ? photoHtml( item.vault.photo, orderId, item.id ) : '' ) +
-			'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-vault-file>Download print file</button>' +
+			fileHtml() +
 			( pdf ? '<p class="ypn-vault__warn">Their lid image is a PDF, so it isn’t in the print file. Add it in Bambu Studio, or ask them for a PNG or SVG.</p>' : '' ) +
 			'<div class="ypn-vault__out" data-ypn-vault-out role="status"></div>' +
 		'</div>';
@@ -226,7 +247,7 @@
 				return art( v, a );
 			} ).then( function ( outlines ) {
 				order.art = outlines;
-				return builder.ask( 'print', order, { maxColors: v.max_colors } );
+				return builder.ask( 'print', order, { maxColors: v.max_colors, printer: printer() } );
 			} ).then( function ( out ) {
 				out.palette = palette;
 				return out;
@@ -251,7 +272,7 @@
 			var made = ( ! v.name ? Promise.resolve( null ) : builder.ask( 'binArea', { bin: bin } ).then( function ( room ) {
 				return tools.art( { text: v.name, area: room.area, font: cfg.font } );
 			} ) ).then( function ( outlines ) {
-				return builder.ask( 'binPrint', { bin: bin, name: outlines && outlines.text, colors: colors, palette: palette, title: title } );
+				return builder.ask( 'binPrint', { bin: bin, name: outlines && outlines.text, colors: colors, palette: palette, title: title }, { printer: printer() } );
 			} ).then( function ( out ) {
 				if ( ! out.ok ) {
 					throw new Error( 'this size no longer fits the plate' );
@@ -294,7 +315,7 @@
 		var after = bins ?
 			'<p>' + ( bins > 1 ? 'The file is one bin. <strong>Print every plate ' + bins + ' times.</strong> ' : '' ) + ( 'swap' === v.look ? 'Slide the panels into the frame from the top' + ( v.name ? ', name facing out' : '' ) + '. No glue.' : 'Nothing to put together.' ) + '</p>' :
 			finishHtml( out, v, screws );
-		return '<p>Downloaded, set up for the <strong>' + esc( out.printer ) + '</strong>' + ( 'H3C' === out.printer ? ' because it needs the bigger plate or more colors than the P1S loads' : '' ) + '. Open it in Bambu Studio, match each numbered color to its spool, and slice every plate.' + ( quantity > 1 && ! bins ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
+		return '<p>' + ( opens ? 'Opening in Bambu Studio' : 'Downloaded' ) + ', set up for the <strong>' + esc( out.printer ) + '</strong>' + ( 'H3C' === out.printer && ! printer() ? ' because it needs the bigger plate or more colors than the P1S loads' : '' ) + '. ' + ( opens ? 'There, match' : 'Open it in Bambu Studio, match' ) + ' each numbered color to its spool, and slice every plate.' + ( quantity > 1 && ! bins ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
 			'<ul>' + lines + '</ul>' +
 			( other.length ? '<p class="ypn-vault__warn">' + esc( other.join( ', ' ) ) + '. In Bambu Studio, set that slot to your spool’s own preset. It never shares a plate with PLA.</p>' : '' ) +
 			after;
@@ -303,6 +324,17 @@
 	function vaultFile( v ) {
 		return ( v.caddy ? 'YeffoCaddy-' : 'YeffoVault-' ) + ( v.box || v.caddy || v.station ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.size.replace( / x (\d+) mL/g, 'x$1mL' ).replace( / \+ /g, '-' ) ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf';
 	}
+
+	document.addEventListener( 'change', function ( event ) {
+		if ( ! event.target.matches( '[data-ypn-vault-printer]' ) ) {
+			return;
+		}
+		try {
+			localStorage.setItem( 'ypVaultPrinter', event.target.value );
+		} catch ( e ) {}
+		// One pick for every print file on the page.
+		document.querySelectorAll( '[data-ypn-vault-printer]' ).forEach( function ( select ) { select.value = event.target.value; } );
+	} );
 
 	document.addEventListener( 'click', function ( event ) {
 		var button = event.target.closest( '[data-ypn-vault-file]' );
@@ -324,7 +356,7 @@
 			outEl.innerHTML = '<p class="ypn-vault__warn">Couldn’t build the file: ' + esc( error.message ) + '</p>';
 		} ).then( function () {
 			button.disabled = false;
-			button.textContent = 'Download print file';
+			button.textContent = FILE_LABEL;
 		} );
 	} );
 }() );

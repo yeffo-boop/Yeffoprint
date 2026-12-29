@@ -161,13 +161,16 @@ async function area(order) {
 	return L ? { ok: true, area: v.artArea(L), front: v.frontArea(L), tray: v.trayArea(L), inside: v.insideArea(L), photo: v.photoArea(L) } : { ok: false, tooBig: true };
 }
 
+/** What each printer's file carries: [ P1S, H3C ]. */
+const profiles = () => Promise.all(['p1s-settings.json', 'h3c-settings.json'].map((file) => fetch(url(file)).then((r) => r.json())));
+
 async function print(order, settings) {
 	const v = await engine();
 	const stand = order.station ? station.build(order.station, { inlay: inlays(order.colors), art: order.art }) : null;
 	if (stand) stand.parts = station.printed(stand);
 	const o = order.station ? stand : v.build(order.style, ...holds(order), { inlay: inlays(order.colors), art: order.art, photo: !!order.photo });
 	if (!o) return { ok: false, tooBig: true };
-	const [P1S, H3C] = await Promise.all(['p1s-settings.json', 'h3c-settings.json'].map((file) => fetch(url(file)).then((r) => r.json())));
+	const [P1S, H3C] = await profiles();
 	const out = await loaded.file.project(o, order, { P1S, H3C }, settings || {});
 	return Object.assign({ ok: true, screws: order.station ? [] : v.screwSolids(o).map((s) => s.len) }, out);
 }
@@ -188,9 +191,9 @@ async function binPrint(order, settings) {
 	await engine();
 	const o = bins.build(order.bin, order.name);
 	if (!o) return { ok: false };
-	const P1S = await fetch(url('p1s-settings.json')).then((r) => r.json());
+	const [P1S, H3C] = await profiles();
 	o.plates = bins.plates(o, order.colors, loaded.file.bounds);
-	return Object.assign({ ok: true }, await loaded.file.project(o, order, { P1S }, settings || {}));
+	return Object.assign({ ok: true }, await loaded.file.project(o, order, { P1S, H3C }, settings || {}));
 }
 
 self.onmessage = async (event) => {

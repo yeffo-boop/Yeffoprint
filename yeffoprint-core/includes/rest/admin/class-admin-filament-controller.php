@@ -2,7 +2,8 @@
 /**
  * Print floor > Filament (includes/filament/). GET admin/filament is the whole
  * tracker; POST admin/filament/{action} does one thing and answers with the
- * fresh tracker, plus what the action itself returned as `result`.
+ * fresh tracker, plus what the action itself returned as `result`. `jobs=1`
+ * adds every 3D print to make (YeffoPrint_Print_Jobs), for the 3D prints screen.
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -52,8 +53,17 @@ class YeffoPrint_Admin_Filament_Controller {
 			'ordered'      => static fn( array $in ) => $orders::set_on_order( $id( $in ), $id( $in, 'qty' ) ),
 			'printed'      => static fn( array $in ) => $orders::mark_printed( $id( $in, 'order' ), $id( $in, 'item' ), ! empty( $in['take'] ) ),
 			'undo-printed' => static fn( array $in ) => $orders::undo_printed( $id( $in, 'order' ), $id( $in, 'item' ) ),
+			'start'        => static fn( array $in ) => YeffoPrint_Print_Jobs::start( $id( $in, 'order' ), $id( $in, 'item' ), ! empty( $in['on'] ) ),
+			'remake-printed' => static fn( array $in ) => self::remake_printed( $id( $in, 'order' ), $text( $in, 'remake' ) ),
 			'part-grams'   => static fn( array $in ) => $orders::save_part_grams( $id( $in ), $text( $in, 'size' ), (array) ( $in['parts'] ?? [] ) ),
 		];
+	}
+
+	/** @return true|\WP_Error */
+	private static function remake_printed( int $order_id, string $remake ) {
+		$order = wc_get_order( $order_id );
+		$done  = $order instanceof \WC_Order ? YeffoPrint_Order_Remakes::set_status( $order, $remake, 'ready' ) : null;
+		return is_wp_error( $done ) || $done ? ( is_wp_error( $done ) ? $done : true ) : new \WP_Error( 'yeffoprint_filament', __( 'That order was not found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
 	}
 
 	private static function changed(): bool {
@@ -71,7 +81,7 @@ class YeffoPrint_Admin_Filament_Controller {
 				}
 				// Waits first, so the answer already shows them.
 				YeffoPrint_Filament_Orders::flush();
-				$response = rest_ensure_response( self::payload() + [ 'result' => $result ] );
+				$response = rest_ensure_response( self::payload() + [ 'result' => $result ] + ( $request['jobs'] ? [ 'jobs' => YeffoPrint_Print_Jobs::all() ] : [] ) );
 				$response->header( 'Cache-Control', 'no-store' );
 				return $response;
 			},

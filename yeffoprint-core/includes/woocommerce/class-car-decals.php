@@ -86,7 +86,8 @@ class YeffoPrint_Car_Decals {
 		'min_price'   => 10.00,
 		'whole_dollars' => true,
 		'min_side'    => 1.0,
-		'max_short'   => 18.0,
+		// 17" plus margins is Jeff's 17.75" print width; longer ones run down the roll.
+		'max_short'   => 17.0,
 		'max_long'    => 48.0,
 		'extra_color' => 0.00,
 		'tiers'       => [
@@ -223,14 +224,18 @@ class YeffoPrint_Car_Decals {
 	 * Materials
 	 * ---------------------------------------------------------------- */
 
-	/** Printed-decal materials: Material scope "Car decals", minus the lettering one. */
+	/**
+	 * Printed-decal materials: Material scope "Car decals", minus the
+	 * lettering one. Not "Labels & Stickers" ones, which get_materials_for()
+	 * adds: the page promises outdoor vinyl with a laminate.
+	 */
 	public static function printed_materials(): array {
 		if ( ! class_exists( 'YeffoPrint_Commerce_Record_Meta' ) ) {
 			return [];
 		}
 		$lettering = self::settings()['lettering_material_id'];
 		return array_values( array_filter( YeffoPrint_Commerce_Record_Meta::get_materials_for( 'decal' ), static function ( \WP_Post $p ) use ( $lettering ) {
-			return $p->ID !== $lettering;
+			return $p->ID !== $lettering && 'decal' === get_post_meta( $p->ID, YeffoPrint_Commerce_Record_Meta::SCOPE, true );
 		} ) );
 	}
 

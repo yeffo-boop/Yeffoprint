@@ -732,6 +732,30 @@ class YeffoPrint_Cut_Pdf {
 			$letters = array_merge( $letters, $shape );
 		}
 
+		$move = static function ( callable $f ) use ( &$fill_parts, &$letters, &$weed ) {
+			foreach ( $fill_parts as &$part ) {
+				$part[1] = $f( $part[1] );
+			}
+			unset( $part );
+			$letters = $f( $letters );
+			$weed    = $f( $weed );
+		};
+		// Wider than the roll: a quarter turn, so it runs down the roll.
+		if ( $page_w > self::print_width() + 0.001 && $page_h < $page_w ) {
+			$move( static function ( array $paths ) use ( $page_h ) {
+				return self::turn_paths( $paths, $page_h );
+			} );
+			[ $page_w, $page_h ] = [ $page_h, $page_w ];
+		}
+		// The page has 0.25" to spare outside its weeding box: trim that to the print width.
+		$trim = min( 0.2, max( 0.0, ( $page_w - self::print_width() ) / 2 ) );
+		if ( $trim > 0 ) {
+			$move( static function ( array $paths ) use ( $trim ) {
+				return self::translate_paths( $paths, -$trim, 0 );
+			} );
+			$page_w -= 2 * $trim;
+		}
+
 		$copies   = max( 1, $copies );
 		$per_page = max( 1, (int) floor( ( self::max_page() + 1e-6 ) / $page_h ) );
 		$pages    = [];
@@ -855,6 +879,11 @@ class YeffoPrint_Cut_Pdf {
 		return $out . self::num( $w * 72 ) . ' 0 0 ' . self::num( $h * 72 ) . ' ' . self::num( $x * 72 ) . ' ' . self::num( ( $page_h - $y - $h ) * 72 ) . " cm /Im0 Do Q\n";
 	}
 
+	/** The whole image a quarter turn clockwise, filling the box (x, y) w x h. */
+	private static function image_op_turned( float $x, float $y, float $w, float $h, float $page_h ): string {
+		return 'q 0 ' . self::num( -$h * 72 ) . ' ' . self::num( $w * 72 ) . ' 0 ' . self::num( $x * 72 ) . ' ' . self::num( ( $page_h - $y ) * 72 ) . " cm /Im0 Do Q\n";
+	}
+
 	/** One line of 7 pt black Helvetica, baseline at y, cut to fit max_w inches. */
 	private static function text( float $x, float $y, string $text, float $page_h, float $max_w ): string {
 		$max = max( 8, (int) floor( $max_w / ( self::JOB_PT / 72 * 0.56 ) ) );
@@ -930,6 +959,20 @@ class YeffoPrint_Cut_Pdf {
 			}
 		}
 		return $perfs;
+	}
+
+	/** Subpaths of a page $h inches tall, the page turned a quarter turn clockwise. */
+	public static function turn_paths( array $paths, float $h ): array {
+		foreach ( $paths as &$path ) {
+			foreach ( $path as &$op ) {
+				for ( $i = 1, $n = count( $op ); $i < $n; $i += 2 ) {
+					[ $op[ $i ], $op[ $i + 1 ] ] = [ $h - $op[ $i + 1 ], $op[ $i ] ];
+				}
+			}
+			unset( $op );
+		}
+		unset( $path );
+		return $paths;
 	}
 
 	/** Subpaths moved by (dx, dy) inches. */
@@ -1066,6 +1109,12 @@ class YeffoPrint_Cut_Pdf {
 		$ch     = (float) $s['page_h'];
 		$gap    = $perf ? 0.0 : self::GAP_IN;
 		$usable = self::print_width() - 2 * $m;
+		// Wider than the roll (car decals go up to 48"): a quarter turn, so it runs down the roll.
+		$turn   = $cw > $usable + 0.001 && $ch < $cw;
+		if ( $turn ) {
+			$s['paths']  = self::turn_paths( $s['paths'], $ch );
+			[ $cw, $ch ] = [ $ch, $cw ];
+		}
 		$cols   = max( 1, (int) floor( ( $usable + $gap + 1e-6 ) / ( $cw + $gap ) ) );
 		$copies = max( 1, (int) $job['copies'] );
 		$cols   = min( $cols, $copies );
@@ -1084,7 +1133,7 @@ class YeffoPrint_Cut_Pdf {
 			for ( $i = 0; $i < $n; $i++ ) {
 				$x = $m + ( $i % $cols ) * ( $cw + $gap );
 				$y = $top + intdiv( $i, $cols ) * ( $ch + $gap );
-				$art .= self::image_op( $x, $y, $cw, $ch, $page_h, [ $x, $y, $cw, $ch ] );
+				$art .= $turn ? self::image_op_turned( $x, $y, $cw, $ch, $page_h ) : self::image_op( $x, $y, $cw, $ch, $page_h, [ $x, $y, $cw, $ch ] );
 				$cuts = array_merge( $cuts, self::translate_paths( $s['paths'], $x, $y ) );
 			}
 			for ( $r = 0; $r < $nrows; $r++ ) {
