@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: old 3D prints off the shop (2026-12-29), branch claude/project-thread-y4flgu, 0.9.113.** See docs/SITE.md "Old 3D prints off the shop". The items are already hidden live. This branch adds the homepage photo and the redirect for old links. Next: Jeff OKs the photo, merge, check it's live.
+
 **Open: space designs (2026-12-29), branch claude/project-thread-imbiyu, 0.9.112.** See docs/SITE.md "Space designs". Tested on a throwaway WordPress install (Special designs screen on Field, Quiver and Loadout, product page on desktop and phone, cart) and by slicing the week 2 giveaway Carry in PrusaSlicer; nothing printed, no file opened in Bambu Studio. Next: Jeff says merge, check the three are listed and hidden; he switches them on in Catalog > Special designs.
 
 **Open: PLA starting color (2026-12-29), branch claude/print-start-color-1798565592, 0.9.111.** See docs/SITE.md "Starting color". Next: check it's live.
@@ -26,7 +28,7 @@ Closed: every filament on every 3D print (PR #615, 0.9.106), live 2026-12-29; th
 
 Closed: Electric and Ghost special designs (PR #609, 0.9.100), live but hidden 2026-12-27; Jeff sets prices and switches them on.
 
-**Open: YeffoVault Quiver, the pen case (PR #608, 0.9.99, live but hidden as draft 1344).** See docs/SITE.md "YeffoVault Quiver". Next: Jeff prints the fit test and says which needle hole (1 to 4 dots = 15.5, 16.5, 17.5, 18.5 mm) fits and whether pens and pads fit; set `N.needle` (and `np`, hole + 2 mm) in yeffovault-model.js, the same spacing in pens_fit(), and the picture if the look changes; merge, publish 1344, hide print 1086.
+**Open: YeffoVault Quiver needle hole (PR #608, on sale since 2026-12-29 with the untested 17 mm hole).** Next: Jeff prints the fit test and says which needle hole (1 to 4 dots = 15.5, 16.5, 17.5, 18.5 mm) fits and whether pens and pads fit; if not 17, set `N.needle` (and `np`, hole + 2 mm) in yeffovault-model.js and the same spacing in pens_fit().
 
 Closed: YeffoVault special designs screen (PR #608, 0.9.99), live 2026-12-27; no print from a design yet.
 
