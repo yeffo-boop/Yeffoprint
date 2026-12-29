@@ -1053,6 +1053,7 @@
 }
 
 .yp-print-card__body {
+	flex: 1;
 	display: flex;
 	flex-direction: column;
 	gap: 0.25rem;
@@ -1065,7 +1066,16 @@
 	font-size: 1.05rem;
 }
 
+.yp-print-card__blurb {
+	font-size: var(--wp--preset--font-size--small);
+	line-height: 1.45;
+	color: var(--wp--preset--color--charcoal);
+}
+
+/* Prices line up along the bottom of a row, however long the blurbs are. */
 .yp-print-card__meta {
+	margin-top: auto;
+	padding-top: 0.35rem;
 	font-size: var(--wp--preset--font-size--small);
 	color: var(--wp--preset--color--charcoal);
 }

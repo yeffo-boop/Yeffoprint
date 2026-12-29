@@ -1,7 +1,7 @@
 <?php
 /**
- * One 3D print in the /3d-prints/ grid: photo, name, starting price and
- * how many colors the customer gets to pick.
+ * One 3D print in the /3d-prints/ grid: photo, name, the first sentence of
+ * its description, starting price and how many colors the customer picks.
  *
  * @var WP_Block $block Block instance; $block->context['postId'] is set by the Query Loop.
  */
@@ -16,6 +16,11 @@ if ( ! $print ) {
 }
 
 $count = count( $print['slots'] );
+
+// Paragraph ends become spaces first, so two paragraphs never run together.
+$text  = wp_strip_all_tags( str_replace( '</p>', '</p> ', (string) get_post_field( 'post_content', $post_id ) ), true );
+$text  = trim( html_entity_decode( $text, ENT_QUOTES, 'UTF-8' ) );
+$blurb = wp_trim_words( (string) ( preg_split( '/(?<=[.!?])\s+/u', $text, 2 )[0] ?? '' ), 24 );
 ?>
 <a class="yp-print-card" href="<?php echo esc_url( get_permalink( $post_id ) ); ?>">
 	<span class="yp-print-card__media">
@@ -25,6 +30,9 @@ $count = count( $print['slots'] );
 	</span>
 	<span class="yp-print-card__body">
 		<span class="yp-print-card__title"><?php echo esc_html( $print['title'] ); ?></span>
+		<?php if ( '' !== $blurb ) : ?>
+			<span class="yp-print-card__blurb"><?php echo esc_html( $blurb ); ?></span>
+		<?php endif; ?>
 		<span class="yp-print-card__meta">
 			<?php
 			echo esc_html( sprintf(

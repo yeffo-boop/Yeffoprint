@@ -536,6 +536,10 @@ body.yp-dark-page .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 	line-height: 1.1;
 }
 
+.yp-dark-main .yp-print-card__blurb {
+	color: rgba(255, 255, 255, 0.82);
+}
+
 .yp-dark-main .yp-print-card__meta {
 	color: var(--yp-dk-muted);
 }
