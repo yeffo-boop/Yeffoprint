@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: just add spools (2026-12-29), branch claude/project-thread-hneqmd, 0.9.109.** See docs/SITE.md "Just add spools". Tested on a throwaway WordPress install (new color with photo, second spools, same color typed differently, printer slot, edit, phone, shop page). Next: Jeff says merge, check it's live, he adds his spools; Electric and Ghost need their filaments picked again.
+**Open: filament search (2026-12-29), branch claude/project-thread-hneqmd, 0.9.110.** See docs/SITE.md "Filament search". Tested on a throwaway WordPress install with the photos of the nine colors on the live list, a search to saved spool, phone size. Next: Jeff says merge, check it's live. HP3DF and other Amazon-only brands aren't in either database.
+
+Closed: just add spools (PR #618, 0.9.109), live 2026-12-29.
 
 Closed: one filament list and Find photo (PR #617, 0.9.108), live 2026-12-29; his old 21 colors are private and there were no spools, so 3D prints are out of stock until he adds one.
 
