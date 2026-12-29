@@ -672,9 +672,9 @@
 	var STEEL = null;
 	var meshes = [];
 
-	/** Which color choice a piece takes. The nameplate's back is the base's color. */
+	/** Which color choice a piece takes. The nameplate's back is the base's color, a photo's back the lid's. */
 	function colorOf( part ) {
-		return picks[ 'nameplate' === part ? 'base' : part ] || { name: '', hex: '#cccccc', finish: 'solid' };
+		return picks[ { nameplate: 'base', photoback: 'lid' }[ part ] || part ] || { name: '', hex: '#cccccc', finish: 'solid' };
 	}
 
 	function materials( p ) {
@@ -694,7 +694,54 @@
 		} );
 	}
 
+	/* The photo tile in the lid's frame, with real height steps so the light catches its layers. */
+	var photoTile = null;
+
+	function dropTile() {
+		if ( photoTile ) {
+			photoTile.parent.remove( photoTile );
+			photoTile.geometry.dispose();
+			photoTile.material.map.dispose();
+			photoTile.material.dispose();
+			photoTile = null;
+		}
+	}
+
+	/** t = { picture, heights, nx, ny } from yeffovault-photo.js plus where it goes: { w, h, top } in mm. */
+	function tile( t ) {
+		dropTile();
+		var step = Math.max( 0.3, Math.max( t.w, t.h ) / 350 );
+		var nx = Math.round( t.w / step ), nz = Math.round( t.h / step );
+		var pos = [], uv = [], index = [];
+		for ( var j = 0; j <= nz; j++ ) {
+			for ( var i = 0; i <= nx; i++ ) {
+				var u = i / nx, v = j / nz;
+				var level = t.heights[ Math.min( t.ny - 1, Math.floor( v * t.ny ) ) * t.nx + Math.min( t.nx - 1, Math.floor( u * t.nx ) ) ];
+				pos.push( ( u - 0.5 ) * t.w, t.top - ( 21 - level ) * 0.08, ( v - 0.5 ) * t.h );
+				uv.push( u, 1 - v );
+				if ( i && j ) {
+					var a = j * ( nx + 1 ) + i;
+					index.push( a - nx - 2, a - 1, a - nx - 1, a - 1, a, a - nx - 1 );
+				}
+			}
+		}
+		var g = new THREE.BufferGeometry();
+		g.setAttribute( 'position', new THREE.BufferAttribute( new Float32Array( pos ), 3 ) );
+		g.setAttribute( 'uv', new THREE.BufferAttribute( new Float32Array( uv ), 2 ) );
+		g.setIndex( index );
+		g.computeVertexNormals();
+		var map = new THREE.CanvasTexture( t.picture );
+		map.colorSpace = THREE.SRGBColorSpace;
+		map.anisotropy = 8;
+		photoTile = new THREE.Mesh( g, new THREE.MeshPhysicalMaterial( { map: map, roughness: 0.45 } ) );
+		photoTile.receiveShadow = true;
+		photoTile.position.set( 0, -lidPivot.position.y, -lidPivot.position.z );
+		lidPivot.add( photoTile );
+		dirty++;
+	}
+
 	function model( m ) {
+		dropTile();
 		meshes.forEach( function ( mesh ) {
 			mesh.parent.remove( mesh );
 			mesh.geometry.dispose();
@@ -844,6 +891,7 @@
 
 	return {
 		model: model,
+		tile: tile,
 		/** { part: { name, hex, finish } } */
 		colors: function ( next ) {
 			picks = next;

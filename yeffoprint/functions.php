@@ -344,16 +344,16 @@ add_action( 'wp_enqueue_scripts', function () {
 		// colors (yeffoprint-core's assets/vault), then drawn by vault-preview.js.
 		$print_vault = class_exists( 'YeffoPrint_Print_Vault' ) ? YeffoPrint_Print_Vault::settings( (int) get_queried_object_id() ) : null;
 		if ( $print_vault ) {
-			foreach ( [ 'vault-preview', 'print-vault' ] as $script ) {
+			foreach ( [ 'print-photo', 'vault-preview', 'print-vault' ] as $script ) {
 				wp_enqueue_script(
 					'yeffoprint-' . $script,
 					get_theme_file_uri( 'assets/js/' . $script . '.js' ),
-					'print-vault' === $script ? [ 'yeffoprint-print-product', 'yeffoprint-vault-preview' ] : [],
+					[ 'print-photo' => [ 'yeffoprint-print-product' ], 'print-vault' => [ 'yeffoprint-print-photo', 'yeffoprint-vault-preview' ] ][ $script ] ?? [],
 					yeffoprint_asset_version( 'assets/js/' . $script . '.js' ),
 					[ 'strategy' => 'defer' ]
 				);
 			}
-			wp_localize_script( 'yeffoprint-print-vault', 'yeffoprintVault', array_merge( YeffoPrint_Print_Vault::script_config(), [
+			wp_localize_script( 'yeffoprint-print-photo', 'yeffoprintVault', array_merge( YeffoPrint_Print_Vault::script_config(), [
 				'style'    => $print_vault['style'],
 				'holds'    => $print_vault['holds'],
 				'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),

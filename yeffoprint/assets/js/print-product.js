@@ -382,6 +382,23 @@
 	}
 	root.ypVaultDesign = vaultDesign; // For print-vault.js.
 
+	/** The photo for the lid (print-photo.js), or null when they didn't ask for one. */
+	function vaultPhoto() {
+		return root.ypVaultPhoto && ! vaultDesign() ? root.ypVaultPhoto() : null;
+	}
+
+	if ( vaultEl ) {
+		/** What the case holds, the way the model takes it. For print-photo.js. */
+		root.ypVaultCase = function () {
+			if ( holdsGear ) {
+				return { box: { box: gearPick( 'vault_box' ).value, set: gearPick( 'vault_insert' ).value } };
+			}
+			var n = vaultCounts();
+			return holdsPens ? { pens: { pens: n[ 0 ], needles: n[ 1 ], pads: n[ 2 ] } } : { n3: n[ 0 ], n10: n[ 1 ] };
+		};
+		root.addEventListener( 'yp:vault-photo', function () { update(); } );
+	}
+
 	/** Rings only matter for slots the case has, the front text's color only with a front text. */
 	function slotUnused( slotEl ) {
 		var part = slotEl.getAttribute( 'data-yp-part' );
@@ -654,7 +671,7 @@
 
 	function addonOn( addonEl ) {
 		var toggle = addonEl ? addonEl.querySelector( '[data-yp-addon-toggle]' ) : null;
-		return !! toggle && toggle.checked && ( addonEl === frontAddon || ! vaultDesign() );
+		return !! toggle && toggle.checked && ( addonEl === frontAddon || ! ( vaultDesign() || vaultPhoto() ) );
 	}
 
 	function addonPrice( addonEl ) {
@@ -813,7 +830,16 @@
 		}
 		var design = vaultDesign();
 		if ( designsEl ) {
-			root.querySelectorAll( '[data-yp-vault-own], [data-yp-addon="text"], [data-yp-addon="image"]' ).forEach( function ( el ) { el.hidden = !! design; } );
+			root.querySelectorAll( '[data-yp-vault-own], [data-yp-addon="photo"]' ).forEach( function ( el ) { el.hidden = !! design; } );
+		}
+		var photo = vaultPhoto();
+		if ( vaultEl ) {
+			// A design or a photo takes the whole lid.
+			root.querySelectorAll( '[data-yp-addon="text"], [data-yp-addon="image"]' ).forEach( function ( el ) { el.hidden = !! ( design || photo ); } );
+		}
+		if ( photo ) {
+			unit += photo.price;
+			parts.push( photo.small ? 'Photo lid (this size is too small)' : photo.id ? 'Your photo on the lid' : 'Photo lid (no photo yet)' );
 		}
 		if ( design ) {
 			unit += design.price;
@@ -1100,6 +1126,14 @@
 			return;
 		}
 
+		var photo = vaultPhoto();
+		var photoProblem = ! photo ? '' : photo.small ? 'This case is too small for a photo lid. Add more slots, or untick the photo.' :
+			photo.uploading ? 'Your photo is still uploading. One moment…' : ! photo.id ? 'Choose your photo, or untick “Put your photo on the lid”.' : '';
+		if ( photoProblem ) {
+			setStatus( photoProblem, ! photo.uploading );
+			return;
+		}
+
 		addButton.disabled = true;
 		setStatus( 'Adding to your cart…', false );
 
@@ -1118,6 +1152,7 @@
 				image_id: addonOn( imageAddon ) ? imageId : 0,
 				image_color: addonOn( imageAddon ) && 'match' !== imageMode() && addonColor( imageAddon ) ? parseInt( addonColor( imageAddon ).value, 10 ) : 0,
 				image_style: addonOn( imageAddon ) ? imageStyle() : null,
+				photo: photo ? Object.assign( { image_id: photo.id, url: photo.url }, photo.view ) : null,
 				quantity: quantity()
 			} )
 		} )

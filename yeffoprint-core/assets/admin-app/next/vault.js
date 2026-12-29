@@ -4,7 +4,8 @@
  * piece laid out on plates in its own color. No AI, nothing to draw.
  *
  * YP.vaultHtml( item ) is the block under the line on the order page; the
- * Download button is handled for every page here.
+ * Download button is handled for every page here. A photo lid adds the picture
+ * to open in HueForge, the tile's size and the customer's proof.
  */
 ( function () {
 	'use strict';
@@ -19,13 +20,122 @@
 	var escAttr = YP.escapeAttr;
 	var tools = null;
 
-	YP.vaultHtml = function ( item, orderNumber ) {
+	function mm( n ) {
+		return String( Math.round( n * 10 ) / 10 );
+	}
+
+	/** The photo lid's tile and proof (class-vault-photo.php). */
+	function photoHtml( p, orderId, itemId ) {
+		var on = p.proof.at ? ' ' + new Date( p.proof.at ).toLocaleDateString( undefined, { month: 'short', day: 'numeric' } ) : '';
+		var status = { sent: 'Proof emailed' + on + '. Waiting for their reply.', approved: 'Proof approved' + on + '. Ready to print.' }[ p.proof.status ] || 'No proof sent yet. Send one before you print.';
+		return '<div class="ypn-vault__photo" data-ypn-photo="' + escAttr( JSON.stringify( p ) ) + '" data-order-id="' + escAttr( String( orderId ) ) + '" data-item-id="' + escAttr( String( itemId ) ) + '">' +
+			'<canvas data-ypn-photo-crop role="img" aria-label="Their photo as it shows in the lid"></canvas>' +
+			'<div><strong>Photo lid</strong>' +
+				'<p>Make the tile <b>' + mm( p.area.w + 4 ) + ' x ' + mm( p.area.h + 4 ) + ' mm</b> in HueForge, 2.4 mm thick or less. The white edge hides under the frame.</p>' +
+				'<p class="ypn-vault__status' + ( 'approved' === p.proof.status ? ' is-ok' : '' ) + '">' + esc( status ) + ( p.proof.url ? ' <a href="' + escAttr( p.proof.url ) + '" target="_blank" rel="noopener">See it</a>' : '' ) + '</p>' +
+				'<div class="ypn-vault__acts"><button type="button" class="ypn-btn" data-ypn-photo-file>Download picture for HueForge</button>' +
+					'<label class="ypn-btn">' + ( p.proof.status ? 'Send a new proof' : 'Send a proof' ) + '<input type="file" accept="image/png,image/jpeg" data-ypn-photo-proof hidden></label>' +
+					( 'sent' === p.proof.status ? '<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-photo-ok>They approved it</button>' : '' ) +
+					'<a class="ypn-more" href="' + escAttr( p.url ) + '" target="_blank" rel="noopener">Original photo</a></div>' +
+				'<p class="ypn-vault__hint">Send a proof emails them the HueForge preview picture you choose.</p>' +
+				'<p class="ypn-vault__warn" data-ypn-photo-note role="status" hidden></p>' +
+			'</div></div>';
+	}
+
+	/** Fills in the cropped photos once they're on the page. */
+	function drawPhotos() {
+		document.querySelectorAll( '[data-ypn-photo]:not([data-drawn])' ).forEach( function ( box ) {
+			box.setAttribute( 'data-drawn', '' );
+			tile( box, 3 ).then( function ( picture ) {
+				var c = box.querySelector( 'canvas' );
+				c.width = picture.width;
+				c.height = picture.height;
+				c.getContext( '2d' ).drawImage( picture, 0, 0 );
+			} ).catch( function () { note( box, 'Their photo didn’t load. Open the original photo to check it.' ); } );
+		} );
+	}
+	new MutationObserver( drawPhotos ).observe( document.body, { childList: true, subtree: true } );
+
+	/** The whole tile as a canvas, this many pixels per mm. */
+	function tile( box, perMm ) {
+		var p = JSON.parse( box.getAttribute( 'data-ypn-photo' ) );
+		return import( cfg.photoTools ).then( function ( photoTools ) {
+			return new Promise( function ( resolve, reject ) {
+				var img = new Image();
+				img.onload = function () { resolve( photoTools.tilePicture( img, p.area, p, perMm ) ); };
+				img.onerror = reject;
+				img.src = p.url;
+			} );
+		} );
+	}
+
+	function note( box, text ) {
+		var el = box.querySelector( '[data-ypn-photo-note]' );
+		el.textContent = text;
+		el.hidden = ! text;
+	}
+
+	function save( blob, name ) {
+		var link = Object.assign( document.createElement( 'a' ), { href: URL.createObjectURL( blob ), download: name } );
+		document.body.appendChild( link );
+		link.click();
+		link.remove();
+		setTimeout( function () { URL.revokeObjectURL( link.href ); }, 60000 );
+	}
+
+	/** Sends a proof or marks it approved, then shows the new state. */
+	function proof( box, fields ) {
+		var data = new FormData();
+		data.append( 'item_id', box.getAttribute( 'data-item-id' ) );
+		Object.keys( fields ).forEach( function ( key ) { data.append( key, fields[ key ] ); } );
+		note( box, '' );
+		box.classList.add( 'is-busy' );
+		YP.request( yeffoprintAdminApp.restUrl + 'admin/order/' + box.getAttribute( 'data-order-id' ) + '/photo-proof', { method: 'POST', body: data } ).then( function ( vault ) {
+			box.outerHTML = photoHtml( vault.photo, box.getAttribute( 'data-order-id' ), box.getAttribute( 'data-item-id' ) );
+		} ).catch( function ( error ) {
+			box.classList.remove( 'is-busy' );
+			note( box, error.message );
+		} );
+	}
+
+	document.addEventListener( 'change', function ( event ) {
+		var input = event.target.closest( '[data-ypn-photo-proof]' );
+		var file = input && input.files[ 0 ];
+		if ( ! file ) {
+			return;
+		}
+		input.value = '';
+		YP.confirmModal( {
+			title: 'Email this proof?',
+			message: 'The customer gets “' + file.name + '” with a note asking them to approve it or tell you what to change.',
+			confirmLabel: 'Send it',
+			onConfirm: function () { proof( input.closest( '[data-ypn-photo]' ), { file: file } ); }
+		} );
+	} );
+
+	document.addEventListener( 'click', function ( event ) {
+		var box = event.target.closest( '[data-ypn-photo]' );
+		if ( box && event.target.closest( '[data-ypn-photo-ok]' ) ) {
+			proof( box, { approved: 1 } );
+		} else if ( box && event.target.closest( '[data-ypn-photo-file]' ) ) {
+			var number = box.closest( '[data-ypn-vault]' ).getAttribute( 'data-order' );
+			tile( box, 16 ).then( function ( picture ) {
+				picture.toBlob( function ( blob ) {
+					var p = JSON.parse( box.getAttribute( 'data-ypn-photo' ) );
+					save( blob, ( number ? number + '-' : '' ) + 'photo-tile-' + mm( p.area.w + 4 ) + 'x' + mm( p.area.h + 4 ) + 'mm.png' );
+				}, 'image/png' );
+			} ).catch( function () { note( box, 'Their photo didn’t load. Open the original photo to check it.' ); } );
+		}
+	} );
+
+	YP.vaultHtml = function ( item, orderNumber, orderId ) {
 		if ( ! item.vault ) {
 			return '';
 		}
 		var pdf = item.vault.image_url && ! /\.(png|jpe?g|svg|webp)(\?|$)/i.test( item.vault.image_url );
 		return '<div class="ypn-vault" data-ypn-vault="' + escAttr( JSON.stringify( item.vault ) ) + '" data-order="' + escAttr( String( orderNumber || '' ) ) + '" data-quantity="' + escAttr( String( item.quantity ) ) + '">' +
 			'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( ( item.vault.design ? item.vault.design + ' design, ' : '' ) + item.vault.size ) + '</span></div>' +
+			( item.vault.photo ? photoHtml( item.vault.photo, orderId, item.id ) : '' ) +
 			'<button type="button" class="ypn-btn ypn-btn--primary" data-ypn-vault-file>Download print file</button>' +
 			( pdf ? '<p class="ypn-vault__warn">Their lid image is a PDF, so it isn’t in the print file. Add it in Bambu Studio, or ask them for a PNG or SVG.</p>' : '' ) +
 			'<div class="ypn-vault__out" data-ypn-vault-out role="status"></div>' +
@@ -73,7 +183,7 @@
 			}
 		} );
 
-		var order = { style: v.style, n3: v.n3, n10: v.n10, pens: v.pens, box: v.box, colors: colors, palette: palette, title: title };
+		var order = { style: v.style, n3: v.n3, n10: v.n10, pens: v.pens, box: v.box, colors: colors, palette: palette, title: title, photo: !! v.photo };
 		return import( cfg.art ).then( function ( mod ) {
 			tools = mod;
 			var builder = tools.builder( cfg.worker );
@@ -109,6 +219,7 @@
 			'<p>' + Object.keys( screws ).map( function ( len ) { return screws[ len ] + ' M3x' + len + ' screws'; } ).join( ', ' ) + ' for each case.' +
 				( v.plate && 'Standard' !== v.plate ? ' Print the lid and base on the ' + esc( v.plate ) + ' plate.' : '' ) +
 				( v.front_text && v.colors.name && v.colors.base && v.colors.name.id !== v.colors.base.id ? ' Glue the small text plate into the front.' : '' ) +
+				( v.photo ? ' The photo tile isn’t in this file: print it from HueForge, lay it in the lid face down, and click the photo back in behind it.' : '' ) +
 				( out.tower ? '' : ' This case leaves no room for the color change tower, so it’s off.' ) + '</p>';
 	}
 
@@ -125,13 +236,7 @@
 		button.textContent = 'Building…';
 		outEl.innerHTML = '';
 		build( v, 'YeffoVault ' + number + ' ' + v.size ).then( function ( out ) {
-			var link = document.createElement( 'a' );
-			link.href = URL.createObjectURL( out.blob );
-			link.download = ( number ? number + '-' : '' ) + 'YeffoVault-' + ( v.box ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL' ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf';
-			document.body.appendChild( link );
-			link.click();
-			link.remove();
-			setTimeout( function () { URL.revokeObjectURL( link.href ); }, 60000 );
+			save( out.blob, ( number ? number + '-' : '' ) + 'YeffoVault-' + ( v.box ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL' ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf' );
 			outEl.innerHTML = resultHtml( out, v, parseInt( box.getAttribute( 'data-quantity' ), 10 ) || 1 );
 		} ).catch( function ( error ) {
 			outEl.innerHTML = '<p class="ypn-vault__warn">Couldn’t build the file: ' + esc( error.message ) + '</p>';

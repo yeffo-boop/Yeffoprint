@@ -634,7 +634,83 @@ export function createVault(wasm) {
 		const h = Math.min(30, L.pens * N.p - 5);
 		return { w: 90, h, y: -L.penTop + h / 2 + 2 };
 	};
+	/* ---- photo lid: a picture-frame window through the lid. A HueForge tile drops in from the inside and a thin back clicks in behind it ----
+	   Nothing hangs: the lid prints outside down, so the window's lip lies on the plate and the pocket opens upward. */
+	const PHOTO = {
+		edge: 13, // from the lid's outside edge to the window
+		least: 45, // the smallest window worth a photo, either way
+		lip: 1, // what holds the tile in, this thick
+		over: 2, // and this wide
+		gap: 0.2,
+		tile: 2.4, // the thickest tile that fits
+		play: 0.05,
+		back: 1.2,
+		rim: 4.8,
+		wall: 2.2,
+		snap: 0.5, // how far the back's bumps reach into their groove
+	};
+	/* the window (w x h) and the tile behind it (tw x th), or null when the lid is too small. photo_area() in class-print-vault.php is a copy */
+	const photoArea = (L) => {
+		const w = L.w - 2 * PHOTO.edge,
+			h = L.d - 2 * PHOTO.edge,
+			q = 2 * PHOTO.over;
+		return Math.min(w, h) >= PHOTO.least ? { w, h, tw: w + q, th: h + q } : null;
+	};
+	/* Cuts the window into a finished lid. ribs = what has to stand on the inside of the lid; the ones over the window move to the back.
+	   Returns { lid, back }, both in the lid's own place (z = 0 is the lid's outside). The back prints flat, just like that. */
+	function photoLid(L, lid, ribs) {
+		const Q = PHOTO,
+			{ w, h, tw, th } = photoArea(L),
+			rr = (a, b, r) => CrossSection.square([a - 2 * r, b - 2 * r], true).offset(r, 'Round', 2, 48),
+			slab = (c, z0, z1) => c.extrude(z1 - z0).translate(0, 0, z0),
+			pw = tw + 2 * Q.gap,
+			ph = th + 2 * Q.gap,
+			zb = Q.lip + Q.tile + Q.play,
+			zc = zb + Q.back / 2,
+			clips = [];
+		const spots = (len) => (len > 70 ? [-0.3 * len, 0.3 * len] : [0]);
+		[1, -1].forEach((q) => {
+			spots(th).forEach((c) => clips.push(['x', q, c]));
+			spots(tw).forEach((c) => clips.push(['y', q, c]));
+		});
+		// moves something made for the wall at +x to one of the four walls
+		const at = (m, [axis, q, c], W, H) =>
+			'x' === axis ? (q > 0 ? m : m.mirror([1, 0, 0])).translate((q * W) / 2, c, 0) : (q > 0 ? m : m.mirror([1, 0, 0])).rotate([0, 0, 90]).translate(c, (q * H) / 2, 0);
+		// a ridge along the wall: sticks out p, half-height a at the wall and b at its tip
+		const ridge = (p, a, b, len, z) =>
+			new CrossSection([[[-1, -a], [0, -a], [p, -b], [p, b], [0, a], [-1, a]]], 'Positive')
+				.extrude(len)
+				.translate(0, 0, -len / 2)
+				.rotate([90, 0, 0])
+				.translate(0, 0, z);
+		// HueForge tiles have square corners, so the pocket's are nearly square too
+		const pocket = rr(pw, ph, 0.4),
+			top = 99;
+		const cuts = [
+			Manifold.hull([slab(rr(w + 1.6, h + 1.6, 3.8), -0.01, 0), slab(rr(w, h, 3), 0.8, 0.81)]),
+			slab(rr(w, h, 3), -1, Q.lip + 1),
+			slab(pocket, Q.lip, top),
+			Manifold.hull([slab(pocket, Q.rim - 0.4, Q.rim - 0.39), slab(rr(pw + 0.8, ph + 0.8, 0.8), Q.rim, Q.rim + 0.1)]),
+			...clips.map((k) => at(ridge(0.8, 0.95, 0.35, 14, zc), k, pw, ph)),
+		];
+		lid = now(lid.add(slab(rr(pw + 2 * Q.wall, ph + 2 * Q.wall, 4), Q.lip, Q.rim)).subtract(U(cuts)));
+		// the back: springy fingers around its edge, each with a bump that clicks into the lid's groove
+		const slot = 2,
+			finger = 12,
+			hole = Manifold.cylinder(top, 7, 7, 48).translate(tw > 70 ? 0 : tw * 0.31, -th / 2, -1), // a fingertip lifts it out here
+			slits = clips.map((k) =>
+				at(box(-slot - 1.4, -slot, -finger / 2 - 2, finger / 2 + 2, -1, top).add(box(-slot - 1.4, 1, finger / 2 + 0.8, finger / 2 + 2, -1, top)), k, tw, th),
+			),
+			bumps = clips.map((k) => at(ridge(Q.gap + Q.snap, Q.back / 2, 0.12, 6, Q.back / 2).intersect(box(-1, 3, -6, 6, 0, Q.back)).translate(0, 3, 0), k, tw, th));
+		let back = slab(rr(tw, th, 1), 0, Q.back).subtract(U(slits)).add(U(bumps));
+		if (ribs.length) {
+			const e = slot + 3.4; // clear of the fingers
+			back = back.add(U(ribs).intersect(box(-tw / 2 + e, tw / 2 - e, -th / 2 + e, th / 2 - e, zb + 0.2, top)).translate(0, 0, -zb));
+		}
+		return { lid, back: now(back.subtract(hole).translate(0, 0, zb)) };
+	}
 	/* o.snap  latch strength
+	   o.photo true = the lid is a frame for a photo tile (photoLid), in place of its art
    o.inlay { lid, name, ring3, ring10, rim }: true = that detail is its own color, set flush into the part (rim = the band around the base's top)
    o.art   { text, image, images: [ { key: filament, loops } ] }: customer's lid art as contours in mm (lid center = 0,0, +y = back)
    o.art.front: their text for the front, center = 0,0, as read from the front. No text = no plate there
@@ -642,9 +718,9 @@ export function createVault(wasm) {
 	function build(style, n3, n10, o = {}) {
 		const { snap = 0.58, inlay = {}, art = null } = o,
 			plain = false,
-			lidArt = !!art && [art.text, art.image, art.images].some((a) => a && a.length);
+			lidArt = !!o.photo || !!art && [art.text, art.image, art.images].some((a) => a && a.length);
 		const L = layout(style, n3, n10);
-		if (!L) return null;
+		if (!L || (o.photo && !photoArea(L))) return null;
 		const K = kit(L),
 			{ w, d, RIM, LH, S } = L,
 			parts = [],
@@ -804,10 +880,10 @@ export function createVault(wasm) {
 					.extrude(z + 1)
 					.translate(0, 0, -1);
 			};
-		if (L.pens) inD.push(...penLidRibs(L));
-		if ('cards' === L.set) inD.push(...cardRibs(L));
-		// stiffening ribs inside the lid
-		if (!plain) {
+		const keepers = L.pens ? penLidRibs(L) : 'cards' === L.set ? cardRibs(L) : [];
+		inD.push(...keepers);
+		// stiffening ribs inside the lid; a photo's frame does that job on its own
+		if (!plain && !o.photo) {
 			const n = Math.max(2, Math.round(L.IW / 38)),
 				y = L.ID / 2 + 0.3,
 				room = insideArea(L),
@@ -1136,6 +1212,11 @@ export function createVault(wasm) {
 				if (m.volume() > 0.05) images.push(['image:' + key, m, { lid: 1 }]);
 			});
 		D = now(D.subtract(U([lines, text, image, ...images.map(([, m]) => m)])));
+		if (o.photo) {
+			const framed = photoLid(L, D, keepers);
+			D = framed.lid;
+			extra.push(['photoback', framed.back, { lid: 1 }]);
+		}
 		if (inlay.lid) extra.push(['lettering', lines, { lid: 1 }]);
 		if (text && text.volume() > 0.01) extra.push(['text', text, { lid: 1 }]);
 		if (image && image.volume() > 0.01) extra.push(['image', image, { lid: 1 }]);
@@ -1216,5 +1297,5 @@ export function createVault(wasm) {
 			return { name: 'Screw', lid: false, len: s.len, m: m.translate(0, y, z) };
 		});
 	}
-	return { N, T, GEAR, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea, trayArea, insideArea };
+	return { N, T, GEAR, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea, trayArea, insideArea, PHOTO, photoArea };
 }

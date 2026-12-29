@@ -5,10 +5,12 @@
  * layout()), or a customer could order a case that can't be built. Also checks
  * the size text that carries the counts through the cart and the order, and
  * that the storage box holds what its page says, and that shipping's weight and
- * closed size (measure()) match sliced files and the model.
+ * closed size (measure()) match sliced files and the model, and that a photo
+ * lid's window (class-vault-photo.php) is the same size in both.
  */
 define( 'ABSPATH', __DIR__ );
 require __DIR__ . '/../yeffoprint-core/includes/woocommerce/class-print-vault.php';
+require __DIR__ . '/../yeffoprint-core/includes/woocommerce/class-vault-photo.php';
 
 $js = <<<'JS'
 const fs = require( 'fs' );
@@ -20,7 +22,7 @@ for ( let a = 0; a <= 102; a++ ) for ( let b = 0; b <= 42; b++ ) out.push( a + b
 for ( let pens = 0; pens <= 7; pens++ ) for ( let needles = 0; needles <= 30; needles++ ) for ( let pads = 0; pads <= 3; pads++ ) out.push( vault.layout( 'field', { pens, needles, pads } ) ? 1 : 0 );
 // A case's closed size: its hinges and latches stand out this far.
 const outside = {};
-const size = ( key, ...pick ) => { const L = vault.layout( 'field', ...pick ); if ( L ) outside[ key ] = [ L.w + 6.8, L.d + 24.7, L.H ].map( ( mm ) => Math.round( mm * 10 ) / 10 ); };
+const size = ( key, ...pick ) => { const L = vault.layout( 'field', ...pick ); const p = L && vault.photoArea( L ); if ( L ) outside[ key ] = [ L.w + 6.8, L.d + 24.7, L.H, p ? p.w : 0, p ? p.h : 0 ].map( ( mm ) => Math.round( mm * 10 ) / 10 ); };
 for ( let a = 0; a <= 100; a += 3 ) for ( let b = 0; b <= 40; b++ ) if ( a + b ) size( 'v' + a + ',' + b, a, b );
 for ( let pens = 1; pens <= 6; pens++ ) for ( let needles = 0; needles <= 27; needles++ ) for ( let pads = 0; pads <= 2; pads++ ) size( 'p' + [ pens, needles, pads ], { pens, needles, pads } );
 for ( const box of [ 's', 'm', 'l' ] ) for ( const set of [ '', 'bins', 'batteries', 'cards' ] ) size( 'b' + box + ',' + set, { box, set } );
@@ -96,6 +98,8 @@ $check( count( $outside ) > 1000, 'the model gave its closed sizes' );
 foreach ( $outside as $key => $mm ) {
 	$made = YeffoPrint_Print_Vault::measure( $text( $key ) );
 	$check( $made && abs( $made['w'] - $mm[0] ) < 0.2 && abs( $made['d'] - $mm[1] ) < 0.2 && abs( $made['h'] - $mm[2] ) < 0.2, $text( $key ) . ': the closed size matches the model' );
+	$photo = YeffoPrint_Vault_Photo::area( $text( $key ) ) ?? [ 'w' => 0, 'h' => 0 ];
+	$check( abs( $photo['w'] - $mm[3] ) < 0.06 && abs( $photo['h'] - $mm[4] ) < 0.06, $text( $key ) . ': the photo window matches the model' );
 }
 
 // Grams from slicing the model (PrusaSlicer, 3 walls, 8 top and bottom layers, 15% infill, PLA 1.32 g/cc).

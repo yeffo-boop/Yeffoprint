@@ -140,6 +140,11 @@ class YeffoPrint_Print_Controller {
 			return $design;
 		}
 
+		$photo = $design ? null : YeffoPrint_Vault_Photo::resolve( $request->get_param( 'photo' ), $print_id, $size );
+		if ( is_wp_error( $photo ) ) {
+			return $photo;
+		}
+
 		$picks = $design ? $design['picks'] : YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size, $front ) : [] );
 		if ( is_wp_error( $picks ) ) {
 			return $picks;
@@ -147,8 +152,8 @@ class YeffoPrint_Print_Controller {
 
 		$addons = $design ? $design['addons'] : YeffoPrint_Print_Meta::resolve_addons(
 			$print_id,
-			$request->get_param( 'text' ),
-			$request->get_param( 'image_id' ),
+			$photo ? '' : $request->get_param( 'text' ), // A photo takes the whole lid.
+			$photo ? 0 : $request->get_param( 'image_id' ),
 			$request->get_param( 'text_color' ),
 			$request->get_param( 'image_color' ),
 			$request->get_param( 'image_style' )
@@ -181,6 +186,7 @@ class YeffoPrint_Print_Controller {
 			YeffoPrint_Cart_Item_Keys::PRINT_PLATE       => $plate,
 			YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE => $addons['image_style'],
 			YeffoPrint_Cart_Item_Keys::PRINT_DESIGN      => $design['design'] ?? null,
+			YeffoPrint_Cart_Item_Keys::PRINT_PHOTO       => $photo,
 		] );
 		YeffoPrint_Cart_Pricing::allow_next_add( false );
 
