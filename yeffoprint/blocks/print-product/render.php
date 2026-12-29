@@ -89,9 +89,7 @@ if ( $vault ) {
 	foreach ( $vault_counts as $counter ) {
 		$start_total += $counter[2] * $counter[4];
 	}
-	if ( in_array( $vault['holds'], [ 'caddy', 'station' ], true ) ) {
-		$start_total = ceil( round( $start_total, 2 ) ); // As YeffoPrint_Print_Vault::price() does.
-	}
+	$start_total = ceil( round( $start_total, 2 ) ); // As YeffoPrint_Print_Vault::price() does.
 	if ( $vault['options'] ) {
 		// The storage box starts as a medium, with compartments when they're on sale.
 		$box_start    = 'm';
