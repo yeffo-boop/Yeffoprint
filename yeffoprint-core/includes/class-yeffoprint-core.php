@@ -168,6 +168,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-product.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-vault.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-vault-designs.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-vault-photo.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/class-print-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/uploads/class-secure-upload.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/custom-orders/class-custom-order-meta.php';
@@ -313,6 +314,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Sticker_Size_Meta();
 		new YeffoPrint_Print_Meta();
 		new YeffoPrint_Print_Vault();
+		new YeffoPrint_Vault_Photo();
 		new YeffoPrint_Label_Color_Meta();
 		new YeffoPrint_Label_Svg();
 		add_action( 'init', [ 'YeffoPrint_Field_Schema', 'maybe_add_extra_text' ], 32 );

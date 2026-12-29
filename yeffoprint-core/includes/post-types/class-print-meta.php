@@ -1201,6 +1201,12 @@ class YeffoPrint_Print_Meta {
 			$rows[] = [ 'label' => __( 'Front text', 'yeffoprint-core' ), 'value' => $front, 'url' => '' ];
 		}
 
+		$photo = $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_PHOTO ] ?? null;
+		if ( $photo ) {
+			$url    = (string) wp_get_attachment_url( $photo['image_id'] );
+			$rows[] = [ 'label' => __( 'Photo lid', 'yeffoprint-core' ), 'value' => $url ? wp_basename( $url ) : __( 'Uploaded photo', 'yeffoprint-core' ), 'url' => $url ];
+		}
+
 		if ( '' !== $text ) {
 			/* translators: %s: where on the print, e.g. "Lid" */
 			$rows[] = [ 'label' => sprintf( __( '%s text', 'yeffoprint-core' ), $area ), 'value' => $text, 'url' => '' ];
@@ -1258,10 +1264,11 @@ class YeffoPrint_Print_Meta {
 	/**
 	 * The size's price (or base price) plus every picked color's extra
 	 * charge plus any lid text / image charge, per item — read live,
-	 * never cached in the cart. $design = a YeffoVault's PRINT_DESIGN.
+	 * never cached in the cart. $design = a YeffoVault's PRINT_DESIGN,
+	 * $photo = its PRINT_PHOTO.
 	 */
-	public static function unit_price( int $print_id, array $picks, string $size = '', string $text = '', int $image_id = 0, string $plate = '', string $image_mode = 'single', string $front_text = '', ?array $design = null ): float {
-		$price = self::price_for_size( $print_id, $size ) + YeffoPrint_Print_Vault::front_price( $print_id, $front_text ) + self::plate_price( $print_id, $plate );
+	public static function unit_price( int $print_id, array $picks, string $size = '', string $text = '', int $image_id = 0, string $plate = '', string $image_mode = 'single', string $front_text = '', ?array $design = null, ?array $photo = null ): float {
+		$price = self::price_for_size( $print_id, $size ) + YeffoPrint_Vault_Photo::price( $photo ) + YeffoPrint_Print_Vault::front_price( $print_id, $front_text ) + self::plate_price( $print_id, $plate );
 
 		// A special design is one price: its lid picture and filaments are in it.
 		if ( $design ) {

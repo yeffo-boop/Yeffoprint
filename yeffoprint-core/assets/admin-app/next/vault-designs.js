@@ -92,6 +92,15 @@
 			} ).join( '' );
 		}
 
+		/** Photo lids: one switch and price for every YeffoVault (class-vault-photo.php). */
+		function photoCard() {
+			return '<form class="ypn-card ypn-vd__photo" data-vd-photo><div><h3 class="ypn-card__title">Photo lids <span class="ypn-pill' + ( data.photo.on ? ' ypn-pill--grn' : '' ) + '">' + ( data.photo.on ? 'On sale' : 'Hidden' ) + '</span></h3>' +
+				'<p class="ypn-muted">Customers put their own photo on the lid of any YeffoVault big enough for one. You make the tile in HueForge from the picture on the order page. While it’s off, only you see it on the product pages.</p></div>' +
+				'<label class="ypn-gw__f"><span>Added to the case price ($)</span><input type="number" min="0" max="500" step="0.5" name="price" value="' + escAttr( data.photo.price ) + '"></label>' +
+				'<label class="ypn-switch"><input type="checkbox" name="on"' + ( data.photo.on ? ' checked' : '' ) + '><i></i><span>On sale</span></label>' +
+				'<button type="submit" class="ypn-btn">Save</button></form>';
+		}
+
 		function list() {
 			if ( ! document.body.contains( viewEl ) ) {
 				return;
@@ -101,6 +110,7 @@
 				'<section class="ypn-card ypn-gw__top"><div><h3 class="ypn-card__title">Special designs</h3>' +
 					'<p class="ypn-muted">Add a look once and customers can pick it on every YeffoVault, in any size. New cases get it too when they go on sale.</p></div>' +
 					'<button type="button" class="ypn-btn ypn-btn--primary" data-vd-edit="">Add a design</button></section>' +
+				photoCard() +
 				( data.designs.length ? '<div class="ypn-vd__list">' + cards() + '</div>' : '<p class="ypn-muted">No designs yet. Customers only see “Pick a look” once one is on sale.</p>' );
 		}
 
@@ -437,6 +447,9 @@
 			if ( e.target.hasAttribute( 'data-vd-form' ) ) {
 				e.preventDefault();
 				save( e.target.querySelector( '[type="submit"]' ) );
+			} else if ( e.target.hasAttribute( 'data-vd-photo' ) ) {
+				e.preventDefault();
+				run( e.target.querySelector( '[type="submit"]' ), post( '/photo', { on: e.target.elements.on.checked, price: Number( e.target.elements.price.value ) || 0 } ) );
 			}
 		} );
 

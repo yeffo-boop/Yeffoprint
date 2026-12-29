@@ -82,6 +82,9 @@ import( pathToFileURL( copy ).href ).then( ( { plan } ) => {
 	const run = ( c ) => { try { return plan( o, c, 3, petg ).map( ( p ) => p.name + ':' + p.colors.join( '' ) ).join( '|' ); } catch ( e ) { return 'refused'; } };
 	const all = { lid: 'a', lettering: 'b', base: 'a', name: 'b', insert: 'a', ring3: 'b', latch: 'a' };
 	console.log( [ all, { ...all, latch: 'n' }, { ...all, base: 'n', name: 'm' }, { ...all, insert: 'n', ring3: 'n', latch: 'n' }, { ...all, lettering: 'n' }, { ...all, insert: 'c', ring3: 'd', latch: 'a' } ].map( run ).join( '\n' ) );
+	// A photo lid's back is the lid's material and prints on its own plate.
+	o.parts.push( [ 'photoback', box( 80, 60, 5 ) ] );
+	console.log( run( { ...all, lid: 'n', lettering: 'n' } ) );
 } );
 JS;
 $plates = trim( (string) shell_exec( 'node -e ' . escapeshellarg( $js ) . ' ' . escapeshellarg( __DIR__ . '/../yeffoprint-core/assets/vault/yeffovault-3mf.js' ) . ' 2>/dev/null' ) );
@@ -92,6 +95,7 @@ $want   = implode( "\n", [
 	'1 Lid:ab|2 Base:a|3 Insert and small parts (PETG):n|4 Small parts (PLA):ab',
 	'refused',
 	'1 Lid:ab|2 Base:a|3 Insert:cd|4 Small parts:ab',
+	'1 Lid:n|2 Base:a|3 Insert and small parts:ab|4 Photo back:n',
 ] );
 $check( $want === $plates, "plates keep materials apart:\n$plates" );
 

@@ -6,6 +6,7 @@
  * - POST   /admin/vault-designs            save one; no id = a new one
  * - DELETE /admin/vault-designs/{id}
  * - POST   /admin/vault-designs/{id}/up    earlier in the customer's list
+ * - POST   /admin/vault-designs/photo      photo lids: on or off, and their price (class-vault-photo.php)
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -21,6 +22,7 @@ class YeffoPrint_Admin_Vault_Designs_Controller {
 	public function register_routes(): void {
 		$this->route( '', 'GET', static fn() => true );
 		$this->route( '', 'POST', static fn( \WP_REST_Request $r ) => YeffoPrint_Vault_Designs::save( (array) $r->get_json_params() ) );
+		$this->route( '/photo', 'POST', static fn( \WP_REST_Request $r ) => YeffoPrint_Vault_Photo::save( (array) $r->get_json_params() ) );
 		$this->route( '/(?P<id>d\d+)', 'DELETE', static function ( \WP_REST_Request $r ) {
 			YeffoPrint_Vault_Designs::delete( (string) $r['id'] );
 			return true;

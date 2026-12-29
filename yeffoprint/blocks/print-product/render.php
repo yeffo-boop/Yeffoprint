@@ -566,7 +566,11 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					<input type="hidden" name="plate" value="<?php echo esc_attr( $plates[0]['key'] ); ?>" data-price="<?php echo esc_attr( (string) $plates[0]['price'] ); ?>" data-name="<?php echo esc_attr( $plates[0]['name'] ); ?>" />
 				<?php endif; ?>
 
-				<?php if ( $addons['text'] || $addons['image'] ) : ?>
+				<?php
+				// A photo printed into the lid (yeffoprint-core's class-vault-photo.php). Only staff see it until it's switched on.
+				$photo_lid = $vault && class_exists( 'YeffoPrint_Vault_Photo' ) && YeffoPrint_Vault_Photo::offered( (int) $print_id ) ? YeffoPrint_Vault_Photo::settings() : null;
+				?>
+				<?php if ( $addons['text'] || $addons['image'] || $photo_lid ) : ?>
 					<?php // Both off until ticked, so the upcharge is always the customer's own choice. ?>
 					<div class="yp-print-addons" data-yp-addons>
 						<p class="yp-print__section-title">
@@ -574,6 +578,40 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 							<?php echo esc_html( $vault ? __( 'Personalize it', 'yeffoprint' ) : sprintf( __( 'Personalize the %s', 'yeffoprint' ), $area ) ); ?>
 							<span class="yp-print-addons__optional"><?php esc_html_e( 'Optional', 'yeffoprint' ); ?></span>
 						</p>
+
+						<?php if ( $photo_lid ) : ?>
+							<div class="yp-print-addon yp-print-photo" data-yp-addon="photo">
+								<?php if ( ! $photo_lid['on'] ) : ?>
+									<p class="yp-print-photo__staff"><?php esc_html_e( 'Only you can see this. Customers will once you switch photo lids on under Catalog › Special designs.', 'yeffoprint' ); ?></p>
+								<?php endif; ?>
+								<label class="yp-print-addon__toggle">
+									<input type="checkbox" data-yp-addon-toggle data-price="<?php echo esc_attr( (string) $photo_lid['price'] ); ?>" />
+									<span>
+										<strong><?php esc_html_e( 'Put your photo on the lid', 'yeffoprint' ); ?></strong>
+										<small><?php esc_html_e( 'A real photo, 3D printed in raised layers of color', 'yeffoprint' ); ?></small>
+										<?php if ( $photo_lid['price'] > 0 ) : ?>
+											<em>+<?php echo esc_html( $money( $photo_lid['price'] ) ); ?></em>
+										<?php endif; ?>
+									</span>
+								</label>
+								<div class="yp-print-addon__body" data-yp-addon-body hidden>
+									<label class="yp-print-addon__file">
+										<input type="file" accept="image/jpeg,image/png" data-yp-photo-file />
+										<span data-yp-photo-label><?php esc_html_e( 'Choose a photo', 'yeffoprint' ); ?></span>
+									</label>
+									<div class="yp-print-photo__place" data-yp-photo-place hidden>
+										<canvas class="yp-print-photo__crop" data-yp-photo-crop tabindex="0" role="img" aria-label="<?php esc_attr_e( 'Your photo as it will be cropped. Drag it, or use the arrow keys, to move it.', 'yeffoprint' ); ?>"></canvas>
+										<p class="yp-print-addon__hint"><?php esc_html_e( 'Drag the photo to move it.', 'yeffoprint' ); ?></p>
+										<label class="yp-print-image-place__row">
+											<span><?php esc_html_e( 'Zoom', 'yeffoprint' ); ?> <output data-yp-photo-zoom-out>100%</output></span>
+											<input type="range" min="100" max="300" step="5" value="100" data-yp-photo-zoom />
+										</label>
+									</div>
+									<p class="yp-print-photo__hint" data-yp-photo-hint role="status" aria-live="polite"></p>
+									<p class="yp-print-addon__hint"><?php esc_html_e( 'Bright photos with one clear subject work best. It prints in a few filament colors, so shades are close to your photo, not exact. We’ll email you a proof before we print. Use a photo you took or have permission to use. JPG or PNG.', 'yeffoprint' ); ?></p>
+								</div>
+							</div>
+						<?php endif; ?>
 
 						<?php if ( $addons['text'] ) : ?>
 							<div class="yp-print-addon" data-yp-addon="text">

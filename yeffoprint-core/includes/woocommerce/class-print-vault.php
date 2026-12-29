@@ -350,7 +350,7 @@ class YeffoPrint_Print_Vault {
 	 * as layout(), penLayout() and boxLayout() in yeffovault-model.js place
 	 * them. Null when the size text isn't a case that can be made.
 	 */
-	private static function room( string $size ): ?array {
+	public static function room( string $size ): ?array {
 		$box = self::parse_box( $size );
 		if ( $box ) {
 			return self::BOX_ROOM[ $box[0] ];
@@ -640,6 +640,7 @@ class YeffoPrint_Print_Vault {
 			'image_url'   => (string) ( $snapshot['image_url'] ?? '' ),
 			'image_color' => $color( $snapshot['image_color'] ?? [] ),
 			'image_style' => $snapshot['image_style'] ?? null,
+			'photo'       => YeffoPrint_Vault_Photo::order_payload( $item, $snapshot ),
 		];
 	}
 
@@ -653,6 +654,7 @@ class YeffoPrint_Print_Vault {
 		$ver = substr( md5( $hash ), 0, 12 );
 		return [
 			'art'       => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'yeffovault-art.js' ),
+			'photoTools' => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'yeffovault-photo.js' ),
 			'worker'    => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'yeffovault-worker.js' ),
 			'font'      => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . 'assets/fonts/geist-800.ttf' ),
 		];
