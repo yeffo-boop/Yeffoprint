@@ -412,6 +412,12 @@
 			c.font = '800 92px Arial'; c.textAlign = 'center'; c.textBaseline = 'middle'; c.fillText( '0', 0, 0 );
 		} );
 		put( g, new THREE.PlaneGeometry( 3.6, 7 ), new THREE.MeshStandardMaterial( { map: dose, roughness: 0.4 } ), 0, 121, R - 0.3 );
+		if ( 'up' === p.type ) {
+			// The pen station holds them standing.
+			g.position.set( p.x, p.y, p.z );
+			group.add( g );
+			return;
+		}
 		g.rotation.x = -Math.PI / 2;
 		var laid = new THREE.Group();
 		laid.add( g );
@@ -571,11 +577,39 @@
 		} );
 	}
 
+	/** A 3 mL pen cartridge standing on its plunger end. */
+	function addCartridge( p, group ) {
+		var g = new THREE.Group();
+		put( g, lathe( [ [ 0, 0 ], [ 4.6, 0 ], [ 5.7, 1 ], [ 5.7, 54 ], [ 3.6, 58 ], [ 3.6, 60 ] ], 40 ), glassMat() ).castShadow = false;
+		put( g, lathe( [ [ 0, 2 ], [ 5.2, 2 ], [ 5.2, 10 ], [ 0, 10 ] ], 32 ), plastic( 0x3a404a, 0.6 ) );
+		put( g, lathe( [ [ 0, 10 ], [ 5.1, 10 ], [ 5.1, 50 ], [ 0, 50 ] ], 32 ), soft( new THREE.MeshPhysicalMaterial( { color: 0xd9eef5, transparent: true, opacity: 0.35, roughness: 0.1 } ) ) );
+		put( g, lathe( [ [ 0, 58 ], [ 4.1, 58 ], [ 4.1, 63.4 ], [ 0, 63.4 ] ], 32 ), new THREE.MeshStandardMaterial( { color: 0xc9ccd0, metalness: 1, roughness: 0.3 } ) );
+		g.position.set( p.x, p.y, p.z );
+		group.add( g );
+	}
+
+	/** Alcohol pads standing in the pen station's slot. */
+	function addSwabs( p, group ) {
+		var side = plastic( 0xe8ecf1, 0.45 );
+		var face = soft( new THREE.MeshPhysicalMaterial( { color: 0xd8d8d8, roughness: 0.38, map: drawn( 512, 512, function ( c ) {
+			c.fillStyle = '#f6f8fb'; c.fillRect( 0, 0, 512, 512 );
+			c.fillStyle = '#1b5fa8'; c.fillRect( 0, 50, 512, 150 );
+			c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '800 62px Arial';
+			c.fillText( 'ALCOHOL', 256, 116 ); c.fillText( 'PREP PAD', 256, 180 );
+		} ) } ) );
+		var geo = new THREE.BoxGeometry( 50, 50, 1.1 );
+		for ( var i = 0; i < 8; i++ ) {
+			put( group, geo, [ side, side, side, side, face, side ], p.x + Math.sin( i * 5 ) * 0.5, p.y + 25.2 + Math.sin( i * 3 ) * 0.8, p.z - 4.6 + i * 1.32 ).rotation.x = -0.03;
+		}
+	}
+
 	/** Shows what the case is for: a sample of everything it holds. */
 	function addContents( slots, group ) {
 		var of = function ( type ) { return slots.filter( function ( s ) { return s.type === type; } ); };
 		addVials( of( 's' ).concat( of( 'l' ) ), group );
-		of( 'pen' ).forEach( function ( p, i ) { addPen( p, i, group ); } );
+		of( 'pen' ).concat( of( 'up' ) ).forEach( function ( p, i ) { addPen( p, i, group ); } );
+		of( 'cart' ).forEach( function ( p ) { addCartridge( p, group ); } );
+		of( 'swab' ).forEach( function ( p ) { addSwabs( p, group ); } );
 		addNeedles( of( 'ndl' ), group );
 		addPads( of( 'pad' ), group );
 		addBatteries( of( 'aa' ), 7.05, 50.5, 0xb87333, group );
@@ -785,7 +819,7 @@
 			return mesh;
 		} );
 		addContents( m.slots, vialGroup );
-		dims = { W: m.size.w, D: m.size.d, H: m.hinge.y, T: m.size.h - m.hinge.y };
+		dims = { W: m.size.w, D: m.size.d, H: m.hinge.y, T: m.size.h - m.hinge.y, stand: !! m.stand };
 		frame();
 		dirty++;
 	}
@@ -802,6 +836,12 @@
 
 	function frame() {
 		if ( ! dims ) {
+			return;
+		}
+		if ( dims.stand ) {
+			// The pen station: no lid, but full pens stand well above it.
+			dist = Math.max( Math.hypot( dims.W, dims.D ) * 1.3 / ( camera.aspect || 1.16 ), 235 ) / ( 2 * Math.tan( 14 * Math.PI / 180 ) ) + dims.D * 0.4;
+			target.set( 0, 68, 0 );
 			return;
 		}
 		var open = 'open' === state.view;
