@@ -209,6 +209,7 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
 										data-finish="<?php echo esc_attr( $color['finish'] ); ?>"
 										data-image="<?php echo esc_attr( $color['image_url'] ); ?>"
 										data-extra="<?php echo esc_attr( (string) $color['extra_charge'] ); ?>"
+										data-material="<?php echo esc_attr( $color['material'] ); ?>"
 										<?php checked( $color['id'], $picked_id ); ?>
 										<?php disabled( $out ); ?>
 									/>
@@ -239,7 +240,7 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
 /** One part's color choice. */
 $slot_fieldset = static function ( int $index, array $slot, int $number ) use ( $filament_picker, $pick_for ): void {
 	?>
-	<fieldset class="yp-print-slot" data-yp-slot="<?php echo (int) $index; ?>"<?php echo '' !== ( $slot['part'] ?? '' ) ? ' data-yp-part="' . esc_attr( $slot['part'] ) . '"' : ''; ?>>
+	<fieldset class="yp-print-slot" data-yp-slot="<?php echo (int) $index; ?>" data-yp-piece="<?php echo esc_attr( $slot['piece'] ); ?>"<?php echo '' !== ( $slot['part'] ?? '' ) ? ' data-yp-part="' . esc_attr( $slot['part'] ) . '"' : ''; ?>>
 		<legend class="yp-print-slot__head">
 			<?php if ( $number ) : ?>
 				<span class="yp-print-slot__num" aria-hidden="true"><?php echo (int) $number; ?></span>
@@ -258,7 +259,7 @@ $slot_fieldset = static function ( int $index, array $slot, int $number ) use ( 
 
 $addon_swatches = static function ( string $name, string $label ) use ( $print, $filament_picker ): void {
 	?>
-	<div class="yp-print-addon__colors" data-yp-addon-colors>
+	<div class="yp-print-addon__colors" data-yp-addon-colors data-yp-piece="lid">
 		<p class="yp-print-addon__colors-head">
 			<strong><?php echo esc_html( $label ); ?></strong>
 		</p>

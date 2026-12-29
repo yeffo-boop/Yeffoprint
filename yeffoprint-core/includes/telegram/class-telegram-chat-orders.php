@@ -729,7 +729,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 	private const PRINTS_PER_PAGE = 8;
 
 	/** Most color buttons shown for one choice (Telegram allows 100 buttons; more is unreadable). */
-	private const MAX_COLOR_BUTTONS = 30;
+	private const MAX_COLOR_BUTTONS = 90;
 
 	private static function asks_for_prints( string $text ): bool {
 		return (bool) preg_match( '/^\s*(show (me )?(the |your )?)?(3\s*-?d( prints?)?|prints?)\s*[?!.]*\s*$/i', $text );
@@ -858,7 +858,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 			$draft['text'] = '';
 			$label         = (string) ( $message['text'] ?? '' ) . ' ' . __( 'No thanks', 'yeffoprint-core' );
 		} elseif ( 'px' === $action ) {
-			$color = self::in_stock_color( array_values( YeffoPrint_Print_Meta::get_filaments() ), absint( $parts[2] ?? 0 ) );
+			$color = self::in_stock_color( self::text_filaments( $draft ), absint( $parts[2] ?? 0 ) );
 			if ( ! $color ) {
 				return;
 			}
@@ -922,6 +922,12 @@ class YeffoPrint_Telegram_Chat_Orders {
 		return $payload ? $payload['slots'] : [];
 	}
 
+	/** The filaments lid text can print in on the lid color this draft has: the lid's own material only. */
+	private static function text_filaments( array $draft ): array {
+		$picks = YeffoPrint_Print_Meta::resolve_picks( (int) $draft['print_id'], array_map( 'intval', (array) $draft['colors'] ) );
+		return YeffoPrint_Print_Meta::lid_filaments( is_wp_error( $picks ) ? 0 : YeffoPrint_Print_Meta::lid_pick( (int) $draft['print_id'], $picks ) );
+	}
+
 	private static function in_stock_color( array $colors, int $id ): ?array {
 		foreach ( $colors as $color ) {
 			if ( (int) $color['id'] === $id && ! empty( $color['in_stock'] ) ) {
@@ -978,8 +984,17 @@ class YeffoPrint_Telegram_Chat_Orders {
 		}
 
 		$addons = YeffoPrint_Print_Meta::get_addons( $print_id );
+		$fits   = self::text_filaments( $draft );
+		if ( ! $fits && '' !== (string) $draft['text'] ) {
+			// Their text can't print into this lid, e.g. our only PETG color.
+			/* translators: %s: where on the print, e.g. "lid" */
+			self::send( $chat_id, sprintf( __( 'We don’t have a filament that sticks to that %1$s color and shows up on it, so this one is without %1$s text. Want text? Pick another %1$s color.', 'yeffoprint-core' ), strtolower( $addons['area'] ) ) );
+			$draft['text'] = '';
+		} elseif ( $draft['text_color'] && ! isset( $fits[ $draft['text_color'] ] ) ) {
+			$draft['text_color'] = 0; // Read from the chat, but it won't stick to the lid they picked: ask again.
+		}
 		if ( null === $draft['text'] ) {
-			if ( ! $addons['text'] ) {
+			if ( ! $addons['text'] || ! $fits ) {
 				$draft['text'] = '';
 			} else {
 				$session['print_draft'] = $draft;
@@ -998,7 +1013,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 		}
 
 		if ( '' !== $draft['text'] && ! $draft['text_color'] ) {
-			$keyboard = self::color_keyboard( 'px', array_values( YeffoPrint_Print_Meta::get_filaments() ), false ); // Lid text color has no extra charge.
+			$keyboard = self::color_keyboard( 'px', array_values( $fits ), false ); // Lid text color has no extra charge.
 			if ( $keyboard ) {
 				/* translators: %s: where on the print, e.g. "lid" */
 				self::send( $chat_id, sprintf( __( 'Tap a color for the %s text:', 'yeffoprint-core' ), $addons['area'] ), null, $keyboard );

@@ -61,17 +61,22 @@
 		var use = function ( part, pick ) {
 			if ( pick ) {
 				colors[ part ] = String( pick.id );
-				palette[ pick.id ] = { hex: pick.hex, name: pick.name };
+				palette[ pick.id ] = { hex: pick.hex, name: pick.name, material: pick.material };
 			}
 		};
 		Object.keys( v.colors ).forEach( function ( part ) { use( part, v.colors[ part ] ); } );
 		use( 'text', v.text_color );
 		use( 'image', v.image_color );
-		( ( v.image_style && v.image_style.matches ) || [] ).concat( v.tray ? v.tray.matches : [] ).forEach( function ( m ) {
-			if ( m.filament_id ) {
-				palette[ m.filament_id ] = { hex: m.hex, name: m.name };
-			}
-		} );
+		// A logo prints into the lid and a tray picture into the insert, so they're made of the same material.
+		var add = function ( matches, on ) {
+			( matches || [] ).forEach( function ( m ) {
+				if ( m.filament_id ) {
+					palette[ m.filament_id ] = { hex: m.hex, name: m.name, material: on ? on.material : 'PLA' };
+				}
+			} );
+		};
+		add( v.image_style && v.image_style.matches, v.colors.lid );
+		add( v.tray && v.tray.matches, v.colors.insert );
 
 		var order = { style: v.style, n3: v.n3, n10: v.n10, pens: v.pens, box: v.box, colors: colors, palette: palette, title: title };
 		return import( cfg.art ).then( function ( mod ) {
@@ -104,8 +109,11 @@
 				return '<span class="ypn-vault__color"><i style="background:' + escAttr( c.hex ) + '"></i>' + esc( out.slots.indexOf( id ) + 1 + ' ' + c.name ) + '</span>';
 			} ).join( ' ' ) + '</li>';
 		} ).join( '' );
+		// Anything but PLA needs the spool's own preset.
+		var other = out.slots.filter( function ( id ) { return 'PLA' !== ( out.palette[ id ].material || 'PLA' ); } ).map( function ( id ) { return out.slots.indexOf( id ) + 1 + ' ' + out.palette[ id ].name + ' is ' + out.palette[ id ].material; } );
 		return '<p>Downloaded. Open it in Bambu Studio, match each numbered color to its spool, and slice every plate.' + ( quantity > 1 ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
 			'<ul>' + lines + '</ul>' +
+			( other.length ? '<p class="ypn-vault__warn">' + esc( other.join( ', ' ) ) + '. In Bambu Studio, set that slot to your spool’s own preset. It never shares a plate with PLA.</p>' : '' ) +
 			'<p>' + Object.keys( screws ).map( function ( len ) { return screws[ len ] + ' M3x' + len + ' screws'; } ).join( ', ' ) + ' for each case.' +
 				( v.plate && 'Standard' !== v.plate ? ' Print the lid and base on the ' + esc( v.plate ) + ' plate.' : '' ) +
 				( v.front_text && v.colors.name && v.colors.base && v.colors.name.id !== v.colors.base.id ? ' Glue the small text plate into the front.' : '' ) +

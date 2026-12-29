@@ -50,8 +50,12 @@ function bounds(solids) {
 	return { w: max[0] - min[0], d: max[1] - min[1], h: max[2] - min[2], c: [0, 1, 2].map((i) => (min[i] + max[i]) / 2) };
 }
 
-/** Pieces that print as one object, grouped onto plates of at most `maxColors` colors. */
-export function plan(o, colors, maxColors) {
+/**
+ * Pieces that print as one object, grouped onto plates of at most `maxColors`
+ * colors. PLA and PETG never share a plate: they need different temperatures
+ * and don't stick to each other. materials = { color key: 'PLA' | 'PETG' | … }.
+ */
+export function plan(o, colors, maxColors, materials = {}) {
 	const objects = [];
 	const add = (name, parts, brim) => {
 		const pieces = parts.flatMap((part) => o.parts.filter(([n]) => n === part).slice(0, 1));
@@ -78,13 +82,27 @@ export function plan(o, colors, maxColors) {
 		{ name: '1 Lid', objects: [lid] },
 		{ name: '2 Base', objects: [base] },
 	];
-	const together = insert ? [insert, ...small] : small;
-	const shared = place({ objects: together });
-	if (used(together).size <= maxColors && shared && shared.tower) {
-		plates.push({ name: insert ? '3 Insert and small parts' : '3 Small parts', objects: together });
-	} else {
-		plates.push({ name: '3 Insert', objects: [insert] }, { name: '4 Small parts', objects: small });
-	}
+	const material = (key) => materials[key] || 'PLA';
+	const groups = new Map(); // The insert and small parts, by material.
+	(insert ? [insert, ...small] : small).forEach((x) => {
+		const kind = material(x.pieces[0].color);
+		groups.set(kind, [...(groups.get(kind) || []), x]);
+	});
+	groups.forEach((group, name) => {
+		const say = (what) => plates.length + 1 + ' ' + what + (groups.size > 1 ? ' (' + name + ')' : '');
+		const tray = group.includes(insert);
+		const shared = place({ objects: group });
+		if (!tray || 1 === group.length || (used(group).size <= maxColors && shared && shared.tower)) {
+			plates.push({ name: say(!tray ? 'Small parts' : 1 === group.length ? 'Insert' : 'Insert and small parts'), objects: group });
+		} else {
+			plates.push({ name: say('Insert'), objects: [insert] });
+			plates.push({ name: say('Small parts'), objects: group.filter((x) => x !== insert) });
+		}
+	});
+	plates.forEach((plate) => {
+		const kinds = new Set([...used(plate.objects)].map(material));
+		if (kinds.size > 1) throw new Error(plate.name + ' mixes ' + [...kinds].join(' and ') + ', which don’t stick to each other');
+	});
 	plates.forEach((plate) => {
 		plate.colors = [...used(plate.objects)];
 		plate.at = place(plate);
@@ -133,11 +151,47 @@ function flush(from, to) {
 	return Math.round(Math.min(700, 160 + 420 * Math.max(0, lum(b) - lum(a)) + 90 * far));
 }
 
-function projectSettings(profile, hexes, tower, plates) {
+/**
+ * What a PETG slot changes from the PLA profile: the middle of the ranges
+ * Bambu Lab prints on its PETG Basic spools (nozzle 230 to 260, plate 65 to
+ * 75), a gentle fan and a slower flow. A safe start; picking the spool's own
+ * preset in Bambu Studio replaces it.
+ */
+const PETG = {
+	filament_type: 'PETG',
+	filament_ids: '',
+	filament_settings_id: 'YeffoDesign PETG',
+	nozzle_temperature: '250',
+	nozzle_temperature_initial_layer: '250',
+	nozzle_temperature_range_low: '230',
+	nozzle_temperature_range_high: '260',
+	hot_plate_temp: '70',
+	hot_plate_temp_initial_layer: '70',
+	textured_plate_temp: '70',
+	textured_plate_temp_initial_layer: '70',
+	eng_plate_temp: '70',
+	eng_plate_temp_initial_layer: '70',
+	effect_plate_temp: '70',
+	effect_plate_temp_initial_layer: '70',
+	filament_density: '1.25',
+	filament_flow_ratio: '0.95',
+	filament_max_volumetric_speed: '10',
+	fan_min_speed: '20',
+	fan_max_speed: '50',
+	additional_cooling_fan_speed: '0',
+	slow_down_layer_time: '10',
+	temperature_vitrification: '65',
+	filament_dev_ams_drying_temperature: '65',
+	filament_dev_ams_drying_time: '8',
+};
+
+function projectSettings(profile, slots, tower, plates) {
+	const hexes = slots.map((c) => c.hex);
 	const n = hexes.length;
 	const s = JSON.parse(JSON.stringify(profile.settings));
 	profile.perFilament.forEach((k) => {
-		s[k] = hexes.flatMap(() => profile.settings[k]);
+		const petg = (c) => 'PETG' === c.material && k in PETG;
+		s[k] = slots.flatMap((c) => (petg(c) ? profile.settings[k].map(() => PETG[k]) : profile.settings[k]));
 	});
 	s.filament_colour = hexes.map((h) => h.toUpperCase());
 	s.filament_self_index = hexes.flatMap((_, i) => [String(i + 1), String(i + 1)]);
@@ -152,16 +206,16 @@ function projectSettings(profile, hexes, tower, plates) {
 
 /**
  * o        what model build() returned
- * order    { title, colors: { part: key }, palette: { key: { hex, name } } }
+ * order    { title, colors: { part: key }, palette: { key: { hex, name, material } } }
  * settings { maxColors } how many spools the printer can load at once
  * Returns { blob, plates: [ { name, colors: [ key ] } ], tower }
  */
 export async function project(o, order, profile, { maxColors = 3 } = {}) {
-	const plates = plan(o, order.colors, maxColors);
+	const materials = Object.fromEntries(Object.entries(order.palette).map(([key, c]) => [key, c.material]));
+	const plates = plan(o, order.colors, maxColors, materials);
 	const lost = plates.find((p) => !p.at);
 	if (lost) throw new Error(lost.name + ' does not fit on the plate');
 	const keys = [...new Set(plates.flatMap((p) => p.colors))];
-	const hexes = keys.map((k) => order.palette[k].hex);
 	const slot = (key) => keys.indexOf(key) + 1;
 	const tower = plates.every((p) => p.at.tower);
 	const files = [];
@@ -234,7 +288,7 @@ export async function project(o, order, profile, { maxColors = 3 } = {}) {
 	);
 	files.push(
 		['Metadata/model_settings.config', `${XML}<config>\n${config}${plateXml}  <assemble>\n  </assemble>\n</config>\n`],
-		['Metadata/project_settings.config', projectSettings(profile, hexes, tower, plates)],
+		['Metadata/project_settings.config', projectSettings(profile, keys.map((k) => order.palette[k]), tower, plates)],
 		[
 			'Metadata/slice_info.config',
 			`${XML}<config>\n  <header>\n    <header_item key="X-BBL-Client-Type" value="slicer"/>\n    <header_item key="X-BBL-Client-Version" value="${APP}"/>\n  </header>\n</config>\n`,

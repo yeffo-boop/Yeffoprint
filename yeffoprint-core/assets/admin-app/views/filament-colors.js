@@ -84,7 +84,7 @@
 		var allColors = [];
 
 		viewEl.innerHTML =
-			'<p class="yp-app__intro">Every filament your 3D prints can use. Customers see each one\'s photo, name and brand in the filament picker, grouped as Solid, Matte, Silk or Specialty. Each item picks which of these it offers per part. Turn off In stock when you run out and that filament greys out on the site until you turn it back on.</p>' +
+			'<p class="yp-app__intro">Every filament your 3D prints can use. Customers see each one\'s photo, name and brand in the filament picker, grouped as Solid, Matte, Silk or Specialty. Every active filament is offered on every part of every 3D print, so a new one shows up everywhere as soon as you add it. Turn off In stock when you run out and that filament greys out on the site until you turn it back on.</p>' +
 			'<div class="yp-list-toolbar">' +
 				'<input type="text" class="yp-list-toolbar__search" data-yp-search placeholder="Search filaments&hellip;" />' +
 				'<button type="button" class="wp-block-button__link is-style-accent" data-yp-add>+ Add Filament</button>' +
@@ -234,7 +234,7 @@
 							'<div class="yp-field"><label for="yp-fc-name">Name</label><input type="text" id="yp-fc-name" name="name" required placeholder="Rose Gold Silk" value="' + ( isEdit ? YP.escapeAttr( color.title.raw ) : '' ) + '" /></div>' +
 							'<div class="yp-form__row">' +
 								'<div class="yp-field"><label for="yp-fc-brand">Brand</label><input type="text" id="yp-fc-brand" name="brand" placeholder="Bambu Lab" value="' + YP.escapeAttr( meta[ META.brand ] || '' ) + '" /></div>' +
-								'<div class="yp-field"><label for="yp-fc-line">Type</label><input type="text" id="yp-fc-line" name="line" placeholder="PLA Silk+" value="' + YP.escapeAttr( meta[ META.line ] || '' ) + '" /></div>' +
+								'<div class="yp-field"><label for="yp-fc-line">Type</label><input type="text" id="yp-fc-line" name="line" placeholder="PLA Silk+" value="' + YP.escapeAttr( meta[ META.line ] || '' ) + '" /><p class="yp-field__hint">Say the material here, like PETG Basic. Anything else counts as PLA, and the site never lets a customer mix PLA and PETG in one printed piece.</p></div>' +
 							'</div>' +
 							'<div class="yp-form__row">' +
 								'<div class="yp-field"><label for="yp-fc-finish">Group</label><select id="yp-fc-finish" name="finish">' +

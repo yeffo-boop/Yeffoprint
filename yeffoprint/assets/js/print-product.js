@@ -421,6 +421,121 @@
 		return Object.keys( ids ).length > max ? 'The lid can use up to ' + max + ' colors. Use the same color for two of these: lid, lid lines, your text, your image.' : '';
 	}
 
+	/* PLA and PETG don't stick to each other, so everything printed into one
+	   piece (the lid with its lines, text and logo) has to be one material.
+	   The piece's first part decides; the others grey out what won't stick.
+	   The same rule on the server: YeffoPrint_Print_Meta::material_error(). */
+
+	var pieces = {}; // piece => its color pickers' boxes, the deciding one first
+	root.querySelectorAll( '[data-yp-slot]' ).forEach( addToPiece );
+	root.querySelectorAll( '[data-yp-addon-colors]' ).forEach( addToPiece );
+
+	function addToPiece( box ) {
+		var piece = box.getAttribute( 'data-yp-piece' );
+		// Lid text on an item whose lid has no color choice has nothing to match.
+		if ( pieces[ piece ] || box.hasAttribute( 'data-yp-slot' ) ) {
+			( pieces[ piece ] = pieces[ piece ] || [] ).push( box );
+		}
+	}
+
+	function materialOf( input ) {
+		return input ? input.getAttribute( 'data-material' ) : '';
+	}
+
+	/** This piece's in-stock filaments in the deciding part's material. */
+	function sameMaterial( lead ) {
+		var material = materialOf( picked( lead ) );
+		return Array.prototype.slice.call( lead.querySelectorAll( 'input[type="radio"]' ) ).filter( function ( input ) {
+			return ! input.disabled && materialOf( input ) === material;
+		} );
+	}
+
+	/** Under a part that isn't PLA: what that means for the rest of its piece. */
+	function pieceNote( piece ) {
+		var lead = piece[ 0 ];
+		var note = lead.querySelector( '[data-yp-piece-note]' );
+		var input = picked( lead );
+		if ( ! note ) {
+			note = document.createElement( 'p' );
+			note.className = 'yp-print-slot__note';
+			note.setAttribute( 'data-yp-piece-note', '' );
+			note.setAttribute( 'role', 'status' );
+			lead.appendChild( note );
+		}
+		var names = piece.slice( 1 ).filter( function ( box ) { return ! box.hasAttribute( 'data-yp-slot' ) || ! slotUnused( box ); } ).map( function ( box ) {
+			return box.hasAttribute( 'data-yp-slot' ) ? 'the ' + slotName( box ).toLowerCase().replace( / color$/, '' ) : textAddon && textAddon.contains( box ) ? 'your text' : 'your image';
+		} );
+		var material = materialOf( input );
+		var show = !! names.length && !! material && 'PLA' !== material;
+		note.hidden = ! show;
+		if ( show ) {
+			var list = names.length > 1 ? names.slice( 0, -1 ).join( ', ' ) + ' and ' + names[ names.length - 1 ] : names[ 0 ];
+			note.textContent = input.getAttribute( 'data-name' ) + ' is ' + material + '. It prints in one piece with ' + list + ', and only ' + material + ' sticks to ' + material + '. ' +
+				( sameMaterial( lead ).length > 1 ? 'Those can use any ' + material + ' color.' : 'It’s our only ' + material + ' color, so nothing would stand out on it.' );
+		}
+	}
+
+	function syncMaterials() {
+		Object.keys( pieces ).forEach( function ( piece ) {
+			var lead = pieces[ piece ][ 0 ];
+			var others = pieces[ piece ].slice( 1 );
+			var material = materialOf( picked( lead ) );
+			others.forEach( function ( box ) {
+				var was = picked( box );
+				box.querySelectorAll( '[data-yp-fil]' ).forEach( function ( card ) {
+					var input = card.querySelector( 'input' );
+					var small = card.querySelector( 'small' );
+					var apart = !! material && materialOf( input ) !== material;
+					if ( card.classList.contains( 'is-out' ) && ! card.hasAttribute( 'data-yp-apart' ) ) {
+						return; // Out of stock whatever it's made of.
+					}
+					if ( apart !== card.hasAttribute( 'data-yp-apart' ) ) {
+						if ( apart ) {
+							card.setAttribute( 'data-yp-apart', small.textContent );
+							small.textContent = 'Won’t stick to ' + material;
+						} else {
+							small.textContent = card.getAttribute( 'data-yp-apart' );
+							card.removeAttribute( 'data-yp-apart' );
+						}
+						card.classList.toggle( 'is-out', apart );
+						input.disabled = apart;
+					}
+				} );
+				// Their earlier pick comes back once it sticks again.
+				var before = box.ypBefore;
+				if ( before && ! before.disabled ) {
+					before.checked = true;
+					box.ypBefore = null;
+				} else if ( was && was.disabled ) {
+					box.ypBefore = before || was;
+					was.checked = false;
+					var same = box.hasAttribute( 'data-yp-slot' ) ? box.querySelector( 'input[type="radio"][value="' + picked( lead ).value + '"]' ) : null;
+					if ( same ) {
+						same.checked = true; // Lid text and images start unpicked instead: in the lid's color they wouldn't show.
+					}
+				}
+			} );
+		} );
+	}
+
+	/** Lid text or an image on a lid whose material comes in no other color. */
+	function nothingShows() {
+		var lead = ( pieces.lid || [] )[ 0 ];
+		if ( ! lead || vaultDesign() || ! ( addonOn( textAddon ) || addonOn( imageAddon ) ) || ! picked( lead ) || sameMaterial( lead ).length > 1 ) {
+			return '';
+		}
+		return picked( lead ).getAttribute( 'data-name' ) + ' is our only ' + materialOf( picked( lead ) ) + ' color, so text or an image wouldn’t show on it. Pick another ' + slotName( lead ).toLowerCase() + ' color, or untick them.';
+	}
+
+	// Before every other listener on the form, so they all see picks that go together.
+	form.addEventListener( 'change', function ( event ) {
+		var box = event.target.closest( '[data-yp-piece]' );
+		if ( box && 'radio' === event.target.type ) {
+			box.ypBefore = null; // Their own new pick.
+			syncMaterials();
+		}
+	}, true );
+
 	/* A YeffoVault logo in its own colors: each one gets the closest filament,
 	   and together with the rest of the lid they never need more spools than
 	   the printer loads. The matching itself is in yeffoprint-core's
@@ -454,7 +569,11 @@
 			return;
 		}
 		var fixed = {};
+		var stocked = logoOptions();
 		logoColors.forEach( function ( c, i ) {
+			if ( c.own && c.id && ! stocked.some( function ( o ) { return o.id === c.id; } ) ) {
+				c.own = false; // Doesn't stick to the lid they picked since.
+			}
 			if ( c.own ) {
 				fixed[ i ] = c.id;
 			}
@@ -821,6 +940,7 @@
 		}
 
 		pickers.forEach( renderChosen );
+		Object.keys( pieces ).forEach( function ( piece ) { pieceNote( pieces[ piece ] ); } );
 
 		slots.forEach( function ( slotEl ) {
 			var index = slotEl.getAttribute( 'data-yp-slot' );
@@ -915,7 +1035,7 @@
 			renderLogoColors();
 		}
 		// A fresh pick clears an old "Pick a size." message.
-		setStatus( tooManyLidColors(), true );
+		setStatus( nothingShows() || tooManyLidColors(), true );
 		showSizePhoto();
 		if ( sizesEl && pickedSize() ) {
 			sizesEl.classList.remove( 'is-missing' );
@@ -1068,6 +1188,11 @@
 			return;
 		}
 
+		if ( nothingShows() ) {
+			setStatus( nothingShows(), true );
+			return;
+		}
+
 		if ( lidText() && ! addonColor( textAddon ) ) {
 			setStatus( 'Pick a filament for your text.', true );
 			openPicker( textAddon.querySelector( '[data-yp-addon-colors]' ) );
@@ -1148,5 +1273,6 @@
 			} );
 	} );
 
+	syncMaterials();
 	update();
 } )();
