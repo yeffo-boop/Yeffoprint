@@ -282,7 +282,7 @@ class YeffoPrint_Vault_Designs {
 	public static function problem( array $design, int $print_id, ?array $filaments = null ): string {
 		$settings  = YeffoPrint_Print_Vault::settings( $print_id );
 		$filaments = $filaments ?? YeffoPrint_Print_Meta::get_filaments();
-		if ( ! $settings || in_array( $print_id, $design['skip'], true ) ) {
+		if ( ! $settings || 'station' === $settings['holds'] || in_array( $print_id, $design['skip'], true ) ) { // The pen station has no lid or tray to put one on.
 			return __( 'Turned off for this case', 'yeffoprint-core' );
 		}
 		foreach ( self::filament_ids( $design ) as $id ) {
@@ -454,7 +454,7 @@ class YeffoPrint_Vault_Designs {
 		$items     = [];
 		foreach ( get_posts( [ 'post_type' => 'yp_print', 'post_status' => [ 'publish', 'draft' ], 'posts_per_page' => -1, 'orderby' => 'menu_order', 'order' => 'ASC', 'meta_key' => YeffoPrint_Print_Vault::META ] ) as $post ) {
 			$settings = YeffoPrint_Print_Vault::settings( $post->ID );
-			if ( $settings ) {
+			if ( $settings && 'station' !== $settings['holds'] ) {
 				$items[] = [
 					'id'         => $post->ID,
 					'title'      => $post->post_title,

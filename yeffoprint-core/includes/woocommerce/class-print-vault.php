@@ -28,6 +28,13 @@
  * just for the box"), has `holds` set to 'gear': customers pick one of three
  * sizes and an insert or none, and the size text reads "Medium box with
  * compartments". Each insert can be taken off sale on its own.
+ *
+ * YeffoVault Outpost, the pen station (Jeff, 2026-12-29: "I need to rebuild the
+ * YeffoREcon Pen Station with a new name potentially and to make it somewhat
+ * customizable"), has `holds` set to 'station'. It isn't a case: an open stand
+ * with no lid, so nothing that goes on a lid is offered on it. Customers pick
+ * pens, vials, needles, pen cartridges and alcohol pads, and the size text
+ * reads "Holds 4 pens + 8 x 3 mL + 9 needles + alcohol pads".
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -40,7 +47,9 @@ class YeffoPrint_Print_Vault {
 	 * plus 'holds' => 'pens' and 'per_pen' => price of each pen on the pen case,
 	 * or 'holds' => 'gear' on the storage box, with 'boxes' => prices of the empty
 	 * medium and large (small is the item's base price) and 'inserts' => [ key =>
-	 * [ 'on' => can be ordered, 's' | 'm' | 'l' => what it adds ] ].
+	 * [ 'on' => can be ordered, 's' | 'm' | 'l' => what it adds ] ],
+	 * or 'holds' => 'station' on the pen station, priced per pen and per vial and
+	 * rounded up to a whole dollar.
 	 * Empty = not a YeffoVault.
 	 */
 	public const META = '_yp_print_vault';
@@ -48,6 +57,7 @@ class YeffoPrint_Print_Vault {
 	private const SETUP_OPTION = 'yeffoprint_vault_setup_done';
 	private const PENS_SETUP_OPTION = 'yeffoprint_vault_pens_setup_done';
 	private const GEAR_SETUP_OPTION = 'yeffoprint_vault_gear_setup_done';
+	private const STATION_SETUP_OPTION = 'yeffoprint_vault_station_setup_done';
 	private const UPDATE_OPTION = 'yeffoprint_vault_update_098';
 	public const FRONT_MAX = 18;
 
@@ -60,6 +70,12 @@ class YeffoPrint_Print_Vault {
 	/** The most the pen insert is drawn for. */
 	public const MAX_PENS    = 6;
 	public const MAX_PADS    = 2;
+
+	/** The most the pen station offers of each, in the order of its size text. MOST in yeffovault-station.js. */
+	public const STATION_MOST = [ 'pens' => 8, 'v3' => 40, 'v10' => 24, 'needles' => 40, 'carts' => 20, 'pads' => 1 ];
+
+	/** Its holes in mm: [ across, deep, room each takes ]. HOLES in yeffovault-station.js. */
+	private const STATION_HOLES = [ 'pens' => [ 21, 66, 27.5 ], 'v3' => [ 16.8, 14, 20.5 ], 'v10' => [ 23.5, 16, 27.5 ], 'needles' => [ 12, 22, 18.4 ], 'carts' => [ 13, 30, 18.4 ] ];
 
 	/** The storage box's sizes: key => [ name, room inside ]. BOX in yeffovault-model.js. */
 	public const BOXES = [
@@ -112,6 +128,9 @@ class YeffoPrint_Print_Vault {
 		'ring3'     => 'insert',
 		'ring10'    => 'insert',
 		'latch'     => 'latch',
+		'ring'      => 'base',
+		'plate'     => 'plate',
+		'ink'       => 'plate',
 	];
 
 	/** What the pen case calls its tray's parts, where that differs from PARTS. It has no second kind of ring. */
@@ -125,6 +144,17 @@ class YeffoPrint_Print_Vault {
 		'insert' => [ 'Insert', 'The tray inside. It lifts out', 'Cyan' ],
 		'ring3'  => [ 'Slot outlines', 'The line around each slot', 'Black' ],
 	];
+
+	/** The pen station's parts. It shares only the base's key, so nothing made for a lid or a tray applies to it. */
+	private const STATION_PARTS = [
+		'base'  => [ 'Station', 'The whole stand', 'Black' ],
+		'ring'  => [ 'Slot rings', 'The ring around each opening', 'Cyan' ],
+		'plate' => [ 'Name plate', 'The small plate your name goes on', 'Cyan' ],
+		'ink'   => [ 'Name color', '', 'Black' ],
+	];
+
+	/** Parts picked beside the front text, because they only matter with one. */
+	public const FRONT_PARTS = [ 'name', 'plate', 'ink' ];
 
 	public function __construct() {
 		add_action( 'init', [ $this, 'register_meta' ] );
@@ -178,7 +208,7 @@ class YeffoPrint_Print_Vault {
 			return [];
 		}
 		$price = static fn( $amount ): float => max( 0.0, round( (float) $amount, 2 ) );
-		$holds = in_array( $value['holds'] ?? '', [ 'pens', 'gear' ], true ) ? $value['holds'] : 'vials';
+		$holds = in_array( $value['holds'] ?? '', [ 'pens', 'gear', 'station' ], true ) ? $value['holds'] : 'vials';
 		$gear  = [];
 		if ( 'gear' === $holds ) {
 			$gear = [ 'boxes' => [ 'm' => $price( $value['boxes']['m'] ?? 0 ), 'l' => $price( $value['boxes']['l'] ?? 0 ) ], 'inserts' => [] ];
@@ -301,6 +331,105 @@ class YeffoPrint_Print_Vault {
 		return $limits;
 	}
 
+	/* ---------- The pen station's counts ---------- */
+
+	/** "Holds 4 pens + 8 x 3 mL + 2 x 10 mL + 9 needles + 3 cartridges + alcohol pads". Counts in the order of STATION_MOST. */
+	public static function station_text( int $pens, int $v3, int $v10, int $needles, int $carts, int $pads ): string {
+		return 'Holds ' . implode( ' + ', array_filter( [
+			$pens . ( 1 === $pens ? ' pen' : ' pens' ),
+			self::size_text( $v3, $v10 ),
+			$needles ? $needles . ( 1 === $needles ? ' needle' : ' needles' ) : '',
+			$carts ? $carts . ( 1 === $carts ? ' cartridge' : ' cartridges' ) : '',
+			$pads ? 'alcohol pads' : '',
+		] ) );
+	}
+
+	/** The counts in a pen station's size text, keyed like STATION_MOST, or null when it isn't one. */
+	public static function parse_station( string $size ): ?array {
+		if ( ! preg_match( '/^Holds (\d{1,2}) pens?(?: \+ (\d{1,2}) x 3 mL)?(?: \+ (\d{1,2}) x 10 mL)?(?: \+ (\d{1,2}) needles?)?(?: \+ (\d{1,2}) cartridges?)?( \+ alcohol pads)?$/', $size, $m ) ) {
+			return null;
+		}
+		$counts = [ (int) $m[1], (int) ( $m[2] ?? 0 ), (int) ( $m[3] ?? 0 ), (int) ( $m[4] ?? 0 ), (int) ( $m[5] ?? 0 ), empty( $m[6] ) ? 0 : 1 ];
+		return $counts[0] && self::station_text( ...$counts ) === $size ? array_combine( array_keys( self::STATION_MOST ), $counts ) : null;
+	}
+
+	/**
+	 * The station's outside in mm: [ 'w', 'd', 'mid' => where the middle tier
+	 * starts (null = none), 'back' => where the pens' tier starts ], or null when
+	 * these don't fit on the printer. A copy of plan() in yeffovault-station.js.
+	 */
+	public static function station_plan( array $pick ): ?array {
+		foreach ( self::STATION_MOST as $key => $most ) {
+			if ( $pick[ $key ] < 0 || $pick[ $key ] > $most ) {
+				return null;
+			}
+		}
+		if ( $pick['pens'] < 1 ) {
+			return null;
+		}
+		$rows = static function ( int $count, string $key, float $room ): int {
+			[ $across, , $pitch ] = self::STATION_HOLES[ $key ];
+			return (int) ceil( $count / max( 1, floor( ( $room + $pitch - $across - 1 ) / $pitch ) ) );
+		};
+		for ( $w = max( $pick['pens'] * 27.5 + 11, 92 ); $w <= 240; $w += 4 ) {
+			$inner = $w - 14;
+			$small = $pick['needles'] + $pick['carts'];
+			$y     = 5.0;
+			if ( $pick['pads'] ) {
+				$beside = max( 1, floor( ( $inner - 57 + 5.4 ) / 18.4 ) );
+				$small -= min( $beside, $pick['carts'] ? $pick['carts'] : $pick['needles'] );
+				$y     += 19;
+			}
+			$y    += $rows( $small, 'needles', $inner ) * 18.4;
+			$front = $y > 5;
+			$mid   = null;
+			if ( $pick['v3'] || $pick['v10'] ) {
+				$mid = $front ? $y - 1.5 : 0.0;
+				$y  += ( $front ? 3 : 0 ) + $rows( $pick['v3'], 'v3', $inner ) * 20.5 + $rows( $pick['v10'], 'v10', $inner ) * 27.5;
+			}
+			$back = max( 40, $y + 1.5 );
+			$d    = $back + 30;
+			if ( $d <= min( 1.35 * $w, 200 ) && ( $w <= 228 || $d <= 178 ) ) {
+				return [ 'w' => (float) $w, 'd' => (float) $d, 'mid' => $mid, 'back' => (float) $back ];
+			}
+		}
+		return null;
+	}
+
+	/** measure() for the pen station: the solid's volume and surface, weighed by a fit to sliced files. */
+	private static function measure_station( array $pick ): ?array {
+		$plan = self::station_plan( $pick );
+		if ( ! $plan ) {
+			return null;
+		}
+		$slab  = static fn( float $d ): float => $plan['w'] * $d - 98;
+		$round = static fn( float $d ): float => 2 * ( $plan['w'] + $d ) - 16.4;
+		$tiers = [ [ $plan['d'], 34 ], [ $plan['d'] - $plan['back'], 72 ] ];
+		if ( null !== $plan['mid'] ) {
+			array_splice( $tiers, 1, 0, [ [ $plan['d'] - $plan['mid'], 46 ] ] );
+			if ( ! $plan['mid'] ) {
+				array_shift( $tiers );
+			}
+		}
+		$volume = 0.0;
+		$face   = 2 * $slab( $plan['d'] );
+		$z      = 0;
+		foreach ( $tiers as [ $deep, $top ] ) {
+			$volume += $slab( $deep ) * ( $top - $z );
+			$face   += $round( $deep ) * ( $top - $z );
+			$z       = $top;
+		}
+		foreach ( self::STATION_HOLES as $key => [ $across, $deep ] ) {
+			$volume -= $pick[ $key ] * M_PI * $across ** 2 / 4 * $deep;
+			$face   += $pick[ $key ] * M_PI * $across * $deep;
+		}
+		if ( $pick['pads'] ) {
+			$volume -= 54 * 14 * 30;
+			$face   += 136 * 30;
+		}
+		return [ 'grams' => (float) round( 0.1425 * $volume / 1000 + 0.1693 * $face / 100 ), 'w' => $plan['w'] + 3.6, 'd' => $plan['d'], 'h' => 72.0 ];
+	}
+
 	/* ---------- The storage box's size and insert ---------- */
 
 	/** "Medium box with compartments". */
@@ -398,6 +527,10 @@ class YeffoPrint_Print_Vault {
 	 * @return array{grams:float,w:float,d:float,h:float}|null millimeters
 	 */
 	public static function measure( string $size ): ?array {
+		$station = self::parse_station( $size );
+		if ( $station ) {
+			return self::measure_station( $station );
+		}
 		$room = self::room( $size );
 		if ( ! $room ) {
 			return null;
@@ -433,6 +566,11 @@ class YeffoPrint_Print_Vault {
 		if ( ! $made ) {
 			return [];
 		}
+		$station = self::parse_station( $size );
+		if ( $station ) {
+			$rings = round( 0.05 * array_sum( $station ) + 0.1, 1 );
+			return [ 'base' => round( $made['grams'] - $rings, 1 ), 'ring' => $rings, 'plate' => 3.0, 'ink' => 0.3 ];
+		}
 		[ $w, $d ] = array_map( static fn( $mm ): float => $mm + 11.0, self::room( $size ) );
 		$box   = self::parse_box( $size );
 		$slots = self::parse_size( $size );
@@ -458,6 +596,8 @@ class YeffoPrint_Print_Vault {
 		$more = [ 'front_max' => self::FRONT_MAX, 'limits' => [], 'options' => null, 'others' => self::others( $print_id, $settings['holds'] ) ];
 		if ( 'gear' === $settings['holds'] ) {
 			$more['options'] = self::box_options( $print_id, $settings );
+		} elseif ( 'station' === $settings['holds'] ) {
+			$more['limits'] = self::STATION_MOST;
 		} else {
 			$more['limits'] = 'pens' === $settings['holds'] ? self::pen_limits() : self::limits();
 		}
@@ -466,7 +606,7 @@ class YeffoPrint_Print_Vault {
 
 	/**
 	 * The other YeffoVaults on sale, so someone on the wrong page finds theirs.
-	 * The storage box only points to the vial case.
+	 * The storage box only points to the vial case, and the pen station never to the storage box.
 	 *
 	 * @return array<int, array{question: string, title: string, url: string}>
 	 */
@@ -475,11 +615,12 @@ class YeffoPrint_Print_Vault {
 			'vials' => __( 'Storing vials?', 'yeffoprint-core' ),
 			'pens'  => __( 'Carrying injection pens?', 'yeffoprint-core' ),
 			'gear'  => __( 'Storing something else?', 'yeffoprint-core' ),
+			'station' => __( 'Want everything standing within reach at home?', 'yeffoprint-core' ),
 		];
 		$out = [];
 		foreach ( get_posts( [ 'post_type' => 'yp_print', 'post_status' => 'publish', 'posts_per_page' => -1, 'orderby' => 'menu_order', 'order' => 'ASC', 'meta_key' => self::META ] ) as $post ) {
 			$other = self::settings( $post->ID );
-			if ( $other && $post->ID !== $print_id && $other['holds'] !== $holds && ( 'gear' !== $holds || 'vials' === $other['holds'] ) ) {
+			if ( $other && $post->ID !== $print_id && $other['holds'] !== $holds && ( 'gear' !== $holds || 'vials' === $other['holds'] ) && ( 'station' !== $holds || 'gear' !== $other['holds'] ) ) {
 				$out[] = [ 'question' => $questions[ $other['holds'] ], 'title' => $post->post_title, 'url' => (string) get_permalink( $post ) ];
 			}
 		}
@@ -499,6 +640,16 @@ class YeffoPrint_Print_Vault {
 			}
 			if ( '' !== $box[1] && ! self::settings( $print_id )['inserts'][ $box[1] ]['on'] ) {
 				return new \WP_Error( 'yeffoprint_vault_insert_off', __( 'That insert isn’t available right now. Pick another one.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			return $size;
+		}
+		if ( 'station' === ( self::settings( $print_id )['holds'] ?? '' ) ) {
+			$station = self::parse_station( $size );
+			if ( ! $station ) {
+				return new \WP_Error( 'yeffoprint_print_size_missing', __( 'Pick how many pens your station should hold.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
+			if ( ! self::station_plan( $station ) ) {
+				return new \WP_Error( 'yeffoprint_vault_too_big', __( 'That’s more than one station holds. Take some out, or split it over two stations.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 			}
 			return $size;
 		}
@@ -523,6 +674,12 @@ class YeffoPrint_Print_Vault {
 			$empty = $settings['boxes'][ $box[0] ] ?? (float) get_post_meta( $print_id, YeffoPrint_Print_Meta::PRICE, true );
 			return round( $empty + ( $settings['inserts'][ $box[1] ][ $box[0] ] ?? 0 ), 2 );
 		}
+		if ( 'station' === ( $settings['holds'] ?? '' ) ) {
+			$pick = self::parse_station( $size );
+			$base = (float) get_post_meta( $print_id, YeffoPrint_Print_Meta::PRICE, true );
+			// Whole dollars, so one 3 mL vial doesn't end the price in .50. print-product.js does the same.
+			return $pick ? (float) ceil( round( $base + $pick['pens'] * $settings['per_pen'] + $pick['v3'] * $settings['per_3ml'] + $pick['v10'] * $settings['per_10ml'], 2 ) ) : 0.0;
+		}
 		$pens     = 'pens' === ( $settings['holds'] ?? '' );
 		$counts   = $pens ? self::parse_pens( $size ) : self::parse_size( $size );
 		if ( ! $settings || ! $counts ) {
@@ -533,7 +690,7 @@ class YeffoPrint_Print_Vault {
 		return round( $base + $slots, 2 );
 	}
 
-	/** The cheapest case: one slot, or the small box with nothing in it. */
+	/** The cheapest case: one slot, one pen, or the small box with nothing in it. */
 	public static function from_price( int $print_id ): float {
 		$holds = self::settings( $print_id )['holds'] ?? '';
 		if ( 'gear' === $holds ) {
@@ -542,6 +699,9 @@ class YeffoPrint_Print_Vault {
 		if ( 'pens' === $holds ) {
 			return self::price( $print_id, '1 pen' );
 		}
+		if ( 'station' === $holds ) {
+			return self::price( $print_id, 'Holds 1 pen' );
+		}
 		return min( self::price( $print_id, '1 x 3 mL' ), self::price( $print_id, '1 x 10 mL' ) );
 	}
 
@@ -549,6 +709,9 @@ class YeffoPrint_Print_Vault {
 
 	/** Color choices that do nothing on this case: rings for slots it doesn't have, an insert left out, the front text's color without one. */
 	public static function unused_parts( string $size, string $front_text ): array {
+		if ( self::parse_station( $size ) ) {
+			return '' !== $front_text ? [] : [ 'plate', 'ink' ];
+		}
 		$box = self::parse_box( $size );
 		if ( $box ) {
 			return array_values( array_filter( [ '' === $box[1] ? 'insert' : '', in_array( $box[1], [ '', 'bins' ], true ) ? 'ring3' : '', 'ring10', '' !== $front_text ? '' : 'name' ] ) );
@@ -619,7 +782,8 @@ class YeffoPrint_Print_Vault {
 		$counts   = self::parse_size( $size );
 		$pens     = self::parse_pens( $size );
 		$box      = self::parse_box( $size );
-		if ( ! $counts && ! $pens && ! $box ) {
+		$station  = self::parse_station( $size );
+		if ( ! $counts && ! $pens && ! $box && ! $station ) {
 			return null;
 		}
 
@@ -662,6 +826,8 @@ class YeffoPrint_Print_Vault {
 			'pens'        => $pens ? array_combine( [ 'pens', 'needles', 'pads' ], $pens ) : null,
 			// The storage box's size and insert, null on any other.
 			'box'         => $box ? array_combine( [ 'box', 'set' ], $box ) : null,
+			// What the pen station holds, null on any other.
+			'station'     => $station,
 			'size'        => $size,
 			'plate'       => YeffoPrint_Print_Meta::plate_name( (string) ( $snapshot['plate'] ?? '' ) ),
 			'colors'      => array_filter( $colors ),
@@ -686,6 +852,7 @@ class YeffoPrint_Print_Vault {
 		return [
 			'art'       => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'yeffovault-art.js' ),
 			'photoTools' => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'yeffovault-photo.js' ),
+			'station'   => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'yeffovault-station.js' ),
 			'worker'    => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'yeffovault-worker.js' ),
 			'font'      => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . 'assets/fonts/geist-800.ttf' ),
 		];
@@ -746,9 +913,20 @@ class YeffoPrint_Print_Vault {
 			'photo_alt'   => 'YeffoVault Loadout storage box, open, with a compartment insert full of small parts',
 			'description' => "A rugged storage box for whatever you need to keep together. Pick a size, then add an insert or leave it empty.\n\nEvery part gets its own color, and you can add your own text or logo. The insert lifts out, two latches click the box shut, and the hinges and latches turn on steel screws.\n\nThe box isn't waterproof, and loose parts can mix if it's turned over. What you see inside isn't included.",
 		] );
+		$this->create_once( self::STATION_SETUP_OPTION, [
+			'title'       => 'YeffoVault Outpost',
+			'slug'        => 'yeffovault-outpost',
+			'status'      => 'draft',
+			'price'       => 18,
+			'vault'       => [ 'style' => 'field', 'holds' => 'station', 'per_pen' => 2, 'per_3ml' => 0.5, 'per_10ml' => 1, 'front_price' => 3, 'max_colors' => self::DEFAULT_MAX_COLORS ],
+			'parts'       => self::STATION_PARTS,
+			'addons'      => false,
+			'photo_alt'   => 'YeffoVault Outpost pen station holding four injection pens, vials, pen needles and alcohol pads',
+			'description' => "A pen station built around what you use. Tell us how many pens, vials, needles and cartridges you keep out and we print a stand with a spot for each one, pens in back, small things in front.\n\nPick the color of the stand and the rings around every slot, and add your name to the front. It's one solid piece with nothing to put together.\n\nFits pens up to 21 mm thick, standard 3 mL and 10 mL vials, and alcohol pads up to 50 x 50 mm. Leave about 7 inches of height for the pens. Pens, vials and supplies aren't included.",
+		] );
 	}
 
-	/** @param array $item title, slug, status, price, vault (META), parts (see PARTS), photo_alt, description. */
+	/** @param array $item title, slug, status, price, vault (META), parts (see PARTS), photo_alt, description, addons (false = nothing on a lid). */
 	private function create_once( string $option, array $item ): void {
 		if ( get_option( $option ) || ! function_exists( 'WC' ) || ! class_exists( 'WC_Product_Simple' ) ) {
 			return;
@@ -800,9 +978,9 @@ class YeffoPrint_Print_Vault {
 				YeffoPrint_Print_Meta::PRICE       => $item['price'],
 				self::META                         => $item['vault'],
 				YeffoPrint_Print_Meta::COLOR_SLOTS => $slots,
-				YeffoPrint_Print_Meta::PLATES      => [ 'standard' => 0, 'carbon' => 0, 'prism' => 0 ],
+				YeffoPrint_Print_Meta::PLATES      => false === ( $item['addons'] ?? true ) ? [] : [ 'standard' => 0, 'carbon' => 0, 'prism' => 0 ],
 				YeffoPrint_Print_Meta::SHIPPING    => $shipping,
-				YeffoPrint_Print_Meta::ADDONS      => [ 'area' => 'lid', 'text' => true, 'text_price' => 3, 'text_max' => 30, 'image' => true, 'image_price' => 6, 'image_multi' => true ],
+				YeffoPrint_Print_Meta::ADDONS      => false === ( $item['addons'] ?? true ) ? [] : [ 'area' => 'lid', 'text' => true, 'text_price' => 3, 'text_max' => 30, 'image' => true, 'image_price' => 6, 'image_multi' => true ],
 			],
 		] );
 		if ( ! $print_id || is_wp_error( $print_id ) ) {
