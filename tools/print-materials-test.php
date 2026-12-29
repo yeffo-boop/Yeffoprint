@@ -109,5 +109,13 @@ $want   = implode( "\n", [
 ] );
 $check( $want === $plates, "plates keep materials apart:\n$plates" );
 
+// The starting color: solid PLA, then any PLA, then anything in stock.
+$color = static fn( int $id, string $material, string $finish, bool $stock = true ): array => [ 'id' => $id, 'material' => $material, 'finish' => $finish, 'in_stock' => $stock ];
+$asa   = $color( 1, 'ABS', 'solid' );
+$check( 3 === YeffoPrint_Print_Meta::first_available( [ $asa, $color( 2, 'PLA', 'matte' ), $color( 3, 'PLA', 'solid' ), $color( 4, 'PLA', 'solid' ) ] ), 'starts in the first solid PLA' );
+$check( 2 === YeffoPrint_Print_Meta::first_available( [ $asa, $color( 2, 'PLA', 'silk' ), $color( 3, 'PLA', 'solid', false ) ] ), 'an out of stock PLA is passed over' );
+$check( 1 === YeffoPrint_Print_Meta::first_available( [ $color( 5, 'PLA', 'solid', false ), $asa ] ), 'no PLA in stock: what there is' );
+$check( 5 === YeffoPrint_Print_Meta::first_available( [ $color( 5, 'PLA', 'solid', false ) ] ) && 0 === YeffoPrint_Print_Meta::first_available( [] ), 'nothing in stock' );
+
 echo $failed ? "$failed failed\n" : "Print materials: ok\n";
 exit( $failed ? 1 : 0 );

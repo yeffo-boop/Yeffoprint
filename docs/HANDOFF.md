@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: filament search (2026-12-29), branch claude/project-thread-hneqmd, 0.9.110.** See docs/SITE.md "Filament search". Tested on a throwaway WordPress install with the photos of the nine colors on the live list, a search to saved spool, phone size. Next: Jeff says merge, check it's live. HP3DF and other Amazon-only brands aren't in either database.
+**Open: PLA starting color (2026-12-29), branch claude/print-start-color-1798565592, 0.9.111.** See docs/SITE.md "Starting color". Next: check it's live.
+
+Closed: filament search (PR #619, 0.9.110), live 2026-12-29; his nine colors' swatches were corrected live.
 
 Closed: just add spools (PR #618, 0.9.109), live 2026-12-29.
 
