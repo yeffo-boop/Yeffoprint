@@ -12,7 +12,8 @@
  * the Add a spool form makes the color itself when it's a new one.
  *
  * YP.filamentHtml( item, orderId ) is the block under a 3D print on the order
- * page, with its Printed button.
+ * page, with its Printed button. YP.filamentKit is what the 3D prints screen
+ * (print-3d.js) shares with this one: the tracker, its rows and its actions.
  */
 ( function () {
 	'use strict';
@@ -268,15 +269,13 @@
 				'<section class="ypn-card"><h3 class="ypn-card__title">To print</h3>' + toPrintHtml() + '</section>';
 		}
 		return head +
-			data.filaments.filter( function ( f ) { return f.short > 0; } ).map( function ( f ) {
-				return '<div class="ypn-card ypn-fl-alert"><div><b>Not enough ' + esc( f.name ) + ' for paid orders</b><small>They need ' + g( f.held ) + '. You have ' + g( f.grams ) + ( f.on_order.qty ? ', and ' + plural( f.on_order.qty, 'spool', 'spools' ) + ' on the way' : '' ) + '.</small></div>' + ( f.on_order.qty ? '' : link( 'reorder', 'Reorder' ) ) + '</div>';
-			} ).join( '' ) + unknownHtml() +
+			shortHtml() + unknownHtml() +
 			'<section class="ypn-card ypn-fl-printers">' + data.printers.map( printerRow ).join( '' ) + '</section>' +
 			'<div class="ypn-fl-cols"><div><div class="ypn-fl-head"><h3 class="ypn-card__title">Your filament</h3><div class="ypn-fl-chips">' + FILTERS.map( function ( f ) {
 				return act( 'filter', f[ 1 ], ' data-filter="' + f[ 0 ] + '" aria-pressed="' + ( filter === f[ 0 ] ) + '"', 'ypn-chip' + ( filter === f[ 0 ] ? ' is-on' : '' ) );
 			} ).join( '' ) + '</div></div>' +
 			( list.length ? '<div class="ypn-fl-grid">' + list.map( colorCard ).join( '' ) + '</div>' : '<p class="ypn-muted">Nothing here.</p>' ) + '</div>' +
-			'<div class="ypn-fl-side"><section class="ypn-card"><h3 class="ypn-card__title">To print</h3>' + toPrintHtml() + '</section>' +
+			'<div class="ypn-fl-side"><section class="ypn-card"><h3 class="ypn-card__title">To print <a class="ypn-more" href="#/print-3d">Open 3D prints</a></h3>' + toPrintHtml() + '</section>' +
 				'<section class="ypn-card"><h3 class="ypn-card__title">Order soon</h3>' + ( soon.length ? soon.map( function ( f ) {
 					return '<div class="ypn-fl-row"><div><b>' + esc( f.name ) + '</b><small>' + ( f.grams > 0 ? g( f.grams ) + ' left' : 'Out' ) + ( f.short ? ', short for a paid order' : '' ) + '</small></div></div>';
 				} ).join( '' ) : '<p class="ypn-muted">Nothing to order.</p>' ) + '</section>' +
@@ -466,6 +465,26 @@
 			'<h4>2. Settings</h4><p class="ypn-muted">The name each printer’s sensors start with in Home Assistant:</p><div class="ypn-fl-two">' + data.printers.map( function ( p ) {
 				return '<label class="ypn-fl-f"><span>' + esc( p.name ) + '</span><input type="text" data-prefix="' + p.id + '" value="' + p.id + '" autocapitalize="off" spellcheck="false"></label>';
 			} ).join( '' ) + '</div><p class="ypn-muted">Paste this in <code>configuration.yaml</code> and restart Home Assistant.</p><pre class="ypn-fl-code" data-fl-yaml></pre>' + act( 'copy-yaml', 'Copy' ) + '</section>';
+	};
+
+	/** Spools running short for paid orders. */
+	function shortHtml() {
+		return data.filaments.filter( function ( f ) { return f.short > 0; } ).map( function ( f ) {
+			return '<div class="ypn-card ypn-fl-alert"><div><b>Not enough ' + esc( f.name ) + ' for paid orders</b><small>They need ' + g( f.held ) + '. You have ' + g( f.grams ) + ( f.on_order.qty ? ', and ' + plural( f.on_order.qty, 'spool', 'spools' ) + ' on the way' : '' ) + '.</small></div>' + ( f.on_order.qty ? '' : link( 'reorder', 'Reorder' ) ) + '</div>';
+		} ).join( '' );
+	}
+
+	YP.filamentKit = {
+		load: function () { return YP.request( base + '?jobs=1' ).then( function ( d ) { data = d; return d; } ); },
+		post: function ( action, body ) { return post( action, Object.assign( { jobs: 1 }, body ) ).then( function () { return data; } ); },
+		printers: function () { return '<section class="ypn-card ypn-fl-printers">' + data.printers.map( printerRow ).join( '' ) + '</section>'; },
+		shorts: shortHtml,
+		spoolsOf: function ( id ) { return data.spools.filter( function ( s ) { return s.filament_id === id && 'active' === s.status; } ); },
+		needsOrder: needsOrder,
+		where: where,
+		grams: g,
+		dot: dot,
+		link: link
 	};
 
 	/* ---------- One view for all of them ---------- */

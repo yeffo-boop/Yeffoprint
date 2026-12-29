@@ -252,9 +252,9 @@ namespace YeffoPrintStation
         private void BuildNav()
         {
             var brand = new BrandMark();
-            var list = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 250, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Nav, Padding = new Padding(0, 14, 0, 0) };
-            // Segoe MDL2 / Fluent icon code points: Package, Print, Home, History, Settings.
-            foreach (var (id, glyph, text) in new[] { ("pack", "\uE7B8", "Pack"), ("print", "\uE749", "Print"), ("admin", "\uE80F", "Admin"), ("queue", "\uE81C", "Print queue"), ("settings", "\uE713", "Settings") })
+            var list = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 300, FlowDirection = FlowDirection.TopDown, WrapContents = false, BackColor = Theme.Nav, Padding = new Padding(0, 14, 0, 0) };
+            // Segoe MDL2 / Fluent icon code points: Package, Print, 3D printer, Home, History, Settings.
+            foreach (var (id, glyph, text) in new[] { ("pack", "\uE7B8", "Pack"), ("print", "\uE749", "Print"), ("print3d", "\uE914", "3D Print"), ("admin", "\uE80F", "Admin"), ("queue", "\uE81C", "Print queue"), ("settings", "\uE713", "Settings") })
             {
                 var item = new NavItem(glyph, text);
                 item.Click += (s, e) => Show(id);
@@ -279,9 +279,9 @@ namespace YeffoPrintStation
 
         private void Show(string id)
         {
-            // Print and Admin share the one dashboard view (one WebView2):
-            // Print opens on Print runs, Admin on Home, the whole rebuilt admin.
-            var view = id == "admin" ? "print" : id;
+            // Print, 3D Print and Admin share the one dashboard view (one WebView2):
+            // Print opens on Print runs, 3D Print on the 3D prints to make, Admin on Home.
+            var view = id == "admin" || id == "print3d" ? "print" : id;
             foreach (var kv in views) kv.Value.Visible = kv.Key == view;
             foreach (var kv in navItems) kv.Value.On = kv.Key == id;
             if (id == "queue") { RenderQueue(); _ = LoadRecentJobs(); }
@@ -289,6 +289,8 @@ namespace YeffoPrintStation
             if (id == "pack") typed.Focus();
             if (id == "print" && (shown != "print" || !printOpened)) { printOpened = true; dashboard.Go("print-runs"); }
             if (id == "admin" && shown != "admin") { printOpened = true; dashboard.Go("dashboard"); }
+            if (id == "print3d" && shown != "print3d") { printOpened = true; dashboard.Go("print-3d"); }
+            if (view == "print") dashboard.SetShortcuts(id == "print3d");
             shown = id;
         }
 

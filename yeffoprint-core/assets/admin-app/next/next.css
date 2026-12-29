@@ -5652,6 +5652,36 @@ a.ypn-floor__step:focus {
 .ypn-fl-order p.ypn-fl-warn { display: block; }
 .ypn-fl-order p span .ypn-fl-dot { width: 14px; height: 14px; margin-right: 5px; }
 
+/* ---------- Print floor › 3D prints (next/print-3d.js) ---------- */
+
+.ypn-p3__head { display: flex; gap: 12px; align-items: flex-start; justify-content: space-between; }
+.ypn-p3__head h3 { margin: 0 0 6px; font-size: 18px; color: var(--ypn-ink); }
+.ypn-p3__head h3 a, .ypn-p3 .ypn-fl-row b a { color: inherit; text-decoration: underline; text-underline-offset: 3px; }
+.ypn-p3__head h3 span { font-weight: 400; color: var(--ypn-mute); }
+.ypn-p3__head p { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin: 0; }
+.ypn-p3__item { display: grid; grid-template-columns: 92px minmax(0, 1fr) minmax(230px, 290px); gap: 18px; align-items: start; margin-top: 16px; padding-top: 16px; border-top: 1px solid var(--ypn-line); }
+.ypn-p3__item.is-done { grid-template-columns: 92px minmax(0, 1fr); }
+.ypn-p3__item.is-done .ypn-p3__thumb { opacity: 0.5; }
+.ypn-p3__thumb { aspect-ratio: 1; border-radius: 10px; overflow: hidden; background: var(--ypn-soft); }
+.ypn-p3__thumb img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.ypn-p3 .ypn-p3__item h4 { margin: 0 0 4px; font-size: 16px; }
+.ypn-p3 .ypn-vault { margin: 0; padding: 0; border: 0; }
+.ypn-p3 .ypn-vault__head { display: none; }
+.ypn-p3__side ul { margin: 0 0 14px; padding: 0; list-style: none; display: grid; gap: 10px; }
+.ypn-p3__side li { display: flex; gap: 10px; align-items: flex-start; margin: 0; font-size: 14px; }
+.ypn-p3__in { color: #5fe0a0; }
+.ypn-p3__picks { display: grid; gap: 4px; margin: 0 0 10px; font-size: 14px; }
+.ypn-p3__picks div { display: flex; gap: 8px; }
+.ypn-p3__picks dt { min-width: 90px; color: var(--ypn-mute); }
+.ypn-p3__picks dd { margin: 0; overflow-wrap: anywhere; }
+.ypn-p3__picks a { color: #6fd0ff; }
+
+@media (max-width: 900px) {
+	.ypn-p3__item { grid-template-columns: 64px minmax(0, 1fr); gap: 12px; }
+	.ypn-p3__item.is-done { grid-template-columns: 64px minmax(0, 1fr); }
+	.ypn-p3__side { grid-column: 1 / -1; }
+}
+
 @media (max-width: 960px) {
 	.ypn-fl-cols { grid-template-columns: minmax(0, 1fr); }
 	.ypn-fl-side { order: -1; }

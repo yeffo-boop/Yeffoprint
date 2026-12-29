@@ -1,6 +1,6 @@
 # Current handoff
 
-**Open: pick the printer for a print file (2026-12-29), branch claude/project-thread-r30o56, 0.9.117.** "Print on" beside Download print file. Tested on a throwaway WordPress install. Next: Jeff says merge, check it's live.
+**Open: 3D prints screen and station app 3D Print tab, plus "Print on" (2026-12-29), PR #626, branch claude/project-thread-r30o56, 0.9.117, station app 3.5.0.** See docs/SITE.md "3D prints screen". Tested on a throwaway WordPress install (list, remake, Started, Printed, Undo, order status, files, phone size) and the app's layout under Mono; WebView2 and opening Bambu Studio were not tried, they need Windows. Next: Jeff says merge, check it's live and station-v3.5.0 is published, then he opens one file from the tab.
 
 **Open: 30 mL slots, H3C sizes and the pick-your-slots YeffoCaddy (PR #625, 0.9.116, merged 2026-12-29).** See docs/SITE.md. Next: after a test print set the 30 mL hole in yeffovault-model.js if 37.5 mm is wrong.
 

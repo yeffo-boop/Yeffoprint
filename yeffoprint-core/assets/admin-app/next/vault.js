@@ -21,6 +21,10 @@
 	var escAttr = YP.escapeAttr;
 	var tools = null;
 
+	/** Inside the station app (3.5.0 on) a downloaded .3mf opens in Bambu Studio by itself. */
+	var opens = /YeffoStation\//.test( navigator.userAgent );
+	var FILE_LABEL = opens ? 'Open in Bambu Studio' : 'Download print file';
+
 	function mm( n ) {
 		return String( Math.round( n * 10 ) / 10 );
 	}
@@ -36,7 +40,7 @@
 
 	function fileHtml() {
 		var picked = printer();
-		return '<div class="ypn-vault__acts"><button type="button" class="ypn-btn ypn-btn--primary" data-ypn-vault-file>Download print file</button>' +
+		return '<div class="ypn-vault__acts"><button type="button" class="ypn-btn ypn-btn--primary" data-ypn-vault-file>' + FILE_LABEL + '</button>' +
 			'<label class="ypn-vault__printer">Print on <select data-ypn-vault-printer>' + [ [ '', 'Whichever fits' ], [ 'P1S', 'P1S' ], [ 'H3C', 'H3C' ] ].map( function ( p ) {
 				return '<option value="' + p[ 0 ] + '"' + ( p[ 0 ] === picked ? ' selected' : '' ) + '>' + p[ 1 ] + '</option>';
 			} ).join( '' ) + '</select></label></div>';
@@ -293,7 +297,7 @@
 		var after = bins ?
 			'<p>' + ( bins > 1 ? 'The file is one bin. <strong>Print every plate ' + bins + ' times.</strong> ' : '' ) + ( 'swap' === v.look ? 'Slide the panels into the frame from the top' + ( v.name ? ', name facing out' : '' ) + '. No glue.' : 'Nothing to put together.' ) + '</p>' :
 			finishHtml( out, v, screws );
-		return '<p>Downloaded, set up for the <strong>' + esc( out.printer ) + '</strong>' + ( 'H3C' === out.printer && ! printer() ? ' because it needs the bigger plate or more colors than the P1S loads' : '' ) + '. Open it in Bambu Studio, match each numbered color to its spool, and slice every plate.' + ( quantity > 1 && ! bins ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
+		return '<p>' + ( opens ? 'Opening in Bambu Studio' : 'Downloaded' ) + ', set up for the <strong>' + esc( out.printer ) + '</strong>' + ( 'H3C' === out.printer && ! printer() ? ' because it needs the bigger plate or more colors than the P1S loads' : '' ) + '. ' + ( opens ? 'There, match' : 'Open it in Bambu Studio, match' ) + ' each numbered color to its spool, and slice every plate.' + ( quantity > 1 && ! bins ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
 			'<ul>' + lines + '</ul>' +
 			( other.length ? '<p class="ypn-vault__warn">' + esc( other.join( ', ' ) ) + '. In Bambu Studio, set that slot to your spool’s own preset. It never shares a plate with PLA.</p>' : '' ) +
 			after;
@@ -334,7 +338,7 @@
 			outEl.innerHTML = '<p class="ypn-vault__warn">Couldn’t build the file: ' + esc( error.message ) + '</p>';
 		} ).then( function () {
 			button.disabled = false;
-			button.textContent = 'Download print file';
+			button.textContent = FILE_LABEL;
 		} );
 	} );
 }() );
