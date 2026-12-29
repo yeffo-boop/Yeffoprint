@@ -315,7 +315,7 @@
 									} ).join( '' ) : '<p class="yp-field__hint">Couldn\u2019t load shipping options. Close and reopen to try again.</p>' ) +
 								'</div>' +
 							'</div>' +
-							'<div class="yp-field"><label for="yp-pr-desc">Description</label><textarea id="yp-pr-desc" name="description" rows="3">' + YP.escapeHtml( isEdit ? ( print.content.raw || '' ).replace( /<[^>]+>/g, '' ).trim() : '' ) + '</textarea></div>' +
+							'<div class="yp-field"><label for="yp-pr-desc">Description</label><textarea id="yp-pr-desc" name="description" rows="3">' + YP.escapeHtml( isEdit ? ( print.content.raw || '' ).replace( /<[^>]+>/g, '' ).trim() : '' ) + '</textarea><p class="yp-field__hint">The first sentence also shows under the item on the 3D Prints page, so keep it short.</p></div>' +
 							( bins ? binsHtml() : '' ) +
 							( vault ?
 								( holdsGear ? gearHtml() : '' ) +
