@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: stacking bins (2026-12-29), branch claude/project-thread-vjfe3c, 0.9.114.** See docs/SITE.md "Stacking bins". Jeff approved launching it. Tested on a throwaway WordPress install (page on desktop and phone, cart, order, print file, price editor, filament and box weights) and by slicing 96 sizes; nothing printed, no file opened in Bambu Studio. Next: check it's live and on sale, then Jeff's test print; if the stack or the panels are tight or loose set `K.clear` or `SWAP.cl` in stacking-bin.js.
+**Open: stacking bins (2026-12-29), branch claude/project-thread-vjfe3c, 0.9.115.** See docs/SITE.md "Stacking bins". Jeff approved launching it. Tested on a throwaway WordPress install (page on desktop and phone, cart, order, print file, price editor, filament and box weights) and by slicing 96 sizes; nothing printed, no file opened in Bambu Studio. Next: check it's live and on sale, then Jeff's test print; if the stack or the panels are tight or loose set `K.clear` or `SWAP.cl` in stacking-bin.js.
+
+**Open: YeffoVault Outpost, the pen station (2026-12-29), branch claude/project-thread-niuzca, 0.9.114.** See docs/SITE.md "YeffoVault Outpost". Tested on a throwaway WordPress install (page on desktop and phone, cart, a stand-in order, the order page's print file) and by building and slicing 12 sizes in PrusaSlicer; nothing printed, no file opened in Bambu Studio, no real order. Next: merge, publish the draft it creates, set 519 to draft; after Jeff's test print change `HOLES` in yeffovault-station.js (and STATION_HOLES in class-print-vault.php) if a slot doesn't fit.
 
 **Open: old 3D prints off the shop (2026-12-29), branch claude/project-thread-y4flgu, 0.9.113.** See docs/SITE.md "Old 3D prints off the shop". The items are already hidden live. This branch adds the homepage photo and the redirect for old links. Next: Jeff OKs the photo, merge, check it's live.
 

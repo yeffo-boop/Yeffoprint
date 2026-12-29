@@ -37,6 +37,9 @@ const TITLES = {
 	Foot: 'Foot (glue into the base)',
 	nameplate: 'Front text plate (glue into the front)',
 	name: 'Front text',
+	ring: 'Slot rings',
+	plate: 'Name plate (glue into the front)',
+	ink: 'Name',
 };
 const PEN_TITLES = { insert: 'Pen insert', ring3: 'Slot outlines' };
 const BOX_TITLES = { insert: 'Insert', ring3: 'Slot outlines' };
@@ -44,7 +47,7 @@ const BOX_TITLES = { insert: 'Insert', ring3: 'Slot outlines' };
 /** The color a piece prints in; the nameplate's back is the base's color, a photo's back the lid's, the Carry's handle and the Stack's feet the latches'. */
 const colorKey = (part) => ({ nameplate: 'base', photoback: 'lid', Handle: 'latch', Foot: 'latch' })[part] || part;
 const colorOf = (colors, part) => (part.includes(':') ? part.split(':')[1] : colors[colorKey(part)]);
-const titleOf = (part, L) => (L.pens && PEN_TITLES[part]) || (L.box && BOX_TITLES[part]) || TITLES[part.split(':')[0]];
+const titleOf = (part, L) => (L.ps && 'base' === part && 'Station') || (L.pens && PEN_TITLES[part]) || (L.box && BOX_TITLES[part]) || TITLES[part.split(':')[0]];
 
 export function bounds(solids) {
 	const all = solids.map((s) => s.boundingBox());
@@ -70,6 +73,15 @@ export function plan(o, colors, maxColors, materials = {}) {
 		pieces: pieces.map(([part, m]) => ({ part, m, title: titleOf(part, o.L), color: String(colorOf(colors, part)) })),
 		box: bounds(pieces.map(([, m]) => m)),
 	});
+	if (o.station) {
+		// The pen station: the body, then the name plate on its own plate, face down.
+		add('Station', ['base', 'ring']);
+		add('Name plate', ['plate', 'ink']);
+		return settle(
+			objects.map((x, i) => ({ name: i + 1 + ' ' + x.name, objects: [x] })),
+			materials
+		);
+	}
 	const own = (kind) => o.parts.map(([n]) => n).filter((n) => n.startsWith(kind)); // 'image:12' = the piece in filament 12
 	add('Lid', ['lid', 'lettering', 'text', 'image', ...own('image:'), 'inside']);
 	add('Base', ['base', 'rim']);
@@ -81,13 +93,12 @@ export function plan(o, colors, maxColors, materials = {}) {
 	const badge = o.parts.filter(([n]) => 'nameplate' === n || 'name' === n);
 	if (badge.length) small.push(object('Front text plate', badge, false));
 
-	const used = (list) => new Set(list.flatMap((x) => x.pieces.map((p) => p.color)));
 	const [lid, base, insert] = objects; // An empty storage box has no insert.
 	const plates = [
 		{ name: '1 Lid', objects: [lid] },
 		{ name: '2 Base', objects: [base] },
 	];
-	const material = (key) => materials[key] || 'PLA';
+	const material = materialIn(materials);
 	const groups = new Map(); // The insert and small parts, by material.
 	(insert ? [insert, ...small] : small).forEach((x) => {
 		const kind = material(x.pieces[0].color);
@@ -107,6 +118,15 @@ export function plan(o, colors, maxColors, materials = {}) {
 	// As big as the lid's window, so it gets a plate of its own. The photo itself comes from HueForge.
 	const back = o.parts.find(([n]) => 'photoback' === n);
 	if (back) plates.push({ name: plates.length + 1 + ' Photo back', objects: [object('Photo back', [back], false)] });
+	return settle(plates, materials);
+}
+
+const used = (list) => new Set(list.flatMap((x) => x.pieces.map((p) => p.color)));
+const materialIn = (materials) => (key) => materials[key] || 'PLA';
+
+/** Checks every plate is one material and finds each object's spot on it. */
+function settle(plates, materials) {
+	const material = materialIn(materials);
 	plates.forEach((plate) => {
 		const kinds = new Set([...used(plate.objects)].map(material));
 		if (kinds.size > 1) throw new Error(plate.name + ' mixes ' + [...kinds].join(' and ') + ', which don’t stick to each other');
