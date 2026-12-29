@@ -99,25 +99,9 @@ switch ( $yp_page ) {
 		break;
 
 	case 'prints':
-		$ids   = get_posts( [
-			'post_type'      => 'yp_print',
-			'post_status'    => 'publish',
-			'posts_per_page' => 50,
-			'fields'         => 'ids',
-			'orderby'        => 'menu_order',
-			'order'          => 'ASC',
-		] );
-		$low   = 0.0;
-		foreach ( $ids as $pid ) {
-			$item = function_exists( 'yeffoprint_core_get_print_data' ) ? yeffoprint_core_get_print_data( (int) $pid ) : null;
-			if ( $item && ! empty( $item['from_price'] ) && ( ! $low || (float) $item['from_price'] < $low ) ) {
-				$low = (float) $item['from_price'];
-			}
-		}
-		$count = count( $ids );
-		$hero  = array_merge( $hero, [
-			'photo' => 'photo-print-labeler',
-			'pos'   => '60% 50%',
+		$hero = array_merge( $hero, [
+			'photo' => 'photo-print-workshop',
+			'pos'   => '84% 50%',
 			'eb'    => __( '3D prints', 'yeffoprint' ),
 			'h1'    => __( 'Printed to order,', 'yeffoprint' ),
 			'em'    => __( 'in your colors.', 'yeffoprint' ),
@@ -125,11 +109,7 @@ switch ( $yp_page ) {
 			'btns'  => [
 				[ __( 'Shop 3D prints', 'yeffoprint' ), '#yp-all-prints', 'mag', true ],
 			],
-			'stats' => array_values( array_filter( [
-				$low > 0 ? [ $yp_money( $low ), __( 'from', 'yeffoprint' ) ] : null,
-				$count ? [ (string) $count, _n( 'design', 'designs', $count, 'yeffoprint' ) ] : null,
-				[ __( 'Your colors', 'yeffoprint' ), __( 'picked part by part', 'yeffoprint' ) ],
-			] ) ),
+			// No stat boxes: they would cover the products in the photo.
 		] );
 		break;
 

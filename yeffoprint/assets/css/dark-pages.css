@@ -509,6 +509,51 @@ body.yp-dark-page .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 	margin-bottom: 0;
 }
 
+.yp-print-jump {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.6rem;
+	margin-bottom: 2.75rem;
+}
+
+.yp-print-jump a {
+	padding: 0.6rem 1.1rem;
+	border: 1px solid var(--yp-dk-line);
+	border-radius: 999px;
+	background: var(--yp-dk-card);
+	color: #fff;
+	font-size: 0.95rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.yp-print-jump a:hover,
+.yp-print-jump a:focus-visible {
+	border-color: var(--yp-dk-yellow);
+}
+
+.yp-print-jump span {
+	margin-left: 0.25rem;
+	color: var(--yp-dk-muted);
+	font-weight: 400;
+}
+
+.yp-print-group {
+	scroll-margin-top: calc(var(--yp-header-height, 90px) + 1rem);
+}
+
+.yp-print-group + .yp-print-group {
+	margin-top: 3.5rem;
+}
+
+.yp-dark-main .yp-print-group__title {
+	margin: 0 0 1.25rem;
+	font-family: var(--yp-dk-serif);
+	font-size: clamp(1.5rem, 2.4vw, 2rem);
+	font-weight: 400;
+	line-height: 1.1;
+}
+
 .yp-dark-main .yp-print-card {
 	position: relative;
 	background: var(--yp-dk-card);
@@ -930,6 +975,19 @@ body.yp-dark-page .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 	.yp-ph--web .yp-ph__bg {
 		transform: scale(1.3);
 		transform-origin: 50% 100%;
+	}
+
+	/* The products get the top of the screen, the words go under them. */
+	.yp-ph--prints .yp-ph__bg {
+		height: 62%;
+	}
+
+	.yp-ph--prints .yp-ph__shade {
+		background: linear-gradient(0deg, var(--yp-dk-ink) 40%, rgba(6, 8, 22, 0.1) 62%, rgba(6, 8, 22, 0.1) 80%, rgba(6, 8, 22, 0.8));
+	}
+
+	.yp-ph.yp-ph--prints .yp-ph__inner {
+		padding-top: calc(var(--yp-header-height, 80px) + 42svh);
 	}
 
 	.yp-ph__inner {

@@ -28,6 +28,7 @@
 		bins: '_yp_print_bins',
 		price: '_yp_print_price',
 		shipsIn: '_yp_print_ships_in',
+		group: '_yp_print_group',
 		slots: '_yp_print_color_slots',
 		sizes: '_yp_print_sizes',
 		sizePrices: '_yp_print_size_prices',
@@ -181,7 +182,7 @@
 					'<tr data-id="' + print.id + '">' +
 						'<td><div class="yp-filament-name">' +
 							( img ? '<img class="yp-swatch" src="' + YP.escapeAttr( img ) + '" alt="" />' : '<span class="yp-swatch"></span>' ) +
-							'<div class="yp-record-name">' + YP.escapeHtml( print.title.raw || '(untitled)' ) + '</div></div></td>' +
+							'<div><div class="yp-record-name">' + YP.escapeHtml( print.title.raw || '(untitled)' ) + '</div>' + ( meta[ META.group ] ? '<small>' + YP.escapeHtml( meta[ META.group ] ) + '</small>' : '' ) + '</div></div></td>' +
 						'<td><span class="yp-chip">' + priceLabel + '</span></td>' +
 						'<td>' + ( slots.length ? slots.map( function ( s, i ) { return '<span class="yp-chip">' + ( i + 1 ) + ' · ' + YP.escapeHtml( s.name || 'Unnamed' ) + '</span>'; } ).join( ' ' ) : 'One color, no choice' ) + '</td>' +
 						'<td><span class="yp-pill ' + ( isPublished ? 'yp-pill--good' : 'yp-pill--neutral' ) + '">' + ( isPublished ? 'Published' : 'Draft' ) + '</span></td>' +
@@ -305,6 +306,9 @@
 								'<div class="yp-field"><label for="yp-pr-price">Base price ($)</label><input type="number" step="0.01" min="0" id="yp-pr-price" name="price" value="' + ( parseFloat( meta[ META.price ] ) || '' ) + '" /></div>' +
 								'<div class="yp-field"><label for="yp-pr-ships">Ships in</label><input type="text" id="yp-pr-ships" name="ships_in" placeholder="3 to 5 days" value="' + YP.escapeAttr( meta[ META.shipsIn ] || '' ) + '" /></div>' +
 							'</div>' +
+							'<div class="yp-field"><label for="yp-pr-group">Category</label><input type="text" id="yp-pr-group" name="print_group" list="yp-pr-groups" autocomplete="off" value="' + YP.escapeAttr( meta[ META.group ] || '' ) + '" />' +
+								'<datalist id="yp-pr-groups">' + allPrints.map( function ( p ) { return ( p.meta || {} )[ META.group ] || ''; } ).filter( function ( g, i, all ) { return g && all.indexOf( g ) === i; } ).map( function ( g ) { return '<option value="' + YP.escapeAttr( g ) + '"></option>'; } ).join( '' ) + '</datalist>' +
+								'<p class="yp-field__hint">The heading it’s listed under on the 3D Prints page. Pick one you already use, or type a new one.</p></div>' +
 							'<div class="yp-field"><label>Shipping prices</label>' +
 								'<p class="yp-field__hint">For items that cost more to ship. When this item is in the cart, each shipping option costs at least the price set here. An order only ever pays its highest shipping price, never two added together, and an add-on order pays just the difference. Free shipping and local pickup stay free. Leave a box empty to use that option\u2019s normal rate.' + ( vault || bins ? ' Shipping weight and size are worked out from the ' + ( bins ? 'size' : 'slots or box' ) + ' the customer picks.' : '' ) + '</p>' +
 								'<div class="yp-print-shipping-editor">' +
@@ -741,6 +745,7 @@
 				};
 				body.meta[ META.price ] = Math.max( 0, parseFloat( form.price.value ) || 0 );
 				body.meta[ META.shipsIn ] = form.ships_in.value.trim();
+				body.meta[ META.group ] = form.print_group.value.trim();
 				if ( shippingOptions.length ) {
 					// Keep prices for options this list didn't show (a zone
 					// method switched off for now) rather than wiping them.
