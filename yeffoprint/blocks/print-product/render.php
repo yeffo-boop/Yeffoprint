@@ -44,12 +44,24 @@ $area         = $addons['area'];
 $vault       = $print['vault'] ?? null;
 // The YeffoCaddy is open and one piece: no lid, no front text, one color.
 $is_caddy    = $vault && 'caddy' === $vault['holds'];
+$stands       = $vault && 'station' === $vault['holds']; // The pen station: no lid, so nothing to open or close.
 $vault_counts = []; // [ key, label, price each, note, starts at, least, most ]
 if ( $vault && 'pens' === $vault['holds'] ) {
 	/* translators: %s: price of one more pen, e.g. "$6.00" */
 	$vault_counts[] = [ 'pens', __( 'Pens', 'yeffoprint' ), $vault['per_pen'], sprintf( __( '%s for each extra pen', 'yeffoprint' ), '$' . number_format( $vault['per_pen'], 2 ) ), 2, 1, count( $vault['limits'] ) ];
 	$vault_counts[] = [ 'needles', __( 'Pen needles', 'yeffoprint' ), 0, __( 'Holes included', 'yeffoprint' ), 18, 0, max( array_map( 'max', $vault['limits'] ) ) ];
 	$vault_counts[] = [ 'pads', __( 'Alcohol pad pockets', 'yeffoprint' ), 0, __( 'Included, each holds a stack', 'yeffoprint' ), 1, 0, count( $vault['limits'][0] ) - 1 ];
+} elseif ( $vault && 'station' === $vault['holds'] ) {
+	/* translators: %s: price of one more, e.g. "$2.00" */
+	$each = static fn( float $price ): string => sprintf( __( '%s each', 'yeffoprint' ), '$' . number_format( $price, 2 ) );
+	$most = $vault['limits'];
+
+	$vault_counts[] = [ 'pens', __( 'Injection pens', 'yeffoprint' ), $vault['per_pen'], $each( $vault['per_pen'] ), 4, 1, $most['pens'] ];
+	$vault_counts[] = [ '3', __( '3 mL vials', 'yeffoprint' ), $vault['per_3ml'], $each( $vault['per_3ml'] ), 8, 0, $most['v3'] ];
+	$vault_counts[] = [ '10', __( '10 mL vials', 'yeffoprint' ), $vault['per_10ml'], $each( $vault['per_10ml'] ), 0, 0, $most['v10'] ];
+	$vault_counts[] = [ 'needles', __( 'Pen needles', 'yeffoprint' ), 0, __( 'Included', 'yeffoprint' ), 9, 0, $most['needles'] ];
+	$vault_counts[] = [ 'carts', __( 'Pen cartridges (3 mL)', 'yeffoprint' ), 0, __( 'Included', 'yeffoprint' ), 3, 0, $most['carts'] ];
+	$vault_counts[] = [ 'pads', __( 'Alcohol pad slot', 'yeffoprint' ), 0, __( 'Included, holds a stack', 'yeffoprint' ), 1, 0, 1 ];
 } elseif ( $vault && ! $vault['options'] ) {
 	// Vial slots, and on the YeffoCaddy its cups too.
 	$caddy  = 'caddy' === $vault['holds'];
@@ -75,8 +87,8 @@ if ( $vault ) {
 	foreach ( $vault_counts as $counter ) {
 		$start_total += $counter[2] * $counter[4];
 	}
-	if ( 'caddy' === $vault['holds'] ) {
-		$start_total = ceil( round( $start_total, 2 ) );
+	if ( in_array( $vault['holds'], [ 'caddy', 'station' ], true ) ) {
+		$start_total = ceil( round( $start_total, 2 ) ); // As YeffoPrint_Print_Vault::price() does.
 	}
 	if ( $vault['options'] ) {
 		// The storage box starts as a medium, with compartments when they're on sale.
@@ -361,12 +373,12 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 			<?php if ( $has_models ) : ?>
 				<?php // After the photo, so the buttons stay under the picture in 3D and photo views. ?>
 				<div class="yp-print-3d__views" role="group" aria-label="<?php esc_attr_e( 'Preview', 'yeffoprint' ); ?>" data-yp-3d-views hidden>
-					<button type="button" data-yp-3d-view="open" aria-pressed="false"><?php echo esc_html( $is_caddy ? __( '3D preview', 'yeffoprint' ) : __( 'Open', 'yeffoprint' ) ); ?></button>
-					<?php if ( $vault && ! $is_caddy ) : ?>
+					<button type="button" data-yp-3d-view="open" aria-pressed="false"><?php echo esc_html( $is_caddy ? __( '3D preview', 'yeffoprint' ) : ( $stands ? __( 'Full', 'yeffoprint' ) : __( 'Open', 'yeffoprint' ) ) ); ?></button>
+					<?php if ( $vault && ! $is_caddy && ! $stands ) : ?>
 						<button type="button" data-yp-3d-view="top" aria-pressed="false"><?php esc_html_e( 'Lid', 'yeffoprint' ); ?></button>
 					<?php endif; ?>
 					<?php if ( ! $is_caddy ) : ?>
-						<button type="button" data-yp-3d-view="closed" aria-pressed="false"><?php esc_html_e( 'Closed', 'yeffoprint' ); ?></button>
+						<button type="button" data-yp-3d-view="closed" aria-pressed="false"><?php echo esc_html( $stands ? __( 'Empty', 'yeffoprint' ) : __( 'Closed', 'yeffoprint' ) ); ?></button>
 					<?php endif; ?>
 					<?php if ( $plates ) : ?>
 						<button type="button" data-yp-3d-view="bottom" aria-pressed="false"><?php esc_html_e( 'Bottom', 'yeffoprint' ); ?></button>
@@ -474,8 +486,8 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					</div>
 				<?php elseif ( $vault ) : ?>
 					<fieldset class="yp-vault" data-yp-vault data-holds="<?php echo esc_attr( $vault['holds'] ); ?>" data-max-colors="<?php echo (int) $vault['max_colors']; ?>" data-limits="<?php echo esc_attr( wp_json_encode( $vault['limits'] ) ); ?>">
-						<legend class="yp-print__section-title"><?php echo esc_html( in_array( $vault['holds'], [ 'pens', 'caddy' ], true ) ? __( 'What should it hold?', 'yeffoprint' ) : __( 'How many slots do you need?', 'yeffoprint' ) ); ?></legend>
-						<div class="yp-vault__counters<?php echo 'pens' === $vault['holds'] ? ' yp-vault__counters--three' : ' yp-vault__counters--vials'; ?>">
+						<legend class="yp-print__section-title"><?php echo esc_html( in_array( $vault['holds'], [ 'pens', 'caddy', 'station' ], true ) ? __( 'What should it hold?', 'yeffoprint' ) : __( 'How many slots do you need?', 'yeffoprint' ) ); ?></legend>
+						<div class="yp-vault__counters<?php echo [ 'pens' => ' yp-vault__counters--three', 'station' => '' ][ $vault['holds'] ] ?? ' yp-vault__counters--vials'; ?>">
 							<?php foreach ( $vault_counts as [ $key, $label, $each, $note, $start, $least, $most ] ) : ?>
 								<div class="yp-vault__counter">
 									<label for="yp-vault-<?php echo esc_attr( $key ); ?>"><?php echo esc_html( $label ); ?></label>
@@ -555,7 +567,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					<?php $slot_number = 0; ?>
 					<?php foreach ( $slots as $index => $slot ) : ?>
 						<?php
-						if ( 'name' === ( $slot['part'] ?? '' ) ) {
+						if ( $vault && in_array( $slot['part'] ?? '', YeffoPrint_Print_Vault::FRONT_PARTS, true ) ) {
 							continue; // The front text's color sits with the front text below.
 						}
 						$slot_fieldset( $index, $slot, ++$slot_number );
@@ -598,7 +610,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 				// A photo printed into the lid (yeffoprint-core's class-vault-photo.php). Only staff see it until it's switched on.
 				$photo_lid = $vault && class_exists( 'YeffoPrint_Vault_Photo' ) && YeffoPrint_Vault_Photo::offered( (int) $print_id ) ? YeffoPrint_Vault_Photo::settings() : null;
 				?>
-				<?php if ( $addons['text'] || $addons['image'] || $photo_lid ) : ?>
+				<?php if ( $addons['text'] || $addons['image'] || $photo_lid || $stands ) : ?>
 					<?php // Both off until ticked, so the upcharge is always the customer's own choice. ?>
 					<div class="yp-print-addons" data-yp-addons>
 						<p class="yp-print__section-title">
@@ -669,7 +681,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 								<label class="yp-print-addon__toggle">
 									<input type="checkbox" data-yp-addon-toggle data-price="<?php echo esc_attr( (string) $vault['front_price'] ); ?>" />
 									<span>
-										<strong><?php esc_html_e( 'Add text to the front', 'yeffoprint' ); ?></strong>
+										<strong><?php echo esc_html( $stands ? __( 'Add a name to the front', 'yeffoprint' ) : __( 'Add text to the front', 'yeffoprint' ) ); ?></strong>
 										<?php if ( $vault['front_price'] > 0 ) : ?>
 											<em>+<?php echo esc_html( $money( $vault['front_price'] ) ); ?></em>
 										<?php endif; ?>
@@ -679,11 +691,11 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 									<label class="screen-reader-text" for="yp-print-front"><?php esc_html_e( 'Your front text', 'yeffoprint' ); ?></label>
 									<input type="text" id="yp-print-front" name="front_text" maxlength="<?php echo (int) $vault['front_max']; ?>" placeholder="<?php esc_attr_e( 'e.g. Jess’s Lab', 'yeffoprint' ); ?>" autocomplete="off" data-yp-front />
 									<p class="yp-print-addon__hint">
-										<span data-yp-front-count>0</span>/<?php echo (int) $vault['front_max']; ?> <?php esc_html_e( 'characters. It sits between the latches, so shorter text prints bigger.', 'yeffoprint' ); ?>
+										<span data-yp-front-count>0</span>/<?php echo (int) $vault['front_max']; ?> <?php echo esc_html( $stands ? __( 'characters. It goes on a small plate on the front, so shorter names print bigger.', 'yeffoprint' ) : __( 'characters. It sits between the latches, so shorter text prints bigger.', 'yeffoprint' ) ); ?>
 									</p>
 									<?php
 									foreach ( $slots as $index => $slot ) {
-										if ( 'name' === ( $slot['part'] ?? '' ) ) {
+										if ( in_array( $slot['part'] ?? '', YeffoPrint_Print_Vault::FRONT_PARTS, true ) ) {
 											$slot_fieldset( $index, $slot, 0 );
 										}
 									}

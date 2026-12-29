@@ -1,6 +1,10 @@
 # Current handoff
 
-**Open: 30 mL vials, H3C sizes and the pick-your-slots YeffoCaddy (2026-12-29), branch claude/project-thread-r30o56 from 05e78b63, 0.9.113.** Goal: 30 mL slots on YeffoVault Field and the YeffoCaddy, case limits raised from the P1S plate to the H3C's (Jeff has both now), YeffoCaddy (print 526) with customer-picked slots and cups. Constraint: cases that fit the P1S keep their exact shape, since order files are rebuilt from the model. First step: yeffovault-model.js layout(). Next: tests, practice store, pictures to Jeff, wait for merge.
+**Open: 30 mL slots, H3C sizes and the pick-your-slots YeffoCaddy (2026-12-29), branch claude/project-thread-r30o56, 0.9.115.** See docs/SITE.md "30 mL slots, H3C sizes and the YeffoCaddy". Tested on a throwaway WordPress install (all five pages, phone, cart, stand-in orders, print files, dashboard forms, the one-time update) and by slicing in PrusaSlicer; Jeff opened and sliced an H3C sample in Bambu Studio; nothing printed. Next: Jeff says merge, check both pages live and that print 526 changed; after a test print set the 30 mL hole in yeffovault-model.js if 37.5 mm is wrong.
+
+**Open: YeffoVault Outpost, the pen station (2026-12-29), branch claude/project-thread-niuzca, 0.9.114.** See docs/SITE.md "YeffoVault Outpost". Tested on a throwaway WordPress install (page on desktop and phone, cart, a stand-in order, the order page's print file) and by building and slicing 12 sizes in PrusaSlicer; nothing printed, no file opened in Bambu Studio, no real order. Next: merge, publish the draft it creates, set 519 to draft; after Jeff's test print change `HOLES` in yeffovault-station.js (and STATION_HOLES in class-print-vault.php) if a slot doesn't fit.
+
+**Open: old 3D prints off the shop (2026-12-29), branch claude/project-thread-y4flgu, 0.9.113.** See docs/SITE.md "Old 3D prints off the shop". The items are already hidden live. This branch adds the homepage photo and the redirect for old links. Next: Jeff OKs the photo, merge, check it's live.
 
 **Open: space designs (2026-12-29), branch claude/project-thread-imbiyu, 0.9.112.** See docs/SITE.md "Space designs". Tested on a throwaway WordPress install (Special designs screen on Field, Quiver and Loadout, product page on desktop and phone, cart) and by slicing the week 2 giveaway Carry in PrusaSlicer; nothing printed, no file opened in Bambu Studio. Next: Jeff says merge, check the three are listed and hidden; he switches them on in Catalog > Special designs.
 
@@ -28,7 +32,7 @@ Closed: every filament on every 3D print (PR #615, 0.9.106), live 2026-12-29; th
 
 Closed: Electric and Ghost special designs (PR #609, 0.9.100), live but hidden 2026-12-27; Jeff sets prices and switches them on.
 
-**Open: YeffoVault Quiver, the pen case (PR #608, 0.9.99, live but hidden as draft 1344).** See docs/SITE.md "YeffoVault Quiver". Next: Jeff prints the fit test and says which needle hole (1 to 4 dots = 15.5, 16.5, 17.5, 18.5 mm) fits and whether pens and pads fit; set `N.needle` (and `np`, hole + 2 mm) in yeffovault-model.js, the same spacing in pens_fit(), and the picture if the look changes; merge, publish 1344, hide print 1086.
+**Open: YeffoVault Quiver needle hole (PR #608, on sale since 2026-12-29 with the untested 17 mm hole).** Next: Jeff prints the fit test and says which needle hole (1 to 4 dots = 15.5, 16.5, 17.5, 18.5 mm) fits and whether pens and pads fit; if not 17, set `N.needle` (and `np`, hole + 2 mm) in yeffovault-model.js and the same spacing in pens_fit().
 
 Closed: YeffoVault special designs screen (PR #608, 0.9.99), live 2026-12-27; no print from a design yet.
 

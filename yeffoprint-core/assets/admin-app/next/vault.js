@@ -188,7 +188,7 @@
 		add( v.image_style && v.image_style.matches, v.colors.lid );
 		add( v.tray && v.tray.matches, v.colors.insert );
 
-		var order = { style: v.style, n3: v.n3, n10: v.n10, n30: v.n30, pens: v.pens, box: v.box, caddy: v.caddy, colors: colors, palette: palette, title: title, photo: !! v.photo };
+		var order = { style: v.style, n3: v.n3, n10: v.n10, n30: v.n30, pens: v.pens, box: v.box, caddy: v.caddy, station: v.station, colors: colors, palette: palette, title: title, photo: !! v.photo };
 		return import( cfg.art ).then( function ( mod ) {
 			tools = mod;
 			var builder = tools.builder( cfg.worker );
@@ -210,6 +210,21 @@
 		} );
 	}
 
+	/** What it takes to finish a printed one: a case's screws, or the pen station's name plate. */
+	function finishHtml( out, v, screws ) {
+		if ( v.caddy ) {
+			return '<p>One piece, nothing to put together.</p>';
+		}
+		if ( v.station ) {
+			return v.front_text ? '<p>Glue the name plate into the front, letters out. Nothing else to put together.</p>' : '<p>Nothing to put together.</p>';
+		}
+		return '<p>' + Object.keys( screws ).map( function ( len ) { return screws[ len ] + ' M3x' + len + ' screws'; } ).join( ', ' ) + ' for each case.' +
+				( v.plate && 'Standard' !== v.plate ? ' Print the lid and base on the ' + esc( v.plate ) + ' plate.' : '' ) +
+				( v.front_text && v.colors.name && v.colors.base && v.colors.name.id !== v.colors.base.id ? ' Glue the small text plate into the front.' : '' ) +
+				( v.photo ? ' The photo tile isn’t in this file: print it from HueForge, lay it in the lid face down, and click the photo back in behind it.' : '' ) +
+				( out.tower ? '' : ' This case leaves no room for the color change tower, so it’s off.' ) + '</p>';
+	}
+
 	function resultHtml( out, v, quantity ) {
 		var screws = {};
 		out.screws.forEach( function ( len ) { screws[ len ] = ( screws[ len ] || 0 ) + 1; } );
@@ -224,11 +239,7 @@
 		return '<p>Downloaded, set up for the <strong>' + esc( out.printer ) + '</strong>' + ( 'H3C' === out.printer ? ' because it needs the bigger plate or more colors than the P1S loads' : '' ) + '. Open it in Bambu Studio, match each numbered color to its spool, and slice every plate.' + ( quantity > 1 ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
 			'<ul>' + lines + '</ul>' +
 			( other.length ? '<p class="ypn-vault__warn">' + esc( other.join( ', ' ) ) + '. In Bambu Studio, set that slot to your spool’s own preset. It never shares a plate with PLA.</p>' : '' ) +
-			( v.caddy ? '' : '<p>' + Object.keys( screws ).map( function ( len ) { return screws[ len ] + ' M3x' + len + ' screws'; } ).join( ', ' ) + ' for each case.' +
-				( v.plate && 'Standard' !== v.plate ? ' Print the lid and base on the ' + esc( v.plate ) + ' plate.' : '' ) +
-				( v.front_text && v.colors.name && v.colors.base && v.colors.name.id !== v.colors.base.id ? ' Glue the small text plate into the front.' : '' ) +
-				( v.photo ? ' The photo tile isn’t in this file: print it from HueForge, lay it in the lid face down, and click the photo back in behind it.' : '' ) +
-				( out.tower ? '' : ' This case leaves no room for the color change tower, so it’s off.' ) + '</p>' );
+			finishHtml( out, v, screws );
 	}
 
 	document.addEventListener( 'click', function ( event ) {
@@ -244,7 +255,7 @@
 		button.textContent = 'Building…';
 		outEl.innerHTML = '';
 		build( v, ( v.caddy ? 'YeffoCaddy ' : 'YeffoVault ' ) + number + ' ' + v.size ).then( function ( out ) {
-			save( out.blob, ( number ? number + '-' : '' ) + ( v.caddy ? 'YeffoCaddy-' : 'YeffoVault-' ) + ( v.box || v.caddy ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.size.replace( / x (\d+) mL/g, 'x$1mL' ).replace( / \+ /g, '-' ) ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf' );
+			save( out.blob, ( number ? number + '-' : '' ) + ( v.caddy ? 'YeffoCaddy-' : 'YeffoVault-' ) + ( v.box || v.caddy || v.station ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.size.replace( / x (\d+) mL/g, 'x$1mL' ).replace( / \+ /g, '-' ) ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf' );
 			outEl.innerHTML = resultHtml( out, v, parseInt( box.getAttribute( 'data-quantity' ), 10 ) || 1 );
 		} ).catch( function ( error ) {
 			outEl.innerHTML = '<p class="ypn-vault__warn">Couldn’t build the file: ' + esc( error.message ) + '</p>';

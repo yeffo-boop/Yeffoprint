@@ -6,7 +6,8 @@
  * the size text that carries the counts through the cart and the order, and
  * that the storage box holds what its page says, and that shipping's weight and
  * closed size (measure()) match sliced files and the model, and that a photo
- * lid's window (class-vault-photo.php) is the same size in both.
+ * lid's window (class-vault-photo.php) is the same size in both, and the same
+ * for the pen station (yeffovault-station.js).
  */
 define( 'ABSPATH', __DIR__ );
 require __DIR__ . '/../yeffoprint-core/includes/woocommerce/class-print-vault.php';
@@ -150,7 +151,49 @@ foreach ( $sliced as $key => $grams ) {
 	$made = YeffoPrint_Print_Vault::measure( $text( $key ) );
 	$check( $made && abs( $made['grams'] - $grams ) < max( 8, $grams * 0.045 ), $text( $key ) . ": weighs $grams g sliced, " . round( $made['grams'] ?? 0 ) . ' g worked out' );
 }
+// The pen station: what fits and how big it is, the same in PHP and JS.
+$js = <<<'JS'
+const fs = require( 'fs' );
+const src = fs.readFileSync( process.argv[ 1 ], 'utf8' ).replace( /^export /gm, '' );
+const { plan, MOST } = new Function( src + ';return { plan, MOST };' )();
+const out = [];
+let seed = 7;
+const roll = ( most ) => ( seed = ( seed * 16807 ) % 2147483647 ) % ( most + 1 );
+for ( let i = 0; i < 4000; i++ ) {
+	const pick = {};
+	// Every third one is small, so plenty of them fit; -1 and one too many are in there too.
+	for ( const k in MOST ) pick[ k ] = i % 3 ? roll( MOST[ k ] + 1 ) : roll( Math.ceil( MOST[ k ] / 4 ) );
+	const L = plan( pick );
+	out.push( [ pick, L && [ L.W, L.D, L.t1, L.ps ] ] );
+}
+console.log( JSON.stringify( [ MOST, out ] ) );
+JS;
+[ $most, $stations ] = json_decode( (string) shell_exec( 'node -e ' . escapeshellarg( $js ) . ' ' . escapeshellarg( __DIR__ . '/../yeffoprint-core/assets/vault/yeffovault-station.js' ) ), true ) ?: [ [], [] ];
+$check( YeffoPrint_Print_Vault::STATION_MOST === $most, 'the pen station offers the same most of each in PHP and JS' );
+$fit = 0;
+foreach ( $stations as [ $pick, $made ] ) {
+	$plan = YeffoPrint_Print_Vault::station_plan( $pick );
+	$same = $plan && $made ? abs( $plan['w'] - $made[0] ) < 0.01 && abs( $plan['d'] - $made[1] ) < 0.01 && ( null === $plan['mid'] ) === ( null === $made[2] ) && abs( (float) $plan['mid'] - (float) $made[2] ) < 0.01 && abs( $plan['back'] - $made[3] ) < 0.01 : ! $plan && ! $made;
+	$check( $same, 'pen station is the same size in PHP and JS: ' . json_encode( $pick ) );
+	if ( $plan ) {
+		$fit++;
+		$text = YeffoPrint_Print_Vault::station_text( ...array_values( $pick ) );
+		$check( YeffoPrint_Print_Vault::parse_station( $text ) === $pick && null === YeffoPrint_Print_Vault::parse_pens( $text ) && null === YeffoPrint_Print_Vault::parse_size( $text ), "pen station text round trip: $text" );
+	}
+}
+$check( $fit > 800, 'enough pen stations tried' );
+foreach ( [ 'Holds 0 pens', 'Holds 1 pens', '4 pens + 8 x 3 mL', 'Holds 4 pens + 9 needles + 8 x 3 mL', 'Holds 4 pens + alcohol pads extra' ] as $bad ) {
+	$check( null === YeffoPrint_Print_Vault::parse_station( $bad ), "pen station text refused: '$bad'" );
+}
+// pens, 3 mL, 10 mL, needles, cartridges, pads => grams sliced.
+foreach ( [ '1,0,0,0,0,0' => 100, '2,3,0,7,0,1' => 164, '4,8,0,9,3,1' => 256, '4,5,4,9,0,1' => 242, '1,30,0,0,0,1' => 317, '2,0,12,10,0,0' => 287, '8,11,8,14,5,1' => 531, '8,40,0,20,10,1' => 599 ] as $counts => $grams ) {
+	$text = YeffoPrint_Print_Vault::station_text( ...array_map( 'intval', explode( ',', $counts ) ) );
+	$made = YeffoPrint_Print_Vault::measure( $text );
+	$check( $made && abs( $made['grams'] - $grams ) < max( 8, $grams * 0.04 ), "$text: weighs $grams g sliced, " . round( $made['grams'] ?? 0 ) . ' g worked out' );
+	$check( abs( array_sum( array_intersect_key( YeffoPrint_Print_Vault::part_grams( $text ), [ 'base' => 1, 'ring' => 1 ] ) ) - ( $made['grams'] ?? 0 ) ) < 0.2, "$text: its parts add up" );
+}
+
 $check( null === YeffoPrint_Print_Vault::measure( '' ) && null === YeffoPrint_Print_Vault::measure( '150 x 3 mL + 80 x 10 mL' ), 'no weight for a case that can\'t be made' );
 
-echo $failed ? "YeffoVault: $failed failed\n" : "YeffoVault: PHP and model agree on every slot count, vials, pens, storage boxes and caddies\n";
+echo $failed ? "YeffoVault: $failed failed\n" : "YeffoVault: PHP and model agree on every slot count, vials, pens, storage boxes, caddies and pen stations\n";
 exit( $failed ? 1 : 0 );

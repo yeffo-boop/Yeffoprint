@@ -6,7 +6,8 @@
  *      photo: true = the lid is a frame for a photo tile (class-vault-photo.php).
  *      The pen case sends pens: { pens, needles, pads } in place of n3 and n10,
  *      the storage box { box: 's' | 'm' | 'l', set: 'bins' | 'batteries' | 'cards' | '' } as box,
- *      the YeffoCaddy { n3, n10, n30, wide, narrow } as caddy.
+ *      the YeffoCaddy { n3, n10, n30, wide, narrow } as caddy,
+ *      the pen station what it holds as station (plan() in yeffovault-station.js).
  *      A detail in the same color as the part it sits on is cut in instead of
  *      set in, so colors decide the shape too (see inlays()).
  * Out: { id, ok, ... } or { id, error }
@@ -18,23 +19,26 @@ const url = (file) => new URL(file + ver, self.location.href).href;
 
 let loaded = null;
 let vault = null;
+let station = null;
 let uses = 0;
 
 async function engine() {
 	if (!loaded) {
-		const [mod, model, file, wasmFile] = await Promise.all([
+		const [mod, model, stand, file, wasmFile] = await Promise.all([
 			import(url('manifold/manifold.js')),
 			import(url('yeffovault-model.js')),
+			import(url('yeffovault-station.js')),
 			import(url('yeffovault-3mf.js')),
 			fetch(url('manifold/manifold.wasm')).then((r) => r.arrayBuffer()),
 		]);
-		loaded = { mod: mod.default, model, file, wasmFile };
+		loaded = { mod: mod.default, model, stand, file, wasmFile };
 	}
 	// The modeller never gives memory back, so start a clean one now and then.
 	if (!vault || uses >= 6) {
 		const wasm = await loaded.mod({ wasmBinary: loaded.wasmFile, locateFile: (f) => url('manifold/' + f) });
 		wasm.setup();
 		vault = loaded.model.createVault(wasm);
+		station = loaded.stand.createStation(wasm);
 		uses = 0;
 	}
 	uses++;
@@ -44,7 +48,7 @@ async function engine() {
 /** Which details are their own color. */
 export function inlays(colors) {
 	const own = (part, on) => !!colors[part] && !!colors[on] && colors[part] !== colors[on];
-	return { lid: own('lettering', 'lid'), name: own('name', 'base'), ring3: own('ring3', 'insert'), ring10: own('ring10', 'insert'), ring30: own('ring30', 'insert'), rim: own('rim', 'base') };
+	return { lid: own('lettering', 'lid'), name: own('name', 'base'), ring3: own('ring3', 'insert'), ring10: own('ring10', 'insert'), ring30: own('ring30', 'insert'), rim: own('rim', 'base'), ring: own('ring', 'base'), ink: own('ink', 'plate') };
 }
 
 /** What the case holds, the way layout() and build() take it. */
@@ -65,7 +69,7 @@ function mesh(v, piece, L) {
 	}
 	// The faces that print on the plate take its texture: the lid's outside, the base's bottom, the nameplate's front.
 	const lidFace = piece.lid && 'latch' !== piece.name;
-	const badge = 'nameplate' === piece.name || 'name' === piece.name;
+	const badge = ['nameplate', 'name', 'plate', 'ink'].includes(piece.name);
 	let front = -Infinity;
 	if (badge) for (let i = 2; i < pos.length; i += 3) front = Math.max(front, pos[i]);
 	const plate = [];
@@ -97,8 +101,25 @@ function rest(v, L, { type, dep }) {
 	return face - ('ndl' === type ? v.N.ndep : v.T[type].dep);
 }
 
+/** The pen station: one body, open on top, so there's no lid to hinge. */
+function stationPreview(v, order) {
+	const o = station.build(order.station, { inlay: inlays(order.colors), art: order.art });
+	if (!o) return { ok: false, tooBig: true };
+	return {
+		ok: true,
+		stand: true,
+		parts: o.parts.map(([name, m]) => mesh(v, { name, m }, o.L)),
+		size: station.size(o.L),
+		area: null,
+		photo: null,
+		hinge: { y: o.L.H, z: 0 },
+		slots: o.slots,
+	};
+}
+
 async function preview(order) {
 	const v = await engine();
+	if (order.station) return stationPreview(v, order);
 	const o = v.build(order.style, ...holds(order), { inlay: inlays(order.colors), art: order.art, photo: !!order.photo });
 	if (!o) return { ok: false, tooBig: true };
 	const L = o.L;
@@ -125,6 +146,12 @@ async function preview(order) {
 
 async function area(order) {
 	const v = await engine();
+	if (order.station) {
+		const S = station.plan(order.station);
+		if (!S) return { ok: false, tooBig: true };
+		const front = station.frontArea(S);
+		return { ok: true, area: front, front, photo: null };
+	}
 	const L = v.layout(order.style, ...holds(order));
 	if (L && L.caddy) return { ok: true }; // Nothing to decorate.
 	return L ? { ok: true, area: v.artArea(L), front: v.frontArea(L), tray: v.trayArea(L), inside: v.insideArea(L), photo: v.photoArea(L) } : { ok: false, tooBig: true };
@@ -132,11 +159,13 @@ async function area(order) {
 
 async function print(order, settings) {
 	const v = await engine();
-	const o = v.build(order.style, ...holds(order), { inlay: inlays(order.colors), art: order.art, photo: !!order.photo });
+	const stand = order.station ? station.build(order.station, { inlay: inlays(order.colors), art: order.art }) : null;
+	if (stand) stand.parts = station.printed(stand);
+	const o = order.station ? stand : v.build(order.style, ...holds(order), { inlay: inlays(order.colors), art: order.art, photo: !!order.photo });
 	if (!o) return { ok: false, tooBig: true };
 	const [P1S, H3C] = await Promise.all(['p1s-settings.json', 'h3c-settings.json'].map((file) => fetch(url(file)).then((r) => r.json())));
 	const out = await loaded.file.project(o, order, { P1S, H3C }, settings || {});
-	return Object.assign({ ok: true, screws: v.screwSolids(o).map((s) => s.len) }, out);
+	return Object.assign({ ok: true, screws: order.station ? [] : v.screwSolids(o).map((s) => s.len) }, out);
 }
 
 self.onmessage = async (event) => {

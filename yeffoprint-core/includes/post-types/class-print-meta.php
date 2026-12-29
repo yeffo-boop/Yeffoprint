@@ -96,6 +96,20 @@ class YeffoPrint_Print_Meta {
 	public function __construct() {
 		add_action( 'init', [ $this, 'register_meta' ] );
 		add_action( 'pre_get_posts', [ $this, 'order_archive' ] );
+		add_action( 'template_redirect', [ $this, 'redirect_hidden_item' ], 1 ); // Before WordPress guesses another address at 10.
+	}
+
+	/** Old links to a print that's off the shop go to /3d-prints/ instead of a "not found" page. */
+	public function redirect_hidden_item(): void {
+		$slug = get_query_var( 'yp_print' );
+		if ( ! is_404() || ! is_string( $slug ) || '' === $slug ) {
+			return;
+		}
+		$hidden = get_posts( [ 'post_type' => 'yp_print', 'name' => sanitize_title( $slug ), 'post_status' => [ 'draft', 'private' ], 'posts_per_page' => 1, 'fields' => 'ids' ] );
+		if ( $hidden ) {
+			wp_safe_redirect( (string) get_post_type_archive_link( 'yp_print' ), 302 ); // Temporary: the item may come back.
+			exit;
+		}
 	}
 
 	/** /3d-prints/ lists items in the admin's own order, not newest first. */

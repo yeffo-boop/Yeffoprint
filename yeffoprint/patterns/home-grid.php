@@ -93,8 +93,8 @@ $tiles = [
 	[
 		'mod'   => 'prints',
 		'url'   => home_url( '/3d-prints/' ),
-		'photo' => 'photo-vial-cases',
-		'alt'   => __( 'Open YeffoPep 25-vial box and YeffoPen four-pen case with cyan inserts', 'yeffoprint' ),
+		'photo' => 'photo-yeffovault',
+		'alt'   => __( 'Open YeffoVault Field vial case and YeffoVault Quiver pen case with cyan inserts', 'yeffoprint' ),
 		'kick'  => __( '3D Prints', 'yeffoprint' ),
 		'title' => __( 'Vial boxes & cases', 'yeffoprint' ),
 		'line'  => __( 'Printed to order in the filament color you pick.', 'yeffoprint' ),

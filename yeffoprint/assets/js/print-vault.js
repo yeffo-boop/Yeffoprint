@@ -33,7 +33,7 @@
 	var preview = null, tools = null, builder = null;
 	var pictures = {}, picture = null, view = 'open', built = '', wanted = '', token = 0, timer = null;
 
-	/** How many the customer picked: '3', '10' and '30' mL vials, 'wide' and 'narrow' cups on the YeffoCaddy, or 'pens', 'needles' and 'pads' on the pen case. */
+	/** How many the customer picked: '3', '10' and '30' mL vials, 'wide' and 'narrow' cups on the YeffoCaddy, 'pens', 'needles' and 'pads' on the pen case, and all of those and 'carts' on the pen station. */
 	function count( what ) {
 		var input = root.querySelector( '[data-yp-vault-count="' + what + '"]' );
 		return input ? Math.max( 0, parseInt( input.value, 10 ) || 0 ) : 0;
@@ -90,6 +90,7 @@
 			caddy: 'caddy' === cfg.holds ? { n3: count( '3' ), n10: count( '10' ), n30: count( '30' ), wide: count( 'wide' ), narrow: count( 'narrow' ) } : null,
 			pens: 'pens' === cfg.holds ? { pens: count( 'pens' ), needles: count( 'needles' ), pads: count( 'pads' ) } : null,
 			box: 'gear' === cfg.holds ? { box: value( 'input[name="vault_box"]:checked' ), set: value( 'input[name="vault_insert"]:checked' ) } : null,
+			station: 'station' === cfg.holds ? { pens: count( 'pens' ), v3: count( '3' ), v10: count( '10' ), needles: count( 'needles' ), carts: count( 'carts' ), pads: count( 'pads' ) } : null,
 			front: addonOn( 'front' ) ? value( '[data-yp-front]' ).trim() : ''
 		};
 		return Object.assign( case_, d ? { design: d, colors: d.parts } : ownLook() );
@@ -119,7 +120,7 @@
 	/** Two orders with the same answer here are the same shape. */
 	function shapeOf( o ) {
 		var c = o.colors;
-		return JSON.stringify( [ o.design && o.design.id, !! o.photo, o.n3, o.n10, o.n30, o.pens, o.box, o.caddy, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, c.ring30 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
+		return JSON.stringify( [ o.design && o.design.id, !! o.photo, o.n3, o.n10, o.n30, o.pens, o.box, o.caddy, o.station, c.ring !== c.base, c.ink !== c.plate, c.lettering !== c.lid, o.front && c.name !== c.base, o.front, c.ring3 !== c.insert, c.ring10 !== c.insert, c.ring30 !== c.insert, o.text, o.picture ? [ o.picture.src, o.scale, o.rotate, o.match ] : 0 ] );
 	}
 
 	function paint() {
@@ -169,7 +170,7 @@
 	function build() {
 		var o = order();
 		var shape = shapeOf( o );
-		if ( ! preview || ! ( o.box || ( o.pens ? o.pens.pens : o.n3 + o.n10 + o.n30 + ( o.caddy ? o.caddy.wide + o.caddy.narrow : 0 ) ) ) ) {
+		if ( ! preview || ! ( o.box || ( o.station || o.pens ? ( o.station || o.pens ).pens : o.n3 + o.n10 + o.n30 + ( o.caddy ? o.caddy.wide + o.caddy.narrow : 0 ) ) ) ) {
 			return;
 		}
 		if ( shape === built ) {
@@ -183,7 +184,7 @@
 		wanted = shape;
 		var mine = ++token;
 		stageEl.classList.add( 'is-loading' );
-		var base = { style: o.style, n3: o.n3, n10: o.n10, n30: o.n30, pens: o.pens, box: o.box, caddy: o.caddy, colors: o.colors, photo: !! o.photo };
+		var base = { style: o.style, n3: o.n3, n10: o.n10, n30: o.n30, pens: o.pens, box: o.box, caddy: o.caddy, station: o.station, colors: o.colors, photo: !! o.photo };
 		var art = ! o.text && ! o.front && ! o.picture && ! o.design ? Promise.resolve( null ) : builder.ask( 'area', base ).then( function ( a ) {
 			if ( a.ok && o.design ) {
 				return Promise.all( [ load( o.design.lid ), load( o.design.tray ) ] ).then( function ( p ) {
@@ -294,7 +295,7 @@
 	var SEEN_FROM = { lid: 'top', lettering: 'top', insert: 'open', ring3: 'open', ring10: 'open', ring30: 'open', name: 'closed' };
 
 	function look( next ) {
-		if ( ! stageEl.hidden && view !== next ) {
+		if ( ! stageEl.hidden && view !== next && 'station' !== cfg.holds ) { // The pen station shows everything at once.
 			show( next );
 		}
 	}
