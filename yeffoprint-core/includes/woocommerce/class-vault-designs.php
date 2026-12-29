@@ -155,51 +155,110 @@ class YeffoPrint_Vault_Designs {
 		}
 	}
 
-	/* ---------- The first two ---------- */
+	/* ---------- Ready-made ones ---------- */
 
 	/**
-	 * Adds Electric and Ghost, Jeff's giveaway cases, once and hidden (he asked
-	 * for them 2026-12-27). After that they are his to price, edit, sell or
-	 * delete under Catalog > Special designs. Called on init.
+	 * Adds the designs Jeff asked for, each set once and hidden: Electric and
+	 * Ghost, his giveaway cases (2026-12-27), then the space set (2026-12-29).
+	 * After that they are his to price, edit, sell or delete under Catalog >
+	 * Special designs. Called on init.
 	 */
 	public static function add_starters(): void {
-		if ( get_option( self::OPTION . '_starters' ) || ! post_type_exists( 'yp_filament' ) || ! add_option( self::OPTION . '_starters', 1 ) ) {
-			return;
-		}
-		$ids = [];
-		foreach ( YeffoPrint_Print_Meta::get_filaments( true ) as $filament ) {
-			if ( YeffoPrint_Print_Vault::is_pla( $filament ) ) {
-				$ids[ $filament['name'] ] = $filament['id'];
+		foreach ( [ '_starters' => 'starters', '_space' => 'space_set' ] as $option => $set ) {
+			if ( get_option( self::OPTION . $option ) || ! post_type_exists( 'yp_filament' ) || ! add_option( self::OPTION . $option, 1 ) ) {
+				continue;
+			}
+			foreach ( self::$set( self::pla_by_name() ) as $design ) {
+				self::save( $design );
 			}
 		}
-		$parts   = static fn( array $names ): array => array_map( static fn( string $name ): int => $ids[ $name ] ?? 0, $names );
-		$picture = static function ( string $file, array $colors ) use ( $ids ): array {
-			$matches = [];
-			foreach ( $colors as $from => $name ) {
-				$matches[] = [ 'from' => $from, 'filament_id' => $ids[ $name ] ?? 0 ];
-			}
-			return [ 'image_id' => self::attach( $file, 'image/svg+xml' ), 'scale' => 100, 'rotate' => 0, 'matches' => $matches ];
-		};
+	}
 
-		self::save( [
-			'name'   => 'Electric',
-			'note'   => 'Yellow and black with a lightning bolt',
-			'price'  => 10,
-			'parts'  => $parts( [ 'lid' => 'Yellow', 'lettering' => 'Yellow', 'base' => 'Yellow', 'name' => 'Black', 'insert' => 'Black', 'ring3' => 'Black', 'ring10' => 'Black', 'latch' => 'Black', 'rim' => 'Black', 'inside' => 'Black' ] ),
-			'lid'    => $picture( 'electric-lid.svg', [ '#1d1d1f' => 'Black', '#d9262e' => 'Red' ] ),
-			'tray'   => $picture( 'electric-tray.svg', [ '#f7c81e' => 'Yellow' ] ),
-			'inside' => 'FULLY CHARGED',
-			'thumb'  => self::attach( 'electric.jpg', 'image/jpeg' ),
-		] );
-		self::save( [
-			'name'   => 'Ghost',
-			'note'   => 'Purple with friendly white ghosts',
-			'price'  => 10,
-			'parts'  => $parts( [ 'lid' => 'Purple', 'lettering' => 'Purple', 'base' => 'Purple', 'name' => 'White', 'insert' => 'Purple', 'ring3' => 'White', 'ring10' => 'White', 'latch' => 'Black', 'rim' => 'Black', 'inside' => 'White' ] ),
-			'lid'    => $picture( 'ghost-lid.svg', [ '#f2f2ef' => 'White', '#1d1d1f' => 'Black' ] ),
-			'inside' => 'BOO!',
-			'thumb'  => self::attach( 'ghost.jpg', 'image/jpeg' ),
-		] );
+	/** Filament name => id. Where two PLAs share a name, one that's in stock wins. */
+	private static function pla_by_name(): array {
+		$ids   = [];
+		$stock = [];
+		foreach ( YeffoPrint_Print_Meta::get_filaments( true ) as $filament ) {
+			$name = $filament['name'];
+			if ( YeffoPrint_Print_Vault::is_pla( $filament ) && ( ! isset( $ids[ $name ] ) || ( $filament['in_stock'] && ! $stock[ $name ] ) ) ) {
+				$ids[ $name ]   = $filament['id'];
+				$stock[ $name ] = $filament['in_stock'];
+			}
+		}
+		return $ids;
+	}
+
+	private static function starter_parts( array $ids, array $names ): array {
+		return array_map( static fn( string $name ): int => $ids[ $name ] ?? 0, $names );
+	}
+
+	/** colors = the picture's color => the filament it prints in. The piece's own filament = left bare, for gaps drawn in its color. */
+	private static function starter_picture( array $ids, string $file, array $colors, int $scale = 100 ): array {
+		$matches = [];
+		foreach ( $colors as $from => $name ) {
+			$matches[] = [ 'from' => $from, 'filament_id' => $ids[ $name ] ?? 0 ];
+		}
+		return [ 'image_id' => self::attach( $file, 'image/svg+xml' ), 'scale' => $scale, 'rotate' => 0, 'matches' => $matches ];
+	}
+
+	private static function starters( array $ids ): array {
+		return [
+			[
+				'name'   => 'Electric',
+				'note'   => 'Yellow and black with a lightning bolt',
+				'price'  => 10,
+				'parts'  => self::starter_parts( $ids, [ 'lid' => 'Yellow', 'lettering' => 'Yellow', 'base' => 'Yellow', 'name' => 'Black', 'insert' => 'Black', 'ring3' => 'Black', 'ring10' => 'Black', 'latch' => 'Black', 'rim' => 'Black', 'inside' => 'Black' ] ),
+				'lid'    => self::starter_picture( $ids, 'electric-lid.svg', [ '#1d1d1f' => 'Black', '#d9262e' => 'Red' ] ),
+				'tray'   => self::starter_picture( $ids, 'electric-tray.svg', [ '#f7c81e' => 'Yellow' ] ),
+				'inside' => 'FULLY CHARGED',
+				'thumb'  => self::attach( 'electric.jpg', 'image/jpeg' ),
+			],
+			[
+				'name'   => 'Ghost',
+				'note'   => 'Purple with friendly white ghosts',
+				'price'  => 10,
+				'parts'  => self::starter_parts( $ids, [ 'lid' => 'Purple', 'lettering' => 'Purple', 'base' => 'Purple', 'name' => 'White', 'insert' => 'Purple', 'ring3' => 'White', 'ring10' => 'White', 'latch' => 'Black', 'rim' => 'Black', 'inside' => 'White' ] ),
+				'lid'    => self::starter_picture( $ids, 'ghost-lid.svg', [ '#f2f2ef' => 'White', '#1d1d1f' => 'Black' ] ),
+				'inside' => 'BOO!',
+				'thumb'  => self::attach( 'ghost.jpg', 'image/jpeg' ),
+			],
+		];
+	}
+
+	/** Our own drawings: no film's logos, characters, ships or lines, and it has to stay that way. */
+	private static function space_set( array $ids ): array {
+		return [
+			[
+				'name'   => 'Crossed Blades',
+				'note'   => 'Black with a red and a blue energy blade',
+				'price'  => 10,
+				'parts'  => self::starter_parts( $ids, [ 'lid' => 'Black', 'lettering' => 'Black', 'base' => 'Black', 'name' => 'Red', 'insert' => 'Black', 'ring3' => 'Black', 'ring10' => 'Black', 'latch' => 'Cyan', 'rim' => 'Red', 'inside' => 'Red' ] ),
+				'lid'    => self::starter_picture( $ids, 'blades-lid.svg', [ '#141414' => 'Black', '#ea1414' => 'Red', '#0086d6' => 'Cyan' ] ),
+				'tray'   => self::starter_picture( $ids, 'blades-tray.svg', [ '#ea1414' => 'Red', '#0086d6' => 'Cyan' ], 140 ),
+				'inside' => 'CHOOSE YOUR SIDE',
+				'thumb'  => self::attach( 'blades.jpg', 'image/jpeg' ),
+			],
+			[
+				'name'   => 'Light Speed',
+				'note'   => 'Blue and black with a starfighter at full speed',
+				'price'  => 10,
+				'parts'  => self::starter_parts( $ids, [ 'lid' => 'Cyan', 'lettering' => 'Cyan', 'base' => 'Black', 'name' => 'White', 'insert' => 'Black', 'ring3' => 'Black', 'ring10' => 'Black', 'latch' => 'Black', 'rim' => 'White', 'inside' => 'White' ] ),
+				'lid'    => self::starter_picture( $ids, 'speed-lid.svg', [ '#f7f7f5' => 'White', '#141414' => 'Black' ] ),
+				'tray'   => self::starter_picture( $ids, 'speed-tray.svg', [ '#f7f7f5' => 'White' ], 140 ),
+				'inside' => 'HOLD ON TIGHT',
+				'thumb'  => self::attach( 'speed.jpg', 'image/jpeg' ),
+			],
+			[
+				'name'   => 'Desert World',
+				'note'   => 'Sand, orange and black with a ringed planet over the dunes',
+				'price'  => 10,
+				'parts'  => self::starter_parts( $ids, [ 'lid' => 'Matte Light Brown', 'lettering' => 'Matte Light Brown', 'base' => 'Matte Light Brown', 'name' => 'Black', 'insert' => 'Black', 'ring3' => 'Black', 'ring10' => 'Black', 'latch' => 'Black', 'rim' => 'Orange', 'inside' => 'Black' ] ),
+				'lid'    => self::starter_picture( $ids, 'desert-lid.svg', [ '#c5a575' => 'Matte Light Brown', '#fd7c18' => 'Orange', '#141414' => 'Black' ] ),
+				'tray'   => self::starter_picture( $ids, 'desert-tray.svg', [ '#fd7c18' => 'Orange' ], 140 ),
+				'inside' => 'FAR FROM HOME',
+				'thumb'  => self::attach( 'desert.jpg', 'image/jpeg' ),
+			],
+		];
 	}
 
 	/** Copies assets/vault/designs/{file} into the media library. */

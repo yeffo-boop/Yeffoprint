@@ -33,14 +33,16 @@ const TITLES = {
 	ring3: '3 mL rings',
 	ring10: '10 mL rings',
 	latch: 'Latch',
+	Handle: 'Handle',
+	Foot: 'Foot (glue into the base)',
 	nameplate: 'Front text plate (glue into the front)',
 	name: 'Front text',
 };
 const PEN_TITLES = { insert: 'Pen insert', ring3: 'Slot outlines' };
 const BOX_TITLES = { insert: 'Insert', ring3: 'Slot outlines' };
 
-/** The color a piece prints in; the nameplate's back is the base's color, a photo's back the lid's. */
-const colorKey = (part) => ({ nameplate: 'base', photoback: 'lid' })[part] || part;
+/** The color a piece prints in; the nameplate's back is the base's color, a photo's back the lid's, the Carry's handle and the Stack's feet the latches'. */
+const colorKey = (part) => ({ nameplate: 'base', photoback: 'lid', Handle: 'latch', Foot: 'latch' })[part] || part;
 const colorOf = (colors, part) => (part.includes(':') ? part.split(':')[1] : colors[colorKey(part)]);
 const titleOf = (part, L) => (L.pens && PEN_TITLES[part]) || (L.box && BOX_TITLES[part]) || TITLES[part.split(':')[0]];
 
@@ -74,6 +76,8 @@ export function plan(o, colors, maxColors, materials = {}) {
 	add(titleOf('insert', o.L), ['insert', 'ring3', 'ring10', ...own('tray:')]);
 	const small = [];
 	o.parts.filter(([n]) => 'latch' === n).forEach((p, i) => small.push(object('Latch ' + (i + 1), [p], true)));
+	o.parts.filter(([n]) => 'Handle' === n).forEach((p) => small.push(object('Handle', [p], false)));
+	o.parts.filter(([n]) => 'Foot' === n).forEach((p, i) => small.push(object('Foot ' + (i + 1), [p], false)));
 	const badge = o.parts.filter(([n]) => 'nameplate' === n || 'name' === n);
 	if (badge.length) small.push(object('Front text plate', badge, false));
 

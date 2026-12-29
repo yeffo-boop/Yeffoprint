@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: space designs (2026-12-29), branch claude/project-thread-imbiyu, 0.9.112.** See docs/SITE.md "Space designs". Tested on a throwaway WordPress install (Special designs screen on Field, Quiver and Loadout, product page on desktop and phone, cart) and by slicing the week 2 giveaway Carry in PrusaSlicer; nothing printed, no file opened in Bambu Studio. Next: Jeff says merge, check the three are listed and hidden; he switches them on in Catalog > Special designs.
+
 **Open: PLA starting color (2026-12-29), branch claude/print-start-color-1798565592, 0.9.111.** See docs/SITE.md "Starting color". Next: check it's live.
 
 Closed: filament search (PR #619, 0.9.110), live 2026-12-29; his nine colors' swatches were corrected live.
