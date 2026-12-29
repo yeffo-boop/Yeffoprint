@@ -2,7 +2,7 @@
 
 **Open: 3D prints screen and station app 3D Print tab, plus "Print on" (2026-12-29), PR #626, branch claude/project-thread-r30o56, 0.9.119, station app 3.5.0.** See docs/SITE.md "3D prints screen". Tested on a throwaway WordPress install (list, remake, Started, Printed, Undo, order status, files, phone size) and the app's layout under Mono; WebView2 and opening Bambu Studio were not tried, they need Windows. Next: Jeff says merge, check it's live and station-v3.5.0 is published, then he opens one file from the tab.
 
-**Open: car decals on sale (2026-12-29), branch claude/project-thread-13vmiq, 0.9.118.** See docs/SITE.md "Car decals open". Tested by drawing the print files; no real print or VersaWorks send yet. Next: merge, wait for 0.9.118 live, then set `enabled` true and `max_short` 17 in option yeffoprint_car_decals (or Pricing > Car Decals) and check /car-decals/ signed out.
+**Open: car decals on sale (2026-12-29), PR #628 live and opened; phone Add to cart fix 0.9.120.** See docs/SITE.md "Car decals open". Next: check the lettering tab on a phone live, then Jeff's first real print (no VersaWorks send tried yet).
 
 **Open: descriptions on the 3D Prints page (2026-12-29), branch claude/project-thread-ocjery, 0.9.117.** See docs/SITE.md "3D Prints page blurbs". Checked by drawing the live page's eight items with the changed card on desktop and phone. Next: Jeff says merge, check it's live.
 

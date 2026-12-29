@@ -328,6 +328,8 @@
 		$( '[data-dl-sum-save-row]' ).hidden = ! ( p.tier && p.before > p.unit );
 		$( '[data-dl-sum-save]' ).textContent = '−' + money( Math.round( ( p.before - p.unit ) * q * 100 ) / 100 );
 		$( '[data-dl-total]' ).textContent = money( total );
+		$( '[data-dl-m-total]' ).textContent = money( total );
+		$( '[data-dl-m-sub]' ).textContent = q + ( 1 === q ? ' decal' : ' decals' ) + ' · ' + money( p.unit ) + ' each';
 	}
 	function updateUI() {
 		press( '[data-dl-font]', 'data-dl-font', S.font );
@@ -358,6 +360,13 @@
 
 	/* ---------- submit ---------- */
 	var noteEl = null;
+	/** Both Add to cart buttons: the summary's, and the bar at the bottom of a phone. */
+	function busy( on ) {
+		$$( '.yp-sd__cta' ).forEach( function ( btn ) {
+			btn.disabled = on;
+			btn.textContent = on ? 'Adding…' : 'Add to cart';
+		} );
+	}
 	function showNote( html, isError ) {
 		if ( ! noteEl ) {
 			noteEl = document.createElement( 'p' );
@@ -385,8 +394,7 @@
 		var prob = sizeProblem();
 		if ( prob ) { showNote( esc( prob ), true ); return; }
 		var L = layout, cols = colorsUsed();
-		submitButton.disabled = true;
-		submitButton.textContent = 'Adding…';
+		busy( true );
 		previewBlob().then( function ( blob ) {
 			if ( ! blob ) { throw new Error( 'Couldn’t save your lettering preview.' ); }
 			return postUpload( blob, 'vinyl-lettering-preview.png' );
@@ -411,15 +419,13 @@
 				body: JSON.stringify( payload )
 			} ).then( function ( r ) { return r.json().then( function ( d ) { return { ok: r.ok, data: d }; } ); } );
 		} ).then( function ( res ) {
-			submitButton.disabled = false;
-			submitButton.textContent = 'Add to cart';
+			busy( false );
 			if ( ! res.ok ) { showNote( esc( ( res.data && res.data.message ) || 'Couldn’t add your lettering. Please try again.' ), true ); return; }
 			if ( ! document.getElementById( 'yp-cart-drawer' ) ) { window.location.href = res.data.checkout_url; return; }
 			showNote( 'Added to your cart. Make another above, or <a href="' + esc( res.data.checkout_url ) + '">go to checkout</a>.' );
 			document.dispatchEvent( new CustomEvent( 'yp:cart-updated', { detail: { count: res.data.cart_count, drawerHtml: res.data.drawer_html } } ) );
 		} ).catch( function ( err ) {
-			submitButton.disabled = false;
-			submitButton.textContent = 'Add to cart';
+			busy( false );
 			showNote( esc( ( err && err.message ) || 'Couldn’t reach the server. Please try again.' ), true );
 		} );
 	} );
