@@ -66,9 +66,7 @@ class YeffoPrint_Vault_Photo {
 
 	/** Whether this visitor can order one: everyone while it's on, staff always, so it can be tried first. */
 	public static function offered( int $print_id ): bool {
-		$case = YeffoPrint_Print_Vault::settings( $print_id );
-		// The pen station has no lid.
-		return $case && 'station' !== $case['holds'] && ( self::settings()['on'] || current_user_can( 'edit_posts' ) );
+		return YeffoPrint_Print_Vault::is_case( YeffoPrint_Print_Vault::settings( $print_id ) ) && ( self::settings()['on'] || current_user_can( 'edit_posts' ) );
 	}
 
 	/* ---------- Which case fits one ---------- */

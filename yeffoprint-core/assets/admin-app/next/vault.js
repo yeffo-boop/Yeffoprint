@@ -173,7 +173,7 @@
 		} );
 	}
 
-	/** Resolves with { blob, plates, slots, screws, tower, palette }. */
+	/** Resolves with { blob, plates, slots, screws, tower, printer, palette }. */
 	function build( v, title ) {
 		var colors = {}, palette = {};
 		var use = function ( part, pick ) {
@@ -196,7 +196,7 @@
 		add( v.image_style && v.image_style.matches, v.colors.lid );
 		add( v.tray && v.tray.matches, v.colors.insert );
 
-		var order = { style: v.style, n3: v.n3, n10: v.n10, pens: v.pens, box: v.box, station: v.station, colors: colors, palette: palette, title: title, photo: !! v.photo };
+		var order = { style: v.style, n3: v.n3, n10: v.n10, n30: v.n30, pens: v.pens, box: v.box, caddy: v.caddy, station: v.station, colors: colors, palette: palette, title: title, photo: !! v.photo };
 		return import( cfg.art ).then( function ( mod ) {
 			tools = mod;
 			var builder = tools.builder( cfg.worker );
@@ -248,6 +248,9 @@
 
 	/** What it takes to finish a printed one: a case's screws, or the pen station's name plate. */
 	function finishHtml( out, v, screws ) {
+		if ( v.caddy ) {
+			return '<p>One piece, nothing to put together.</p>';
+		}
 		if ( v.station ) {
 			return v.front_text ? '<p>Glue the name plate into the front, letters out. Nothing else to put together.</p>' : '<p>Nothing to put together.</p>';
 		}
@@ -273,14 +276,14 @@
 		var after = bins ?
 			'<p>' + ( bins > 1 ? 'The file is one bin. <strong>Print every plate ' + bins + ' times.</strong> ' : '' ) + ( 'swap' === v.look ? 'Slide the panels into the frame from the top' + ( v.name ? ', name facing out' : '' ) + '. No glue.' : 'Nothing to put together.' ) + '</p>' :
 			finishHtml( out, v, screws );
-		return '<p>Downloaded. Open it in Bambu Studio, match each numbered color to its spool, and slice every plate.' + ( quantity > 1 && ! bins ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
+		return '<p>Downloaded, set up for the <strong>' + esc( out.printer ) + '</strong>' + ( 'H3C' === out.printer ? ' because it needs the bigger plate or more colors than the P1S loads' : '' ) + '. Open it in Bambu Studio, match each numbered color to its spool, and slice every plate.' + ( quantity > 1 && ! bins ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
 			'<ul>' + lines + '</ul>' +
 			( other.length ? '<p class="ypn-vault__warn">' + esc( other.join( ', ' ) ) + '. In Bambu Studio, set that slot to your spool’s own preset. It never shares a plate with PLA.</p>' : '' ) +
 			after;
 	}
 
 	function vaultFile( v ) {
-		return 'YeffoVault-' + ( v.box || v.station ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.n3 + 'x3mL-' + v.n10 + 'x10mL' ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf';
+		return ( v.caddy ? 'YeffoCaddy-' : 'YeffoVault-' ) + ( v.box || v.caddy || v.station ? v.size.replace( /[^a-z0-9]+/gi, '-' ) : v.pens ? 'quiver-pens-' + v.pens.pens + '-needles-' + v.pens.needles + '-pads-' + v.pens.pads : v.style + '-' + v.size.replace( / x (\d+) mL/g, 'x$1mL' ).replace( / \+ /g, '-' ) ) + ( v.design ? '-' + v.design.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf';
 	}
 
 	document.addEventListener( 'click', function ( event ) {
@@ -296,7 +299,7 @@
 		button.textContent = 'Building…';
 		outEl.innerHTML = '';
 		var file = v.look ? 'bin-' + [ v.w, v.d, v.h ].join( 'x' ) + 'in-' + v.pattern + ( v.name ? '-' + v.name.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf' : vaultFile( v );
-		( v.look ? buildBin( v, 'Stacking bin ' + number + ' ' + v.size ) : build( v, 'YeffoVault ' + number + ' ' + v.size ) ).then( function ( out ) {
+		( v.look ? buildBin( v, 'Stacking bin ' + number + ' ' + v.size ) : build( v, ( v.caddy ? 'YeffoCaddy ' : 'YeffoVault ' ) + number + ' ' + v.size ) ).then( function ( out ) {
 			save( out.blob, ( number ? number + '-' : '' ) + file );
 			outEl.innerHTML = resultHtml( out, v, parseInt( box.getAttribute( 'data-quantity' ), 10 ) || 1 );
 		} ).catch( function ( error ) {

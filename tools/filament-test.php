@@ -31,7 +31,7 @@ foreach ( [ [ 'Elegoo', 'PLA', 'Orange', '#fd7c18' ], [ 'Soylein', 'PLA', 'Matte
 }
 $check( 'Sunflower Yellow' === ( YeffoPrint_Filament_Colors::search( 'elegoo pla basic sunfl' )[0]['name'] ?? '' ), 'Filament search finds a color by the start of its name' );
 
-foreach ( [ '8 x 3 mL', '8 x 3 mL + 4 x 10 mL', '40 x 3 mL', '2 pens + 18 needles + 1 alcohol pad pocket', 'Medium box, empty', 'Small box with battery insert' ] as $size ) {
+foreach ( [ '8 x 3 mL', '8 x 3 mL + 4 x 10 mL', '40 x 3 mL', '2 x 30 mL', '8 x 3 mL + 4 x 10 mL + 2 x 30 mL', '195 x 3 mL', '2 x 10 mL + 1 wide cup + 1 narrow cup + tray', '2 pens + 18 needles + 1 alcohol pad pocket', 'Medium box, empty', 'Small box with battery insert' ] as $size ) {
 	$made  = YeffoPrint_Print_Vault::measure( $size );
 	$parts = YeffoPrint_Print_Vault::part_grams( $size );
 	$check( $made && abs( array_sum( $parts ) - $made['grams'] ) < 1, "$size: parts add up" );
