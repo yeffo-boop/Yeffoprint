@@ -177,6 +177,9 @@
 	.yp-sd__mbar-p small { font-size: 12px; color: var(--sd-muted); }
 	.yp-sd__mbar .yp-sd__cta { margin-left: auto; padding: 11px 18px; font-size: 15px; }
 	.yp-sd { padding-bottom: 90px; }
+	/* The chat button sits above the bar, not on Add to cart. */
+	body:has(.yp-sd__mbar) .yp-chat-widget { bottom: calc(80px + env(safe-area-inset-bottom, 0px)); }
+	body:has(.yp-sd__mbar) .yp-chat-panel { bottom: calc(80px + 58px + 0.75rem); height: calc(100dvh - 80px - 58px - 2rem); }
 }
 @media (max-width: 520px) {
 	.yp-sd__card { padding: 8px; }
