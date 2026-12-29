@@ -319,6 +319,7 @@ class YeffoPrint_Vault_Designs {
 			'tray'      => self::picture_payload( $design['tray'] ),
 			'inside'    => $design['inside'],
 			'filaments' => (object) $used,
+			'wait'      => YeffoPrint_Filament_Orders::longest( self::filament_ids( $design ) ),
 		];
 	}
 

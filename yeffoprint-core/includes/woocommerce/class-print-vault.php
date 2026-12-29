@@ -422,6 +422,37 @@ class YeffoPrint_Print_Vault {
 		];
 	}
 
+	/**
+	 * measure()'s grams split between the parts a customer colors, for the
+	 * filament tracker (class-filament-orders.php): part key => grams. The
+	 * shell is a fit to the model's own lids and bases at three walls and 15%
+	 * infill; the insert is what's left. Good to a few percent.
+	 */
+	public static function part_grams( string $size ): array {
+		$made = self::measure( $size );
+		if ( ! $made ) {
+			return [];
+		}
+		[ $w, $d ] = array_map( static fn( $mm ): float => $mm + 11.0, self::room( $size ) );
+		$box   = self::parse_box( $size );
+		$slots = self::parse_size( $size );
+		$tall  = $box || ( $slots && $slots[1] );
+		$shell = $tall ? -0.2 + 0.00721 * $w * $d + 0.522 * ( $w + $d ) : -14.0 + 0.00665 * $w * $d + 0.5816 * ( $w + $d );
+		$parts = [
+			'lid'       => $shell * ( $tall ? 0.47 : 0.486 ),
+			'base'      => $shell * ( $tall ? 0.53 : 0.514 ),
+			'lettering' => $shell * 0.005,
+			'latch'     => 6.0,
+		];
+		if ( ! $box || '' !== $box[1] ) {
+			$parts['ring3']  = $box ? ( 'bins' === $box[1] ? 0.0 : 2.0 ) : ( $slots ? 0.065 * $slots[0] : 1.5 );
+			$parts['ring10'] = $slots ? 0.09 * $slots[1] : 0.0;
+			$parts['insert'] = max( 1.0, $made['grams'] - array_sum( $parts ) );
+		}
+		$scale = $made['grams'] / array_sum( $parts );
+		return array_map( static fn( float $g ): float => round( $g * $scale, 1 ), array_filter( $parts ) );
+	}
+
 	/** This item's settings plus what its page needs to offer it. */
 	public static function page_payload( int $print_id, array $settings ): array {
 		$more = [ 'front_max' => self::FRONT_MAX, 'limits' => [], 'options' => null, 'others' => self::others( $print_id, $settings['holds'] ) ];

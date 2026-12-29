@@ -462,7 +462,7 @@
 	var NEXT_TABS = [
 		{ id: 'dashboard', label: 'Home', icon: 'sun', sections: [ 'dashboard' ] },
 		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'order-history', 'shipped', 'orders', 'email-orders', 'remakes', 'web-design-orders', 'abandoned-carts', 'disputes', 'manual-order' ] },
-		{ id: 'print-runs', label: 'Print floor', icon: 'printer', sections: [ 'print-runs', 'pack', 'print-station' ] },
+		{ id: 'print-runs', label: 'Print floor', icon: 'printer', sections: [ 'print-runs', 'pack', 'filament', 'print-station' ] },
 		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'retention', 'reviews', 'rewards', 'coupons', 'giveaway', 'tracker-feedback' ] },
 		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'vault-designs', 'filament-colors', 'pricing' ] },
 		{ id: 'sales', label: 'Money', icon: 'coin', sections: [ 'sales', 'payouts', 'profit', 'costs', 'dose-tracker' ] },
@@ -505,6 +505,8 @@
 		labelsById.shipped = 'Shipped';
 		labelsById.payouts = 'Payouts';
 		labelsById.giveaway = 'Giveaway';
+		// `#/filament`: spools, waits and what to reorder (next/filament.js).
+		labelsById.filament = 'Filament';
 		labelsById[ 'vault-designs' ] = 'Special designs';
 		// `#/design-sheet/{id}`: that order's labels to keep open beside the design app (next/design-sheet.js).
 		labelsById[ 'design-sheet' ] = 'Production view';

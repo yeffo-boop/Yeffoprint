@@ -419,6 +419,14 @@ class YeffoPrint_Admin_App {
 				yeffoprint_core_asset_version( 'assets/admin-app/next/giveaway.js' ),
 				[ 'strategy' => 'defer' ]
 			);
+			// Spools, grams left, waits and the reorder list (Print floor › Filament).
+			wp_enqueue_script(
+				'yeffoprint-admin-app-filament',
+				YEFFOPRINT_CORE_URL . 'assets/admin-app/next/filament.js',
+				[ 'yeffoprint-admin-app', 'yeffoprint-admin-app-next' ],
+				yeffoprint_core_asset_version( 'assets/admin-app/next/filament.js' ),
+				[ 'strategy' => 'defer' ]
+			);
 			// Scan-to-pack (Orders › Pack).
 			wp_enqueue_script(
 				'yeffoprint-admin-app-pack',

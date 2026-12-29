@@ -689,6 +689,10 @@ class YeffoPrint_Cart_Controller {
 				<?php foreach ( YeffoPrint_Print_Meta::addon_rows( $print_id, $cart_item ) as $row ) : ?>
 					<span><?php echo esc_html( $row['label'] . ': ' . $row['value'] ); ?></span>
 				<?php endforeach; ?>
+				<?php $wait = YeffoPrint_Filament_Orders::cart_item_days( $cart_item ); ?>
+				<?php if ( $wait ) : ?>
+					<span><?php echo esc_html( YeffoPrint_Filament_Orders::wait_text( $wait ) ); ?></span>
+				<?php endif; ?>
 				<span>
 					<?php
 					/* translators: %d: quantity */

@@ -751,6 +751,8 @@ class YeffoPrint_Print_Meta {
 			'finish'       => isset( self::FINISHES[ $finish ] ) ? $finish : 'solid',
 			'extra_charge' => (float) get_post_meta( $post->ID, self::EXTRA_CHARGE, true ),
 			'in_stock'     => (bool) get_post_meta( $post->ID, self::IN_STOCK, true ),
+			// Extra business days while it runs low (class-filament-orders.php). It can still be ordered.
+			'wait_days'    => YeffoPrint_Filament_Orders::days( $post->ID ),
 			'image_url'    => $image_id ? (string) wp_get_attachment_image_url( $image_id, 'medium_large' ) : '',
 			'focus'        => self::sanitize_focus( get_post_meta( $post->ID, self::FOCUS, true ) ),
 		];

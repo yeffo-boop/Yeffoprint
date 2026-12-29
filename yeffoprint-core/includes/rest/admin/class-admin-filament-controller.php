@@ -1,0 +1,138 @@
+<?php
+/**
+ * Print floor > Filament (includes/filament/). GET admin/filament is the whole
+ * tracker; POST admin/filament/{action} does one thing and answers with the
+ * fresh tracker, plus what the action itself returned as `result`.
+ */
+
+defined( 'ABSPATH' ) || exit;
+
+class YeffoPrint_Admin_Filament_Controller {
+
+	private const NAMESPACE = 'yeffoprint-core/v1';
+
+	public function __construct() {
+		add_action( 'rest_api_init', [ $this, 'register_routes' ] );
+	}
+
+	public function register_routes(): void {
+		$this->route( '', 'GET', static fn() => null );
+		foreach ( $this->actions() as $name => $action ) {
+			$this->route( '/' . $name, 'POST', $action );
+		}
+		register_rest_route( self::NAMESPACE, '/admin/filament/spool/(?P<id>\d+)', [
+			'methods'             => 'GET',
+			'callback'            => static fn( \WP_REST_Request $r ) => rest_ensure_response( [ 'log' => YeffoPrint_Filament_Stock::log( 50, (int) $r['id'] ) ] ),
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+	}
+
+	/** @return array<string, callable> */
+	private function actions(): array {
+		$stock  = 'YeffoPrint_Filament_Stock';
+		$orders = 'YeffoPrint_Filament_Orders';
+		$id     = static fn( array $in, string $key = 'id' ): int => absint( $in[ $key ] ?? 0 );
+		$text   = static fn( array $in, string $key ): string => is_scalar( $in[ $key ] ?? null ) ? sanitize_text_field( (string) $in[ $key ] ) : '';
+		return [
+			'save'         => static fn( array $in ) => $stock::save( $in ),
+			'weigh'        => static fn( array $in ) => $stock::weigh( $id( $in ), $in ),
+			'empty'        => static fn( array $in ) => $stock::mark_empty( $id( $in ) ),
+			'remove'       => static fn( array $in ) => $stock::remove( $id( $in ) ),
+			'place'        => static fn( array $in ) => $stock::place( $id( $in ), $text( $in, 'place' ) ),
+			'dried'        => static fn( array $in ) => $stock::dried( $id( $in ) ),
+			'load'         => static fn( array $in ) => $stock::load( $id( $in ), $text( $in, 'slot' ) ),
+			'undo-load'    => static fn( array $in ) => $stock::undo_load( $in ),
+			'wait-slot'    => static fn( array $in ) => $stock::wait_for_slot( $id( $in ) ),
+			'tap'          => static fn( array $in ) => $stock::tap( $text( $in, 'code' ) ),
+			'codes'        => static fn( array $in ) => $stock::new_codes( $id( $in, 'count' ) ),
+			'assign'       => static fn( array $in ) => $stock::assign( $id( $in ), $id( $in, 'spool' ), ! empty( $in['remember'] ) ),
+			'settings'     => static fn( array $in ) => (bool) $stock::save_settings( array_diff_key( $in, [ 'slot_names' => 1 ] ) ) && self::changed(),
+			'key'          => static fn() => $stock::new_key(),
+			'filament'     => static fn( array $in ) => $orders::save_filament( $id( $in ), $in ),
+			'ordered'      => static fn( array $in ) => $orders::set_on_order( $id( $in ), $id( $in, 'qty' ) ),
+			'printed'      => static fn( array $in ) => $orders::mark_printed( $id( $in, 'order' ), $id( $in, 'item' ), ! empty( $in['take'] ) ),
+			'undo-printed' => static fn( array $in ) => $orders::undo_printed( $id( $in, 'order' ), $id( $in, 'item' ) ),
+			'part-grams'   => static fn( array $in ) => $orders::save_part_grams( $id( $in ), $text( $in, 'size' ), (array) ( $in['parts'] ?? [] ) ),
+		];
+	}
+
+	private static function changed(): bool {
+		YeffoPrint_Filament_Orders::changed();
+		return true;
+	}
+
+	private function route( string $path, string $method, callable $action ): void {
+		register_rest_route( self::NAMESPACE, '/admin/filament' . $path, [
+			'methods'             => $method,
+			'callback'            => static function ( \WP_REST_Request $request ) use ( $action, $method ) {
+				$result = $action( 'POST' === $method ? (array) $request->get_json_params() : [] );
+				if ( is_wp_error( $result ) ) {
+					return $result;
+				}
+				// Waits first, so the answer already shows them.
+				YeffoPrint_Filament_Orders::flush();
+				$response = rest_ensure_response( self::payload() + [ 'result' => $result ] );
+				$response->header( 'Cache-Control', 'no-store' );
+				return $response;
+			},
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+	}
+
+	private static function payload(): array {
+		$to_print = YeffoPrint_Filament_Orders::to_print();
+		$live     = YeffoPrint_Filament_Stock::live();
+		$printers = [];
+		foreach ( YeffoPrint_Filament_Stock::PRINTERS as $id => $printer ) {
+			$now        = $live[ $id ] ?? [];
+			$printers[] = [
+				'id'       => $id,
+				'name'     => $printer['name'],
+				'slots'    => $printer['slots'],
+				'seen'     => empty( $now['seen'] ) ? '' : gmdate( 'c', (int) $now['seen'] ),
+				'status'   => (string) ( $now['status'] ?? '' ),
+				'job'      => ! empty( $now['job'] ) ? (string) $now['name'] : '',
+				'busy'     => ! empty( $now['job'] ),
+				'progress' => (float) ( $now['progress'] ?? 0 ),
+				'grams'    => round( array_sum( (array) ( $now['slots'] ?? [] ) ), 1 ),
+			];
+		}
+		return [
+			'settings'  => array_diff_key( YeffoPrint_Filament_Stock::settings(), [ 'slot_names' => 1 ] ),
+			'alerts'    => array_map( static fn( array $a ): string => $a[0], YeffoPrint_Filament_Stock::ALERTS ),
+			'printers'  => $printers,
+			'connected' => YeffoPrint_Filament_Stock::connected(),
+			'has_key'   => (bool) get_option( YeffoPrint_Filament_Stock::KEY_OPTION ),
+			'filaments' => array_values( YeffoPrint_Filament_Orders::overview( $to_print ) ),
+			'spools'    => YeffoPrint_Filament_Stock::spools(),
+			'to_print'  => array_map( static fn( array $r ): array => array_merge( $r, [ 'needs' => (object) $r['needs'] ] ), $to_print ),
+			'unknown'   => YeffoPrint_Filament_Stock::unknown(),
+			'log'       => YeffoPrint_Filament_Stock::log( 30 ),
+			'prints'    => self::prints(),
+			'sticker'   => home_url( '/f/' ),
+			'endpoint'  => rest_url( self::NAMESPACE . '/filament/printer' ),
+		];
+	}
+
+	/** Grams per part of every 3D print with fixed sizes. YeffoVaults work theirs out from the slots. */
+	private static function prints(): array {
+		$out = [];
+		foreach ( get_posts( [ 'post_type' => 'yp_print', 'post_status' => [ 'publish', 'draft' ], 'posts_per_page' => -1, 'orderby' => 'menu_order title', 'order' => 'ASC' ] ) as $post ) {
+			$slots = YeffoPrint_Print_Meta::get_slots( $post->ID );
+			if ( ! $slots || YeffoPrint_Print_Vault::settings( $post->ID ) ) {
+				continue;
+			}
+			$typed = YeffoPrint_Filament_Orders::saved_grams( $post->ID );
+			$sizes = [];
+			foreach ( YeffoPrint_Print_Meta::get_sizes( $post->ID ) ?: [ '*' ] as $size ) {
+				$grams   = YeffoPrint_Filament_Orders::part_grams( $post->ID, '*' === $size ? '' : $size, $slots );
+				$sizes[] = [
+					'name'  => $size,
+					'parts' => array_map( static fn( string $name ): array => [ 'name' => $name, 'grams' => $grams[ $name ], 'typed' => isset( $typed[ $size ][ $name ] ) ], array_keys( $grams ) ),
+				];
+			}
+			$out[] = [ 'id' => $post->ID, 'title' => $post->post_title, 'active' => 'publish' === $post->post_status, 'sizes' => $sizes ];
+		}
+		return $out;
+	}
+}
