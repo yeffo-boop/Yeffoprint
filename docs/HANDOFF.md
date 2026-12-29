@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: one filament list for shop and tracker, and Find photo (2026-12-29), branch claude/project-thread-hneqmd, 0.9.108.** See docs/SITE.md "One filament list". Tested on a throwaway WordPress install (add colors and spools, shop page, refused picks, empty and removed spools, phone) and by finding photos for 14 filaments; stores may block the live server, not tried. Jeff started his list over the same day (old colors set to private, no spools), so 3D prints are out of stock until he adds a spool. Next: he adds colors and spools and tries Find photo; Electric and Ghost need their filaments picked again.
+**Open: just add spools (2026-12-29), branch claude/project-thread-hneqmd, 0.9.109.** See docs/SITE.md "Just add spools". Tested on a throwaway WordPress install (new color with photo, second spools, same color typed differently, printer slot, edit, phone, shop page). Next: Jeff says merge, check it's live, he adds his spools; Electric and Ghost need their filaments picked again.
+
+Closed: one filament list and Find photo (PR #617, 0.9.108), live 2026-12-29; his old 21 colors are private and there were no spools, so 3D prints are out of stock until he adds one.
 
 **Open: filament tracker (PR #616, 0.9.107), live 2026-12-29.** The P1S reports through Home Assistant. Next: Jeff adds his spools, one test print on the P1S (check its grams came off), then the H3C (its slot names are a guess) and stickers.
 

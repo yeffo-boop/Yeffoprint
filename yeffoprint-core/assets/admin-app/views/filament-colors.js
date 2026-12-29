@@ -1,8 +1,9 @@
 /**
- * The filament editor: name, brand, type, photo, swatch, extra charge and
- * whether the shop sells it. The list itself is Print floor › Filament
- * (next/filament.js), which opens this with YP.editFilament( id, saved ).
- * Writes go to WP core's own `/wp/v2/yp_filament` route.
+ * A filament color's details: brand, type, color name, photo, swatch, extra
+ * charge. Print floor › Filament (next/filament.js) puts these fields in its
+ * Add a spool form (YP.filamentFields) and opens them on their own for a color
+ * already there (YP.editFilament). Writes go to WP core's own
+ * `/wp/v2/yp_filament` route.
  *
  * Each filament can carry a photo (usually the brand's own product shot:
  * "Find photo" looks in the brand's store, or paste a link) and a focus point
@@ -73,73 +74,82 @@
 		return YP.request( endpoint( id ? '/' + id : '' ), { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify( body ) } );
 	}
 
-	/** id 0 = a new one. Calls saved( filament ) with what the server stored. */
+	/** Opens a color's details, then calls saved( filament ) with what the server stored. */
 	YP.editFilament = function ( id, saved ) {
-		return ( id ? YP.request( endpoint( '/' + id + '?context=edit' ) ) : Promise.resolve( null ) ).then( function ( color ) {
+		return YP.request( endpoint( '/' + id + '?context=edit' ) ).then( function ( color ) {
 			openForm( color, saved );
 		} );
 	};
 
-	function openForm( color, saved ) {
+	/** The Add a spool form's part: .html(), then .bind( form ) once drawn, which answers with { save( id ) }. */
+	YP.filamentFields = {
+		html: function () { return fieldsHtml( null ); },
+		bind: function ( form ) { return bindFields( form, null ); }
+	};
+
+	function fieldsHtml( color ) {
 		var isEdit = !! color;
 		var meta = ( color && color.meta ) || {};
 		var hex = meta[ META.hex ] || '#1d1d1f';
 		var finish = meta[ META.finish ] || 'solid';
-		var photo = { id: parseInt( meta[ META.image ], 10 ) || 0, url: ( color && color.filament_image_url ) || '' };
-		var focus = focusOf( meta[ META.focus ] );
+		return '<div data-yp-form-error></div>' +
+			'<div class="yp-form__row">' +
+				'<div class="yp-field"><label for="yp-fc-brand">Brand</label><input type="text" id="yp-fc-brand" name="brand" list="yp-fc-brands" placeholder="Bambu Lab" value="' + YP.escapeAttr( meta[ META.brand ] || '' ) + '" /></div>' +
+				'<div class="yp-field"><label for="yp-fc-line">Type</label><input type="text" id="yp-fc-line" name="line" list="yp-fc-lines" placeholder="PLA Basic" value="' + YP.escapeAttr( meta[ META.line ] || '' ) + '" /></div>' +
+			'</div>' +
+			'<p class="yp-field__hint">Say the material in the type, like PETG Basic. Anything else counts as PLA, and the site never lets a customer mix PLA and PETG in one printed piece.</p>' +
+			'<div class="yp-field"><label for="yp-fc-name">Color name</label><input type="text" id="yp-fc-name" name="name" required placeholder="Rose Gold" value="' + ( isEdit ? YP.escapeAttr( color.title.raw ) : '' ) + '" /></div>' +
+			'<div class="yp-field yp-filament-photo">' +
+				'<p class="yp-filament-photo__find"><button type="button" class="wp-block-button__link is-style-outline" data-yp-photo-find>Find photo</button> <span class="yp-field__hint">Looks in the brand\'s own store for this type and color.</span></p>' +
+				'<div data-yp-photo-found aria-live="polite"></div>' +
+				'<div class="yp-filament-photo__row">' +
+					'<div class="yp-filament-photo__full" data-yp-photo-full title="Click the spot that shows the filament best"></div>' +
+					'<div class="yp-filament-photo__side">' +
+						'<div class="yp-filament-photo__preview-label">Customers see</div>' +
+						'<div class="yp-filament-photo__preview" data-yp-photo-preview></div>' +
+						'<label class="yp-filament-photo__zoom">Zoom <input type="range" min="100" max="800" step="10" data-yp-zoom value="' + focusOf( meta[ META.focus ] ).zoom + '" /></label>' +
+					'</div>' +
+				'</div>' +
+				'<p class="yp-field__hint" data-yp-photo-hint></p>' +
+				'<div class="yp-filament-photo__link">' +
+					'<input type="url" placeholder="Paste image link" data-yp-photo-url aria-label="Image link" />' +
+					'<button type="button" class="wp-block-button__link is-style-outline" data-yp-photo-import>Get image</button>' +
+				'</div>' +
+				'<p class="yp-field__hint">Or paste a link: on any product page, right-click the photo and pick "Copy image address". Or <button type="button" class="yp-link-button" data-yp-photo-pick>upload one</button><span data-yp-photo-remove-wrap> &middot; <button type="button" class="yp-link-button" data-yp-photo-remove>remove photo</button></span>.</p>' +
+			'</div>' +
+			'<details class="yp-filament-more"' + ( isEdit ? ' open' : '' ) + '><summary>Swatch, group and extra charge</summary>' +
+				'<div class="yp-form__row">' +
+					'<div class="yp-field"><label for="yp-fc-finish">Group</label><select id="yp-fc-finish" name="finish">' +
+						GROUPS.map( function ( g ) {
+							return '<option value="' + g[ 0 ] + '"' + ( g[ 0 ] === finish ? ' selected' : '' ) + '>' + g[ 1 ] + '</option>';
+						} ).join( '' ) +
+					'</select><p class="yp-field__hint">Where it sits in the customer\'s picker. Specialty is for galaxy, carbon fiber, rainbow and the like.</p></div>' +
+					'<div class="yp-field"><label for="yp-fc-hex">Swatch color</label>' +
+						'<div class="yp-filament-hex"><input type="color" id="yp-fc-hex" name="hex" value="' + YP.escapeAttr( hex ) + '" /><input type="text" name="hex_text" value="' + YP.escapeAttr( hex ) + '" maxlength="7" aria-label="Hex code" /></div>' +
+						'<p class="yp-field__hint">Read from the photo when you pick one. The live 3D preview uses it.</p>' +
+					'</div>' +
+				'</div>' +
+				'<div class="yp-field"><label for="yp-fc-extra">Extra charge ($ per item)</label><input type="number" step="0.01" min="0" id="yp-fc-extra" name="extra" value="' + ( parseFloat( meta[ META.extra ] ) || 0 ) + '" />' +
+					'<p class="yp-field__hint">Added to the item price each time a customer picks this filament for a part. Leave 0 for no charge.</p></div>' +
+			'</details>';
+	}
+
+	function openForm( color, saved ) {
 		var drawer = document.createElement( 'div' );
 		drawer.className = 'yp-drawer yp-drawer--center';
 		drawer.setAttribute( 'aria-hidden', 'true' );
 		drawer.innerHTML =
 			'<div class="yp-drawer__backdrop"></div>' +
-			'<div class="yp-drawer__panel" role="dialog" aria-modal="true" aria-label="' + ( isEdit ? 'Edit Filament' : 'Add Filament' ) + '">' +
-				'<div class="yp-drawer__header"><span>' + ( isEdit ? 'Edit Filament' : 'Add Filament' ) + '</span>' +
+			'<div class="yp-drawer__panel" role="dialog" aria-modal="true" aria-label="Edit color">' +
+				'<div class="yp-drawer__header"><span>Edit color</span>' +
 					'<button type="button" class="yp-icon-button" data-yp-drawer-close aria-label="Close">&times;</button>' +
 				'</div>' +
 				'<div class="yp-drawer__body">' +
-					'<form class="yp-form" data-yp-form>' +
-						'<div data-yp-form-error></div>' +
-						'<div class="yp-field"><label for="yp-fc-name">Name</label><input type="text" id="yp-fc-name" name="name" required placeholder="Rose Gold Silk" value="' + ( isEdit ? YP.escapeAttr( color.title.raw ) : '' ) + '" /></div>' +
-						'<div class="yp-form__row">' +
-							'<div class="yp-field"><label for="yp-fc-brand">Brand</label><input type="text" id="yp-fc-brand" name="brand" placeholder="Bambu Lab" value="' + YP.escapeAttr( meta[ META.brand ] || '' ) + '" /></div>' +
-							'<div class="yp-field"><label for="yp-fc-line">Type</label><input type="text" id="yp-fc-line" name="line" placeholder="PLA Silk+" value="' + YP.escapeAttr( meta[ META.line ] || '' ) + '" /><p class="yp-field__hint">Say the material here, like PETG Basic. Anything else counts as PLA, and the site never lets a customer mix PLA and PETG in one printed piece.</p></div>' +
-						'</div>' +
-						'<div class="yp-form__row">' +
-							'<div class="yp-field"><label for="yp-fc-finish">Group</label><select id="yp-fc-finish" name="finish">' +
-								GROUPS.map( function ( g ) {
-									return '<option value="' + g[ 0 ] + '"' + ( g[ 0 ] === finish ? ' selected' : '' ) + '>' + g[ 1 ] + '</option>';
-								} ).join( '' ) +
-							'</select><p class="yp-field__hint">Where it sits in the customer\'s picker. Specialty is for galaxy, carbon fiber, rainbow and the like.</p></div>' +
-							'<div class="yp-field"><label for="yp-fc-hex">Swatch color</label>' +
-								'<div class="yp-filament-hex"><input type="color" id="yp-fc-hex" name="hex" value="' + YP.escapeAttr( hex ) + '" /><input type="text" name="hex_text" value="' + YP.escapeAttr( hex ) + '" maxlength="7" aria-label="Hex code" /></div>' +
-								'<p class="yp-field__hint">Read from the photo when you pick one. The live 3D preview uses it.</p>' +
-							'</div>' +
-						'</div>' +
-						'<div class="yp-field yp-filament-photo">' +
-							'<label>Photo</label>' +
-							'<div class="yp-filament-photo__row">' +
-								'<div class="yp-filament-photo__full" data-yp-photo-full title="Click the spot that shows the filament best"></div>' +
-								'<div class="yp-filament-photo__side">' +
-									'<div class="yp-filament-photo__preview-label">Customers see</div>' +
-									'<div class="yp-filament-photo__preview" data-yp-photo-preview></div>' +
-									'<label class="yp-filament-photo__zoom">Zoom <input type="range" min="100" max="800" step="10" data-yp-zoom value="' + focus.zoom + '" /></label>' +
-								'</div>' +
-							'</div>' +
-							'<p class="yp-field__hint" data-yp-photo-hint></p>' +
-							'<p class="yp-filament-photo__find"><button type="button" class="wp-block-button__link is-style-outline" data-yp-photo-find>Find photo</button> <span class="yp-field__hint">Looks in the brand\'s own store for this type and color.</span></p>' +
-							'<div data-yp-photo-found aria-live="polite"></div>' +
-							'<div class="yp-filament-photo__link">' +
-								'<input type="url" placeholder="Paste image link" data-yp-photo-url aria-label="Image link" />' +
-								'<button type="button" class="wp-block-button__link is-style-outline" data-yp-photo-import>Get image</button>' +
-							'</div>' +
-							'<p class="yp-field__hint">Or paste a link: on any product page, right-click the photo and pick "Copy image address". Or <button type="button" class="yp-link-button" data-yp-photo-pick>upload one</button><span data-yp-photo-remove-wrap> &middot; <button type="button" class="yp-link-button" data-yp-photo-remove>remove photo</button></span>.</p>' +
-						'</div>' +
-						'<div class="yp-field"><label for="yp-fc-extra">Extra charge ($ per item)</label><input type="number" step="0.01" min="0" id="yp-fc-extra" name="extra" value="' + ( parseFloat( meta[ META.extra ] ) || 0 ) + '" />' +
-							'<p class="yp-field__hint">Added to the item price each time a customer picks this filament for a part. Leave 0 for no charge.</p></div>' +
-						'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-fc-active" name="active"' + ( ! isEdit || ( 'publish' === color.status && false !== meta[ META.inStock ] ) ? ' checked' : '' ) + ' /><label for="yp-fc-active">Sell this color in the shop</label></div>' +
-							'<p class="yp-field__hint">Shoppers see it once it has a spool on your list. Turn this off to stop selling it; past orders keep it.</p>' +
+					'<form class="yp-form" data-yp-form>' + fieldsHtml( color ) +
+						'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-fc-active" name="active"' + ( 'publish' === color.status && false !== color.meta[ META.inStock ] ? ' checked' : '' ) + ' /><label for="yp-fc-active">Sell this color in the shop</label></div>' +
+						'<p class="yp-field__hint">Turn this off to stop selling it while you still have spools. Past orders keep it.</p>' +
 						'<div class="yp-form__actions">' +
-							'<button type="submit" class="wp-block-button__link is-style-accent" data-yp-save>' + ( isEdit ? 'Save changes' : 'Add filament' ) + '</button>' +
+							'<button type="submit" class="wp-block-button__link is-style-accent" data-yp-save>Save changes</button>' +
 							'<button type="button" class="wp-block-button__link is-style-outline" data-yp-drawer-close>Cancel</button>' +
 						'</div>' +
 					'</form>' +
@@ -151,13 +161,40 @@
 		YP.openDrawer( drawer );
 
 		var form = drawer.querySelector( '[data-yp-form]' );
-		var fullEl = drawer.querySelector( '[data-yp-photo-full]' );
-		var previewEl = drawer.querySelector( '[data-yp-photo-preview]' );
-		var zoomEl = drawer.querySelector( '[data-yp-zoom]' );
-		var hintEl = drawer.querySelector( '[data-yp-photo-hint]' );
-		var urlEl = drawer.querySelector( '[data-yp-photo-url]' );
-		var importButton = drawer.querySelector( '[data-yp-photo-import]' );
-		var errorEl = drawer.querySelector( '[data-yp-form-error]' );
+		var fields = bindFields( form, color );
+		form.addEventListener( 'submit', function ( event ) {
+			event.preventDefault();
+			var saveButton = drawer.querySelector( '[data-yp-save]' );
+			saveButton.disabled = true;
+			saveButton.textContent = 'Saving…';
+			fields.save( color.id ).then( function ( result ) {
+				YP.closeDrawer( drawer );
+				saved( result );
+			} ).catch( function ( error ) {
+				saveButton.disabled = false;
+				saveButton.textContent = 'Save changes';
+				drawer.querySelector( '[data-yp-form-error]' ).innerHTML = '<p class="yp-form__error">Couldn’t save: ' + YP.escapeHtml( error.message ) + '</p>';
+			} );
+		} );
+	}
+
+	/** A new color's group, read from its type and name until someone picks one. */
+	function groupOf( text ) {
+		return /silk/i.test( text ) ? 'silk' : /matte/i.test( text ) ? 'matte' : /galaxy|sparkle|marble|rainbow|gradient|glow|wood|metal|carbon|\bcf\b|-cf\b|dual|tri-?color/i.test( text ) ? 'specialty' : 'solid';
+	}
+
+	function bindFields( form, color ) {
+		var isEdit = !! color;
+		var meta = ( color && color.meta ) || {};
+		var photo = { id: parseInt( meta[ META.image ], 10 ) || 0, url: ( color && color.filament_image_url ) || '' };
+		var focus = focusOf( meta[ META.focus ] );
+		var fullEl = form.querySelector( '[data-yp-photo-full]' );
+		var previewEl = form.querySelector( '[data-yp-photo-preview]' );
+		var zoomEl = form.querySelector( '[data-yp-zoom]' );
+		var hintEl = form.querySelector( '[data-yp-photo-hint]' );
+		var urlEl = form.querySelector( '[data-yp-photo-url]' );
+		var importButton = form.querySelector( '[data-yp-photo-import]' );
+		var errorEl = form.querySelector( '[data-yp-form-error]' );
 
 		function renderPhoto() {
 			var swatchHex = form.hex.value;
@@ -173,7 +210,7 @@
 			}
 			previewEl.innerHTML = YP.filamentSwatch( swatchHex, form.finish.value, 0, photo.url, focus );
 			zoomEl.disabled = ! photo.url;
-			drawer.querySelector( '[data-yp-photo-remove-wrap]' ).hidden = ! photo.url;
+			form.querySelector( '[data-yp-photo-remove-wrap]' ).hidden = ! photo.url;
 		}
 
 		// The marker sits on the whole photo, where the click landed.
@@ -289,8 +326,8 @@
 			} );
 		} );
 
-		var findButton = drawer.querySelector( '[data-yp-photo-find]' );
-		var foundEl = drawer.querySelector( '[data-yp-photo-found]' );
+		var findButton = form.querySelector( '[data-yp-photo-find]' );
+		var foundEl = form.querySelector( '[data-yp-photo-found]' );
 		var found = null;
 
 		findButton.addEventListener( 'click', function () {
@@ -336,7 +373,7 @@
 			}
 		} );
 
-		drawer.querySelector( '[data-yp-photo-pick]' ).addEventListener( 'click', function () {
+		form.querySelector( '[data-yp-photo-pick]' ).addEventListener( 'click', function () {
 			if ( typeof wp === 'undefined' || ! wp.media ) {
 				return;
 			}
@@ -349,7 +386,7 @@
 			frame.open();
 		} );
 
-		drawer.querySelector( '[data-yp-photo-remove]' ).addEventListener( 'click', function () {
+		form.querySelector( '[data-yp-photo-remove]' ).addEventListener( 'click', function () {
 			usePhoto( 0, '' );
 		} );
 
@@ -365,46 +402,44 @@
 				renderPhoto();
 			}
 		} );
-		form.finish.addEventListener( 'change', renderPhoto );
+		var ownGroup = isEdit;
+		form.finish.addEventListener( 'change', function () {
+			ownGroup = true;
+			renderPhoto();
+		} );
+		[ 'line', 'name' ].forEach( function ( key ) {
+			form[ key ].addEventListener( 'input', function () {
+				if ( ! ownGroup ) {
+					form.finish.value = groupOf( form.line.value + ' ' + form.name.value );
+				}
+			} );
+		} );
 		renderPhoto();
 
-		form.addEventListener( 'submit', function ( event ) {
-			event.preventDefault();
-			var saveButton = drawer.querySelector( '[data-yp-save]' );
-			var name = form.name.value.trim();
-
-			if ( ! name ) {
-				errorEl.innerHTML = '<p class="yp-form__error">Name is required.</p>';
-				return;
+		return {
+			/** Saves what the form says: id 0 = a new color, which is in the shop as soon as it has a spool. */
+			save: function ( id ) {
+				var body = { title: form.name.value.trim(), status: ! form.active || form.active.checked ? 'publish' : 'draft', meta: {} };
+				if ( ! body.title ) {
+					return Promise.reject( new Error( 'Type the color’s name.' ) );
+				}
+				if ( ! photo.url && ! ownHex ) {
+					form.querySelector( '.yp-filament-more' ).open = true;
+					return Promise.reject( new Error( 'Find a photo, or set the swatch color, so shoppers see the right color.' ) );
+				}
+				body.meta[ META.hex ] = form.hex.value;
+				body.meta[ META.finish ] = form.finish.value;
+				body.meta[ META.extra ] = Math.max( 0, parseFloat( form.extra.value ) || 0 );
+				body.meta[ META.inStock ] = true; // One switch now: active or not.
+				body.meta[ META.brand ] = form.brand.value.trim();
+				body.meta[ META.line ] = form.line.value.trim();
+				body.meta[ META.image ] = photo.id;
+				body.meta[ META.focus ] = focus;
+				if ( ! id ) {
+					body.menu_order = 999; // After the ones already there.
+				}
+				return post( id, body );
 			}
-
-			var body = { title: name, status: form.active.checked ? 'publish' : 'draft', meta: {} };
-			body.meta[ META.hex ] = form.hex.value;
-			body.meta[ META.finish ] = form.finish.value;
-			body.meta[ META.extra ] = Math.max( 0, parseFloat( form.extra.value ) || 0 );
-			body.meta[ META.inStock ] = true; // One switch now: active or not.
-			body.meta[ META.brand ] = form.brand.value.trim();
-			body.meta[ META.line ] = form.line.value.trim();
-			body.meta[ META.image ] = photo.id;
-			body.meta[ META.focus ] = focus;
-			if ( ! isEdit ) {
-				body.menu_order = 999; // After the ones already there.
-			}
-
-			errorEl.innerHTML = '';
-			saveButton.disabled = true;
-			saveButton.textContent = 'Saving…';
-
-			post( isEdit ? color.id : 0, body )
-				.then( function ( result ) {
-					YP.closeDrawer( drawer );
-					saved( result );
-				} )
-				.catch( function ( error ) {
-					saveButton.disabled = false;
-					saveButton.textContent = isEdit ? 'Save changes' : 'Add filament';
-					errorEl.innerHTML = '<p class="yp-form__error">Couldn’t save: ' + YP.escapeHtml( error.message ) + '</p>';
-				} );
-		} );
+		};
 	}
 } )();

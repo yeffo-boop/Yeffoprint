@@ -5,8 +5,11 @@
  * which answers every action with the whole tracker again.
  *
  * The part after #/filament/ picks the screen: spool-12, add, add-CODE (a new
- * sticker), load-12, slot-P1S-1, tap-CODE (a sticker was tapped), start,
- * reorder, shop (the shop's colors), alerts, grams, stickers, printers.
+ * sticker), color-34, load-12, slot-P1S-1, tap-CODE (a sticker was tapped),
+ * reorder, alerts (the settings), grams, stickers, printers.
+ *
+ * There is one list. A color is in the shop because it has a spool here, and
+ * the Add a spool form makes the color itself when it's a new one.
  *
  * YP.filamentHtml( item, orderId ) is the block under a 3D print on the order
  * page, with its Printed button.
@@ -100,8 +103,8 @@
 	}
 
 	/** What shoppers see of a color: its photo, or the dot. */
-	function photo( f ) {
-		return YP.filamentSwatch( f.hex, f.finish, 40, f.image_url, f.focus );
+	function photo( f, size ) {
+		return YP.filamentSwatch( f.hex, f.finish, size || 40, f.image_url, f.focus );
 	}
 
 	function title( f ) {
@@ -117,7 +120,7 @@
 	}
 
 	function back( label, path ) {
-		return '<p class="ypn-fl-back">' + link( path || '', '← ' + ( label || 'All spools' ), 'ypn-more' ) + '</p>';
+		return '<p class="ypn-fl-back">' + link( path || '', '← ' + ( label || 'All filament' ), 'ypn-more' ) + '</p>';
 	}
 
 	function options( list, picked ) {
@@ -126,10 +129,25 @@
 		} ).join( '' );
 	}
 
+	/** The colors that have a spool. One whose only spool was a mistake is kept, but shows nowhere. */
+	function colors() {
+		return data.filaments.filter( function ( f ) { return f.tracked; } );
+	}
+
 	function filamentOptions( picked ) {
-		return options( data.filaments.filter( function ( f ) { return f.active || f.id === picked; } ).map( function ( f ) {
+		return options( colors().map( function ( f ) {
 			return [ f.id, [ f.name, f.line ].filter( Boolean ).join( ', ' ) + ( f.brand ? ' (' + f.brand + ')' : '' ) ];
-		} ), picked ) + '<option value="new">+ A new color…</option>';
+		} ), picked );
+	}
+
+	/** The color with this brand, type and name, however it's typed. */
+	function sameColor( brand, line, name ) {
+		function key( list ) {
+			return list.map( function ( t ) { return t.toLowerCase().replace( /[^a-z0-9+]/g, '' ); } ).join( '|' );
+		}
+		var typed = key( [ brand, line, name ] );
+		return data.filaments.filter( function ( f ) { return key( [ f.brand, f.line, f.name ] ) === typed; } )
+			.sort( function ( a, b ) { return b.tracked - a.tracked; } )[ 0 ] || null;
 	}
 
 	function placeOptions( picked ) {
@@ -179,22 +197,26 @@
 		return '<div class="ypn-fl-printer"><div><h3>' + esc( p.name ) + '</h3><small>' + ( p.busy ? state.replace( p.job, esc( p.job ) ) : state ) + '</small></div><div class="ypn-fl-slots">' + html + '</div></div>';
 	}
 
-	function shown( s ) {
-		if ( 'empty' === filter ) {
-			return 'empty' === s.status;
-		}
-		if ( 'empty' === s.status ) {
-			return false;
-		}
-		var f = filament( s.filament_id );
-		return 'all' === filter || ( 'low' === filter ? f.low || f.wait_days > 0 : f.finish === filter );
+	function spoolsOf( f, status ) {
+		return data.spools.filter( function ( s ) { return s.filament_id === f.id && ( ! status || s.status === status ); } );
 	}
 
-	function spoolCard( s ) {
-		var f = filament( s.filament_id );
-		return '<a class="ypn-card ypn-fl-spool" href="#/filament/spool-' + s.id + '">' + spoolDisc( s, 56 ) +
-			'<b>' + esc( f.name ) + '</b><small>' + esc( [ f.brand, where( s ) ].filter( Boolean ).join( ' · ' ) ) + '</small>' +
-			'<span class="ypn-fl-spool__g">' + g( s.grams ) + ( 'empty' === s.status ? '' : f.low ? ' <span class="ypn-pill ypn-pill--red">Low</span>' : f.wait_days ? ' <span class="ypn-pill ypn-pill--yel">Wait</span>' : '' ) + '</span></a>';
+	function shown( f ) {
+		return 'all' === filter || ( 'low' === filter ? f.low || f.wait_days > 0 : 'empty' === filter ? spoolsOf( f, 'empty' ).length > 0 : f.finish === filter );
+	}
+
+	function gramsOf( f ) {
+		return f.unknown ? ( f.grams ? g( f.grams ) + ' + not weighed' : 'Not weighed' ) : f.grams > 0 ? g( f.grams ) : 'Out';
+	}
+
+	/** One color, with every spool of it underneath. */
+	function colorCard( f ) {
+		var list = spoolsOf( f, 'empty' === filter ? 'empty' : 'active' );
+		return '<div class="ypn-card ypn-fl-colorcard"><a class="ypn-fl-spool" href="#/filament/color-' + f.id + '">' + photo( f, 56 ) + '<span><b>' + esc( f.name ) + '</b><small>' + esc( [ f.brand, f.line ].filter( Boolean ).join( ' ' ) ) + '</small></span></a>' +
+			'<div class="ypn-fl-spool__g">' + gramsOf( f ) + ( ! f.for_sale ? ' <span class="ypn-pill">Not sold</span>' : f.wait_days ? ' <span class="ypn-pill ypn-pill--yel">Longer wait</span>' : f.low ? ' <span class="ypn-pill ypn-pill--red">Low</span>' : '' ) + '</div>' +
+			list.map( function ( s ) {
+				return '<a class="ypn-fl-line" href="#/filament/spool-' + s.id + '">' + spoolDisc( s, 26 ) + '<span>' + esc( where( s ) ) + '</span><b>' + g( s.grams ) + '</b></a>';
+			} ).join( '' ) + '</div>';
 	}
 
 	function toPrintHtml() {
@@ -236,16 +258,13 @@
 	screens[ '' ] = function () {
 		var active = data.spools.filter( function ( s ) { return 'active' === s.status; } );
 		var total = active.reduce( function ( sum, s ) { return sum + ( s.grams || 0 ); }, 0 );
-		var colors = {};
-		active.forEach( function ( s ) { colors[ s.filament_id ] = 1; } );
 		var soon = needsOrder();
-		var list = data.spools.filter( shown );
-		var head = '<div class="ypn-fl-head"><p class="ypn-muted">' + ( total / 1000 ).toFixed( 2 ) + ' kg across ' + plural( Object.keys( colors ).length, 'color', 'colors' ) + '</p><div class="ypn-fl-acts">' +
-			link( 'shop', 'Shop colors' ) + link( 'reorder', 'Reorder list' + ( soon.length ? ' (' + soon.length + ')' : '' ) ) + link( 'alerts', 'Alerts' ) + link( 'grams', 'Grams per print' ) + link( 'stickers', 'Stickers' ) + link( 'printers', 'Printers' ) + link( 'add', 'Add spool', 'ypn-btn ypn-btn--primary' ) + '</div></div>';
+		var list = colors().filter( shown );
+		var head = '<div class="ypn-fl-head"><p class="ypn-muted">' + ( total / 1000 ).toFixed( 2 ) + ' kg on ' + plural( active.length, 'spool', 'spools' ) + ', ' + plural( colors().length, 'color', 'colors' ) + '</p><div class="ypn-fl-acts">' +
+			link( 'reorder', 'Reorder list' + ( soon.length ? ' (' + soon.length + ')' : '' ) ) + link( 'alerts', 'Settings' ) + link( 'grams', 'Grams per print' ) + link( 'stickers', 'Stickers' ) + link( 'printers', 'Printers' ) + link( 'add', 'Add a spool', 'ypn-btn ypn-btn--primary' ) + '</div></div>';
 		if ( ! data.spools.length ) {
-			return head + '<section class="ypn-card ypn-fl-start"><h3 class="ypn-card__title">Add your first spool</h3><p>The shop sells only the colors that have a spool here. <b>Right now there are none, so 3D prints can’t be ordered.</b></p>' +
-				( data.filaments.some( function ( f ) { return f.active; } ) ? '<p>Type how many grams of each color you have. A guess is fine, you can weigh a spool any time.</p>' + link( 'start', 'Add my spools', 'ypn-btn ypn-btn--primary' )
-					: '<p>Pick its brand, type, color and photo first, then say how much is on the spool.</p>' + act( 'new-color', 'Add a color', '', 'ypn-btn ypn-btn--primary' ) ) + '</section>' +
+			return head + '<section class="ypn-card ypn-fl-start"><h3 class="ypn-card__title">Add your first spool</h3><p>The shop sells the colors you have a spool of. <b>Right now there are none, so 3D prints can’t be ordered.</b></p>' +
+				'<p>Add a spool and its color goes in the shop by itself. A second spool of the same color joins the first.</p>' + link( 'add', 'Add a spool', 'ypn-btn ypn-btn--primary' ) + '</section>' +
 				'<section class="ypn-card"><h3 class="ypn-card__title">To print</h3>' + toPrintHtml() + '</section>';
 		}
 		return head +
@@ -253,10 +272,10 @@
 				return '<div class="ypn-card ypn-fl-alert"><div><b>Not enough ' + esc( f.name ) + ' for paid orders</b><small>They need ' + g( f.held ) + '. You have ' + g( f.grams ) + ( f.on_order.qty ? ', and ' + plural( f.on_order.qty, 'spool', 'spools' ) + ' on the way' : '' ) + '.</small></div>' + ( f.on_order.qty ? '' : link( 'reorder', 'Reorder' ) ) + '</div>';
 			} ).join( '' ) + unknownHtml() +
 			'<section class="ypn-card ypn-fl-printers">' + data.printers.map( printerRow ).join( '' ) + '</section>' +
-			'<div class="ypn-fl-cols"><div><div class="ypn-fl-head"><h3 class="ypn-card__title">All spools</h3><div class="ypn-fl-chips">' + FILTERS.map( function ( f ) {
+			'<div class="ypn-fl-cols"><div><div class="ypn-fl-head"><h3 class="ypn-card__title">Your filament</h3><div class="ypn-fl-chips">' + FILTERS.map( function ( f ) {
 				return act( 'filter', f[ 1 ], ' data-filter="' + f[ 0 ] + '" aria-pressed="' + ( filter === f[ 0 ] ) + '"', 'ypn-chip' + ( filter === f[ 0 ] ? ' is-on' : '' ) );
 			} ).join( '' ) + '</div></div>' +
-			( list.length ? '<div class="ypn-fl-grid">' + list.map( spoolCard ).join( '' ) + '</div>' : '<p class="ypn-muted">No spools here.</p>' ) + '</div>' +
+			( list.length ? '<div class="ypn-fl-grid">' + list.map( colorCard ).join( '' ) + '</div>' : '<p class="ypn-muted">Nothing here.</p>' ) + '</div>' +
 			'<div class="ypn-fl-side"><section class="ypn-card"><h3 class="ypn-card__title">To print</h3>' + toPrintHtml() + '</section>' +
 				'<section class="ypn-card"><h3 class="ypn-card__title">Order soon</h3>' + ( soon.length ? soon.map( function ( f ) {
 					return '<div class="ypn-fl-row"><div><b>' + esc( f.name ) + '</b><small>' + ( f.grams > 0 ? g( f.grams ) + ' left' : 'Out' ) + ( f.short ? ', short for a paid order' : '' ) + '</small></div></div>';
@@ -264,34 +283,46 @@
 				'<section class="ypn-card"><h3 class="ypn-card__title">Recent use</h3>' + data.log.slice( 0, 8 ).map( function ( l ) { return useRow( l, true ); } ).join( '' ) + '</section></div></div>';
 	};
 
-	function startRow( f ) {
-		return '<div class="ypn-fl-row ypn-fl-row--form" data-filament="' + f.id + '">' + photo( f ) + '<div><b>' + title( f ) + '</b></div><input type="number" inputmode="numeric" min="0" step="1" placeholder="grams" aria-label="Grams of ' + escAttr( f.name ) + '" data-start-grams><select aria-label="Where ' + escAttr( f.name ) + ' is" data-start-place>' +
-			options( [ [ '', 'Where?' ] ].concat( data.settings.places.map( function ( p ) { return [ p, p ]; } ), slots().map( function ( s ) { return [ '@' + s, slotName( s ) ]; } ) ), '' ) + '</select></div>';
-	}
-
-	screens.start = function () {
-		var have = {};
-		data.spools.forEach( function ( s ) { have[ s.filament_id ] = 1; } );
-		var list = data.filaments.filter( function ( f ) { return f.active && ! have[ f.id ]; } );
-		return back() + '<form class="ypn-card" data-fl-form="start"><h3 class="ypn-card__title">Add my spools</h3><p class="ypn-muted">Grams of filament left on each, without the plastic spool. A new spool is usually 1,000 g. Leave out what you don’t have: the shop stops selling a color with no spool on the list. Add second spools of a color afterwards.</p><p>' + act( 'new-color', '+ A color that isn’t here' ) + '</p>' +
-			( list.length ? '<div data-start-rows>' + list.map( startRow ).join( '' ) + '</div><p class="ypn-fl-acts"><button type="submit" class="ypn-btn ypn-btn--primary">Add them</button></p>' : '<p>Every color already has a spool.</p>' ) + '</form>';
-	};
-
-	var picked = 0; // The color just made, for the Add spool form.
+	var picked = 0; // The color to add another spool of.
 	screens.add = function ( code ) {
 		var last = data.spools[ data.spools.length - 1 ] || { filament_id: 0, full: 1000, tare: 200, price: 0, place: '' };
+		var have = colors();
 		return back() + ( code ? '<form class="ypn-card ypn-fl-form" data-fl-form="retag" data-code="' + escAttr( code ) + '"><h3 class="ypn-card__title">New sticker</h3><p class="ypn-muted">Is it on a spool you already added?</p>' +
 				select( 'Spool', 'id', options( data.spools.filter( function ( s ) { return 'active' === s.status; } ).sort( function ( a, b ) { return a.tag ? 1 : b.tag ? -1 : 0; } ).map( function ( s ) {
 					return [ s.id, filament( s.filament_id ).name + ', ' + where( s ) + ', ' + g( s.grams ) + ( s.tag ? ' (has a sticker)' : '' ) ];
 				} ), '' ) ) + '<p class="ypn-fl-acts"><button type="submit" class="ypn-btn ypn-btn--primary">It’s on this one</button></p></form>' : '' ) +
-			( ! data.filaments.length ? '<section class="ypn-card"><h3 class="ypn-card__title">Add a spool</h3><p>What color is it? You have none yet.</p>' + act( 'new-color', 'Add a color', '', 'ypn-btn ypn-btn--primary' ) + '</section>' :
-			'<form class="ypn-card ypn-fl-form" data-fl-form="add"' + ( code ? ' data-code="' + escAttr( code ) + '"' : '' ) + '><h3 class="ypn-card__title">Add a spool</h3>' +
-			select( 'Filament', 'filament_id', filamentOptions( picked || last.filament_id ) ) +
-			'<div class="ypn-fl-two">' + field( 'Filament on a full spool (g)', 'full', last.full ) + field( 'Left on it now (g)', 'grams', last.full ) + '</div>' +
-			'<div class="ypn-fl-two">' + field( 'Empty spool weighs (g)', 'tare', last.tare ) + field( 'Price paid ($)', 'price', last.price || '' ) + '</div>' +
-			'<div class="ypn-fl-two">' + select( 'Where it is', 'place', placeOptions( last.place ) ) + ( code ? '' : field( 'How many the same', 'count', 1, ' max="20"' ) ) + '</div>' +
-			'<p class="ypn-muted">The empty spool’s weight is only for weighing on a scale. Most are 150 to 250 g.</p>' +
-			'<p class="ypn-fl-acts"><button type="submit" class="ypn-btn ypn-btn--primary">Add spool</button></p></form>' );
+			'<form class="ypn-card ypn-fl-form yp-form" data-fl-form="add"' + ( code ? ' data-code="' + escAttr( code ) + '"' : '' ) + '><h3 class="ypn-card__title">Add a spool</h3>' +
+			( have.length ? select( 'Color', 'filament_id', '<option value="0">A new color</option>' + filamentOptions( picked ) ) : '' ) +
+			'<fieldset data-new-color' + ( picked ? ' hidden disabled' : '' ) + '>' + YP.filamentFields.html() + known( 'yp-fc-brands', 'brand' ) + known( 'yp-fc-lines', 'line' ) + '</fieldset>' +
+			'<h4>The spool</h4><div class="ypn-fl-two">' + field( 'Filament left on it (g)', 'grams', last.full ) + field( 'How many like this', 'count', 1, ' max="20"' + ( code ? ' disabled' : '' ) ) + '</div>' +
+			select( 'Where it is', 'place', placeOptions( last.place ) + options( slots().map( function ( s ) { return [ '@' + s, slotName( s ) + ( inSlot( s ) ? ' (replaces ' + filament( inSlot( s ).filament_id ).name + ')' : '' ) ]; } ), '' ) ) +
+			'<details><summary>Price and spool weight</summary><div class="ypn-fl-two">' + field( 'Price paid ($)', 'price', last.price || '' ) + field( 'Filament on a full spool (g)', 'full', last.full ) + '</div>' + field( 'Empty spool weighs (g)', 'tare', last.tare ) +
+			'<p class="ypn-muted">The empty spool’s weight is only for weighing on a scale. Most are 150 to 250 g.</p></details>' +
+			'<p class="ypn-fl-acts"><button type="submit" class="ypn-btn ypn-btn--primary">Add to my list and the shop</button></p></form>';
+	};
+
+	/** Brands and types used before, offered while typing. */
+	function known( id, key ) {
+		var list = data.filaments.map( function ( f ) { return f[ key ]; } ).filter( function ( v, i, all ) { return v && all.indexOf( v ) === i; } );
+		return '<datalist id="' + id + '">' + list.map( function ( v ) { return '<option value="' + escAttr( v ) + '">'; } ).join( '' ) + '</datalist>';
+	}
+
+	/** One color: its spools, how the shop shows it, and its wait. */
+	screens.color = function ( id ) {
+		var f = filament( +id );
+		var list = spoolsOf( f );
+		if ( ! list.length ) {
+			return back() + '<p>That color isn’t on the list any more.</p>';
+		}
+		return back() + '<section class="ypn-card ypn-fl-hero">' + photo( f, 84 ) + '<div><h3>' + esc( f.name ) + '</h3><p class="ypn-muted">' + esc( [ f.brand, f.line ].filter( Boolean ).join( ' ' ) ) + '</p><p class="ypn-fl-big">' + gramsOf( f ) + '</p>' +
+				( f.held ? '<p class="ypn-muted">Paid orders need ' + g( f.held ) + ' of it.</p>' : '' ) + '</div></section>' +
+			'<section class="ypn-card"><div class="ypn-fl-head"><h3 class="ypn-card__title">Spools</h3>' + act( 'another', 'Add another spool', ' data-id="' + f.id + '"', 'ypn-btn ypn-btn--primary' ) + '</div>' + list.map( function ( s ) {
+				return '<a class="ypn-fl-line" href="#/filament/spool-' + s.id + '">' + spoolDisc( s, 32 ) + '<span>' + esc( where( s ) ) + '</span><b>' + ( 'empty' === s.status ? '' : g( s.grams ) ) + '</b></a>';
+			} ).join( '' ) + '</section>' +
+			'<section class="ypn-card"><div class="ypn-fl-head"><h3 class="ypn-card__title">In the shop</h3>' + act( 'edit-color', 'Edit photo and name', ' data-id="' + f.id + '"' ) + '</div>' +
+				( f.for_sale ? '<div class="ypn-fl-row"><div><b>Wait</b><small>Automatic gives it ' + plural( data.settings.wait_days, 'extra day', 'extra days' ) + ' when less than ' + g( data.settings.cutoff ) + ' is free. It can still be ordered when it runs out.</small></div>' + waitPill( f ) +
+					'<select data-fl-mode="' + f.id + '" aria-label="Wait">' + options( [ [ 'auto', 'Automatic' ], [ 'on', 'Always longer' ], [ 'off', 'Always normal' ] ], f.mode ) + '</select></div>' + ( f.extra_charge ? '<p class="ypn-muted">+$' + f.extra_charge.toFixed( 2 ) + ' per item</p>' : '' )
+					: '<p class="ypn-muted">Switched off, so shoppers don’t see it. Edit it to sell it again.</p>' ) + '</section>';
 	};
 
 	screens.spool = function ( id, view ) {
@@ -308,7 +339,7 @@
 		} ).catch( function () {} );
 		var since = s.dried || s.opened;
 		var gone = 'empty' === s.status;
-		return back() + '<section class="ypn-card ypn-fl-hero">' + spoolDisc( s, 84 ) + '<div><h3>' + title( f ) + '</h3><p class="ypn-fl-big">' + g( s.grams ) + '</p><p class="ypn-muted">' + esc( where( s ) ) +
+		return back( f.name, 'color-' + f.id ) + '<section class="ypn-card ypn-fl-hero">' + spoolDisc( s, 84 ) + '<div><h3>' + title( f ) + '</h3><p class="ypn-fl-big">' + g( s.grams ) + '</p><p class="ypn-muted">' + esc( where( s ) ) +
 				( s.opened ? ' · opened ' + day( s.opened ) : '' ) + ( s.dried ? ' · dried ' + day( s.dried ) : '' ) + ( s.price ? ' · $' + s.price.toFixed( 2 ) : '' ) + '</p>' +
 				( f.held ? '<p class="ypn-muted">Paid orders need ' + g( f.held ) + ' of this color.</p>' : '' ) + '</div></section>' +
 			( gone ? '' : '<section class="ypn-card"><h3 class="ypn-card__title">Move it</h3><p class="ypn-fl-acts">' + link( 'load-' + s.id, 'Load in a printer', 'ypn-btn ypn-btn--primary' ) +
@@ -376,37 +407,14 @@
 				return '<div class="ypn-fl-row">' + dot( f.hex ) + '<div><b>' + title( f ) + '</b><small>' + plural( f.on_order.qty, 'spool', 'spools' ) + ', ordered ' + day( f.on_order.at ) + '</small></div>' + act( 'not-ordered', 'Take off', ' data-id="' + f.id + '"', 'ypn-more' ) + '</div>';
 			} ).join( '' ) + '<p class="ypn-muted">Adding the spool when it arrives takes it off this list.</p></section>' : '' ) +
 			'<form class="ypn-card" data-fl-form="reorder-at"><h3 class="ypn-card__title">Reorder points</h3>' + field( 'Every color, unless it has its own (g)', 'reorder_at', data.settings.reorder_at ) +
-				'<details><summary>Colors with their own</summary>' + data.filaments.filter( function ( f ) { return f.active; } ).map( function ( f ) {
+				'<details><summary>Colors with their own</summary>' + colors().map( function ( f ) {
 					return '<label class="ypn-fl-row ypn-fl-row--form">' + dot( f.hex ) + '<div><b>' + title( f ) + '</b></div><input type="number" min="0" inputmode="numeric" data-own="' + f.id + '" data-was="' + ( f.own_reorder ? f.reorder_at : '' ) + '" value="' + ( f.own_reorder ? f.reorder_at : '' ) + '" placeholder="' + data.settings.reorder_at + '"></label>';
 				} ).join( '' ) + '</details><p class="ypn-fl-acts"><button type="submit" class="ypn-btn">Save</button></p></form>';
 	};
 
-	/** The shop's colors: the ones with a spool on the list. Nothing else decides it. */
-	screens.shop = function () {
-		var selling = data.filaments.filter( function ( f ) { return f.for_sale; } );
-		var none = data.filaments.filter( function ( f ) { return ! f.for_sale && f.active && ! f.tracked; } );
-		var off = data.filaments.filter( function ( f ) { return ! f.for_sale && ( ! f.active || f.tracked ); } );
-		var normal = selling.filter( function ( f ) { return ! f.wait_days; } ).length;
-		function row( f, end ) {
-			var text = [ f.brand, f.line ].filter( Boolean ).join( ' ' );
-			var left = ! f.tracked ? '' : f.unknown ? plural( f.unknown, 'spool', 'spools' ) + ' not weighed' : g( Math.max( 0, f.free ) ) + ' free' + ( f.held ? ', ' + g( f.held ) + ' held for orders' : '' );
-			return '<div class="ypn-fl-row ypn-fl-color">' + photo( f ) + '<div><b>' + esc( f.name ) + '</b><small>' + esc( text ) + ( f.extra_charge ? ( text ? ' · ' : '' ) + '+$' + f.extra_charge.toFixed( 2 ) : '' ) + '</small>' + ( left ? '<small>' + left + '</small>' : '' ) + '</div>' + end + act( 'edit-color', 'Edit', ' data-id="' + f.id + '" aria-label="Edit ' + escAttr( f.name ) + '"' ) + '</div>';
-		}
-		return back() + '<section class="ypn-card"><div class="ypn-fl-head"><h3 class="ypn-card__title">Shop colors</h3>' + act( 'new-color', 'Add a color', '', 'ypn-btn ypn-btn--primary' ) + '</div>' +
-			( data.spools.length ? '<p class="ypn-muted">Shoppers can pick a color once it has a spool here. ' + normal + ' of ' + selling.length + ' ship at normal speed. A color that runs low, or out, can still be ordered with a longer wait. Free is what’s on your spools less what paid orders still need.</p>'
-				: '<p class="ypn-fl-warn">No spools yet, so 3D prints can’t be ordered. A color goes on sale with its first spool.</p>' ) +
-			'<form class="ypn-fl-form" data-fl-form="shop"><div class="ypn-fl-two">' + field( 'Longer wait below this much free (g)', 'cutoff', data.settings.cutoff ) + field( 'Extra business days', 'wait_days', data.settings.wait_days, ' max="30"' ) + '</div><p class="ypn-fl-acts"><button type="submit" class="ypn-btn">Save</button></p></form></section>' +
-			'<section class="ypn-card"><h3 class="ypn-card__title">In the shop (' + selling.length + ')</h3>' + ( selling.map( function ( f ) {
-				return row( f, waitPill( f ) + '<select data-fl-mode="' + f.id + '" aria-label="Wait for ' + escAttr( f.name ) + '">' + options( [ [ 'auto', 'Automatic' ], [ 'on', 'Always longer' ], [ 'off', 'Always normal' ] ], f.mode ) + '</select>' );
-			} ).join( '' ) || '<p class="ypn-muted">Nothing. Shoppers can’t pick any color.</p>' ) + '</section>' +
-			( none.length ? '<section class="ypn-card"><h3 class="ypn-card__title">Not in the shop: no spool (' + none.length + ')</h3>' + none.map( function ( f ) {
-				return row( f, act( 'add-spool', 'Add spool', ' data-id="' + f.id + '"' ) );
-			} ).join( '' ) + '</section>' : '' ) +
-			( off.length ? '<section class="ypn-card"><h3 class="ypn-card__title">Not in the shop: switched off (' + off.length + ')</h3>' + off.map( function ( f ) { return row( f, '' ); } ).join( '' ) + '</section>' : '' );
-	};
-
 	screens.alerts = function () {
-		return back() + '<form class="ypn-card" data-fl-form="alerts"><h3 class="ypn-card__title">Alerts</h3><p class="ypn-muted">These come to your phone like the store’s other alerts, between 7am and 9pm.</p>' +
+		return back() + '<form class="ypn-card" data-fl-form="alerts"><h3 class="ypn-card__title">Longer waits</h3><p class="ypn-muted">A color that runs low, or out, can still be ordered with a longer wait. Free is what’s on your spools less what paid orders still need.</p>' +
+			'<div class="ypn-fl-two">' + field( 'Longer wait below this much free (g)', 'cutoff', data.settings.cutoff ) + field( 'Extra business days', 'wait_days', data.settings.wait_days, ' max="30"' ) + '</div><h3 class="ypn-card__title">Alerts</h3><p class="ypn-muted">These come to your phone like the store’s other alerts, between 7am and 9pm.</p>' +
 			Object.keys( data.alerts ).map( function ( key ) {
 				return '<label class="ypn-switch ypn-fl-switch"><input type="checkbox" name="' + key + '"' + ( data.settings.alerts[ key ] ? ' checked' : '' ) + '><i></i><span>' + esc( data.alerts[ key ] ) + '</span></label>';
 			} ).join( '' ) +
@@ -465,6 +473,7 @@
 	YP.views.filament = function ( view, sub ) {
 		var undo = null;
 		var typed = false;
+		var look = null; // The new color's fields in the Add a spool form.
 		var last = null; // The load just made, redrawn after "where did it go".
 		var parts = /^([a-z]*)(?:-(.+))?$/.exec( sub ) || [ '', '', '' ];
 		var name = screens[ parts[ 1 ] ] || 'tap' === parts[ 1 ] ? parts[ 1 ] : '';
@@ -473,6 +482,8 @@
 			if ( document.body.contains( view ) ) {
 				view.innerHTML = '<div class="ypn-fl">' + ( last ? loadedHtml( last ) : screens[ name ]( parts[ 2 ], view ) ) + '</div>';
 				drawYaml();
+				var add = view.querySelector( '[data-fl-form="add"]' );
+				look = add ? YP.filamentFields.bind( add ) : null;
 			}
 		}
 
@@ -526,55 +537,14 @@
 			} ).catch( function () { window.prompt( 'Copy this:', text ); } );
 		}
 
-		/** Opens the color editor (views/filament-colors.js), then gets the tracker again. */
-		function editColor( button, id, then ) {
-			run( button, YP.editFilament( id, function ( saved ) {
-				run( null, YP.request( base ).then( function ( d ) { data = d; } ), function () {
-					if ( then ) {
-						then( saved.id );
-					} else {
-						var at = window.scrollY;
-						draw();
-						window.scrollTo( 0, at );
-					}
-				} );
-			} ), function () {
-				if ( button ) {
-					button.disabled = false;
-				}
-			} );
-		}
-
-		/** Under the others, so grams already typed stay. */
-		function addStartRow( id ) {
-			var rows = view.querySelector( '[data-start-rows]' );
-			if ( rows ) {
-				rows.insertAdjacentHTML( 'beforeend', startRow( filament( id ) ) );
-				rows.lastElementChild.querySelector( 'input' ).focus();
-			} else {
-				draw();
-			}
-		}
-
-		function addSpool( id ) {
-			picked = id;
-			if ( 'add' === name ) {
-				var list = view.querySelector( '[data-fl-form="add"] [name="filament_id"]' );
-				if ( list ) {
-					list.innerHTML = filamentOptions( id );
-				} else {
-					draw();
-				}
-			} else {
-				go( 'add' );
-			}
-		}
-
 		var clicks = {
-			// A color with no spool isn't sold, so its spool comes next. The start form lists it itself.
-			'new-color': function ( b ) { editColor( b, 0, 'start' === name ? addStartRow : addSpool ); },
-			'edit-color': function ( b ) { editColor( b, +b.getAttribute( 'data-id' ) ); },
-			'add-spool': function ( b ) { addSpool( +b.getAttribute( 'data-id' ) ); },
+			another: function ( b ) { picked = +b.getAttribute( 'data-id' ); go( 'add' ); },
+			// views/filament-colors.js, then the tracker again.
+			'edit-color': function ( b ) {
+				run( b, YP.editFilament( +b.getAttribute( 'data-id' ), function () {
+					run( null, YP.request( base ).then( function ( d ) { data = d; } ) );
+				} ), function () { b.disabled = false; } );
+			},
 			filter: function ( b ) { filter = b.getAttribute( 'data-filter' ); draw(); },
 			printed: function ( b ) { run( b, post( 'printed', { order: +b.getAttribute( 'data-order' ), item: +b.getAttribute( 'data-item' ), take: ! data.connected } ) ); },
 			skip: function ( b ) { run( b, post( 'assign', { id: +b.getAttribute( 'data-id' ), spool: 0 } ) ); },
@@ -620,16 +590,10 @@
 		} );
 
 		view.addEventListener( 'change', function ( e ) {
-			if ( 'filament_id' === e.target.name && 'new' === e.target.value ) {
-				var list = e.target;
-				var was = list.getAttribute( 'data-was' ) || ( list.querySelector( '[selected]' ) || list.options[ 0 ] ).value;
-				list.value = was;
-				editColor( null, 0, function ( id ) {
-					list.innerHTML = filamentOptions( id );
-					list.setAttribute( 'data-was', id );
-				} );
-			} else if ( 'filament_id' === e.target.name ) {
-				e.target.setAttribute( 'data-was', e.target.value );
+			var made = 'filament_id' === e.target.name && e.target.form.querySelector( '[data-new-color]' );
+			if ( made ) {
+				picked = +e.target.value;
+				made.hidden = made.disabled = picked > 0;
 			}
 			if ( e.target.hasAttribute( 'data-fl-mode' ) ) {
 				run( e.target, post( 'filament', { id: +e.target.getAttribute( 'data-fl-mode' ), mode: e.target.value } ) );
@@ -650,22 +614,24 @@
 
 		var forms = {
 			add: function ( f, v ) {
-				var count = Math.max( 1, Math.min( 20, parseInt( v.count, 10 ) || 1 ) );
 				var id = 0;
-				v.tag = f.getAttribute( 'data-code' ) || '';
-				picked = 0;
-				return each( new Array( count ).fill( v ), function ( one ) { return post( 'save', one ).then( function ( made ) { id = made; } ); } )
-					.then( function () { go( 1 === count ? 'spool-' + id : '' ); } );
-			},
-			start: function ( f ) {
-				var rows = Array.prototype.filter.call( f.querySelectorAll( '[data-filament]' ), function ( row ) { return '' !== row.querySelector( '[data-start-grams]' ).value; } );
-				return each( rows, function ( row ) {
-					var grams = +row.querySelector( '[data-start-grams]' ).value;
-					var place = row.querySelector( '[data-start-place]' ).value;
-					return post( 'save', { filament_id: +row.getAttribute( 'data-filament' ), grams: grams, full: Math.max( 1000, grams ), tare: 200, place: '@' === place.charAt( 0 ) ? '' : place } ).then( function ( id ) {
-						return '@' === place.charAt( 0 ) ? post( 'load', { id: id, slot: place.slice( 1 ) } ) : null;
+				var color = +v.filament_id || +f.getAttribute( 'data-made' );
+				var there = color ? null : sameColor( v.brand, v.line, v.name );
+				var slot = '@' === v.place.charAt( 0 ) ? v.place.slice( 1 ) : '';
+				var body = { grams: v.grams, full: Math.max( +v.full || 0, +v.grams || 0 ), tare: v.tare, price: v.price, place: slot ? '' : v.place, tag: f.getAttribute( 'data-code' ) || '' };
+				// Already on the list: one more spool of it, its photo and name stay.
+				return ( color ? Promise.resolve( color ) : there && there.tracked ? Promise.resolve( there.id ) : look.save( there ? there.id : 0 ).then( function ( saved ) { return saved.id; } ) ).then( function ( filamentId ) {
+					f.setAttribute( 'data-made', filamentId ); // Trying again after an error doesn't make it twice.
+					body.filament_id = filamentId;
+					return each( new Array( Math.max( 1, Math.min( 20, parseInt( v.count, 10 ) || 1 ) ) ).fill( body ), function ( one ) {
+						return post( 'save', one ).then( function ( made ) { id = id || made; } );
 					} );
-				} ).then( function () { go( '' ); } );
+				} ).then( function () {
+					return slot ? post( 'load', { id: id, slot: slot } ) : null;
+				} ).then( function () {
+					picked = 0;
+					go( body.tag ? 'spool-' + id : '' );
+				} );
 			},
 			retag: function ( f, v ) { return post( 'save', { id: +v.id, tag: f.getAttribute( 'data-code' ) } ).then( function () { go( 'spool-' + v.id ); } ); },
 			details: function ( f, v ) { v.id = +f.getAttribute( 'data-id' ); return post( 'save', v ).then( draw ); },
@@ -680,11 +646,10 @@
 				}
 				return post( 'assign', { id: +f.getAttribute( 'data-id' ), spool: +v.spool, remember: !! v.remember } ).then( draw );
 			},
-			shop: function ( f, v ) { return post( 'settings', v ).then( draw ); },
 			alerts: function ( f, v ) {
 				var alerts = {};
 				Object.keys( data.alerts ).forEach( function ( key ) { alerts[ key ] = f.elements[ key ].checked; } );
-				return post( 'settings', { alerts: alerts, reorder_at: v.reorder_at, dry_days: v.dry_days, places: v.places.split( '\n' ) } ).then( draw );
+				return post( 'settings', { alerts: alerts, cutoff: v.cutoff, wait_days: v.wait_days, reorder_at: v.reorder_at, dry_days: v.dry_days, places: v.places.split( '\n' ) } ).then( draw );
 			},
 			'reorder-at': function ( f, v ) {
 				var own = Array.prototype.filter.call( f.querySelectorAll( '[data-own]' ), function ( input ) { return input.value !== input.getAttribute( 'data-was' ); } )
@@ -722,7 +687,7 @@
 		}
 
 		function broken( error ) {
-			view.innerHTML = '<div class="ypn-card"><p>' + esc( error.message ) + '</p>' + link( '', 'All spools' ) + '</div>';
+			view.innerHTML = '<div class="ypn-card"><p>' + esc( error.message ) + '</p>' + link( '', 'All filament' ) + '</div>';
 		}
 
 		if ( 'tap' === name ) {
