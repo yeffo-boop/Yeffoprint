@@ -1510,6 +1510,7 @@ add_action( 'init', function () {
 	register_block_type( get_theme_file_path( 'blocks/order-addon-gate' ) );
 	register_block_type( get_theme_file_path( 'blocks/print-product' ) );
 	register_block_type( get_theme_file_path( 'blocks/print-card' ) );
+	register_block_type( get_theme_file_path( 'blocks/print-list' ) );
 	register_block_type( get_theme_file_path( 'blocks/showcase' ) );
 	register_block_type( get_theme_file_path( 'blocks/legal-document' ) );
 	register_block_type( get_theme_file_path( 'blocks/page-hero' ) );

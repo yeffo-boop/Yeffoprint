@@ -30,6 +30,8 @@ class YeffoPrint_Print_Meta {
 	/* yp_print */
 	public const PRICE         = '_yp_print_price';
 	public const SHIPS_IN      = '_yp_print_ships_in';
+	/** The category it's listed under on /3d-prints/ (theme blocks/print-list). Any name; '' = none. */
+	public const GROUP         = '_yp_print_group';
 	public const COLOR_SLOTS   = '_yp_print_color_slots';
 	public const SIZES         = '_yp_print_sizes';
 	public const SIZE_PRICES   = '_yp_print_size_prices';
@@ -129,6 +131,15 @@ class YeffoPrint_Print_Meta {
 			'default'       => 0,
 			'show_in_rest'  => true,
 			'auth_callback' => [ $this, 'can_edit' ],
+		] );
+
+		register_post_meta( 'yp_print', self::GROUP, [
+			'type'              => 'string',
+			'single'            => true,
+			'default'           => '',
+			'show_in_rest'      => true,
+			'sanitize_callback' => 'sanitize_text_field',
+			'auth_callback'     => [ $this, 'can_edit' ],
 		] );
 
 		register_post_meta( 'yp_print', self::SHIPS_IN, [

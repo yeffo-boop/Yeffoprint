@@ -509,6 +509,51 @@ body.yp-dark-page .yp-header:not(:has(.is-menu-open)) .yp-icon-button {
 	margin-bottom: 0;
 }
 
+.yp-print-jump {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.6rem;
+	margin-bottom: 2.75rem;
+}
+
+.yp-print-jump a {
+	padding: 0.6rem 1.1rem;
+	border: 1px solid var(--yp-dk-line);
+	border-radius: 999px;
+	background: var(--yp-dk-card);
+	color: #fff;
+	font-size: 0.95rem;
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.yp-print-jump a:hover,
+.yp-print-jump a:focus-visible {
+	border-color: var(--yp-dk-yellow);
+}
+
+.yp-print-jump span {
+	margin-left: 0.25rem;
+	color: var(--yp-dk-muted);
+	font-weight: 400;
+}
+
+.yp-print-group {
+	scroll-margin-top: calc(var(--yp-header-height, 90px) + 1rem);
+}
+
+.yp-print-group + .yp-print-group {
+	margin-top: 3.5rem;
+}
+
+.yp-dark-main .yp-print-group__title {
+	margin: 0 0 1.25rem;
+	font-family: var(--yp-dk-serif);
+	font-size: clamp(1.5rem, 2.4vw, 2rem);
+	font-weight: 400;
+	line-height: 1.1;
+}
+
 .yp-dark-main .yp-print-card {
 	position: relative;
 	background: var(--yp-dk-card);

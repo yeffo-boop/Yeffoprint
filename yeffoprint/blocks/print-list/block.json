@@ -1,0 +1,13 @@
+{
+	"$schema": "https://schemas.wp.org/trunk/block.json",
+	"apiVersion": 3,
+	"name": "yeffoprint/print-list",
+	"title": "3D Prints by category",
+	"category": "theme",
+	"description": "Every 3D print on /3d-prints/, grouped by the category set in Catalog > 3D Prints.",
+	"supports": {
+		"html": false
+	},
+	"render": "file:./render.php",
+	"textdomain": "yeffoprint"
+}
