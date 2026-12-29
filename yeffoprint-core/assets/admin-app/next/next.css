@@ -5586,10 +5586,22 @@ a.ypn-floor__step:focus {
 .ypn-fl-slot b { display: block; font-size: 13.5px; line-height: 1.25; }
 .ypn-fl-cols { display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 18px; align-items: start; }
 .ypn-fl-side { display: flex; flex-direction: column; gap: 14px; }
-.ypn-fl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(160px, 1fr)); gap: 12px; margin-top: 12px; }
-.ypn-fl-spool { display: flex; flex-direction: column; gap: 3px; padding: 14px; color: var(--ypn-ink); text-decoration: none; }
-.ypn-fl-spool .ypn-fl-disc { margin-bottom: 6px; }
-.ypn-fl-spool__g { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 17px; margin-top: auto; padding-top: 6px; }
+.ypn-fl-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(210px, 1fr)); gap: 12px; margin-top: 12px; }
+.ypn-fl-colorcard { padding: 14px; }
+.ypn-fl-spool { display: flex; gap: 12px; align-items: center; color: var(--ypn-ink); text-decoration: none; }
+.ypn-fl-spool > span:last-child { min-width: 0; overflow-wrap: anywhere; }
+.ypn-fl-spool .yp-filament-tile,
+.ypn-fl-spool .yp-filament-dot,
+.ypn-fl-hero .yp-filament-tile,
+.ypn-fl-hero .yp-filament-dot { flex: none; }
+.ypn-fl-spool__g { display: flex; justify-content: space-between; align-items: center; gap: 8px; flex-wrap: wrap; font-weight: 700; font-size: 17px; margin: 10px 0 4px; }
+.ypn-fl-line { display: flex; gap: 10px; align-items: center; min-height: 40px; padding: 6px 0; border-top: 1px solid var(--ypn-line); color: var(--ypn-ink); text-decoration: none; font-size: 14px; }
+.ypn-fl-line > span { flex: 1; min-width: 0; overflow-wrap: anywhere; }
+.ypn-fl-line b { white-space: nowrap; font-variant-numeric: tabular-nums; }
+.ypn-fl fieldset { display: flex; flex-direction: column; gap: 14px; border: 0; margin: 0; padding: 0; min-width: 0; }
+.ypn-fl fieldset p { margin: 0; }
+.ypn-fl fieldset[hidden] { display: none; }
+.ypn-fl summary { cursor: pointer; margin: 4px 0 12px; }
 .ypn-card > .ypn-fl-head { margin-bottom: 12px; }
 .ypn-fl-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--ypn-line); }
 .ypn-fl-row:last-child { border-bottom: 0; }
@@ -5604,8 +5616,10 @@ a.ypn-floor__step:focus {
 .ypn-fl .ypn-fl-slot:hover,
 .ypn-fl .ypn-fl-spool:hover,
 .ypn-fl .ypn-fl-slot:focus,
+.ypn-fl .ypn-fl-line:hover,
+.ypn-fl .ypn-fl-line:focus,
 .ypn-fl .ypn-fl-spool:focus { color: var(--ypn-ink); }
-.ypn-fl .ypn-fl-spool:hover { border-color: rgba(255, 255, 255, 0.28); }
+.ypn-fl-colorcard:hover { border-color: rgba(255, 255, 255, 0.28); }
 .ypn-fl small a:not(.ypn-more),
 .ypn-fl p a:not(.ypn-more):not(.ypn-btn) { color: #6fd0ff; }
 .ypn-fl-row select { width: 150px; flex: none; }
@@ -5644,8 +5658,8 @@ a.ypn-floor__step:focus {
 
 @media (max-width: 640px) {
 	.ypn-fl-printer { grid-template-columns: 1fr; }
-	.ypn-fl-slots,
-	.ypn-fl-grid { grid-template-columns: 1fr 1fr; }
+	.ypn-fl-slots { grid-template-columns: 1fr 1fr; }
+	.ypn-fl-grid { grid-template-columns: 1fr; }
 	.ypn-fl-row { flex-wrap: wrap; }
 	.ypn-fl-row > div { flex-basis: 55%; }
 }

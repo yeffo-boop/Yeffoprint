@@ -676,7 +676,7 @@
 	function currentSection() {
 		var hash  = window.location.hash.replace( /^#\/?/, '' );
 		// The old Catalog › Filaments; its list is the Filament page's now.
-		var parts = ( 'filament-colors' === hash ? 'filament/shop' : hash ).split( '/' );
+		var parts = ( 'filament-colors' === hash ? 'filament' : hash ).split( '/' );
 		var id    = labelsById[ parts[ 0 ] ] ? parts[ 0 ] : 'dashboard';
 		return { id: id, subId: parts[ 1 ] || '' };
 	}
