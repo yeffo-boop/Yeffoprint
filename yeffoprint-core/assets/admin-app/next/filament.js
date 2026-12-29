@@ -243,7 +243,9 @@
 		var head = '<div class="ypn-fl-head"><p class="ypn-muted">' + ( total / 1000 ).toFixed( 2 ) + ' kg across ' + plural( Object.keys( colors ).length, 'color', 'colors' ) + '</p><div class="ypn-fl-acts">' +
 			link( 'shop', 'Shop colors' ) + link( 'reorder', 'Reorder list' + ( soon.length ? ' (' + soon.length + ')' : '' ) ) + link( 'alerts', 'Alerts' ) + link( 'grams', 'Grams per print' ) + link( 'stickers', 'Stickers' ) + link( 'printers', 'Printers' ) + link( 'add', 'Add spool', 'ypn-btn ypn-btn--primary' ) + '</div></div>';
 		if ( ! data.spools.length ) {
-			return head + '<section class="ypn-card ypn-fl-start"><h3 class="ypn-card__title">Start with what’s on your shelf</h3><p>Type how many grams of each color you have. A guess is fine, you can weigh a spool any time.</p><p><b>From then on the shop sells only the colors on this list.</b> Until you add the first one, it keeps selling the ' + data.filaments.filter( function ( f ) { return f.for_sale; } ).length + ' colors it has now, so orders don’t stop.</p>' + link( 'start', 'Add my spools', 'ypn-btn ypn-btn--primary' ) + '</section>' +
+			return head + '<section class="ypn-card ypn-fl-start"><h3 class="ypn-card__title">Add your first spool</h3><p>The shop sells only the colors that have a spool here. <b>Right now there are none, so 3D prints can’t be ordered.</b></p>' +
+				( data.filaments.some( function ( f ) { return f.active; } ) ? '<p>Type how many grams of each color you have. A guess is fine, you can weigh a spool any time.</p>' + link( 'start', 'Add my spools', 'ypn-btn ypn-btn--primary' )
+					: '<p>Pick its brand, type, color and photo first, then say how much is on the spool.</p>' + act( 'new-color', 'Add a color', '', 'ypn-btn ypn-btn--primary' ) ) + '</section>' +
 				'<section class="ypn-card"><h3 class="ypn-card__title">To print</h3>' + toPrintHtml() + '</section>';
 		}
 		return head +
@@ -282,13 +284,14 @@
 				select( 'Spool', 'id', options( data.spools.filter( function ( s ) { return 'active' === s.status; } ).sort( function ( a, b ) { return a.tag ? 1 : b.tag ? -1 : 0; } ).map( function ( s ) {
 					return [ s.id, filament( s.filament_id ).name + ', ' + where( s ) + ', ' + g( s.grams ) + ( s.tag ? ' (has a sticker)' : '' ) ];
 				} ), '' ) ) + '<p class="ypn-fl-acts"><button type="submit" class="ypn-btn ypn-btn--primary">It’s on this one</button></p></form>' : '' ) +
+			( ! data.filaments.length ? '<section class="ypn-card"><h3 class="ypn-card__title">Add a spool</h3><p>What color is it? You have none yet.</p>' + act( 'new-color', 'Add a color', '', 'ypn-btn ypn-btn--primary' ) + '</section>' :
 			'<form class="ypn-card ypn-fl-form" data-fl-form="add"' + ( code ? ' data-code="' + escAttr( code ) + '"' : '' ) + '><h3 class="ypn-card__title">Add a spool</h3>' +
 			select( 'Filament', 'filament_id', filamentOptions( picked || last.filament_id ) ) +
 			'<div class="ypn-fl-two">' + field( 'Filament on a full spool (g)', 'full', last.full ) + field( 'Left on it now (g)', 'grams', last.full ) + '</div>' +
 			'<div class="ypn-fl-two">' + field( 'Empty spool weighs (g)', 'tare', last.tare ) + field( 'Price paid ($)', 'price', last.price || '' ) + '</div>' +
 			'<div class="ypn-fl-two">' + select( 'Where it is', 'place', placeOptions( last.place ) ) + ( code ? '' : field( 'How many the same', 'count', 1, ' max="20"' ) ) + '</div>' +
 			'<p class="ypn-muted">The empty spool’s weight is only for weighing on a scale. Most are 150 to 250 g.</p>' +
-			'<p class="ypn-fl-acts"><button type="submit" class="ypn-btn ypn-btn--primary">Add spool</button></p></form>';
+			'<p class="ypn-fl-acts"><button type="submit" class="ypn-btn ypn-btn--primary">Add spool</button></p></form>' );
 	};
 
 	screens.spool = function ( id, view ) {
@@ -391,7 +394,7 @@
 		}
 		return back() + '<section class="ypn-card"><div class="ypn-fl-head"><h3 class="ypn-card__title">Shop colors</h3>' + act( 'new-color', 'Add a color', '', 'ypn-btn ypn-btn--primary' ) + '</div>' +
 			( data.spools.length ? '<p class="ypn-muted">Shoppers can pick a color once it has a spool here. ' + normal + ' of ' + selling.length + ' ship at normal speed. A color that runs low, or out, can still be ordered with a longer wait. Free is what’s on your spools less what paid orders still need.</p>'
-				: '<p class="ypn-fl-warn">No spools yet, so the shop still sells every color below. Add your first spool and it sells only the ones with a spool.</p>' ) +
+				: '<p class="ypn-fl-warn">No spools yet, so 3D prints can’t be ordered. A color goes on sale with its first spool.</p>' ) +
 			'<form class="ypn-fl-form" data-fl-form="shop"><div class="ypn-fl-two">' + field( 'Longer wait below this much free (g)', 'cutoff', data.settings.cutoff ) + field( 'Extra business days', 'wait_days', data.settings.wait_days, ' max="30"' ) + '</div><p class="ypn-fl-acts"><button type="submit" class="ypn-btn">Save</button></p></form></section>' +
 			'<section class="ypn-card"><h3 class="ypn-card__title">In the shop (' + selling.length + ')</h3>' + ( selling.map( function ( f ) {
 				return row( f, waitPill( f ) + '<select data-fl-mode="' + f.id + '" aria-label="Wait for ' + escAttr( f.name ) + '">' + options( [ [ 'auto', 'Automatic' ], [ 'on', 'Always longer' ], [ 'off', 'Always normal' ] ], f.mode ) + '</select>' );
@@ -556,7 +559,12 @@
 		function addSpool( id ) {
 			picked = id;
 			if ( 'add' === name ) {
-				view.querySelector( '[data-fl-form="add"] [name="filament_id"]' ).innerHTML = filamentOptions( id );
+				var list = view.querySelector( '[data-fl-form="add"] [name="filament_id"]' );
+				if ( list ) {
+					list.innerHTML = filamentOptions( id );
+				} else {
+					draw();
+				}
 			} else {
 				go( 'add' );
 			}

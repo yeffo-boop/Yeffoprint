@@ -112,7 +112,7 @@
 							'</select><p class="yp-field__hint">Where it sits in the customer\'s picker. Specialty is for galaxy, carbon fiber, rainbow and the like.</p></div>' +
 							'<div class="yp-field"><label for="yp-fc-hex">Swatch color</label>' +
 								'<div class="yp-filament-hex"><input type="color" id="yp-fc-hex" name="hex" value="' + YP.escapeAttr( hex ) + '" /><input type="text" name="hex_text" value="' + YP.escapeAttr( hex ) + '" maxlength="7" aria-label="Hex code" /></div>' +
-								'<p class="yp-field__hint">Used when there\'s no photo, and for the little dot on the item photo.</p>' +
+								'<p class="yp-field__hint">Read from the photo when you pick one. The live 3D preview uses it.</p>' +
 							'</div>' +
 						'</div>' +
 						'<div class="yp-field yp-filament-photo">' +
@@ -191,12 +191,55 @@
 				zoomEl.value = 300;
 			}
 			renderPhoto();
+			if ( ! ownHex ) {
+				readHex();
+			}
 		} );
 
 		zoomEl.addEventListener( 'input', function () {
 			focus.zoom = parseInt( zoomEl.value, 10 ) || 100;
 			renderPhoto();
 		} );
+
+		// A new filament's swatch follows its photo until someone sets it by hand: the live 3D preview and the printer setting use it.
+		var ownHex = isEdit;
+		function readHex() {
+			var img = new Image();
+			img.onload = function () {
+				var side = 100;
+				var canvas = document.createElement( 'canvas' );
+				canvas.width = canvas.height = side;
+				var ctx = canvas.getContext( '2d' );
+				ctx.drawImage( img, 0, 0, side, side );
+				// What shows in the small tile, darkest and lightest left out (shine and gaps).
+				var half = Math.max( 4, 25 / ( focus.zoom / 100 ) );
+				var left = Math.max( 0, Math.min( side - 2 * half, focus.x - half ) );
+				var top = Math.max( 0, Math.min( side - 2 * half, focus.y - half ) );
+				var px;
+				try {
+					px = ctx.getImageData( left, top, 2 * half, 2 * half ).data;
+				} catch ( e ) {
+					return; // A picture from another address can't be read.
+				}
+				var list = [];
+				for ( var i = 0; i < px.length; i += 4 ) {
+					if ( px[ i + 3 ] > 200 ) {
+						list.push( [ px[ i ], px[ i + 1 ], px[ i + 2 ] ] );
+					}
+				}
+				if ( ! list.length || ownHex ) {
+					return;
+				}
+				list.sort( function ( a, b ) { return a[ 0 ] + a[ 1 ] + a[ 2 ] - b[ 0 ] - b[ 1 ] - b[ 2 ]; } );
+				var mid = list.slice( Math.floor( list.length * 0.4 ), Math.ceil( list.length * 0.7 ) );
+				form.hex.value = '#' + [ 0, 1, 2 ].map( function ( c ) {
+					var sum = mid.reduce( function ( t, p ) { return t + p[ c ]; }, 0 );
+					return ( '0' + Math.round( sum / mid.length ).toString( 16 ) ).slice( -2 );
+				} ).join( '' );
+				form.hex_text.value = form.hex.value;
+			};
+			img.src = photo.url;
+		}
 
 		function usePhoto( id, url ) {
 			photo = { id: id, url: url };
@@ -218,6 +261,9 @@
 					focus = focusOf( at );
 					zoomEl.value = focus.zoom;
 					renderPhoto();
+				}
+				if ( ! ownHex ) {
+					readHex();
 				}
 				return true;
 			} ).catch( function ( error ) {
@@ -308,10 +354,12 @@
 		} );
 
 		form.hex.addEventListener( 'input', function () {
+			ownHex = true;
 			form.hex_text.value = form.hex.value;
 			renderPhoto();
 		} );
 		form.hex_text.addEventListener( 'input', function () {
+			ownHex = true;
 			if ( /^#[0-9a-f]{6}$/i.test( form.hex_text.value ) ) {
 				form.hex.value = form.hex_text.value;
 				renderPhoto();

@@ -33,7 +33,9 @@ $count = count( $print['slots'] );
 				'$' . number_format( $print['from_price'], 2 )
 			) );
 			?>
-			<?php if ( $count ) : ?>
+			<?php if ( ! empty( $print['sold_out'] ) ) : ?>
+				&middot; <?php esc_html_e( 'Out of stock', 'yeffoprint' ); ?>
+			<?php elseif ( $count ) : ?>
 				&middot;
 				<?php
 				/* translators: %d: number of color choices */

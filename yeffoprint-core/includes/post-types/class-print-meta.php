@@ -748,6 +748,11 @@ class YeffoPrint_Print_Meta {
 		return $filaments;
 	}
 
+	/** This item has colors to pick and the shop has none: it can't be ordered until a spool is added. */
+	public static function no_colors( int $print_id ): bool {
+		return self::get_slots( $print_id ) && ! array_filter( self::offered_filaments(), static fn( array $f ): bool => $f['in_stock'] );
+	}
+
 	public static function filament_data( \WP_Post $post ): array {
 		$finish   = (string) get_post_meta( $post->ID, self::FINISH, true );
 		$image_id = absint( get_post_meta( $post->ID, self::IMAGE, true ) );
@@ -797,7 +802,7 @@ class YeffoPrint_Print_Meta {
 		$colors  = array_values( $offered );
 		$slots   = [];
 
-		// With no filaments at all there are no choices: one with nothing to pick from would block Add to Cart.
+		// With no filaments at all there are no choices to show, and 'sold_out' says why.
 		foreach ( $colors ? self::get_slots( $print_id ) : [] as $slot ) {
 			if ( ! isset( $offered[ $slot['default_id'] ] ) ) {
 				$slot['default_id'] = self::first_available( $colors );
@@ -824,6 +829,7 @@ class YeffoPrint_Print_Meta {
 			// Slot prices and limits of a YeffoVault, null for any other item.
 			'vault'        => $vault ? YeffoPrint_Print_Vault::page_payload( $print_id, $vault ) : null,
 			'slots'        => $slots,
+			'sold_out'     => self::no_colors( $print_id ),
 		];
 	}
 
@@ -839,6 +845,10 @@ class YeffoPrint_Print_Meta {
 		$payload = self::get_item_payload( $print_id );
 		if ( ! $payload ) {
 			return new \WP_Error( 'yeffoprint_print_not_found', __( 'That item was not found.', 'yeffoprint-core' ), [ 'status' => 404 ] );
+		}
+
+		if ( $payload['sold_out'] ) {
+			return new \WP_Error( 'yeffoprint_print_no_colors', __( 'No colors are available for this right now. Please check back soon.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
 		$resolved = [];
