@@ -257,7 +257,7 @@
 	function sizeProblem() {
 		if ( ! layout ) { return ''; }
 		var sh = Math.min( layout.w, layout.h ), lo = Math.max( layout.w, layout.h );
-		if ( sh > P( 'custom_max_short_in', 18 ) + 0.005 || lo > P( 'custom_max_long_in', 48 ) + 0.005 ) { return 'Lettering can be up to ' + P( 'custom_max_short_in', 18 ) + '″ tall and ' + P( 'custom_max_long_in', 48 ) + '″ wide in one piece. Contact us for bigger.'; }
+		if ( sh > P( 'custom_max_short_in', 17 ) + 0.005 || lo > P( 'custom_max_long_in', 48 ) + 0.005 ) { return 'Lettering can be up to ' + P( 'custom_max_short_in', 17 ) + '″ tall and ' + P( 'custom_max_long_in', 48 ) + '″ wide in one piece. Contact us for bigger.'; }
 		if ( sh < P( 'custom_min_side_in', 1 ) - 0.005 ) { return 'Lettering needs to be at least ' + P( 'custom_min_side_in', 1 ) + '″ tall overall. Make it wider or add a line.'; }
 		if ( layout.minCap < OPT.lettering.min_letter_in ) { return 'Some letters are only ' + fmtIn( round2( layout.minCap ) ) + ' tall, too small to cut and put on cleanly. Make it wider, or make that line large.'; }
 		return '';

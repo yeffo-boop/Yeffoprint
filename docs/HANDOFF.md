@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: car decals on sale (2026-12-29), branch claude/project-thread-13vmiq, 0.9.118.** See docs/SITE.md "Car decals open". Tested by drawing the print files; no real print or VersaWorks send yet. Next: merge, wait for 0.9.118 live, then set `enabled` true and `max_short` 17 in option yeffoprint_car_decals (or Pricing > Car Decals) and check /car-decals/ signed out.
+
 **Open: descriptions on the 3D Prints page (2026-12-29), branch claude/project-thread-ocjery, 0.9.117.** See docs/SITE.md "3D Prints page blurbs". Checked by drawing the live page's eight items with the changed card on desktop and phone. Next: Jeff says merge, check it's live.
 
 **Open: 30 mL slots, H3C sizes and the pick-your-slots YeffoCaddy (2026-12-29), branch claude/project-thread-r30o56, 0.9.116.** See docs/SITE.md "30 mL slots, H3C sizes and the YeffoCaddy". Tested on a throwaway WordPress install (all five pages, phone, cart, stand-in orders, print files, dashboard forms, the one-time update) and by slicing in PrusaSlicer; Jeff opened and sliced an H3C sample in Bambu Studio; nothing printed. Next: Jeff says merge, check both pages live and that print 526 changed; after a test print set the 30 mL hole in yeffovault-model.js if 37.5 mm is wrong.

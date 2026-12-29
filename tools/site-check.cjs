@@ -69,6 +69,7 @@ if (hasPHP) check('php', ['tools/stacking-bins-test.php']);
 if (hasPHP) check('php', ['tools/print-parcel-test.php']);
 if (hasPHP) check('php', ['tools/print-materials-test.php']);
 if (hasPHP) check('php', ['tools/filament-test.php']);
+if (hasPHP) check('php', ['tools/decal-print-width-test.php']);
 check(process.execPath, ['tools/sheet-length-test.js']);
 for (const suite of ['barcode', 'cycle', 'import']) {
   const result = spawnSync(process.execPath, ['tools/tracker-' + suite + '-test.js'], {encoding:'utf8'});
