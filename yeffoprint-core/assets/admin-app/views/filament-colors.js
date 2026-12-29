@@ -93,6 +93,8 @@
 		var hex = meta[ META.hex ] || '#1d1d1f';
 		var finish = meta[ META.finish ] || 'solid';
 		return '<div data-yp-form-error></div>' +
+			( isEdit ? '' : '<div class="yp-field"><label for="yp-fc-search">Search filaments</label><input type="search" id="yp-fc-search" data-yp-filament-search autocomplete="off" placeholder="Overture ASA black" /><div class="yp-filament-list" data-yp-filament-list aria-live="polite"></div>' +
+				'<p class="yp-field__hint">Pick yours to fill in the rest, or type it in below. From <a href="https://openfilamentdatabase.org" target="_blank" rel="noopener">Open Filament Database</a> and <a href="https://github.com/Donkie/SpoolmanDB" target="_blank" rel="noopener">SpoolmanDB</a>.</p></div>' ) +
 			'<div class="yp-form__row">' +
 				'<div class="yp-field"><label for="yp-fc-brand">Brand</label><input type="text" id="yp-fc-brand" name="brand" list="yp-fc-brands" placeholder="Bambu Lab" value="' + YP.escapeAttr( meta[ META.brand ] || '' ) + '" /></div>' +
 				'<div class="yp-field"><label for="yp-fc-line">Type</label><input type="text" id="yp-fc-line" name="line" list="yp-fc-lines" placeholder="PLA Basic" value="' + YP.escapeAttr( meta[ META.line ] || '' ) + '" /></div>' +
@@ -100,7 +102,7 @@
 			'<p class="yp-field__hint">Say the material in the type, like PETG Basic. Anything else counts as PLA, and the site never lets a customer mix PLA and PETG in one printed piece.</p>' +
 			'<div class="yp-field"><label for="yp-fc-name">Color name</label><input type="text" id="yp-fc-name" name="name" required placeholder="Rose Gold" value="' + ( isEdit ? YP.escapeAttr( color.title.raw ) : '' ) + '" /></div>' +
 			'<div class="yp-field yp-filament-photo">' +
-				'<p class="yp-filament-photo__find"><button type="button" class="wp-block-button__link is-style-outline" data-yp-photo-find>Find photo</button> <span class="yp-field__hint">Looks in the brand\'s own store for this type and color.</span></p>' +
+				'<p class="yp-filament-photo__find"><button type="button" class="wp-block-button__link is-style-outline" data-yp-photo-find>Find photo</button> <span class="yp-field__hint">Looks in the brand\'s own store, and gets the swatch color.</span></p>' +
 				'<div data-yp-photo-found aria-live="polite"></div>' +
 				'<div class="yp-filament-photo__row">' +
 					'<div class="yp-filament-photo__full" data-yp-photo-full title="Click the spot that shows the filament best"></div>' +
@@ -126,7 +128,7 @@
 					'</select><p class="yp-field__hint">Where it sits in the customer\'s picker. Specialty is for galaxy, carbon fiber, rainbow and the like.</p></div>' +
 					'<div class="yp-field"><label for="yp-fc-hex">Swatch color</label>' +
 						'<div class="yp-filament-hex"><input type="color" id="yp-fc-hex" name="hex" value="' + YP.escapeAttr( hex ) + '" /><input type="text" name="hex_text" value="' + YP.escapeAttr( hex ) + '" maxlength="7" aria-label="Hex code" /></div>' +
-						'<p class="yp-field__hint">Read from the photo when you pick one. The live 3D preview uses it.</p>' +
+						'<p class="yp-field__hint">Filled in from the filament list or the photo. The live 3D preview uses it.</p>' +
 					'</div>' +
 				'</div>' +
 				'<div class="yp-field"><label for="yp-fc-extra">Extra charge ($ per item)</label><input type="number" step="0.01" min="0" id="yp-fc-extra" name="extra" value="' + ( parseFloat( meta[ META.extra ] ) || 0 ) + '" />' +
@@ -213,6 +215,7 @@
 			form.querySelector( '[data-yp-photo-remove-wrap]' ).hidden = ! photo.url;
 		}
 
+		var fromPhoto = false;
 		// The marker sits on the whole photo, where the click landed.
 		fullEl.addEventListener( 'click', function ( event ) {
 			var img = fullEl.querySelector( 'img' );
@@ -228,7 +231,8 @@
 				zoomEl.value = 300;
 			}
 			renderPhoto();
-			if ( ! ownHex ) {
+			if ( ! known || fromPhoto ) {
+				fromPhoto = true; // Tapping another spot reads it again.
 				readHex();
 			}
 		} );
@@ -238,30 +242,49 @@
 			renderPhoto();
 		} );
 
-		// A new filament's swatch follows its photo until someone sets it by hand: the live 3D preview and the printer setting use it.
+		// A new color's swatch: from the filament list, else read off its photo, until someone sets it by hand.
 		var ownHex = isEdit;
-		function readHex() {
+		var ownGroup = isEdit;
+		var mixed = false; // Several colors: their average is nowhere in the photo.
+		var known = isEdit; // Whether the swatch is a real one yet.
+
+		function setHex( hex ) {
+			form.hex.value = form.hex_text.value = hex;
+			known = true;
+			renderPhoto();
+		}
+
+		/** The photo small enough to look through: its pixels, and how far its part of the tile reaches. */
+		function pixels( then ) {
+			var url = photo.url;
 			var img = new Image();
 			img.onload = function () {
-				var side = 100;
+				var scale = 120 / Math.min( img.width, img.height );
+				var w = Math.round( img.width * scale ), h = Math.round( img.height * scale );
 				var canvas = document.createElement( 'canvas' );
-				canvas.width = canvas.height = side;
+				canvas.width = w;
+				canvas.height = h;
 				var ctx = canvas.getContext( '2d' );
-				ctx.drawImage( img, 0, 0, side, side );
-				// What shows in the small tile, darkest and lightest left out (shine and gaps).
-				var half = Math.max( 4, 25 / ( focus.zoom / 100 ) );
-				var left = Math.max( 0, Math.min( side - 2 * half, focus.x - half ) );
-				var top = Math.max( 0, Math.min( side - 2 * half, focus.y - half ) );
-				var px;
-				try {
-					px = ctx.getImageData( left, top, 2 * half, 2 * half ).data;
-				} catch ( e ) {
-					return; // A picture from another address can't be read.
+				ctx.drawImage( img, 0, 0, w, h );
+				if ( url === photo.url ) {
+					then( ctx.getImageData( 0, 0, w, h ).data, w, h );
 				}
+			};
+			img.src = url;
+		}
+
+		/** What the customer's tile shows, darkest and lightest left out (shine and gaps). */
+		function readHex() {
+			pixels( function ( px, w, h ) {
+				var size = 120 * 100 / focus.zoom;
+				var left = Math.floor( focus.x / 100 * ( w - size ) ), top = Math.floor( focus.y / 100 * ( h - size ) );
 				var list = [];
-				for ( var i = 0; i < px.length; i += 4 ) {
-					if ( px[ i + 3 ] > 200 ) {
-						list.push( [ px[ i ], px[ i + 1 ], px[ i + 2 ] ] );
+				for ( var y = top; y < top + size && y < h; y++ ) {
+					for ( var x = left; x < left + size && x < w; x++ ) {
+						var i = 4 * ( y * w + x );
+						if ( px[ i + 3 ] > 200 ) {
+							list.push( [ px[ i ], px[ i + 1 ], px[ i + 2 ] ] );
+						}
 					}
 				}
 				if ( ! list.length || ownHex ) {
@@ -269,13 +292,86 @@
 				}
 				list.sort( function ( a, b ) { return a[ 0 ] + a[ 1 ] + a[ 2 ] - b[ 0 ] - b[ 1 ] - b[ 2 ]; } );
 				var mid = list.slice( Math.floor( list.length * 0.4 ), Math.ceil( list.length * 0.7 ) );
-				form.hex.value = '#' + [ 0, 1, 2 ].map( function ( c ) {
+				setHex( '#' + [ 0, 1, 2 ].map( function ( c ) {
 					var sum = mid.reduce( function ( t, p ) { return t + p[ c ]; }, 0 );
 					return ( '0' + Math.round( sum / mid.length ).toString( 16 ) ).slice( -2 );
-				} ).join( '' );
-				form.hex_text.value = form.hex.value;
-			};
-			img.src = photo.url;
+				} ).join( '' ) );
+			} );
+		}
+
+		/**
+		 * Most photos show a whole spool, with its cardboard in the middle.
+		 * Moves the tile to the closest-looking patch of the color we expect.
+		 */
+		function findSpot( hex, then ) {
+			var want = [ 1, 3, 5 ].map( function ( i ) { return parseInt( hex.substr( i, 2 ), 16 ); } );
+			pixels( function ( px, w, h ) {
+				// Sums over every rectangle from the corner, so any patch's average is four lookups.
+				var sums = new Float64Array( ( w + 1 ) * ( h + 1 ) );
+				for ( var y = 0; y < h; y++ ) {
+					for ( var x = 0, line = 0; x < w; x++ ) {
+						var i = 4 * ( y * w + x );
+						line += px[ i + 3 ] < 200 ? 255 : Math.sqrt( Math.pow( px[ i ] - want[ 0 ], 2 ) + Math.pow( px[ i + 1 ] - want[ 1 ], 2 ) + Math.pow( px[ i + 2 ] - want[ 2 ], 2 ) );
+						sums[ ( y + 1 ) * ( w + 1 ) + x + 1 ] = sums[ y * ( w + 1 ) + x + 1 ] + line;
+					}
+				}
+				var best = null;
+				[ 300, 400, 550, 700 ].forEach( function ( zoom ) {
+					var size = Math.round( 120 * 100 / zoom );
+					for ( var top = 0; top + size <= h; top += 2 ) {
+						for ( var left = 0; left + size <= w; left += 2 ) {
+							var a = top * ( w + 1 ) + left, b = ( top + size ) * ( w + 1 ) + left;
+							// A bigger patch wins a near tie: more filament to see.
+							var off = ( sums[ b + size ] - sums[ b ] - sums[ a + size ] + sums[ a ] ) / ( size * size ) + zoom / 50;
+							if ( ! best || off < best.off ) {
+								best = { off: off, x: left / ( w - size ) * 100, y: top / ( h - size ) * 100, zoom: zoom };
+							}
+						}
+					}
+				} );
+				if ( best && best.off < 130 ) {
+					focus = { x: Math.round( best.x * 10 ) / 10, y: Math.round( best.y * 10 ) / 10, zoom: best.zoom };
+					zoomEl.value = focus.zoom;
+					renderPhoto();
+					then();
+				}
+			} );
+		}
+
+		/** The color a name says, for finding it in a photo: "Silk Green". Never saved as it is. */
+		function namedHex( name ) {
+			var word = /black|white|gr[ae]y|silver|gold|yellow|orange|red|pink|magenta|purple|violet|lavender|navy|teal|cyan|blue|olive|green|brown|beige|tan\b/i.exec( name );
+			return word ? { black: '#1a1a1a', white: '#f4f4f2', gray: '#8c8f92', grey: '#8c8f92', silver: '#b4b7ba', gold: '#c9a23f', yellow: '#f5d410', orange: '#f77a1e', red: '#cf2222', pink: '#f07fa5', magenta: '#d01c7c', purple: '#6a3da5', violet: '#6a3da5', lavender: '#b39ddb', navy: '#1f2f5c', teal: '#009ca0', cyan: '#12a5d8', blue: '#1f5fc4', olive: '#6b7238', green: '#1f9a4d', brown: '#7a4f32', beige: '#dfc9a4', tan: '#c9a77c' }[ word[ 0 ].toLowerCase() ] : '';
+		}
+
+		/** After a new photo: put the tile on the filament, and read the swatch there if nothing better is known. */
+		function look( at ) {
+			var expected = known ? form.hex.value : namedHex( form.name.value );
+			if ( at ) {
+				focus = focusOf( at );
+				zoomEl.value = focus.zoom;
+				renderPhoto();
+				if ( ! known ) {
+					readHex();
+				}
+			} else if ( expected && ! mixed ) {
+				findSpot( expected, known ? function () {} : readHex );
+			}
+		}
+
+		/** One from the filament list. Several colors show as their average; pure black would hide a 3D preview's shape. */
+		function useColors( colors ) {
+			mixed = colors.length > 1;
+			if ( ownHex ) {
+				return;
+			}
+			setHex( '#' + [ 1, 3, 5 ].map( function ( at ) {
+				var sum = colors.reduce( function ( t, c ) { return t + parseInt( c.substr( at, 2 ), 16 ); }, 0 );
+				return ( '0' + Math.max( 20, Math.round( sum / colors.length ) ).toString( 16 ) ).slice( -2 );
+			} ).join( '' ) );
+			if ( colors.length > 1 && ! ownGroup ) {
+				form.finish.value = 'specialty';
+			}
 		}
 
 		function usePhoto( id, url ) {
@@ -294,14 +390,7 @@
 				body: JSON.stringify( { url: link, name: [ form.brand.value, form.name.value ].filter( Boolean ).join( ' ' ) } )
 			} ).then( function ( result ) {
 				usePhoto( result.id, result.url );
-				if ( at ) {
-					focus = focusOf( at );
-					zoomEl.value = focus.zoom;
-					renderPhoto();
-				}
-				if ( ! ownHex ) {
-					readHex();
-				}
+				look( at );
 				return true;
 			} ).catch( function ( error ) {
 				errorEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
@@ -337,11 +426,22 @@
 			foundEl.innerHTML = '';
 			YP.request( yeffoprintAdminApp.restUrl + 'admin/filament-photos?' + query ).then( function ( result ) {
 				found = result;
+				if ( isEdit ) {
+					ownHex = false; // Asked for: put the saved swatch right too.
+					known = false;
+				}
+				if ( result.match ) {
+					useMatch( result.match );
+				}
+				// The photo already here, still showing the whole spool.
+				if ( photo.url && focus.zoom <= 100 ) {
+					look();
+				}
 				foundEl.innerHTML = result.photos.length
 					? '<p class="yp-field__hint">' + ( result.exact ? 'Tap the right one.' : 'No photo is named exactly that. These are the closest, so check the color.' ) + '</p><div class="yp-filament-found">' + result.photos.map( function ( p, i ) {
 						return '<button type="button" data-yp-found="' + i + '"><img src="' + YP.escapeAttr( p.thumb ) + '" alt="" referrerpolicy="no-referrer" /><span>' + YP.escapeHtml( p.label ) + '</span></button>';
 					} ).join( '' ) + '</div>'
-					: '<p class="yp-field__hint">No photos of it in that store. Paste a link or upload one below.</p>';
+					: '<p class="yp-field__hint">' + ( result.match ? 'Its swatch color is filled in. ' : '' ) + YP.escapeHtml( result.note ) + '</p>';
 			} ).catch( function ( error ) {
 				foundEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
 			} ).then( function () {
@@ -349,6 +449,67 @@
 				findButton.textContent = 'Find photo';
 			} );
 		} );
+
+		function useMatch( row ) {
+			useColors( row.colors );
+			if ( row.tare && form.tare && ! form.tare.getAttribute( 'data-typed' ) ) {
+				form.tare.value = row.tare;
+			}
+		}
+
+		// The filament list: pick a row and the rest fills itself in.
+		var searchEl = form.querySelector( '[data-yp-filament-search]' );
+		if ( searchEl ) {
+			var listEl = form.querySelector( '[data-yp-filament-list]' );
+			var rows = [];
+			var wait = 0;
+			searchEl.addEventListener( 'input', function () {
+				clearTimeout( wait );
+				wait = setTimeout( function () {
+					var q = searchEl.value.trim();
+					if ( q.length < 2 ) {
+						listEl.innerHTML = '';
+						return;
+					}
+					YP.request( yeffoprintAdminApp.restUrl + 'admin/filament-search?q=' + encodeURIComponent( q ) ).then( function ( result ) {
+						if ( q !== searchEl.value.trim() ) {
+							return; // An answer to what was typed before.
+						}
+						rows = result;
+						listEl.innerHTML = rows.map( function ( r, i ) {
+							var hexes = r.colors.map( YP.escapeAttr );
+							return '<button type="button" data-yp-row="' + i + '"><span class="yp-filament-dot" style="background:' + ( hexes.length > 1 ? 'linear-gradient(135deg,' + hexes.join( ',' ) + ')' : hexes[ 0 ] ) + '"></span><span><b>' + YP.escapeHtml( r.name ) + '</b><small>' + YP.escapeHtml( r.brand + ' · ' + r.line ) + '</small></span></button>';
+						} ).join( '' ) || '<p class="yp-field__hint">Not on the list. Type it in below; you can paste or upload a photo.</p>';
+					} ).catch( function ( error ) {
+						listEl.innerHTML = '<p class="yp-form__error">' + YP.escapeHtml( error.message ) + '</p>';
+					} );
+				}, 250 );
+			} );
+			searchEl.addEventListener( 'keydown', function ( event ) {
+				if ( 'Enter' === event.key ) {
+					event.preventDefault(); // It would save the form.
+				}
+			} );
+			listEl.addEventListener( 'click', function ( event ) {
+				var button = event.target.closest( '[data-yp-row]' );
+				if ( ! button ) {
+					return;
+				}
+				var row = rows[ button.getAttribute( 'data-yp-row' ) ];
+				form.brand.value = row.brand;
+				form.line.value = row.line;
+				form.name.value = row.name;
+				ownHex = ownGroup = false;
+				form.finish.value = groupOf( row.line + ' ' + row.name );
+				usePhoto( 0, '' );
+				useMatch( row );
+				searchEl.value = listEl.innerHTML = '';
+				findButton.click();
+			} );
+		}
+		if ( form.tare ) {
+			form.tare.addEventListener( 'input', function () { form.tare.setAttribute( 'data-typed', '1' ); } );
+		}
 
 		foundEl.addEventListener( 'click', function ( event ) {
 			var button = event.target.closest( '[data-yp-found]' );
@@ -382,6 +543,7 @@
 				var attachment = frame.state().get( 'selection' ).first().toJSON();
 				var sized = attachment.sizes && ( attachment.sizes.medium_large || attachment.sizes.large || attachment.sizes.medium );
 				usePhoto( attachment.id, ( sized && sized.url ) || attachment.url );
+				look();
 			} );
 			frame.open();
 		} );
@@ -391,18 +553,17 @@
 		} );
 
 		form.hex.addEventListener( 'input', function () {
-			ownHex = true;
+			ownHex = known = true;
 			form.hex_text.value = form.hex.value;
 			renderPhoto();
 		} );
 		form.hex_text.addEventListener( 'input', function () {
-			ownHex = true;
+			ownHex = known = true;
 			if ( /^#[0-9a-f]{6}$/i.test( form.hex_text.value ) ) {
 				form.hex.value = form.hex_text.value;
 				renderPhoto();
 			}
 		} );
-		var ownGroup = isEdit;
 		form.finish.addEventListener( 'change', function () {
 			ownGroup = true;
 			renderPhoto();
@@ -423,9 +584,9 @@
 				if ( ! body.title ) {
 					return Promise.reject( new Error( 'Type the color’s name.' ) );
 				}
-				if ( ! photo.url && ! ownHex ) {
+				if ( ! known && ! isEdit ) {
 					form.querySelector( '.yp-filament-more' ).open = true;
-					return Promise.reject( new Error( 'Find a photo, or set the swatch color, so shoppers see the right color.' ) );
+					return Promise.reject( new Error( photo.url ? 'Tap the photo on the filament itself, so its color can be read.' : 'Find a photo, or set the swatch color, so shoppers see the right color.' ) );
 				}
 				body.meta[ META.hex ] = form.hex.value;
 				body.meta[ META.finish ] = form.finish.value;

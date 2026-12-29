@@ -4,7 +4,8 @@
  * pictures of that type and color, for staff to pick one. The pick is then
  * copied by admin/filament-image like any pasted link.
  *
- * Only the stores in STORES are ever asked, and nothing about this shop is
+ * Only the stores in STORES and the product pages in our own filament list
+ * (class-filament-colors.php) are ever asked, and nothing about this shop is
  * sent. How each one is read:
  *  - shopify:  its public search and product JSON (a picture per color).
  *  - bambu:    sitemap for the right product, then the page's JSON-LD.
@@ -45,7 +46,8 @@ class YeffoPrint_Filament_Photos {
 	private const MAX_PHOTOS   = 8;
 
 	/**
-	 * @return array|\WP_Error { photos: [ { url, thumb, label, exact } ], exact: whether any is this color, focus }
+	 * @return array|\WP_Error { photos: [ { url, thumb, label, exact } ], exact: whether any is this color, focus,
+	 *                         match: it on our filament list, or null, note: why there are no photos }
 	 */
 	public static function find( string $brand, string $line, string $name ) {
 		$key   = preg_replace( '/[^a-z0-9]/', '', strtolower( $brand ) );
@@ -53,19 +55,23 @@ class YeffoPrint_Filament_Photos {
 		if ( '' === $key ) {
 			return self::error( __( 'Type the brand first.', 'yeffoprint-core' ) );
 		}
-		if ( ! $store ) {
-			/* translators: %s: brand */
-			return self::error( sprintf( __( 'I can’t search %s’s store. Paste a link to the photo, or upload one.', 'yeffoprint-core' ), $brand ) );
-		}
 		if ( '' === trim( $name ) ) {
 			return self::error( __( 'Type the color’s name first.', 'yeffoprint-core' ) );
 		}
+		$match = YeffoPrint_Filament_Colors::match( $brand, $line, $name );
+		$none  = static fn( string $note ): array => [ 'photos' => [], 'exact' => false, 'focus' => null, 'match' => $match, 'note' => $note ];
 
-		[ $how, $host, $focus ] = $store;
-		$products = 'shopify' === $how ? self::shopify_products( $host, $line, $name ) : self::sitemap_products( $how, $host );
+		// A brand not in STORES: the page the filament list has for this very color.
+		$page = ! $store && $match && preg_match( '#^https://([a-z0-9.-]+)/products/([a-z0-9-]+)$#', $match['page'], $m ) ? $m : null;
+		if ( ! $store && ! $page ) {
+			/* translators: %s: brand */
+			return $none( sprintf( __( 'I can’t search %s’s store. Paste a link to the photo, or upload one.', 'yeffoprint-core' ), $brand ) );
+		}
+		[ $how, $host, $focus ] = $store ?: [ 'shopify', $page[1], null ];
+		$products = $page ? [ [ 'title' => str_replace( '-', ' ', $page[2] ), 'handle' => $page[2] ] ] : ( 'shopify' === $how ? self::shopify_products( $host, $line, $name ) : self::sitemap_products( $how, $host ) );
 		if ( null === $products ) {
 			/* translators: %s: brand */
-			return self::error( sprintf( __( '%s’s store didn’t answer. Try again in a minute, or paste a link.', 'yeffoprint-core' ), $brand ) );
+			return $none( sprintf( __( '%s’s store didn’t answer. Try again in a minute, or paste a link.', 'yeffoprint-core' ), $brand ) );
 		}
 
 		$photos = [];
@@ -77,13 +83,13 @@ class YeffoPrint_Filament_Photos {
 					continue;
 				}
 				$seen[ $photo['url'] ] = true;
-				$match    = self::share( $name, $photo['label'] );
+				$hit      = self::share( $name, $photo['label'] );
 				$photos[] = [
 					'url'   => $photo['url'],
 					'thumb' => self::thumb( $photo['url'] ),
 					'label' => $photo['label'],
-					'exact' => $match >= 0.99,
-					'score' => $match * 10 - $rank - 0.1 * count( array_diff( self::words( $photo['label'] ), self::words( $name . ' ' . $line ) ) ),
+					'exact' => $hit >= 0.99,
+					'score' => $hit * 10 - $rank - 0.1 * count( array_diff( self::words( $photo['label'] ), self::words( $name . ' ' . $line ) ) ),
 				];
 			}
 		}
@@ -94,6 +100,8 @@ class YeffoPrint_Filament_Photos {
 			'photos' => array_map( static fn( array $p ): array => array_diff_key( $p, [ 'score' => 1 ] ), $list ),
 			'exact'  => (bool) $exact,
 			'focus'  => $focus ? [ 'x' => $focus[0], 'y' => $focus[1], 'zoom' => $focus[2] ] : null,
+			'match'  => $match,
+			'note'   => $list ? '' : __( 'No photos of it in that store. Paste a link or upload one below.', 'yeffoprint-core' ),
 		];
 	}
 

@@ -8,6 +8,10 @@ function get_option( $key, $default = false ) { return $default; }
 
 require __DIR__ . '/../yeffoprint-core/includes/filament/class-filament-stock.php';
 require __DIR__ . '/../yeffoprint-core/includes/woocommerce/class-print-vault.php';
+require __DIR__ . '/../yeffoprint-core/includes/filament/class-filament-colors.php';
+if ( ! class_exists( 'YeffoPrint_Print_Meta' ) ) {
+	require __DIR__ . '/../yeffoprint-core/includes/post-types/class-print-meta.php';
+}
 
 $failed = 0;
 $check  = static function ( bool $ok, string $what ) use ( &$failed ): void {
@@ -21,6 +25,11 @@ foreach ( [ 'ams 1 tray 3' => 'P1S-3', 'ams tray 2' => 'P1S-2', 'ams 1 tray 9' =
 }
 $check( 'H3C-9' === YeffoPrint_Filament_Stock::slot_for( 'h3c', 'ams 3h tray 9' ), 'H3C reads its ninth slot' );
 $check( 13 === count( YeffoPrint_Filament_Stock::slots() ), '13 slots in all' );
+
+foreach ( [ [ 'Elegoo', 'PLA', 'Orange', '#fd7c18' ], [ 'Soylein', 'PLA', 'Matte Fluorite', '#69f793' ], [ 'Ambrosia Filament', 'PLA', 'Quadra Teal', '#009ca6' ], [ 'Overture', 'ASA', 'Black', '#000000' ], [ 'Nobody', 'PLA', 'Orange', '' ] ] as [ $brand, $line, $name, $hex ] ) {
+	$check( $hex === ( YeffoPrint_Filament_Colors::match( $brand, $line, $name )['colors'][0] ?? '' ), "$brand $line $name is \"$hex\" on the filament list" );
+}
+$check( 'Sunflower Yellow' === ( YeffoPrint_Filament_Colors::search( 'elegoo pla basic sunfl' )[0]['name'] ?? '' ), 'Filament search finds a color by the start of its name' );
 
 foreach ( [ '8 x 3 mL', '8 x 3 mL + 4 x 10 mL', '40 x 3 mL', '2 pens + 18 needles + 1 alcohol pad pocket', 'Medium box, empty', 'Small box with battery insert' ] as $size ) {
 	$made  = YeffoPrint_Print_Vault::measure( $size );

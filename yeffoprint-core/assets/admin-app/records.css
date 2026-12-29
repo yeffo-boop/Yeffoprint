@@ -3557,3 +3557,39 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 		padding: 12px;
 	}
 }
+
+.yp-filament-list {
+	display: grid;
+	max-height: 320px;
+	overflow: auto;
+}
+
+.yp-filament-list button {
+	display: flex;
+	gap: 12px;
+	align-items: center;
+	min-height: 48px;
+	padding: 6px 8px;
+	border: 0;
+	border-radius: 10px;
+	background: none;
+	color: inherit;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.yp-filament-list button:hover,
+.yp-filament-list button:focus-visible {
+	background: rgba(127, 140, 180, 0.18);
+}
+
+.yp-filament-list .yp-filament-dot {
+	flex: none;
+	width: 28px;
+	height: 28px;
+}
+
+.yp-filament-list small {
+	display: block;
+}
