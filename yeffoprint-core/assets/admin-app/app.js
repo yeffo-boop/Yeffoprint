@@ -405,8 +405,7 @@
 			{ id: 'label-fields', label: 'Label Fields' },
 			{ id: 'label-colors', label: 'Label Colors' },
 			{ id: 'compound-list', label: 'Compound List' },
-			{ id: 'prints', label: '3D Prints' },
-			{ id: 'filament-colors', label: 'Filaments' }
+			{ id: 'prints', label: '3D Prints' }
 		] },
 		{ group: 'Sales', items: [
 			{ id: 'manual-order', label: 'Create Order' },
@@ -464,7 +463,7 @@
 		{ id: 'production', label: 'Orders', icon: 'board', sections: [ 'production', 'order-history', 'shipped', 'orders', 'email-orders', 'remakes', 'web-design-orders', 'abandoned-carts', 'disputes', 'manual-order' ] },
 		{ id: 'print-runs', label: 'Print floor', icon: 'printer', sections: [ 'print-runs', 'pack', 'filament', 'print-station' ] },
 		{ id: 'people', label: 'Customers', icon: 'people', sections: [ 'people', 'customers', 'messages', 'retention', 'reviews', 'rewards', 'coupons', 'giveaway', 'tracker-feedback' ] },
-		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'vault-designs', 'filament-colors', 'pricing' ] },
+		{ id: 'catalog', label: 'Catalog', icon: 'box', sections: [ 'catalog', 'templates', 'template-categories', 'sizes', 'sticker-sizes', 'materials', 'label-fields', 'label-colors', 'compound-list', 'prints', 'vault-designs', 'pricing' ] },
 		{ id: 'sales', label: 'Money', icon: 'coin', sections: [ 'sales', 'payouts', 'profit', 'costs', 'dose-tracker' ] },
 		{ id: 'store', label: 'Settings', icon: 'gear', sections: [ 'store', 'settings', 'payments', 'shipping-zones', 'surcharge', 'web-design-packages', 'web-design-addons' ] }
 	];
@@ -676,7 +675,8 @@
 	 */
 	function currentSection() {
 		var hash  = window.location.hash.replace( /^#\/?/, '' );
-		var parts = hash.split( '/' );
+		// The old Catalog › Filaments; its list is the Filament page's now.
+		var parts = ( 'filament-colors' === hash ? 'filament/shop' : hash ).split( '/' );
 		var id    = labelsById[ parts[ 0 ] ] ? parts[ 0 ] : 'dashboard';
 		return { id: id, subId: parts[ 1 ] || '' };
 	}

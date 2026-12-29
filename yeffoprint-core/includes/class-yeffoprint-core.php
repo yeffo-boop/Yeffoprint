@@ -84,6 +84,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-vault-designs-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/giveaway/class-giveaway.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-filament-stock.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-filament-photos.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-filament-orders.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-filament-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-pack-controller.php';

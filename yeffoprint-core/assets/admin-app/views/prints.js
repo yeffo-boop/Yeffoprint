@@ -85,7 +85,7 @@
 		var filaments = [];
 
 		viewEl.innerHTML =
-			'<p class="yp-app__intro">Items in the 3D Prints section of the shop. Each one sets how many colors the customer picks and where each color goes on the print. Every part offers every active filament in <a href="#/filament-colors">Filaments</a>.</p>' +
+			'<p class="yp-app__intro">Items in the 3D Prints section of the shop. Each one sets how many colors the customer picks and where each color goes on the print. Every part offers every color in the shop: <a href="#/filament/shop">Print floor › Filament</a>.</p>' +
 			'<div class="yp-list-toolbar">' +
 				'<input type="text" class="yp-list-toolbar__search" data-yp-search placeholder="Search 3D prints&hellip;" />' +
 				'<button type="button" class="wp-block-button__link is-style-accent" data-yp-add>+ Add 3D Print</button>' +
@@ -135,7 +135,7 @@
 			] )
 				.then( function ( results ) {
 					allPrints = results[ 0 ] || [];
-					filaments = results[ 1 ] || [];
+					filaments = ( results[ 1 ] || [] ).filter( function ( f ) { return false !== f.filament_for_sale; } );
 					renderRows();
 				} )
 				.catch( function ( error ) {
@@ -349,7 +349,7 @@
 							'<div class="yp-print-editor">' +
 								'<div class="yp-print-editor__slots">' +
 									'<h3 class="yp-print-editor__heading">Color choices</h3>' +
-									'<p class="yp-field__hint">Each choice is one part of the print the customer picks a color for. Name the part, pick the color it starts on, then click the photo to show where it is. ' + 'Customers can pick any active filament, including ones you add later. Colors that print into one piece have to be the same material, so the page never lets PLA and PETG mix there.' + ' Extra charges come from <a href="#/filament-colors">Filaments</a>.</p>' +
+									'<p class="yp-field__hint">Each choice is one part of the print the customer picks a color for. Name the part, pick the color it starts on, then click the photo to show where it is. ' + 'Customers can pick any color that has a spool on your filament list, including ones you add later. Colors that print into one piece have to be the same material, so the page never lets PLA and PETG mix there.' + ' Extra charges are on the <a href="#/filament/shop">shop colors</a>.</p>' +
 									'<div class="yp-print-count">' +
 										'<div><strong>How many colors can the customer pick?</strong><span>Set 0 for a single-color item with no choice.</span></div>' +
 										'<div class="yp-print-count__stepper">' +
@@ -521,7 +521,7 @@
 				countEl.textContent = slots.length;
 
 				if ( ! offered.length ) {
-					slotsEl.innerHTML = '<p class="yp-form__error">No active Filaments yet. <a href="#/filament-colors">Add your filaments</a> first, then come back.</p>';
+					slotsEl.innerHTML = '<p class="yp-form__error">No shop colors yet. <a href="#/filament/shop">Add your filament</a> first, then come back.</p>';
 					return;
 				}
 

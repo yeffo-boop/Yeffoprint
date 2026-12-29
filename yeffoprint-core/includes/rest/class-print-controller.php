@@ -37,6 +37,18 @@ class YeffoPrint_Print_Controller {
 			'callback'            => [ $this, 'import_filament_image' ],
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 		] );
+
+		register_rest_route( self::NAMESPACE, '/admin/filament-photos', [
+			'methods'             => \WP_REST_Server::READABLE,
+			'callback'            => [ $this, 'find_filament_photos' ],
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
+	}
+
+	/** "Find photo" on a filament: pictures from the brand's own store to pick from. */
+	public function find_filament_photos( \WP_REST_Request $request ) {
+		$text = static fn( string $key ): string => mb_substr( sanitize_text_field( (string) $request->get_param( $key ) ), 0, 80 );
+		return rest_ensure_response( YeffoPrint_Filament_Photos::find( $text( 'brand' ), $text( 'line' ), $text( 'name' ) ) );
 	}
 
 	/**

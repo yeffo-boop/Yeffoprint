@@ -5590,6 +5590,7 @@ a.ypn-floor__step:focus {
 .ypn-fl-spool { display: flex; flex-direction: column; gap: 3px; padding: 14px; color: var(--ypn-ink); text-decoration: none; }
 .ypn-fl-spool .ypn-fl-disc { margin-bottom: 6px; }
 .ypn-fl-spool__g { display: flex; justify-content: space-between; align-items: center; font-weight: 700; font-size: 17px; margin-top: auto; padding-top: 6px; }
+.ypn-card > .ypn-fl-head { margin-bottom: 12px; }
 .ypn-fl-row { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--ypn-line); }
 .ypn-fl-row:last-child { border-bottom: 0; }
 .ypn-fl-row > div { flex: 1; min-width: 0; overflow-wrap: anywhere; }

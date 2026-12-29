@@ -8,6 +8,8 @@ define( 'ABSPATH', __DIR__ );
 function __( $text ) { return $text; }
 class WP_Error {}
 class YeffoPrint_Filament_Orders { public static function days() { return 0; } }
+$spoolless = [];
+class YeffoPrint_Filament_Stock { public static function for_sale( int $id ): bool { global $spoolless; return ! in_array( $id, $spoolless, true ); } }
 
 $meta = [
 	1 => [ 'Black', 'PLA Basic' ], 2 => [ 'White', '' ], 3 => [ 'Navy Blue', 'PETG Basic' ], 4 => [ 'Smoke', 'PETG HF' ],
@@ -39,6 +41,13 @@ foreach ( [ 1 => 'PLA', 2 => 'PLA', 3 => 'PETG', 4 => 'PETG', 5 => 'PLA', 6 => '
 	$check( $material === YeffoPrint_Print_Meta::material( [ 'name' => $meta[ $id ][0], 'line' => $meta[ $id ][1] ] ), "{$meta[ $id ][0]} {$meta[ $id ][1]} is $material" );
 }
 $check( ! array_diff_key( YeffoPrint_Print_Vault::PARTS, YeffoPrint_Print_Vault::PIECES ), 'every YeffoVault part belongs to a piece' );
+
+// The shop sells what has a spool on the filament list; staff screens see the rest as out of stock.
+$spoolless = [ 2, 3 ];
+$check( [ 1, 4, 5, 6, 7 ] === array_keys( YeffoPrint_Print_Meta::get_filaments() ), 'a color with no spool is not sold' );
+$every = YeffoPrint_Print_Meta::get_filaments( true );
+$check( 7 === count( $every ) && $every[1]['in_stock'] && ! $every[3]['in_stock'], 'staff see it as out of stock' );
+$spoolless = [];
 
 /** picks: name or part => filament; extra: text, image, logo filaments. */
 $fine = static function ( bool $vault, array $colors, array $extra = [] ): bool {

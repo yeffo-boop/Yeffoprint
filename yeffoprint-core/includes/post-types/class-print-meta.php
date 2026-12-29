@@ -9,7 +9,7 @@
  * choice" is one slot on the item: a part name ("Base"), a short hint,
  * a dot position on the item's main photo (x/y as percentages, so the
  * dot stays put at any image size) and a default. Every part of every
- * item offers the whole Filament Colors list (offered_filaments());
+ * item offers every filament on the Filament page (offered_filaments());
  * each slot's old `colors` list is still saved but no longer read, so
  * going back to per-part lists loses nothing. Slots live in one
  * COLOR_SLOTS array on the item rather than their own post type — they
@@ -372,6 +372,11 @@ class YeffoPrint_Print_Meta {
 		] );
 
 		// The admin list and the 3D Prints editor show the photo tile too.
+		// Whether shoppers can pick it: it has a spool on the Filament page.
+		register_rest_field( 'yp_filament', 'filament_for_sale', [
+			'get_callback' => static fn( array $post ): bool => YeffoPrint_Filament_Stock::for_sale( (int) $post['id'] ),
+			'schema'       => [ 'type' => 'boolean', 'readonly' => true, 'context' => [ 'view', 'edit' ] ],
+		] );
 		register_rest_field( 'yp_filament', 'filament_image_url', [
 			'get_callback' => static function ( array $post ): string {
 				$image_id = absint( get_post_meta( (int) $post['id'], self::IMAGE, true ) );
@@ -714,8 +719,12 @@ class YeffoPrint_Print_Meta {
 		return self::sanitize_slots( get_post_meta( $print_id, self::COLOR_SLOTS, true ) );
 	}
 
-	/** Every active filament color, keyed by ID, in admin sort order. */
-	public static function get_filaments(): array {
+	/**
+	 * Every filament the shop sells, keyed by ID: the active ones with a spool
+	 * on the Filament page (YeffoPrint_Filament_Stock::for_sale()). With $all,
+	 * the other active ones too, as out of stock.
+	 */
+	public static function get_filaments( bool $all = false ): array {
 		$posts = get_posts( [
 			'post_type'      => 'yp_filament',
 			'post_status'    => 'publish',
@@ -726,7 +735,14 @@ class YeffoPrint_Print_Meta {
 
 		$filaments = [];
 		foreach ( $posts as $post ) {
+			$listed = YeffoPrint_Filament_Stock::for_sale( $post->ID );
+			if ( ! $listed && ! $all ) {
+				continue;
+			}
 			$filaments[ $post->ID ] = self::filament_data( $post );
+			if ( ! $listed ) {
+				$filaments[ $post->ID ]['in_stock'] = false;
+			}
 		}
 
 		return $filaments;
@@ -1027,7 +1043,7 @@ class YeffoPrint_Print_Meta {
 		return $matches;
 	}
 
-	/** The filaments every item offers, for every part and for lid text and images, keyed by ID: every active one. */
+	/** The filaments every item offers, for every part and for lid text and images, keyed by ID. */
 	public static function offered_filaments(): array {
 		return self::get_filaments();
 	}

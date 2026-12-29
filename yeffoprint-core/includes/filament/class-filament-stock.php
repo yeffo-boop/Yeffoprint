@@ -282,6 +282,29 @@ class YeffoPrint_Filament_Stock {
 		return $out;
 	}
 
+	/** @var array<int,int>|null */
+	private static $listed = null;
+
+	/**
+	 * Whether the shop sells this color: it has a spool on the list, an empty
+	 * one included, so a color that ran out keeps selling with its longer
+	 * wait. Before the first spool is added every active color sells, or
+	 * nothing could be ordered.
+	 */
+	public static function for_sale( int $filament_id ): bool {
+		global $wpdb;
+		if ( null === self::$listed ) {
+			$ids          = get_option( self::DB_VERSION_OPTION ) ? $wpdb->get_col( 'SELECT DISTINCT filament_id FROM ' . self::spools_table() . " WHERE status <> 'removed'" ) : []; // phpcs:ignore WordPress.DB
+			self::$listed = array_fill_keys( array_map( 'intval', $ids ), 1 );
+		}
+		return ! self::$listed || isset( self::$listed[ $filament_id ] );
+	}
+
+	/** Spools came or went. */
+	public static function forget_listed(): void {
+		self::$listed = null;
+	}
+
 	/* ---------- Changing ---------- */
 
 	private static function update( int $id, array $data ): void {
