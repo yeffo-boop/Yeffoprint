@@ -3,7 +3,7 @@
  * Plugin Name: YeffoPrint Core
  * Plugin URI: https://yeffoprint.com
  * Description: Business logic for YeffoPrint — templates, customization schemas, batches/variants, pricing, materials, sizes, custom orders, and proofs. Presentation lives in the yeffoprint theme; this plugin must work under any theme.
- * Version: 0.9.106
+ * Version: 0.9.107
  * Requires at least: 6.4
  * Requires PHP: 8.0
  * Author: YeffoPrint
@@ -70,6 +70,7 @@ register_activation_hook( __FILE__, function () {
 register_deactivation_hook( __FILE__, function () {
 	wp_unschedule_hook( 'yp_restock_daily' );
 	wp_unschedule_hook( 'yp_restock_continue' );
+	wp_unschedule_hook( 'yeffoprint_filament_hourly' );
 	require_once YEFFOPRINT_CORE_PATH . 'includes/custom-orders/class-proof-reminder-scheduler.php';
 	YeffoPrint_Proof_Reminder_Scheduler::unschedule();
 

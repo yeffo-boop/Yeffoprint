@@ -245,7 +245,8 @@ class YeffoPrint_Production_Time {
 	public static function cart_days(): int {
 		$express     = class_exists( 'YeffoPrint_Express_Order' ) && YeffoPrint_Express_Order::is_enabled() && YeffoPrint_Express_Order::is_chosen();
 		$holographic = YeffoPrint_Holographic_Vinyl::cart_has_holographic();
-		return self::days_for( $express, $holographic );
+		// A 3D print color that's running low adds its wait, Express too: the filament isn't here.
+		return self::days_for( $express, $holographic ) + YeffoPrint_Filament_Orders::cart_days();
 	}
 
 	/** Ship date for the current cart, or null when the estimate isn't shown or waits on a proof. */
@@ -609,9 +610,10 @@ class YeffoPrint_Production_Time {
 			return;
 		}
 
-		$days     = self::production_days();
+		$wait     = YeffoPrint_Filament_Orders::cart_days();
+		$days     = self::production_days() + $wait;
 		$ship     = self::add_business_days( $days );
-		$busy     = $days >= self::busy_days();
+		$busy     = $days - $wait >= self::busy_days();
 		$express  = class_exists( 'YeffoPrint_Express_Order' ) && YeffoPrint_Express_Order::is_enabled();
 		$proof    = self::cart_needs_proof();
 
@@ -636,7 +638,12 @@ class YeffoPrint_Production_Time {
 		}
 		if ( $express && ! $proof ) {
 			/* translators: %s: Express ship date, e.g. Fri, Oct 23 */
-			$body .= ' ' . sprintf( esc_html__( 'Need it sooner? Express ships %s.', 'yeffoprint-core' ), '<strong>' . esc_html( self::format_date( self::add_business_days( 1 ) ) ) . '</strong>' );
+			$body .= ' ' . sprintf( esc_html__( 'Need it sooner? Express ships %s.', 'yeffoprint-core' ), '<strong>' . esc_html( self::format_date( self::add_business_days( 1 + $wait ) ) ) . '</strong>' );
+		}
+
+		if ( $wait ) {
+			/* translators: %d: business days */
+			$body .= ' ' . esc_html( sprintf( _n( 'This includes about %d extra day because a color you picked is running low.', 'This includes about %d extra days because a color you picked is running low.', $wait, 'yeffoprint-core' ), $wait ) );
 		}
 
 		$path = 'assets/blocks/production-time-checkout.js';

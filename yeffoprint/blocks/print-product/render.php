@@ -159,6 +159,9 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
 				<span class="yp-fil__text">
 					<b><?php echo esc_html( $picked['name'] ); ?></b>
 					<small><?php echo esc_html( implode( ' · ', array_filter( [ $picked['brand'], $picked['extra_charge'] > 0 ? '+' . $money( $picked['extra_charge'] ) : '' ] ) ) ); ?></small>
+					<?php if ( ! empty( $picked['wait_days'] ) ) : ?>
+						<small class="yp-fil__wait"><?php echo esc_html( YeffoPrint_Filament_Orders::wait_text( $picked['wait_days'] ) ); ?></small>
+					<?php endif; ?>
 				</span>
 			<?php else : ?>
 				<span class="yp-fil__tile is-empty" aria-hidden="true"></span>
@@ -209,6 +212,7 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
 										data-finish="<?php echo esc_attr( $color['finish'] ); ?>"
 										data-image="<?php echo esc_attr( $color['image_url'] ); ?>"
 										data-extra="<?php echo esc_attr( (string) $color['extra_charge'] ); ?>"
+										data-wait="<?php echo (int) ( $color['wait_days'] ?? 0 ); ?>"
 										data-material="<?php echo esc_attr( $color['material'] ); ?>"
 										<?php checked( $color['id'], $picked_id ); ?>
 										<?php disabled( $out ); ?>
@@ -217,6 +221,9 @@ $filament_picker = static function ( string $name, array $colors, int $picked_id
 									<span class="yp-fil__text">
 										<b><?php echo esc_html( $color['name'] ); ?></b>
 										<small><?php echo esc_html( $out ? __( 'Out of stock', 'yeffoprint' ) : ( '' !== $color['brand'] ? $color['brand'] : $color['line'] ) ); ?></small>
+										<?php if ( ! $out && ! empty( $color['wait_days'] ) ) : ?>
+											<small class="yp-fil__wait"><?php echo esc_html( YeffoPrint_Filament_Orders::wait_text( $color['wait_days'] ) ); ?></small>
+										<?php endif; ?>
 									</span>
 									<?php if ( $color['extra_charge'] > 0 ) : ?>
 										<span class="yp-fil__extra">+<?php echo esc_html( $money( $color['extra_charge'] ) ); ?></span>

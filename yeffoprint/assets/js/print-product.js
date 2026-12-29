@@ -65,6 +65,15 @@
 
 	// The picked filament's row: same tile as its card, name, then brand
 	// and any extra charge.
+	/** Extra days a filament takes while it runs low; it can still be ordered. */
+	function waitOf( input ) {
+		return input ? parseInt( input.getAttribute( 'data-wait' ), 10 ) || 0 : 0;
+	}
+
+	function waitText( days ) {
+		return 'Ships in about ' + days + ( 1 === days ? ' extra day' : ' extra days' );
+	}
+
 	function renderChosen( pickerEl ) {
 		var chosen = pickerEl.querySelector( '[data-yp-fil-chosen]' );
 		var input = pickerEl.querySelector( 'input[type="radio"]:checked' );
@@ -89,6 +98,12 @@
 			small.textContent = [ input.getAttribute( 'data-brand' ), extra > 0 ? '+' + money( extra ) : '' ].filter( Boolean ).join( ' · ' );
 			text.appendChild( name );
 			text.appendChild( small );
+			if ( waitOf( input ) ) {
+				var wait = document.createElement( 'small' );
+				wait.className = 'yp-fil__wait';
+				wait.textContent = waitText( waitOf( input ) );
+				text.appendChild( wait );
+			}
 		} else {
 			tile = document.createElement( 'span' );
 			tile.className = 'yp-fil__tile is-empty';
@@ -966,6 +981,8 @@
 		}
 
 		pickers.forEach( renderChosen );
+		// The longest wait of everything picked, never the sum.
+		var wait = design ? design.wait || 0 : 0;
 		Object.keys( pieces ).forEach( function ( piece ) { pieceNote( pieces[ piece ] ); } );
 
 		slots.forEach( function ( slotEl ) {
@@ -979,6 +996,7 @@
 			var extra = input ? parseFloat( input.getAttribute( 'data-extra' ) ) || 0 : 0;
 
 			unit += extra;
+			wait = Math.max( wait, waitOf( input ) );
 			parts.push( slotName( slotEl ) + ' ' + ( input ? filamentLabel( input ) : '(not picked)' ) );
 
 			if ( dotColor ) {
@@ -997,6 +1015,9 @@
 		if ( lidText() ) {
 			parts.push( 'Text “' + lidText() + '” in ' + ( addonColor( textAddon ) ? filamentLabel( addonColor( textAddon ) ) : '(filament not picked)' ) );
 		}
+		if ( lidText() ) {
+			wait = Math.max( wait, waitOf( addonColor( textAddon ) ) );
+		}
 		if ( frontText() ) {
 			parts.push( 'Front text “' + frontText() + '”' );
 		}
@@ -1004,6 +1025,9 @@
 			frontCount.textContent = frontInput.value.length;
 		}
 		if ( addonOn( imageAddon ) ) {
+			( matching ? logoColors.map( function ( c ) { return c.id ? root.querySelector( '[data-yp-fil-picker] input[value="' + c.id + '"]' ) : null; } ) : [ addonColor( imageAddon ) ] ).forEach( function ( input ) {
+				wait = Math.max( wait, waitOf( input ) );
+			} );
 			parts.push( ( imageId ? 'Your image' : 'Image (not uploaded yet)' ) + ( matching ? ' in your logo’s colors' : ' in ' + ( addonColor( imageAddon ) ? filamentLabel( addonColor( imageAddon ) ) : '(filament not picked)' ) ) );
 		}
 		if ( textCount && textInput ) {
@@ -1018,6 +1042,12 @@
 			strong.textContent = 'Your print: ';
 			summaryEl.appendChild( strong );
 			summaryEl.appendChild( document.createTextNode( parts.join( ' · ' ) ) );
+			if ( wait ) {
+				var waitEl = document.createElement( 'span' );
+				waitEl.className = 'yp-print__wait';
+				waitEl.textContent = waitText( wait ) + ', because a color you picked is running low.';
+				summaryEl.appendChild( waitEl );
+			}
 		}
 	}
 

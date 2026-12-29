@@ -857,6 +857,8 @@ class YeffoPrint_Admin_Order_Controller {
 			'holo_border'   => YeffoPrint_Holographic_Vinyl::item_border( $item ),
 			// A YeffoVault: what vault.js needs to build its Bambu Studio file.
 			'vault'         => YeffoPrint_Print_Vault::order_payload( $item ),
+			// A 3D print: its filament in grams, wait and Printed state (filament.js).
+			'filament'      => YeffoPrint_Filament_Orders::order_payload( $item ),
 			// display_value is already wp_kses_post()-safe HTML by the
 			// time get_formatted_meta_data() returns it (WC_Order_Item's
 			// own method) — the same batch tables/variant summaries/QR

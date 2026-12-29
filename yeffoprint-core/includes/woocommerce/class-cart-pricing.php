@@ -481,6 +481,10 @@ class YeffoPrint_Cart_Pricing {
 			foreach ( YeffoPrint_Print_Meta::addon_rows( (int) $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_ID ], $cart_item ) as $row ) {
 				$item_data[] = [ 'key' => $row['label'], 'value' => $row['value'] ];
 			}
+			$wait = YeffoPrint_Filament_Orders::cart_item_days( $cart_item );
+			if ( $wait ) {
+				$item_data[] = [ 'key' => __( 'Extra time', 'yeffoprint-core' ), 'value' => YeffoPrint_Filament_Orders::wait_text( $wait ) ];
+			}
 			return $item_data;
 		}
 

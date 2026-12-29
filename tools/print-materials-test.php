@@ -7,6 +7,7 @@
 define( 'ABSPATH', __DIR__ );
 function __( $text ) { return $text; }
 class WP_Error {}
+class YeffoPrint_Filament_Orders { public static function days() { return 0; } }
 
 $meta = [
 	1 => [ 'Black', 'PLA Basic' ], 2 => [ 'White', '' ], 3 => [ 'Navy Blue', 'PETG Basic' ], 4 => [ 'Smoke', 'PETG HF' ],

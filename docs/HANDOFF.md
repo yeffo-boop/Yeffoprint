@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: filament tracker brief, step 2: every filament on every 3D print (2026-12-28), branch claude/project-thread-hneqmd, 0.9.106.** See docs/SITE.md "Every filament on every 3D print". Tested on a throwaway WordPress install (shop pages on desktop and phone, cart, Create Order and Telegram checks, dashboard editor, print files); an all-PLA print file is identical to before; the PETG one was not opened in Bambu Studio or printed. Merged with photo lids (PR #614). Next: Jeff says merge, check it's live. Then step 3 of the brief (waits for low filaments).
+**Open: filament tracker (2026-12-29), branch claude/project-thread-hneqmd, 0.9.107.** See docs/SITE.md "Filament tracker". Tested on a throwaway WordPress install (spools, waits, stickers signed in and out, Printed and undo, shipping, printer reports sent by hand, shop to order on a phone); no real printer, Home Assistant, NFC sticker or push was tried, and the H3C's slot names are a guess. Next: Jeff says merge, check it's live, he adds his spools; then Home Assistant on his home server with the settings from Filament › Printers, one test print per printer, and stickers.
+
+Closed: every filament on every 3D print (PR #615, 0.9.106), live 2026-12-29; the PETG print file was not opened in Bambu Studio.
 
 **Open: photo lids for every YeffoVault (2026-12-28), branch claude/project-thread-z6imbh, 0.9.105, switched off.** See docs/SITE.md "YeffoVault photo lids". Tested on a throwaway WordPress install (product pages on desktop and phone, cart, order, print files, proof email with a stand-in mailer, the switch) and by checking the model in 25 case sizes; nothing printed, no file opened in Bambu Studio, no real email. Next: Jeff says merge, check it's live and still hidden; after his fit test set `PHOTO.snap` in yeffovault-model.js if 2 dots isn't the one; he switches it on in Catalog > Special designs.
 

@@ -465,6 +465,8 @@ class YeffoPrint_Order_Item_Meta {
 		foreach ( YeffoPrint_Print_Meta::addon_rows( $print_id, $values ) as $row ) {
 			$item->add_meta_data( $row['label'], '' !== $row['url'] ? $row['url'] : $row['value'], true );
 		}
+
+		YeffoPrint_Filament_Orders::freeze( $item, $values );
 	}
 
 	/** Custom Stickers' own line item — same shape as snapshot_custom_order_labels() above, this flow's own fields (type/shape/size, including the custom-dimensions tier) instead. */
@@ -1105,6 +1107,9 @@ class YeffoPrint_Order_Item_Meta {
 			'_yp_row_values',
 			'_yp_row_fields',
 			'_yp_print_snapshot',
+			YeffoPrint_Filament_Orders::WAIT,
+			YeffoPrint_Filament_Orders::PRINTED,
+			YeffoPrint_Filament_Orders::PRINTED . '_round',
 			YeffoPrint_Vault_Photo::PROOF_META,
 		] );
 	}
