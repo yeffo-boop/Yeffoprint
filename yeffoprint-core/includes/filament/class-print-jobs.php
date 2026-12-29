@@ -135,9 +135,10 @@ class YeffoPrint_Print_Jobs {
 			'text_color' => $color( 'text_color' ),
 			'image_url'  => (string) ( $print['image_url'] ?? '' ),
 			'image_color' => $color( 'image_color' ),
-			// The site makes these two's print files (next/vault.js).
+			// These come with a print file (next/vault.js).
 			'vault'      => YeffoPrint_Print_Vault::order_payload( $item ),
 			'bins'       => YeffoPrint_Print_Bins::order_payload( $item ),
+			'cover'      => YeffoPrint_Print_Covers::order_payload( $item ),
 			'needs'      => $filament['needs'],
 			'missing'    => $filament['missing'],
 			'printed'    => $quantity ? '' : $filament['printed'],

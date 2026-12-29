@@ -74,7 +74,7 @@
 			return '<div class="ypn-p3__item is-done">' + thumb + '<div>' + title + '<p class="ypn-fl-acts"><span class="ypn-pill ypn-pill--grn">Printed ' + day( item.printed ) + '</span>' + act( 'undo', 'Undo', job, item, 'ypn-more' ) + '</p></div></div>';
 		}
 		return '<div class="ypn-p3__item">' + thumb + '<div class="ypn-p3__main">' + title +
-				( item.vault || item.bins ? YP.vaultHtml( item, job.number, job.order_id ) : picksHtml( item ) ) + '</div>' +
+				( item.vault || item.bins || item.cover ? YP.vaultHtml( item, job.number, job.order_id ) : picksHtml( item ) ) + '</div>' +
 			'<div class="ypn-p3__side"><ul>' + item.needs.map( needHtml ).join( '' ) + '</ul>' +
 				( item.missing.length ? '<p class="ypn-fl-warn">No grams set for ' + esc( item.missing.join( ', ' ) ) + '. ' + kit.link( 'grams', 'Set them', 'ypn-more' ) + '</p>' : '' ) +
 				( job.remake ? '' : '<div class="ypn-fl-acts">' + ( item.started

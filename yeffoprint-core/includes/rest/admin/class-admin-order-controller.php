@@ -859,6 +859,8 @@ class YeffoPrint_Admin_Order_Controller {
 			'vault'         => YeffoPrint_Print_Vault::order_payload( $item ),
 			// The same for stacking bins.
 			'bins'          => YeffoPrint_Print_Bins::order_payload( $item ),
+			// A speaker cover: its ready print file and the color for each slot.
+			'cover'         => YeffoPrint_Print_Covers::order_payload( $item ),
 			// A 3D print: its filament in grams, wait and Printed state (filament.js).
 			'filament'      => YeffoPrint_Filament_Orders::order_payload( $item ),
 			// display_value is already wp_kses_post()-safe HTML by the

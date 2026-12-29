@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: speaker covers for the Echo Dot (2026-12-29), branch claude/project-thread-0754wb, 0.9.121.** See docs/SITE.md "Speaker covers". Tested on a throwaway WordPress install (pages on desktop and phone, cart, a stand-in order, order page, 3D prints screen, file download) and by slicing; nothing printed, no fit test on a real speaker, no file opened in Bambu Studio. Next: Jeff OKs the pages and prices, merge, publish the three hidden items; after his fit rings change the gaps in docs/speaker-covers/kit.mjs if needed.
+
 **Open: 3D prints screen and station app 3D Print tab, plus "Print on" (2026-12-29), PR #626, branch claude/project-thread-r30o56, 0.9.119, station app 3.5.0.** See docs/SITE.md "3D prints screen". Tested on a throwaway WordPress install (list, remake, Started, Printed, Undo, order status, files, phone size) and the app's layout under Mono; WebView2 and opening Bambu Studio were not tried, they need Windows. Next: Jeff says merge, check it's live and station-v3.5.0 is published, then he opens one file from the tab.
 
 **Open: car decals on sale (2026-12-29), PR #628 live and opened; phone Add to cart fix 0.9.120.** See docs/SITE.md "Car decals open". Next: check the lettering tab on a phone live, then Jeff's first real print (no VersaWorks send tried yet).

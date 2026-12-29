@@ -220,6 +220,8 @@ class YeffoPrint_Filament_Orders {
 				$out[ $name ] = $vault ? ( $vault[ $part ] ?? 1.0 ) : null; // The front text's plate, or the name on a bin: about a gram.
 			} elseif ( $total && 1 === count( $slots ) ) {
 				$out[ $name ] = round( $total, 1 );
+			} elseif ( $total && isset( $split[ $part ] ) ) {
+				$out[ $name ] = round( $total * $split[ $part ], 1 );
 			} elseif ( $total && isset( $split[ self::model_part( $name ) ] ) ) {
 				$out[ $name ] = round( $total * $split[ self::model_part( $name ) ], 1 );
 			} else {

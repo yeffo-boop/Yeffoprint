@@ -6,7 +6,8 @@
  * YP.vaultHtml( item ) is the block under the line on the order page; the
  * Download button is handled for every page here. A photo lid adds the picture
  * to open in HueForge, the tile's size and the customer's proof.
- * Stacking bins (class-print-bins.php, item.bins) get the same block.
+ * Stacking bins (class-print-bins.php, item.bins) get the same block. A
+ * speaker cover (class-print-covers.php, item.cover) has a ready-made file.
  */
 ( function () {
 	'use strict';
@@ -150,7 +151,24 @@
 		}
 	} );
 
+	/** A cover's file never changes, so this only links it and says which color goes in which slot. */
+	function coverHtml( item, orderNumber ) {
+		var c = item.cover;
+		var other = c.slots.filter( function ( s ) { return 'PLA' !== s.material; } );
+		return '<div class="ypn-vault">' +
+			'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( c.size ) + '</span></div>' +
+			'<a class="ypn-btn ypn-btn--primary" href="' + escAttr( c.url ) + '" download="' + escAttr( ( orderNumber ? orderNumber + '-' : '' ) + c.file ) + '">' + FILE_LABEL + '</a>' +
+			'<div class="ypn-vault__out"><p>Set up for the <strong>P1S</strong>. The file opens in our usual colors, so load these spools instead:</p><ul>' +
+				c.slots.map( function ( s ) { return '<li><strong>Slot ' + s.slot + '</strong> <span class="ypn-vault__color"><i style="background:' + escAttr( s.hex ) + '"></i>' + esc( s.name ) + '</span> ' + esc( s.part ) + '</li>'; } ).join( '' ) + '</ul>' +
+				( other.length ? '<p class="ypn-vault__warn">This one is ' + esc( other[ 0 ].material ) + '. In Bambu Studio, set each slot to the spool’s own preset.</p>' : '' ) +
+				( item.quantity > 1 ? '<p><strong>Print every plate ' + esc( String( item.quantity ) ) + ' times.</strong></p>' : '' ) +
+			'</div></div>';
+	}
+
 	YP.vaultHtml = function ( item, orderNumber, orderId ) {
+		if ( item.cover ) {
+			return coverHtml( item, orderNumber );
+		}
 		if ( item.bins ) {
 			return '<div class="ypn-vault" data-ypn-vault="' + escAttr( JSON.stringify( item.bins ) ) + '" data-order="' + escAttr( String( orderNumber || '' ) ) + '" data-quantity="' + escAttr( String( item.quantity ) ) + '">' +
 				'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( item.bins.size + ( item.bins.name ? ', “' + item.bins.name + '” on the sides' : '' ) ) + '</span></div>' +

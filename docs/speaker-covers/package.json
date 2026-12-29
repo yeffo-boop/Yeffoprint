@@ -1,0 +1,1 @@
+{ "type": "module", "private": true, "dependencies": { "manifold-3d": "^4.0.0" } }

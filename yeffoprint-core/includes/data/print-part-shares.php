@@ -27,4 +27,11 @@ return [
 	'pep30-12' => [ 'base' => 0.358, 'insert' => 0.298, 'lid' => 0.330, 'latch' => 0.009 ],
 	'pep30-25' => [ 'base' => 0.342, 'insert' => 0.324, 'lid' => 0.319, 'latch' => 0.011 ],
 	'travel-pen' => [ 'base' => 0.308, 'insert' => 0.349, 'lid' => 0.318, 'latch' => 0.020 ],
+	// Speaker covers (class-print-covers.php), by color; each piece sliced on its own at Jeff's settings.
+	'cover-crystal-ball-dot' => [ 'cover1' => 0.777, 'cover2' => 0.223 ],
+	'cover-crystal-ball-max' => [ 'cover1' => 0.782, 'cover2' => 0.218 ],
+	'cover-butler-dot' => [ 'cover1' => 0.780, 'cover2' => 0.197, 'cover3' => 0.022 ],
+	'cover-butler-max' => [ 'cover1' => 0.782, 'cover2' => 0.198, 'cover3' => 0.020 ],
+	'cover-polly-dot' => [ 'cover1' => 0.645, 'cover2' => 0.316, 'cover3' => 0.038 ],
+	'cover-polly-max' => [ 'cover1' => 0.655, 'cover2' => 0.312, 'cover3' => 0.034 ],
 ];

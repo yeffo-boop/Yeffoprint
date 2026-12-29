@@ -404,7 +404,8 @@ class YeffoPrint_Order_Item_Meta {
 
 		$text_color  = $values[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR ] ?? null;
 		$image_color = $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? null;
-		if ( $vault || $bins ) {
+		$print_file = YeffoPrint_Print_Covers::file_key( $print_id, $size );
+		if ( $vault || $bins || '' !== $print_file ) {
 			// The order's print file is colored from these.
 			$with_hex = static function ( $pick ) {
 				if ( is_array( $pick ) ) {
@@ -430,6 +431,8 @@ class YeffoPrint_Order_Item_Meta {
 			'size'        => $size,
 			'vault'       => $vault['style'] ?? '',
 			'bins'        => $bins,
+			// A fixed print file (class-print-covers.php), '' for any other item.
+			'print_file'  => $print_file,
 			'plate'       => $plate,
 			'plate_price' => YeffoPrint_Print_Meta::plate_price( $print_id, $plate ),
 			'shipping'    => YeffoPrint_Print_Meta::get_shipping( $print_id ),

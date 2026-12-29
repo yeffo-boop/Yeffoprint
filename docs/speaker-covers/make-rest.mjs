@@ -1,0 +1,8 @@
+import{butler}from'./butler.mjs';import{polly}from'./polly.mjs';import{pack}from'./pack.mjs';import fs from'fs';const O='/tmp/out2/';fs.mkdirSync(O,{recursive:true});let S=[];
+const one=(n,m,c,x,y,o={})=>({name:n,parts:[[n,m,c]],x,y,...o}),two=(n,l,x,y,o={})=>({name:n,parts:l.map(([m,c],i)=>[n+(i?' top '+i:''),m,c]),x,y,...o});
+for(const k of['dot','max']){const F=k==='dot'?'Echo-Dot':'Echo-Dot-Max';let p=butler(k).parts;
+ S.push(...pack([{name:'1 Body and arm',items:[one('Body',p.bust,1,128,82),one('Arm',p.arm,1,128,170)]},{name:'2 Collar and tray',items:[one('Collar',p.collar,2,70,185),one('Tray',p.tray,2,185,190),one('Hand',p.hand,2,60,90),one('Monocle',p.mono,2,150,95,{brim:3})]},
+  {name:'3 Shirt',items:[two('Shirt',[[p.panel,2],[p.trim,1]],128,128)]},{name:'4 Mustache',items:[two('Mustache',[[p.mback,1],[p.mfront,2]],128,128)]},{name:'5 Bow tie',items:[one('Bow tie',p.tie,3,128,128)]}],O+`Butler-${F}.3mf`,'Butler '+k,'./p1s-butler.json'));
+ p=polly(k).parts;S.push(...pack([{name:'1 Base and cap',items:[one('Base',p.base,1,110,95),one('Cap',p.cap,1,215,190)]},{name:'2 Bottom ring',items:[one('Bottom ring',p.hoopB,2,128,128),one('Hanging loop',p.loop,2,128,128,{brim:3})]},{name:'3 Middle hoop',items:[one('Middle hoop',p.hoopM,2,128,128)]},
+  {name:'4 Cage bars',items:[...Array(8)].map((_,i)=>one('Bar '+(i+1),p.rib,2,100+i*8,100+i*8))},{name:'5 Wings and crest',items:[two('Wing 1',[[p.wback,1],[p.wtop,2]],60,80),two('Wing 2',[[p.wback,1],[p.wtop,2]],120,80),two('Crest',[[p.crestB,1],[p.crestF,2]],190,100)]},{name:'6 Face',items:[two('Face',[[p.fback,3],[p.fgold,2],[p.pup,3]],128,110)]}],O+`Polly-${F}.3mf`,'Polly '+k,'./p1s-polly.json'));}
+fs.writeFileSync('/tmp/slices.json',JSON.stringify(S));
