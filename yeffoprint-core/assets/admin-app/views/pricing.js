@@ -309,7 +309,7 @@
 				'<div class="yp-field--checkbox yp-field"><input type="checkbox" id="yp-decal-whole"' + ( d.whole_dollars ? ' checked' : '' ) + ' /><label for="yp-decal-whole">Round each decal up to a whole dollar</label></div>' +
 				'<div class="yp-form__row">' +
 					field( 'yp-decal-min-side', 'Smallest side (in)', d.min_side, '0.25' ) +
-					field( 'yp-decal-max-short', 'Largest short side (in)', d.max_short, '0.5' ) +
+					field( 'yp-decal-max-short', 'Largest short side (in, 17 fits your printer)', d.max_short, '0.5' ) +
 					field( 'yp-decal-max-long', 'Largest long side (in)', d.max_long, '0.5' ) +
 				'</div>' +
 				'<p class="yp-panel__hint">Each decal = the larger of the minimum and base + rate × width × height, plus the material’s price adjustment (Catalog › Materials, scope “Car decals”) and, for lettering, the extra color charge. Examples now: ' +
