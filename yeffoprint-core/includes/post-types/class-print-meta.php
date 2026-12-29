@@ -118,6 +118,7 @@ class YeffoPrint_Print_Meta {
 			return;
 		}
 
+		$query->set( 'posts_per_page', -1 ); // The page has no "next page" link, so WordPress's 10 per page hid the rest.
 		$query->set( 'orderby', [ 'menu_order' => 'ASC', 'title' => 'ASC' ] );
 	}
 

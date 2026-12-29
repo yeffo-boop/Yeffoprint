@@ -2,7 +2,7 @@
 
 **Open: special designs by date (2026-12-29), branch claude/project-thread-imbiyu, 0.9.122.** See docs/SITE.md "Special designs by date". Tested on a throwaway WordPress install (screen on desktop and phone, before and on the day, switched off again). Next: Jeff says merge, check it's live, then set Crossed Blades, Light Speed and Desert World (d3, d4, d5) to 2027-01-03.
 
-**Open: speaker covers for the Echo Dot (2026-12-29), branch claude/project-thread-0754wb, 0.9.121.** See docs/SITE.md "Speaker covers". Tested on a throwaway WordPress install (pages on desktop and phone, cart, a stand-in order, order page, 3D prints screen, file download) and by slicing; nothing printed, no fit test on a real speaker, no file opened in Bambu Studio. Next: Jeff OKs the pages and prices, merge, publish the three hidden items; after his fit rings change the gaps in docs/speaker-covers/kit.mjs if needed.
+**Open: speaker covers for the Echo Dot (PR #630, 0.9.121), live and on sale 2026-12-29 at Jeff's word.** See docs/SITE.md "Speaker covers". Nothing printed, no fit test on a real speaker, no file opened in Bambu Studio. Next: after his fit rings change the gaps in docs/speaker-covers/kit.mjs if needed.
 
 **Open: 3D prints screen and station app 3D Print tab, plus "Print on" (2026-12-29), PR #626, branch claude/project-thread-r30o56, 0.9.119, station app 3.5.0.** See docs/SITE.md "3D prints screen". Tested on a throwaway WordPress install (list, remake, Started, Printed, Undo, order status, files, phone size) and the app's layout under Mono; WebView2 and opening Bambu Studio were not tried, they need Windows. Next: Jeff says merge, check it's live and station-v3.5.0 is published, then he opens one file from the tab.
 
