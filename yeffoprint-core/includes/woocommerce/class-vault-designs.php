@@ -21,11 +21,12 @@ defined( 'ABSPATH' ) || exit;
 
 class YeffoPrint_Vault_Designs {
 
-	/** [ [ 'id' => 'd1', 'name', 'note', 'price', 'live', 'parts', 'lid', 'tray', 'inside', 'thumb', 'skip' ], … ] in the order customers see them. */
+	/** [ [ 'id' => 'd1', 'name', 'note', 'price', 'live', 'starts', 'parts', 'lid', 'tray', 'inside', 'thumb', 'skip' ], … ] in the order customers see them. */
 	private const OPTION = 'yeffoprint_vault_designs';
 
 	public const MAX         = 60;
 	public const INSIDE_MAX  = 30;
+	private const TIMEZONE   = 'America/Los_Angeles';
 
 	/** Parts only a special design colors. The rest are YeffoPrint_Print_Vault::PARTS. */
 	private const EXTRA_PARTS = [ 'rim', 'inside' ];
@@ -58,12 +59,21 @@ class YeffoPrint_Vault_Designs {
 		}
 		// Designs from before the 30 mL slots.
 		$parts['ring30'] = $parts['ring30'] ?: $parts['ring10'];
+		$live   = ! empty( $value['live'] );
+		$starts = $live ? '' : self::sanitize_day( $value['starts'] ?? '' );
+		if ( '' !== $starts && $starts <= wp_date( 'Y-m-d', null, new \DateTimeZone( self::TIMEZONE ) ) ) {
+			// Its day came: on sale from here on, until someone switches it off.
+			$live   = true;
+			$starts = '';
+		}
 		return [
 			'id'     => (string) preg_replace( '/[^a-z0-9]/', '', (string) ( $value['id'] ?? '' ) ),
 			'name'   => mb_substr( trim( sanitize_text_field( (string) ( $value['name'] ?? '' ) ) ), 0, 40 ),
 			'note'   => mb_substr( trim( sanitize_text_field( (string) ( $value['note'] ?? '' ) ) ), 0, 80 ),
 			'price'  => max( 0.0, min( 500.0, round( (float) ( $value['price'] ?? 0 ), 2 ) ) ),
-			'live'   => ! empty( $value['live'] ),
+			'live'   => $live,
+			// 'Y-m-d' a hidden design goes on sale by itself, at midnight Pacific like the giveaway weeks, or ''.
+			'starts' => $starts,
 			'parts'  => $parts,
 			'lid'    => self::sanitize_picture( $value['lid'] ?? null ),
 			'tray'   => self::sanitize_picture( $value['tray'] ?? null ),
@@ -72,6 +82,12 @@ class YeffoPrint_Vault_Designs {
 			// Items it isn't offered on. New cases get every design.
 			'skip'   => array_values( array_unique( array_filter( array_map( 'absint', (array) ( $value['skip'] ?? [] ) ) ) ) ),
 		];
+	}
+
+	/** A real 'Y-m-d' date, or ''. */
+	private static function sanitize_day( $value ): string {
+		$day = is_string( $value ) ? \DateTimeImmutable::createFromFormat( '!Y-m-d', $value ) : false;
+		return $day && $day->format( 'Y-m-d' ) === $value ? $value : '';
 	}
 
 	/** { image_id, scale, rotate, matches: [ { from, filament_id } ] }, or null for no picture. */
