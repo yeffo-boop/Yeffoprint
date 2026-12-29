@@ -146,7 +146,8 @@ class YeffoPrint_Print_Controller {
 			return $plate;
 		}
 
-		$front = YeffoPrint_Print_Vault::resolve_front_text( $print_id, $request->get_param( 'front_text' ) );
+		$bins  = (bool) YeffoPrint_Print_Bins::settings( $print_id );
+		$front = $bins ? YeffoPrint_Print_Bins::resolve_name( $size, $request->get_param( 'front_text' ) ) : YeffoPrint_Print_Vault::resolve_front_text( $print_id, $request->get_param( 'front_text' ) );
 		if ( is_wp_error( $front ) ) {
 			return $front;
 		}
@@ -163,7 +164,8 @@ class YeffoPrint_Print_Controller {
 			return $photo;
 		}
 
-		$picks = $design ? $design['picks'] : YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size, $front ) : [] );
+		$unused = $bins ? YeffoPrint_Print_Bins::unused_parts( $size, $front ) : ( YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size, $front ) : [] );
+		$picks  = $design ? $design['picks'] : YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), $unused );
 		if ( is_wp_error( $picks ) ) {
 			return $picks;
 		}

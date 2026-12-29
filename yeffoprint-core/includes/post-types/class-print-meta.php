@@ -696,6 +696,9 @@ class YeffoPrint_Print_Meta {
 		if ( YeffoPrint_Print_Vault::settings( $print_id ) ) {
 			return YeffoPrint_Print_Vault::price( $print_id, $size );
 		}
+		if ( YeffoPrint_Print_Bins::settings( $print_id ) ) {
+			return YeffoPrint_Print_Bins::price( $print_id, $size );
+		}
 
 		foreach ( self::get_size_options( $print_id ) as $option ) {
 			if ( $option['name'] === $size ) {
@@ -715,6 +718,9 @@ class YeffoPrint_Print_Meta {
 	public static function from_price( int $print_id ): float {
 		if ( YeffoPrint_Print_Vault::settings( $print_id ) ) {
 			return YeffoPrint_Print_Vault::from_price( $print_id );
+		}
+		if ( YeffoPrint_Print_Bins::settings( $print_id ) ) {
+			return YeffoPrint_Print_Bins::from_price( $print_id );
 		}
 
 		$options = self::get_size_options( $print_id );
@@ -826,6 +832,7 @@ class YeffoPrint_Print_Meta {
 
 		$size_options = self::get_size_options( $print_id );
 		$vault        = YeffoPrint_Print_Vault::settings( $print_id );
+		$bins         = YeffoPrint_Print_Bins::settings( $print_id );
 
 		return [
 			'id'           => $post->ID,
@@ -842,6 +849,8 @@ class YeffoPrint_Print_Meta {
 			'addon_colors' => $colors,
 			// Slot prices and limits of a YeffoVault, null for any other item.
 			'vault'        => $vault ? YeffoPrint_Print_Vault::page_payload( $print_id, $vault ) : null,
+			// Sizes, patterns and prices of the stacking bins, null for any other item.
+			'bins'         => $bins ? YeffoPrint_Print_Bins::page_payload( $print_id, $bins ) : null,
 			'slots'        => $slots,
 			'sold_out'     => self::no_colors( $print_id ),
 		];
@@ -911,6 +920,9 @@ class YeffoPrint_Print_Meta {
 	public static function resolve_size( int $print_id, $size ) {
 		if ( YeffoPrint_Print_Vault::settings( $print_id ) ) {
 			return YeffoPrint_Print_Vault::resolve_size( $print_id, $size );
+		}
+		if ( YeffoPrint_Print_Bins::settings( $print_id ) ) {
+			return YeffoPrint_Print_Bins::resolve_size( $size );
 		}
 
 		$sizes = self::get_sizes( $print_id );
@@ -1074,8 +1086,8 @@ class YeffoPrint_Print_Meta {
 
 	/* ---------- Materials ----------
 	 * PLA and PETG don't bond, so colors printed into one piece must all be
-	 * the same material. Which choices share a piece: on a YeffoVault its
-	 * PIECES map; on any other item each choice is a piece of its own, and
+	 * the same material. Which choices share a piece: on a YeffoVault or a
+	 * stacking bin its PIECES map; on any other item each choice is a piece of its own, and
 	 * lid text and images print into the choice named like the add-on's
 	 * area ("Lid"). print-product.js keeps the page's picks to the same
 	 * rule; material_error() is what every order goes through.
@@ -1095,7 +1107,7 @@ class YeffoPrint_Print_Meta {
 	/** The printed piece a color choice belongs to. Lid text and images are always part of the piece called 'lid'. */
 	private static function piece( int $print_id, string $name, string $part ): string {
 		if ( '' !== $part ) {
-			return YeffoPrint_Print_Vault::PIECES[ $part ] ?? $part;
+			return YeffoPrint_Print_Vault::PIECES[ $part ] ?? YeffoPrint_Print_Bins::PIECES[ $part ] ?? $part;
 		}
 		return 0 === strcasecmp( trim( $name ), trim( self::get_addons( $print_id )['area'] ) ) ? 'lid' : 'own:' . $name;
 	}
@@ -1247,7 +1259,7 @@ class YeffoPrint_Print_Meta {
 
 		$front = (string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_FRONT_TEXT ] ?? '' );
 		if ( '' !== $front ) {
-			$rows[] = [ 'label' => __( 'Front text', 'yeffoprint-core' ), 'value' => $front, 'url' => '' ];
+			$rows[] = [ 'label' => YeffoPrint_Print_Bins::settings( $print_id ) ? __( 'Name on the sides', 'yeffoprint-core' ) : __( 'Front text', 'yeffoprint-core' ), 'value' => $front, 'url' => '' ];
 		}
 
 		$photo = $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_PHOTO ] ?? null;
@@ -1317,7 +1329,7 @@ class YeffoPrint_Print_Meta {
 	 * $photo = its PRINT_PHOTO.
 	 */
 	public static function unit_price( int $print_id, array $picks, string $size = '', string $text = '', int $image_id = 0, string $plate = '', string $image_mode = 'single', string $front_text = '', ?array $design = null, ?array $photo = null ): float {
-		$price = self::price_for_size( $print_id, $size ) + YeffoPrint_Vault_Photo::price( $photo ) + YeffoPrint_Print_Vault::front_price( $print_id, $front_text ) + self::plate_price( $print_id, $plate );
+		$price = self::price_for_size( $print_id, $size ) + YeffoPrint_Vault_Photo::price( $photo ) + YeffoPrint_Print_Vault::front_price( $print_id, $front_text ) + YeffoPrint_Print_Bins::name_price( $print_id, $size, $front_text ) + self::plate_price( $print_id, $plate );
 
 		// A special design is one price: its lid picture and filaments are in it.
 		if ( $design ) {
