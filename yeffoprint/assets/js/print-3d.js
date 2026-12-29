@@ -38,6 +38,8 @@
 	var slotEls = Array.prototype.slice.call( root.querySelectorAll( '[data-yp-slot]' ) );
 
 	var SEAL_GREY = '#8d9094';
+	// The customer's own speaker inside a cover: fabric, buttons and its light.
+	var SPEAKER = { Speaker: '#2b2d30', Button: '#6d7176', Glow: '#19b8ff' };
 	var ROLE_WORDS = [
 		[ 'Lid', /lid|top|cover/i ],
 		[ 'Insert', /insert|tray|foam/i ],
@@ -63,6 +65,11 @@
 	/* ---------- What the form says ---------- */
 
 	function slotRole( slotEl ) {
+		// A speaker cover's colors say which one they are (class-print-covers.php).
+		var cover = /^cover(\d)$/.exec( slotEl.getAttribute( 'data-yp-part' ) || '' );
+		if ( cover ) {
+			return 'Cover' + cover[ 1 ];
+		}
 		var label = slotEl.querySelector( '.yp-print-slot__label strong' );
 		var name = label ? label.textContent : '';
 		for ( var i = 0; i < ROLE_WORDS.length; i++ ) {
@@ -693,6 +700,15 @@
 			}
 			return mats.Seal;
 		}
+		if ( SPEAKER[ role ] ) {
+			if ( ! mats[ role ] ) {
+				mats[ role ] = new THREE.MeshStandardMaterial( { color: new THREE.Color( SPEAKER[ role ] ), roughness: 'Speaker' === role ? 0.95 : 0.5 } );
+				if ( 'Glow' === role ) {
+					mats[ role ].emissive = new THREE.Color( SPEAKER.Glow );
+				}
+			}
+			return mats[ role ];
+		}
 		if ( ! mats[ role ] ) {
 			mats[ role ] = filamentMaterial( roleFilament( role ) );
 		}
@@ -700,14 +716,14 @@
 	}
 
 	function recolor() {
-		[ 'Lid', 'Insert', 'Base', 'Latch', 'Lid|plate', 'Base|plate' ].forEach( function ( role ) {
+		[ 'Lid', 'Insert', 'Base', 'Latch', 'Cover1', 'Cover2', 'Cover3', 'Lid|plate', 'Base|plate' ].forEach( function ( role ) {
 			if ( mats[ role ] ) {
 				mats[ role ].dispose();
 				delete mats[ role ];
 			}
 		} );
 		rootGroup.traverse( function ( o ) {
-			if ( o.isMesh && o.userData.role && 'Seal' !== o.userData.role ) {
+			if ( o.isMesh && o.userData.role && 'Seal' !== o.userData.role && ! SPEAKER[ o.userData.role ] ) {
 				o.material = materialFor( o.userData.role, o.geometry );
 			}
 		} );

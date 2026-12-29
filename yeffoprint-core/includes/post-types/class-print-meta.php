@@ -1107,7 +1107,7 @@ class YeffoPrint_Print_Meta {
 	/** The printed piece a color choice belongs to. Lid text and images are always part of the piece called 'lid'. */
 	private static function piece( int $print_id, string $name, string $part ): string {
 		if ( '' !== $part ) {
-			return YeffoPrint_Print_Vault::PIECES[ $part ] ?? YeffoPrint_Print_Bins::PIECES[ $part ] ?? $part;
+			return YeffoPrint_Print_Vault::PIECES[ $part ] ?? YeffoPrint_Print_Bins::PIECES[ $part ] ?? YeffoPrint_Print_Covers::PIECES[ $part ] ?? $part;
 		}
 		return 0 === strcasecmp( trim( $name ), trim( self::get_addons( $print_id )['area'] ) ) ? 'lid' : 'own:' . $name;
 	}

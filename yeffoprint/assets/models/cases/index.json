@@ -18,5 +18,11 @@
 	"pep30-12": "30 mL case · 12 vials (one latch)",
 	"pep30-25": "30 mL case · 25 vials",
 	"caddy": "YeffoCaddy",
-	"guide-3": "YeffoGuide labeler · 3 mL (45 × 21)"
+	"guide-3": "YeffoGuide labeler · 3 mL (45 × 21)",
+	"cover-crystal-ball-dot": "Crystal Ball cover · Echo Dot",
+	"cover-crystal-ball-max": "Crystal Ball cover · Dot Max",
+	"cover-butler-dot": "Butler cover · Echo Dot",
+	"cover-butler-max": "Butler cover · Dot Max",
+	"cover-polly-dot": "Polly cover · Echo Dot",
+	"cover-polly-max": "Polly cover · Dot Max"
 }
