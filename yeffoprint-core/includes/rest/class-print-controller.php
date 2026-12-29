@@ -162,6 +162,11 @@ class YeffoPrint_Print_Controller {
 			return $addons;
 		}
 
+		$mixed = YeffoPrint_Print_Meta::material_error( $print_id, $picks, $addons );
+		if ( $mixed ) {
+			return $mixed;
+		}
+
 		$too_many = YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::lid_colors_error( $print_id, $picks, $addons ) : null;
 		if ( $too_many ) {
 			return $too_many;

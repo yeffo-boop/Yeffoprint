@@ -5,10 +5,12 @@
  * print that color will go."
  *
  * The editor's Color choices section is that answer: a +/− count, then
- * one card per choice (part name, hint, which Filament Colors it offers,
- * its default). "Where it goes" is a numbered dot placed by clicking the
- * item's main photo while that choice is selected; the product page
- * shows the same dots in the same spots (x/y stored as percentages of
+ * one card per choice (part name, hint, the filament it starts on).
+ * Every part offers the whole Filaments list, so there is nothing to tick
+ * here; a part's old `colors` list is sent back untouched. "Where it
+ * goes" is a numbered dot placed by clicking the item's main photo while
+ * that choice is selected; the product page shows the same dots in the
+ * same spots (x/y stored as percentages of
  * the photo, so they hold at any image size). Saved as the one
  * `_yp_print_color_slots` array — see YeffoPrint_Print_Meta.
  */
@@ -83,7 +85,7 @@
 		var filaments = [];
 
 		viewEl.innerHTML =
-			'<p class="yp-app__intro">Items in the 3D Prints section of the shop. Each one sets how many colors the customer picks and where each color goes on the print. Colors come from <a href="#/filament-colors">Filaments</a>.</p>' +
+			'<p class="yp-app__intro">Items in the 3D Prints section of the shop. Each one sets how many colors the customer picks and where each color goes on the print. Every part offers every active filament in <a href="#/filament-colors">Filaments</a>.</p>' +
 			'<div class="yp-list-toolbar">' +
 				'<input type="text" class="yp-list-toolbar__search" data-yp-search placeholder="Search 3D prints&hellip;" />' +
 				'<button type="button" class="wp-block-button__link is-style-accent" data-yp-add>+ Add 3D Print</button>' +
@@ -347,7 +349,7 @@
 							'<div class="yp-print-editor">' +
 								'<div class="yp-print-editor__slots">' +
 									'<h3 class="yp-print-editor__heading">Color choices</h3>' +
-									'<p class="yp-field__hint">Each choice is one part of the print the customer picks a color for. Name the part, click the colors it offers, then click the photo to show where it is. Extra charges come from Filament Colors.</p>' +
+									'<p class="yp-field__hint">Each choice is one part of the print the customer picks a color for. Name the part, pick the color it starts on, then click the photo to show where it is. ' + 'Customers can pick any active filament, including ones you add later. Colors that print into one piece have to be the same material, so the page never lets PLA and PETG mix there.' + ' Extra charges come from <a href="#/filament-colors">Filaments</a>.</p>' +
 									'<div class="yp-print-count">' +
 										'<div><strong>How many colors can the customer pick?</strong><span>Set 0 for a single-color item with no choice.</span></div>' +
 										'<div class="yp-print-count__stepper">' +
@@ -496,14 +498,13 @@
 
 			renderSizes();
 
-			function defaultColors() {
-				return filaments.map( function ( f ) { return f.id; } );
-			}
+			// What customers can pick on this item (YeffoPrint_Print_Meta::offered_filaments()).
+			var offered = filaments;
 
 			function setCount( n ) {
 				n = Math.max( 0, Math.min( MAX_SLOTS, n ) );
 				while ( slots.length < n ) {
-					var colors = defaultColors();
+					var colors = offered.map( function ( f ) { return f.id; } );
 					slots.push( { name: '', hint: '', x: null, y: null, colors: colors, default_id: colors[ 0 ] || 0 } );
 				}
 				slots.length = n;
@@ -519,12 +520,13 @@
 			function renderSlots() {
 				countEl.textContent = slots.length;
 
-				if ( ! filaments.length ) {
+				if ( ! offered.length ) {
 					slotsEl.innerHTML = '<p class="yp-form__error">No active Filaments yet. <a href="#/filament-colors">Add your filaments</a> first, then come back.</p>';
 					return;
 				}
 
 				slotsEl.innerHTML = slots.map( function ( slot, i ) {
+					var start = offered.filter( function ( f ) { return f.id === slot.default_id; } )[ 0 ];
 					var placed = null !== slot.x && undefined !== slot.x && null !== slot.y && undefined !== slot.y;
 					return (
 						'<div class="yp-print-slot' + ( i === activeSlot ? ' is-active' : '' ) + '" data-yp-slot="' + i + '">' +
@@ -534,23 +536,13 @@
 								'<input type="text" data-yp-slot-field="hint" placeholder="Short hint, e.g. Bottom platform" value="' + YP.escapeAttr( slot.hint ) + '" aria-label="Hint" />' +
 								'<button type="button" class="yp-print-where' + ( placed ? ' is-set' : '' ) + '" data-yp-slot-place>' + ( placed ? '&#10003; Dot placed' : 'Place dot' ) + '</button>' +
 							'</div>' +
-							'<div class="yp-print-chips__bar">' +
-								'<span>Offered: ' + slot.colors.length + ' of ' + filaments.length + '</span>' +
-								'<button type="button" class="yp-link-button" data-yp-chips-all' + ( slot.colors.length === filaments.length ? ' disabled' : '' ) + '>Select all</button>' +
-								'<button type="button" class="yp-link-button" data-yp-chips-none' + ( slot.colors.length ? '' : ' disabled' ) + '>Clear</button>' +
-							'</div>' +
-							'<div class="yp-print-chips">' +
-								filaments.map( function ( f ) {
-									var on = slot.colors.indexOf( f.id ) !== -1;
-									return '<button type="button" class="yp-print-chip' + ( on ? ' is-on' : '' ) + '" data-yp-chip="' + f.id + '" aria-pressed="' + ( on ? 'true' : 'false' ) + '">' +
-										swatch( f, 18 ) + YP.escapeHtml( f.title.raw ) +
-									'</button>';
-								} ).join( '' ) +
-							'</div>' +
 							'<div class="yp-print-slot__foot">' +
-								'<label>Starts on <select data-yp-slot-default aria-label="Default color">' +
-									filaments.filter( function ( f ) { return slot.colors.indexOf( f.id ) !== -1; } ).map( function ( f ) {
-										return '<option value="' + f.id + '"' + ( slot.default_id === f.id ? ' selected' : '' ) + '>' + YP.escapeHtml( f.title.raw ) + '</option>';
+								'<label>Starts on ' + ( start ? swatch( start, 18 ) : '' ) + ' <select data-yp-slot-default aria-label="Default color">' +
+									( start ? '' : '<option value="' + slot.default_id + '" selected>First available color</option>' ) +
+									offered.map( function ( f ) {
+										// The brand tells the two Greens apart.
+										var brand = ( f.meta && f.meta._yp_filament_brand ) || '';
+										return '<option value="' + f.id + '"' + ( start === f ? ' selected' : '' ) + '>' + YP.escapeHtml( f.title.raw + ( brand ? ' (' + brand + ')' : '' ) ) + '</option>';
 									} ).join( '' ) +
 								'</select></label>' +
 								'<button type="button" class="yp-row-action" data-yp-slot-remove>Remove choice</button>' +
@@ -600,6 +592,9 @@
 				var card = event.target.closest( '[data-yp-slot]' );
 				if ( card && event.target.hasAttribute( 'data-yp-slot-default' ) ) {
 					slots[ parseInt( card.getAttribute( 'data-yp-slot' ), 10 ) ].default_id = parseInt( event.target.value, 10 ) || 0;
+					// The swatch follows the pick; keep the keyboard where it was.
+					renderSlots();
+					slotsEl.querySelectorAll( '[data-yp-slot-default]' )[ card.getAttribute( 'data-yp-slot' ) ].focus();
 				}
 			} );
 
@@ -621,34 +616,7 @@
 					return;
 				}
 				var index = parseInt( card.getAttribute( 'data-yp-slot' ), 10 );
-				var slot = slots[ index ];
-				var chip = event.target.closest( '[data-yp-chip]' );
 				activeSlot = index;
-
-				// Direct request: "a select all button when I'm ticking filaments".
-				if ( event.target.closest( '[data-yp-chips-all]' ) || event.target.closest( '[data-yp-chips-none]' ) ) {
-					slot.colors = event.target.closest( '[data-yp-chips-all]' ) ? filaments.map( function ( f ) { return f.id; } ) : [];
-					if ( slot.colors.indexOf( slot.default_id ) === -1 ) {
-						slot.default_id = slot.colors[ 0 ] || 0;
-					}
-					render();
-					return;
-				}
-
-				if ( chip ) {
-					var id = parseInt( chip.getAttribute( 'data-yp-chip' ), 10 );
-					var at = slot.colors.indexOf( id );
-					if ( -1 === at ) {
-						slot.colors.push( id );
-					} else {
-						slot.colors.splice( at, 1 );
-					}
-					if ( slot.colors.indexOf( slot.default_id ) === -1 ) {
-						slot.default_id = slot.colors[ 0 ] || 0;
-					}
-					render();
-					return;
-				}
 
 				if ( event.target.closest( '[data-yp-slot-remove]' ) ) {
 					slots.splice( index, 1 );
@@ -732,8 +700,6 @@
 					slots.forEach( function ( slot, i ) {
 						if ( ! problem && ! slot.name.trim() ) {
 							problem = 'Give color choice ' + ( i + 1 ) + ' a part name.';
-						} else if ( ! problem && ! slot.colors.length ) {
-							problem = 'Pick at least one color for ' + slot.name + '.';
 						}
 					} );
 				}

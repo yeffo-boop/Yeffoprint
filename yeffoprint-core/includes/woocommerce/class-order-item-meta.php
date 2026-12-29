@@ -407,7 +407,12 @@ class YeffoPrint_Order_Item_Meta {
 			// The order's print file is colored from these.
 			$with_hex = static function ( $pick ) {
 				if ( is_array( $pick ) ) {
-					$pick['hex'] = YeffoPrint_Print_Meta::sanitize_hex( get_post_meta( (int) ( $pick['filament_id'] ?? 0 ), YeffoPrint_Print_Meta::HEX, true ) );
+					$filament = get_post( (int) ( $pick['filament_id'] ?? 0 ) );
+					if ( $filament ) {
+						$filament         = YeffoPrint_Print_Meta::filament_data( $filament );
+						$pick['hex']      = $filament['hex'];
+						$pick['material'] = $filament['material'];
+					}
 				}
 				return $pick;
 			};

@@ -1451,6 +1451,10 @@ class YeffoPrint_Manual_Order_Creator {
 		if ( is_wp_error( $addons ) ) {
 			return $addons;
 		}
+		$mixed = YeffoPrint_Print_Meta::material_error( $print_id, $picks, $addons );
+		if ( $mixed ) {
+			return $mixed;
+		}
 		$product_id = YeffoPrint_Print_Product::get_linked_product_id( $print_id );
 		$product    = $product_id ? wc_get_product( $product_id ) : false;
 		if ( ! $product || 'publish' !== $product->get_status() ) {

@@ -2235,53 +2235,6 @@ body.yeffoprint-app input[type="date"]::-webkit-date-and-time-value {
 	color: #1e7b3a;
 }
 
-.yp-print-chips__bar {
-	display: flex;
-	align-items: center;
-	gap: 0.9rem;
-	margin-bottom: 0.4rem;
-	font-size: 0.8rem;
-	color: var(--wp--preset--color--charcoal);
-}
-
-.yp-print-chips__bar .yp-link-button:disabled {
-	color: var(--wp--preset--color--light-gray);
-	text-decoration: none;
-	cursor: default;
-}
-
-.yp-print-chips {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.4rem;
-}
-
-.yp-print-chip {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
-	border: 1px dashed var(--wp--preset--color--light-gray);
-	border-radius: 999px;
-	padding: 0.25rem 0.65rem 0.25rem 0.3rem;
-	background: var(--wp--preset--color--white);
-	font: inherit;
-	font-size: 0.78rem;
-	color: #8a898d;
-	cursor: pointer;
-}
-
-.yp-print-chip.is-on {
-	border: 1px solid var(--wp--preset--color--near-black);
-	color: var(--wp--preset--color--near-black);
-	font-weight: 600;
-}
-
-.yp-print-chip.is-on::before {
-	content: "\2713";
-	font-size: 0.7rem;
-	order: -1;
-}
-
 .yp-print-slot__foot {
 	display: flex;
 	align-items: center;

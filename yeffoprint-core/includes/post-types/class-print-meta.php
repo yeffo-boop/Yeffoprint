@@ -8,11 +8,13 @@
  * choices an item has and where on the print each color goes. A "color
  * choice" is one slot on the item: a part name ("Base"), a short hint,
  * a dot position on the item's main photo (x/y as percentages, so the
- * dot stays put at any image size), the filament colors offered for
- * that part, and a default. Slots live in one COLOR_SLOTS array on the
- * item rather than their own post type — they only ever exist as part
- * of one item and are always read/written together, same reasoning as
- * a Template's field_schema.
+ * dot stays put at any image size) and a default. Every part of every
+ * item offers the whole Filament Colors list (offered_filaments());
+ * each slot's old `colors` list is still saved but no longer read, so
+ * going back to per-part lists loses nothing. Slots live in one
+ * COLOR_SLOTS array on the item rather than their own post type — they
+ * only ever exist as part of one item and are always read/written
+ * together, same reasoning as a Template's field_schema.
  *
  * Filament colors are their own records because one color's stock and
  * extra charge are shared by every item offering it: running out of
@@ -79,6 +81,15 @@ class YeffoPrint_Print_Meta {
 	];
 
 	/** How far a filament photo can be zoomed into its focus point (100 = whole photo). */
+	/** Materials that don't bond with PLA, and how a filament's name or line says so. See material(). */
+	public const MATERIALS = [
+		'PETG'  => '/petg|pctg|\bpet\b/i',
+		'TPU'   => '/\btpu/i',
+		'ABS'   => '/\b(abs|asa)\b/i',
+		'Nylon' => '/\b(nylon|pa6|pa12|paht)\b/i',
+		'PC'    => '/\bpc\b|polycarbonate/i',
+	];
+
 	public const ZOOM_MIN = 100;
 	public const ZOOM_MAX = 800;
 
@@ -405,6 +416,8 @@ class YeffoPrint_Print_Meta {
 			}
 
 			$colors = array_values( array_unique( array_filter( array_map( 'absint', (array) ( $slot['colors'] ?? [] ) ) ) ) );
+			// Any filament can be the default, in `colors` or not. One that's
+			// unpublished stays saved and get_item_payload() stands in for it.
 			$default = absint( $slot['default_id'] ?? 0 );
 
 			$slots[] = [
@@ -413,7 +426,7 @@ class YeffoPrint_Print_Meta {
 				'x'          => isset( $slot['x'] ) && is_numeric( $slot['x'] ) ? max( 0.0, min( 100.0, (float) $slot['x'] ) ) : null,
 				'y'          => isset( $slot['y'] ) && is_numeric( $slot['y'] ) ? max( 0.0, min( 100.0, (float) $slot['y'] ) ) : null,
 				'colors'     => $colors,
-				'default_id' => in_array( $default, $colors, true ) ? $default : ( $colors[0] ?? 0 ),
+				'default_id' => $default ?: ( $colors[0] ?? 0 ),
 				'part'       => sanitize_key( (string) ( $slot['part'] ?? '' ) ),
 			];
 		}
@@ -723,13 +736,17 @@ class YeffoPrint_Print_Meta {
 		$finish   = (string) get_post_meta( $post->ID, self::FINISH, true );
 		$image_id = absint( get_post_meta( $post->ID, self::IMAGE, true ) );
 
+		$name     = $post->post_title;
+		$line     = (string) get_post_meta( $post->ID, self::LINE, true );
+
 		return [
 			'id'           => $post->ID,
 			// Raw post_title, not get_the_title() — see class-custom-sticker-
 			// controller.php's options() for the double-escape this avoids.
-			'name'         => $post->post_title,
+			'name'         => $name,
 			'brand'        => (string) get_post_meta( $post->ID, self::BRAND, true ),
-			'line'         => (string) get_post_meta( $post->ID, self::LINE, true ),
+			'line'         => $line,
+			'material'     => self::material( [ 'name' => $name, 'line' => $line ] ),
 			'hex'          => self::sanitize_hex( get_post_meta( $post->ID, self::HEX, true ) ),
 			'finish'       => isset( self::FINISHES[ $finish ] ) ? $finish : 'solid',
 			'extra_charge' => (float) get_post_meta( $post->ID, self::EXTRA_CHARGE, true ),
@@ -749,8 +766,8 @@ class YeffoPrint_Print_Meta {
 
 	/**
 	 * Everything the product page needs in one shape: the item, its main
-	 * photo, and each color choice with its offered colors resolved to
-	 * full filament data (drafted/deleted colors drop out).
+	 * photo, and each color choice with full data for every filament the
+	 * item offers (drafted/deleted ones drop out).
 	 */
 	public static function get_item_payload( int $print_id ): ?array {
 		$post = get_post( $print_id );
@@ -758,22 +775,16 @@ class YeffoPrint_Print_Meta {
 			return null;
 		}
 
-		$filaments = self::get_filaments();
-		$slots     = [];
+		$offered = self::offered_filaments();
+		$colors  = array_values( $offered );
+		$slots   = [];
 
-		foreach ( self::get_slots( $print_id ) as $slot ) {
-			$colors = [];
-			foreach ( $slot['colors'] as $filament_id ) {
-				if ( isset( $filaments[ $filament_id ] ) ) {
-					$colors[] = $filaments[ $filament_id ];
-				}
+		// With no filaments at all there are no choices: one with nothing to pick from would block Add to Cart.
+		foreach ( $colors ? self::get_slots( $print_id ) : [] as $slot ) {
+			if ( ! isset( $offered[ $slot['default_id'] ] ) ) {
+				$slot['default_id'] = self::first_available( $colors );
 			}
-
-			if ( ! $colors ) {
-				continue; // A choice with nothing to pick from would block Add to Cart.
-			}
-
-			$slots[] = array_merge( $slot, [ 'colors' => $colors ] );
+			$slots[] = array_merge( $slot, [ 'colors' => $colors, 'piece' => self::piece( $print_id, $slot['name'], $slot['part'] ) ] );
 		}
 
 		$size_options = self::get_size_options( $print_id );
@@ -790,8 +801,8 @@ class YeffoPrint_Print_Meta {
 			'size_options' => $size_options,
 			'addons'       => self::get_addons( $print_id ),
 			'plates'       => self::get_plates( $print_id ),
-			// Lid text / image print in any active filament color.
-			'addon_colors' => array_values( self::addon_filaments( $print_id, $filaments ) ),
+			// Lid text / image print in the same filaments as the parts.
+			'addon_colors' => $colors,
 			// Slot prices and limits of a YeffoVault, null for any other item.
 			'vault'        => $vault ? YeffoPrint_Print_Vault::page_payload( $print_id, $vault ) : null,
 			'slots'        => $slots,
@@ -1014,14 +1025,133 @@ class YeffoPrint_Print_Meta {
 		return $matches;
 	}
 
-	/** The filaments lid text and images can use: every active one, or only PLA on a YeffoVault, where they print into the lid. */
-	private static function addon_filaments( int $print_id, array $filaments ): array {
-		return YeffoPrint_Print_Vault::settings( $print_id ) ? array_filter( $filaments, [ 'YeffoPrint_Print_Vault', 'is_pla' ] ) : $filaments;
+	/** The filaments every item offers, for every part and for lid text and images, keyed by ID: every active one. */
+	public static function offered_filaments(): array {
+		return self::get_filaments();
+	}
+
+	/* ---------- Materials ----------
+	 * PLA and PETG don't bond, so colors printed into one piece must all be
+	 * the same material. Which choices share a piece: on a YeffoVault its
+	 * PIECES map; on any other item each choice is a piece of its own, and
+	 * lid text and images print into the choice named like the add-on's
+	 * area ("Lid"). print-product.js keeps the page's picks to the same
+	 * rule; material_error() is what every order goes through.
+	 */
+
+	/** What a filament is made of, read from its name and line: "PETG Basic" => PETG. PLA unless it says otherwise. */
+	public static function material( array $filament ): string {
+		$text = $filament['name'] . ' ' . ( $filament['line'] ?? '' );
+		foreach ( self::MATERIALS as $material => $pattern ) {
+			if ( preg_match( $pattern, $text ) ) {
+				return $material;
+			}
+		}
+		return 'PLA';
+	}
+
+	/** The printed piece a color choice belongs to. Lid text and images are always part of the piece called 'lid'. */
+	private static function piece( int $print_id, string $name, string $part ): string {
+		if ( '' !== $part ) {
+			return YeffoPrint_Print_Vault::PIECES[ $part ] ?? $part;
+		}
+		return 0 === strcasecmp( trim( $name ), trim( self::get_addons( $print_id )['area'] ) ) ? 'lid' : 'own:' . $name;
+	}
+
+	/**
+	 * The in-stock filaments lid text or an image can print in on a lid of
+	 * this filament: the lid's own material. Empty when the lid's own color
+	 * is the only one, since nothing printed in it would show.
+	 *
+	 * @param int $lid_id 0 when the item has no color choice for that piece.
+	 */
+	public static function lid_filaments( int $lid_id ): array {
+		$filaments = array_filter( self::offered_filaments(), static fn( array $f ): bool => $f['in_stock'] );
+		if ( ! $lid_id ) {
+			return $filaments;
+		}
+		$lid  = get_post( $lid_id );
+		$lid  = $lid ? self::material( self::filament_data( $lid ) ) : 'PLA';
+		$same = array_filter( $filaments, static fn( array $f ): bool => $f['material'] === $lid );
+		return array_diff_key( $same, [ $lid_id => 1 ] ) ? $same : [];
+	}
+
+	/** The filament picked for the piece lid text and images print into, 0 when the item has no such choice. */
+	public static function lid_pick( int $print_id, array $picks ): int {
+		foreach ( $picks as $pick ) {
+			if ( 'lid' === self::piece( $print_id, (string) $pick['slot'], (string) ( $pick['part'] ?? '' ) ) ) {
+				return (int) $pick['filament_id'];
+			}
+		}
+		return 0;
+	}
+
+	/**
+	 * Null when every printed piece is one material, else what to change.
+	 *
+	 * @param array $picks  resolve_picks() result.
+	 * @param array $addons resolve_addons() result.
+	 */
+	public static function material_error( int $print_id, array $picks, array $addons ): ?\WP_Error {
+		$filaments = self::offered_filaments();
+		$area      = self::get_addons( $print_id )['area'];
+		$used      = []; // [ piece, what it's called, filament ID ]
+		foreach ( $picks as $pick ) {
+			$used[] = [ self::piece( $print_id, (string) $pick['slot'], (string) ( $pick['part'] ?? '' ) ), (string) $pick['slot'], (int) $pick['filament_id'] ];
+		}
+		/* translators: %s: where on the print, e.g. "lid" */
+		$text  = sprintf( __( 'your %s text', 'yeffoprint-core' ), strtolower( $area ) );
+		/* translators: %s: where on the print, e.g. "lid" */
+		$image = sprintf( __( 'your %s image', 'yeffoprint-core' ), strtolower( $area ) );
+		$used[] = [ 'lid', $text, (int) ( $addons['text_color']['filament_id'] ?? 0 ) ];
+		$used[] = [ 'lid', $image, (int) ( $addons['image_color']['filament_id'] ?? 0 ) ];
+		foreach ( $addons['image_style']['matches'] ?? [] as $match ) {
+			$used[] = [ 'lid', $image, (int) $match['filament_id'] ];
+		}
+
+		$first = []; // piece => [ name, material ]
+		foreach ( $used as [ $piece, $name, $id ] ) {
+			if ( ! isset( $filaments[ $id ] ) ) {
+				continue; // Nothing there, or resolve_picks() has already refused it.
+			}
+			$material = $filaments[ $id ]['material'];
+			if ( ! isset( $first[ $piece ] ) ) {
+				$first[ $piece ] = [ $name, $material ];
+			} elseif ( $first[ $piece ][1] !== $material ) {
+				return new \WP_Error(
+					'yeffoprint_print_materials',
+					/* translators: 1: part, e.g. "Lid", 2: its material, e.g. "PETG", 3: other part, 4: its material */
+					sprintf( __( '%1$s is %2$s and %3$s is %4$s. They print as one piece, and those two don’t stick to each other. Pick the same material for both.', 'yeffoprint-core' ), $first[ $piece ][0], $first[ $piece ][1], $name, $material ),
+					[ 'status' => 400 ]
+				);
+			}
+		}
+
+		$lid = self::lid_pick( $print_id, $picks );
+		if ( $lid && isset( $filaments[ $lid ] ) && ( '' !== $addons['text'] || $addons['image_id'] ) && ! self::lid_filaments( $lid ) ) {
+			return new \WP_Error(
+				'yeffoprint_print_materials',
+				/* translators: 1: filament name, 2: material, 3: where on the print, e.g. "lid" */
+				sprintf( __( '%1$s is our only %2$s filament, so text or an image on the %3$s wouldn’t show. Pick another %3$s color, or leave the text and image off.', 'yeffoprint-core' ), $filaments[ $lid ]['name'], $filaments[ $lid ]['material'], strtolower( $area ) ),
+				[ 'status' => 400 ]
+			);
+		}
+		return null;
+	}
+
+	/** The first in-stock filament's ID, or the first one's when none are. */
+	private static function first_available( array $colors ): int {
+		foreach ( $colors as $color ) {
+			if ( $color['in_stock'] ) {
+				return $color['id'];
+			}
+		}
+		return $colors[0]['id'] ?? 0;
 	}
 
 	/** An add-on's color: any in-stock filament this item offers for it. */
 	private static function resolve_addon_color( int $print_id, $filament_id, string $what ) {
-		$filaments   = self::addon_filaments( $print_id, self::get_filaments() );
+		$filaments   = self::offered_filaments();
 		$filament_id = absint( $filament_id );
 
 		if ( ! isset( $filaments[ $filament_id ] ) ) {

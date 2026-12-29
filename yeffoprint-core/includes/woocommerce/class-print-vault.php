@@ -97,6 +97,23 @@ class YeffoPrint_Print_Vault {
 		'latch'     => [ 'Latches', '', 'Cyan' ],
 	];
 
+	/**
+	 * Part => the printed piece it's part of. Colors of one piece print into
+	 * each other, so they have to be one material (YeffoPrint_Print_Meta::
+	 * material_error()). 'name' is set into the small front plate, which
+	 * prints in the base's color. A design's 'rim' and 'inside' are PLA only.
+	 */
+	public const PIECES = [
+		'lid'       => 'lid',
+		'lettering' => 'lid',
+		'base'      => 'base',
+		'name'      => 'base',
+		'insert'    => 'insert',
+		'ring3'     => 'insert',
+		'ring10'    => 'insert',
+		'latch'     => 'latch',
+	];
+
 	/** What the pen case calls its tray's parts, where that differs from PARTS. It has no second kind of ring. */
 	private const PEN_PARTS = [
 		'insert' => [ 'Pen insert', 'The tray that holds your pens. It lifts out', 'Cyan' ],
@@ -557,9 +574,9 @@ class YeffoPrint_Print_Vault {
 		);
 	}
 
-	/** Filaments that print together with PLA. PETG and TPU don't stick to it or need other settings. */
+	/** Special designs and a new item's starting colors stick to PLA. Customers can pick any material, one per piece (PIECES). */
 	public static function is_pla( array $filament ): bool {
-		return ! preg_match( '/petg|tpu|abs|asa|nylon/i', $filament['name'] . ' ' . $filament['line'] );
+		return 'PLA' === YeffoPrint_Print_Meta::material( $filament );
 	}
 
 	/* ---------- The order page's print file ---------- */
@@ -582,6 +599,8 @@ class YeffoPrint_Print_Vault {
 				'name' => (string) ( $pick['name'] ?? '' ),
 				// Frozen at checkout, so a filament removed later still has its color here.
 				'hex'  => YeffoPrint_Print_Meta::sanitize_hex( $pick['hex'] ?? '' ),
+				// Every YeffoVault was PLA before 0.9.106.
+				'material' => (string) ( $pick['material'] ?? 'PLA' ),
 			] : null;
 		};
 

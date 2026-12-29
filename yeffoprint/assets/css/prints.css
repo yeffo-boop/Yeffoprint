@@ -502,6 +502,16 @@
 	line-height: 1.3;
 }
 
+.yp-print-slot__note {
+	margin: 0.6rem 0 0;
+	font-size: var(--wp--preset--font-size--small);
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-print-slot__note[hidden] {
+	display: none;
+}
+
 .yp-print-slot__label span {
 	font-size: var(--wp--preset--font-size--small);
 	color: var(--wp--preset--color--charcoal);
