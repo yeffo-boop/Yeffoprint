@@ -5510,6 +5510,8 @@ a.ypn-floor__step:focus {
 .ypn-vault__photo a { color: inherit; text-decoration: underline; }
 .ypn-vault__photo.is-busy { opacity: 0.5; pointer-events: none; }
 .ypn-vault__acts { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ypn-vault__printer { display: inline-flex; align-items: center; gap: 8px; font-size: 13px; }
+.ypn-vault__printer select { width: auto; min-height: 40px; }
 .ypn-vault__status { font-weight: 600; }
 .ypn-vault__hint { opacity: 0.75; }
 @media (max-width: 640px) {

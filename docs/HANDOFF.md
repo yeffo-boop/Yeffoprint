@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: 30 mL slots, H3C sizes and the pick-your-slots YeffoCaddy (2026-12-29), branch claude/project-thread-r30o56, 0.9.116.** See docs/SITE.md "30 mL slots, H3C sizes and the YeffoCaddy". Tested on a throwaway WordPress install (all five pages, phone, cart, stand-in orders, print files, dashboard forms, the one-time update) and by slicing in PrusaSlicer; Jeff opened and sliced an H3C sample in Bambu Studio; nothing printed. Next: Jeff says merge, check both pages live and that print 526 changed; after a test print set the 30 mL hole in yeffovault-model.js if 37.5 mm is wrong.
+**Open: pick the printer for a print file (2026-12-29), branch claude/project-thread-r30o56, 0.9.117.** "Print on" beside Download print file. Tested on a throwaway WordPress install. Next: Jeff says merge, check it's live.
+
+**Open: 30 mL slots, H3C sizes and the pick-your-slots YeffoCaddy (PR #625, 0.9.116, merged 2026-12-29).** See docs/SITE.md. Next: after a test print set the 30 mL hole in yeffovault-model.js if 37.5 mm is wrong.
 
 **Open: stacking bins (2026-12-29), branch claude/project-thread-vjfe3c, 0.9.115.** See docs/SITE.md "Stacking bins". Jeff approved launching it. Tested on a throwaway WordPress install (page on desktop and phone, cart, order, print file, price editor, filament and box weights) and by slicing 96 sizes; nothing printed, no file opened in Bambu Studio. Next: check it's live and on sale, then Jeff's test print; if the stack or the panels are tight or loose set `K.clear` or `SWAP.cl` in stacking-bin.js.
 
