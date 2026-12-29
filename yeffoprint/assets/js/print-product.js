@@ -275,13 +275,16 @@
 	/* ---------- YeffoVault slot counts (class-print-vault.php) ---------- */
 
 	var vaultEl = root.querySelector( '[data-yp-vault]' );
-	// 3 mL and 10 mL slots, or pens, needles and alcohol pad pockets on the pen case.
+	// 3 mL, 10 mL and 30 mL slots (then the YeffoCaddy's wide and narrow cups), or pens, needles and alcohol pad pockets on the pen case.
 	var vaultInputs = vaultEl ? Array.prototype.slice.call( vaultEl.querySelectorAll( '[data-yp-vault-count]' ) ) : [];
 	var holdsPens = !! vaultEl && 'pens' === vaultEl.getAttribute( 'data-holds' );
 	// The storage box: a size and an insert, both radio buttons.
 	var holdsGear = !! vaultEl && 'gear' === vaultEl.getAttribute( 'data-holds' );
+	// The YeffoCaddy: vial slots and cups, always with a tray, rounded up to a whole dollar.
+	var holdsCaddy = !! vaultEl && 'caddy' === vaultEl.getAttribute( 'data-holds' );
+	var holdsVials = !! vaultEl && ! holdsPens && ! holdsGear && ! holdsCaddy;
 	var vaultNote = root.querySelector( '[data-yp-vault-note]' );
-	// Index = 3 mL slots, value = the most 10 mL slots that fit beside them.
+	// Slots and cups stand in columns: { columns: [ { wide, rows } ], gap between sizes, cups, room }, all in mm.
 	// Pen case: [ pens - 1 ][ pad pockets ] = the most needles, -1 when that many pockets don't fit.
 	var vaultLimits = vaultEl ? JSON.parse( vaultEl.getAttribute( 'data-limits' ) ) : [];
 
@@ -322,7 +325,12 @@
 				n[ 2 ] ? n[ 2 ] + ' alcohol pad ' + ( 1 === n[ 2 ] ? 'pocket' : 'pockets' ) : ''
 			].filter( Boolean ).join( ' + ' );
 		}
-		return [ n[ 0 ] ? n[ 0 ] + ' x 3 mL' : '', n[ 1 ] ? n[ 1 ] + ' x 10 mL' : '' ].filter( Boolean ).join( ' + ' );
+		var parts = [ '3 mL', '10 mL', '30 mL' ].map( function ( vial, i ) { return n[ i ] ? n[ i ] + ' x ' + vial : ''; } );
+		if ( holdsCaddy ) {
+			parts.push( n[ 3 ] ? n[ 3 ] + ( 1 === n[ 3 ] ? ' wide cup' : ' wide cups' ) : '', n[ 4 ] ? n[ 4 ] + ( 1 === n[ 4 ] ? ' narrow cup' : ' narrow cups' ) : '' );
+			parts.push( parts.some( Boolean ) ? 'tray' : '' );
+		}
+		return parts.filter( Boolean ).join( ' + ' );
 	}
 
 	/** The pen case: pens come first, then pad pockets, and the needles take the room that's left. */
@@ -336,19 +344,28 @@
 		n[ 1 ] = Math.min( n[ 1 ], most[ n[ 2 ] ] );
 	}
 
-	/** Keeps the counts to a case that prints, leaving the count being changed alone when it can. */
-	function limitVials( n, changed ) {
-		var most = Math.max.apply( null, vaultLimits );
-		n[ 0 ] = Math.min( n[ 0 ], vaultLimits.length - 1 );
-		n[ 1 ] = Math.min( n[ 1 ], most );
-		if ( n[ 1 ] > Math.max( 0, vaultLimits[ n[ 0 ] ] ) && n[ 0 ] + n[ 1 ] > 0 ) {
-			if ( vaultInputs[ 1 ] === changed ) {
-				while ( n[ 0 ] > 0 && n[ 1 ] > vaultLimits[ n[ 0 ] ] ) {
-					n[ 0 ]--;
+	/** Whether these slots and cups print in one piece. fits() and caddy_fits() in class-print-vault.php. */
+	function vialsFit( n ) {
+		var cups = vaultLimits.cups, slots = 0, tower = 0;
+		vaultLimits.columns.forEach( function ( column, i ) {
+			if ( n[ i ] ) {
+				var wide = Math.ceil( n[ i ] / column.rows ) * column.wide;
+				if ( cups && i >= cups.from ) {
+					tower += wide;
+				} else {
+					slots += wide + ( slots ? vaultLimits.gap : 0 );
 				}
-			} else if ( n[ 0 ] > 0 ) {
-				n[ 1 ] = vaultLimits[ n[ 0 ] ];
 			}
+		} );
+		return slots + ( tower ? tower + cups.wall + ( slots ? cups.beside : 0 ) : 0 ) <= vaultLimits.room;
+	}
+
+	/** Lowers the count being changed until it fits beside the others. */
+	function limitVials( n, changed ) {
+		var at = Math.max( 0, vaultInputs.indexOf( changed ) );
+		n[ at ] = Math.min( n[ at ], parseInt( vaultInputs[ at ].max, 10 ) );
+		while ( n[ at ] > 0 && ! vialsFit( n ) ) {
+			n[ at ]--;
 		}
 	}
 
@@ -366,12 +383,12 @@
 			}
 		} );
 		var note = '';
-		if ( ! ( n[ 0 ] + n[ 1 ] ) ) {
-			note = 'Add at least one slot.';
+		if ( ! vaultSize() ) {
+			note = holdsCaddy ? 'Add at least one slot or cup.' : 'Add at least one slot.';
 		} else if ( ! before[ 0 ] && holdsPens ) {
 			note = 'This case holds at least one pen.';
 		} else if ( n.join() !== before.join() ) {
-			note = 'That’s as many as one case holds, so we set it to ' + vaultSize() + '. Need more? Add a second case.';
+			note = 'That’s as many as one ' + ( holdsCaddy ? 'caddy' : 'case' ) + ' holds, so we set it to ' + vaultSize() + '. Need more? Add a second one.';
 		}
 		vaultNote.textContent = note;
 		vaultNote.classList.toggle( 'is-warning', !! note );
@@ -409,7 +426,7 @@
 				return { box: { box: gearPick( 'vault_box' ).value, set: gearPick( 'vault_insert' ).value } };
 			}
 			var n = vaultCounts();
-			return holdsPens ? { pens: { pens: n[ 0 ], needles: n[ 1 ], pads: n[ 2 ] } } : { n3: n[ 0 ], n10: n[ 1 ] };
+			return holdsPens ? { pens: { pens: n[ 0 ], needles: n[ 1 ], pads: n[ 2 ] } } : { n3: n[ 0 ], n10: n[ 1 ], n30: n[ 2 ] };
 		};
 		root.addEventListener( 'yp:vault-photo', function () { update(); } );
 	}
@@ -423,7 +440,7 @@
 		if ( holdsGear && ( ( 'insert' === part && ! gearPick( 'vault_insert' ).value ) || ( 'ring3' === part && /^(bins)?$/.test( gearPick( 'vault_insert' ).value ) ) ) ) {
 			return true;
 		}
-		return !! vaultEl && ( ( ! holdsPens && ! holdsGear && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) ) ) || ( 'name' === part && ! addonOn( frontAddon ) ) );
+		return !! vaultEl && ( ( holdsVials && ( ( 'ring3' === part && ! vaultCounts()[ 0 ] ) || ( 'ring10' === part && ! vaultCounts()[ 1 ] ) || ( 'ring30' === part && ! vaultCounts()[ 2 ] ) ) ) || ( 'name' === part && ! addonOn( frontAddon ) ) );
 	}
 
 	/** Everything on the lid prints together, so it can use only as many colors as the printer loads. */
@@ -763,7 +780,8 @@
 			return ( parseFloat( gearPick( 'vault_box' ).getAttribute( 'data-price' ) ) || 0 ) + insertPrice( gearPick( 'vault_insert' ) );
 		}
 		if ( vaultEl ) {
-			return vaultCounts().reduce( function ( sum, n, i ) { return sum + n * ( parseFloat( vaultInputs[ i ].getAttribute( 'data-each' ) ) || 0 ); }, basePrice );
+			var slots = vaultCounts().reduce( function ( sum, n, i ) { return sum + n * ( parseFloat( vaultInputs[ i ].getAttribute( 'data-each' ) ) || 0 ); }, basePrice );
+			return holdsCaddy ? Math.ceil( Math.round( slots * 100 ) / 100 ) : slots;
 		}
 		if ( ! sizesEl ) {
 			return basePrice;
@@ -957,7 +975,7 @@
 		if ( rotateOut && rotateInput ) {
 			rotateOut.textContent = rotateInput.value + '°';
 		}
-		var parts = vaultEl ? [ vaultSize() || 'No slots yet' ] : sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
+		var parts = vaultEl ? [ vaultSize() || ( holdsCaddy ? 'Nothing picked yet' : 'No slots yet' ) ] : sizesEl ? [ 'Size ' + ( pickedSize() || '(not picked)' ) ] : [];
 
 		if ( holdsGear ) {
 			renderInserts();
@@ -1209,7 +1227,7 @@
 		}
 
 		if ( vaultEl && ! vaultSize() ) {
-			setStatus( holdsPens ? 'Pick how many pens your case should hold.' : 'Pick how many vial slots you need.', true );
+			setStatus( holdsPens ? 'Pick how many pens your case should hold.' : holdsCaddy ? 'Pick at least one vial slot or cup.' : 'Pick how many vial slots you need.', true );
 			vaultEl.scrollIntoView( { block: 'center', behavior: 'smooth' } );
 			return;
 		}

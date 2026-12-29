@@ -1330,6 +1330,29 @@
 	grid-column: 1 / -1;
 }
 
+/* Vial slots: three in a row, and the YeffoCaddy's two cups under them. */
+.yp-vault__counters--vials {
+	grid-template-columns: repeat(6, minmax(0, 1fr));
+}
+
+.yp-vault__counters--vials .yp-vault__counter {
+	grid-column: span 2;
+}
+
+.yp-vault__counters--vials .yp-vault__counter:nth-child(n + 4) {
+	grid-column: span 3;
+}
+
+@media (max-width: 600px) {
+	.yp-vault__counters--vials .yp-vault__counter {
+		grid-column: span 3;
+	}
+
+	.yp-vault__counters--vials .yp-vault__counter:nth-child(3) {
+		grid-column: 1 / -1;
+	}
+}
+
 .yp-vault__counter {
 	padding: 0.85rem;
 	border: 1px solid var(--wp--preset--color--light-gray);

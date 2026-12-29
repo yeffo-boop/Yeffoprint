@@ -22,7 +22,7 @@
 	var COMING = [ { style: 'carry', title: 'YeffoVault Carry' }, { style: 'stack', title: 'YeffoVault Stack' } ];
 	var PLACES = {
 		lid: { title: 'Picture on the lid', on: 'lid', parts: [ 'lid', 'lettering', 'inside' ] },
-		tray: { title: 'Picture across the tray', on: 'insert', parts: [ 'insert', 'ring3', 'ring10' ] }
+		tray: { title: 'Picture across the tray', on: 'insert', parts: [ 'insert', 'ring3', 'ring10', 'ring30' ] }
 	};
 	var HINTS = {
 		name: 'Used only when a customer adds front text',
@@ -125,7 +125,7 @@
 			var dark = like( 'black', 0 ), light = like( 'white', 1 );
 			return {
 				id: '', name: '', note: '', price: 10, live: false, inside: '', thumb: 0, skip: [], lid: null, tray: null,
-				parts: { lid: dark, lettering: light, base: dark, name: light, insert: light, ring3: light, ring10: light, latch: dark, rim: 0, inside: light }
+				parts: { lid: dark, lettering: light, base: dark, name: light, insert: light, ring3: light, ring10: light, ring30: light, latch: dark, rim: 0, inside: light }
 			};
 		}
 

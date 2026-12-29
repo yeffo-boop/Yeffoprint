@@ -2,10 +2,11 @@
  * YeffoVault background worker: runs the solid modeller off the main thread.
  *
  * In : { id, kind: 'preview' | 'print', order }
- *      order = { style, n3, n10, colors: { part: '#rrggbb' or filament id }, art: what art() in yeffovault-art.js returned }
+ *      order = { style, n3, n10, n30, colors: { part: '#rrggbb' or filament id }, art: what art() in yeffovault-art.js returned }
  *      photo: true = the lid is a frame for a photo tile (class-vault-photo.php).
  *      The pen case sends pens: { pens, needles, pads } in place of n3 and n10,
- *      the storage box { box: 's' | 'm' | 'l', set: 'bins' | 'batteries' | 'cards' | '' } as box.
+ *      the storage box { box: 's' | 'm' | 'l', set: 'bins' | 'batteries' | 'cards' | '' } as box,
+ *      the YeffoCaddy { n3, n10, n30, wide, narrow } as caddy.
  *      A detail in the same color as the part it sits on is cut in instead of
  *      set in, so colors decide the shape too (see inlays()).
  * Out: { id, ok, ... } or { id, error }
@@ -43,8 +44,11 @@ async function engine() {
 /** Which details are their own color. */
 export function inlays(colors) {
 	const own = (part, on) => !!colors[part] && !!colors[on] && colors[part] !== colors[on];
-	return { lid: own('lettering', 'lid'), name: own('name', 'base'), ring3: own('ring3', 'insert'), ring10: own('ring10', 'insert'), rim: own('rim', 'base') };
+	return { lid: own('lettering', 'lid'), name: own('name', 'base'), ring3: own('ring3', 'insert'), ring10: own('ring10', 'insert'), ring30: own('ring30', 'insert'), rim: own('rim', 'base') };
 }
+
+/** What the case holds, the way layout() and build() take it. */
+const holds = (o) => [o.caddy ? { caddy: o.caddy } : o.box || o.pens || o.n3, o.n10, o.n30 || 0];
 
 /** One piece as triangles for three.js, smooth where faces nearly meet, plate faces first. */
 function mesh(v, piece, L) {
@@ -85,6 +89,7 @@ function mesh(v, piece, L) {
 
 /** Where something standing in a slot touches down: the bottom of a vial, needle or pad slot, the V under a pen. */
 function rest(v, L, { type, dep }) {
+	if (L.caddy) return L.S.floor;
 	const face = L.S.floor + 0.2 + L.ins;
 	if (L.box) return dep ? face - dep : L.S.floor;
 	if ('pen' === type) return face - v.N.straight - v.N.r;
@@ -94,39 +99,43 @@ function rest(v, L, { type, dep }) {
 
 async function preview(order) {
 	const v = await engine();
-	const o = v.build(order.style, order.box || order.pens || order.n3, order.n10, { inlay: inlays(order.colors), art: order.art, photo: !!order.photo });
+	const o = v.build(order.style, ...holds(order), { inlay: inlays(order.colors), art: order.art, photo: !!order.photo });
 	if (!o) return { ok: false, tooBig: true };
 	const L = o.L;
 	const parts = v
 		.assembled(o)
 		.concat(v.screwSolids(o).map((s) => ({ name: 'screw', lid: s.lid, m: s.m })))
 		.map((p) => mesh(v, p, L));
+	const size = { w: L.w, d: L.d, h: L.H };
+	const slots = L.slots.map((s) => ({ type: s.type, x: s.x, y: rest(v, L, s), z: -s.y, w: s.w, d: s.d }));
+	if (L.caddy) return { ok: true, parts, size, slots, area: null, photo: null, hinge: { y: L.H, z: 0 } };
 	const area = v.artArea(L);
 	const tile = order.photo ? v.photoArea(L) : null;
 	return {
 		ok: true,
 		parts,
-		size: { w: L.w, d: L.d, h: L.H },
+		size,
 		area,
 		// Where the photo tile's face ends up, for the page to draw it.
 		photo: tile ? { w: tile.tw, h: tile.th, top: L.H - v.PHOTO.lip } : null,
 		hinge: { y: L.RIM, z: -(L.d / 2 + v.C.hingeOut) },
-		slots: L.slots.map((s) => ({ type: s.type, x: s.x, y: rest(v, L, s), z: -s.y, w: s.w, d: s.d })),
+		slots,
 	};
 }
 
 async function area(order) {
 	const v = await engine();
-	const L = v.layout(order.style, order.box || order.pens || order.n3, order.n10);
+	const L = v.layout(order.style, ...holds(order));
+	if (L && L.caddy) return { ok: true }; // Nothing to decorate.
 	return L ? { ok: true, area: v.artArea(L), front: v.frontArea(L), tray: v.trayArea(L), inside: v.insideArea(L), photo: v.photoArea(L) } : { ok: false, tooBig: true };
 }
 
 async function print(order, settings) {
 	const v = await engine();
-	const o = v.build(order.style, order.box || order.pens || order.n3, order.n10, { inlay: inlays(order.colors), art: order.art, photo: !!order.photo });
+	const o = v.build(order.style, ...holds(order), { inlay: inlays(order.colors), art: order.art, photo: !!order.photo });
 	if (!o) return { ok: false, tooBig: true };
-	const profile = await fetch(url('p1s-settings.json')).then((r) => r.json());
-	const out = await loaded.file.project(o, order, profile, settings || {});
+	const [P1S, H3C] = await Promise.all(['p1s-settings.json', 'h3c-settings.json'].map((file) => fetch(url(file)).then((r) => r.json())));
+	const out = await loaded.file.project(o, order, { P1S, H3C }, settings || {});
 	return Object.assign({ ok: true, screws: v.screwSolids(o).map((s) => s.len) }, out);
 }
 

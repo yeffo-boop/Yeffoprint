@@ -1,15 +1,23 @@
 /**
- * Writes a YeffoVault as a Bambu Studio project for the P1S: laid out on
+ * Writes a YeffoVault or YeffoCaddy as a Bambu Studio project: laid out on
  * plates, every piece on its own filament slot, supports off.
  *
- * p1s-settings.json is Jeff's own project settings saved for one filament;
- * its `perFilament` keys are repeated once per color used.
+ * It is made for the P1S whenever every plate fits it, and for the H3C when a
+ * piece is bigger or a plate has more colors than the P1S loads. p1s-settings.json
+ * and h3c-settings.json are Jeff's own project settings, each saved for one
+ * filament; their `perFilament` keys are repeated once per color used. A file
+ * without them opens as loose shapes: no plates, one color. The H3C's walls,
+ * layers and infill are set to the P1S file's, so a case is as strong and
+ * weighs the same from either.
  */
-const BED = 256;
-const STEP = 307.2; // how far apart Bambu Studio places plates
 const EDGE = 5; // keep this far from the plate's edge
-const CORNER = { x: 19, y: 29 }; // the P1S can't print in its front left corner
-const TOWER = { y: 216, front: 208 }; // the color change tower stands behind the parts
+// step = how far apart Bambu Studio places plates (the plate plus a fifth), corner = where it can't print, tower = where the color change tower stands
+const PRINTERS = {
+	P1S: { w: 256, d: 256, colors: 4, corner: { x: 19, y: 29 }, tower: { x: 110, y: 216, front: 208 } },
+	// Nine tools, eight of them for ordinary 1.75 mm filament. Its tower is wider.
+	H3C: { w: 330, d: 320, colors: 8, corner: { x: 0, y: 0 }, tower: { x: 135, y: 255, front: 247 } },
+};
+const STEP = 1.2;
 const APP = '02.09.02.62';
 const NS =
 	'xmlns="http://schemas.microsoft.com/3dmanufacturing/core/2015/02" xmlns:BambuStudio="http://schemas.bambulab.com/package/2021" xmlns:p="http://schemas.microsoft.com/3dmanufacturing/production/2015/06" requiredextensions="p"';
@@ -32,6 +40,7 @@ const TITLES = {
 	tray: 'Insert picture',
 	ring3: '3 mL rings',
 	ring10: '10 mL rings',
+	ring30: '30 mL rings',
 	latch: 'Latch',
 	Handle: 'Handle',
 	Foot: 'Foot (glue into the base)',
@@ -58,7 +67,7 @@ function bounds(solids) {
  * colors. PLA and PETG never share a plate: they need different temperatures
  * and don't stick to each other. materials = { color key: 'PLA' | 'PETG' | … }.
  */
-export function plan(o, colors, maxColors, materials = {}) {
+export function plan(o, colors, maxColors, materials = {}, printer = PRINTERS.P1S) {
 	const objects = [];
 	const add = (name, parts, brim) => {
 		const pieces = parts.flatMap((part) => o.parts.filter(([n]) => n === part).slice(0, 1));
@@ -71,9 +80,15 @@ export function plan(o, colors, maxColors, materials = {}) {
 		box: bounds(pieces.map(([, m]) => m)),
 	});
 	const own = (kind) => o.parts.map(([n]) => n).filter((n) => n.startsWith(kind)); // 'image:12' = the piece in filament 12
+	if (o.L.caddy) {
+		add('YeffoCaddy', ['base']);
+		const plates = [{ name: '1 YeffoCaddy', objects, colors: [objects[0].pieces[0].color] }];
+		plates[0].at = place(plates[0], printer);
+		return plates;
+	}
 	add('Lid', ['lid', 'lettering', 'text', 'image', ...own('image:'), 'inside']);
 	add('Base', ['base', 'rim']);
-	add(titleOf('insert', o.L), ['insert', 'ring3', 'ring10', ...own('tray:')]);
+	add(titleOf('insert', o.L), ['insert', 'ring3', 'ring10', 'ring30', ...own('tray:')]);
 	const small = [];
 	o.parts.filter(([n]) => 'latch' === n).forEach((p, i) => small.push(object('Latch ' + (i + 1), [p], true)));
 	o.parts.filter(([n]) => 'Handle' === n).forEach((p) => small.push(object('Handle', [p], false)));
@@ -96,7 +111,7 @@ export function plan(o, colors, maxColors, materials = {}) {
 	groups.forEach((group, name) => {
 		const say = (what) => plates.length + 1 + ' ' + what + (groups.size > 1 ? ' (' + name + ')' : '');
 		const tray = group.includes(insert);
-		const shared = place({ objects: group });
+		const shared = place({ objects: group }, printer);
 		if (!tray || 1 === group.length || (used(group).size <= maxColors && shared && shared.tower)) {
 			plates.push({ name: say(!tray ? 'Small parts' : 1 === group.length ? 'Insert' : 'Insert and small parts'), objects: group });
 		} else {
@@ -113,13 +128,13 @@ export function plan(o, colors, maxColors, materials = {}) {
 	});
 	plates.forEach((plate) => {
 		plate.colors = [...used(plate.objects)];
-		plate.at = place(plate);
+		plate.at = place(plate, printer);
 	});
 	return plates;
 }
 
 /** Centers for a plate's objects: the big one behind, small ones in a row in front. Null when they don't fit. */
-export function place(plate) {
+export function place(plate, { w: bedW, d: bedD, corner, tower } = PRINTERS.P1S) {
 	const multi = new Set(plate.objects.flatMap((x) => x.pieces.map((p) => p.color))).size > 1;
 	const [big, ...rest] = plate.objects.map((x) => x.box);
 	const rowW = rest.reduce((s, b) => s + b.w, 0) + Math.max(0, rest.length - 1) * 14;
@@ -128,23 +143,23 @@ export function place(plate) {
 	const d = big.d + rowD;
 	const tries = [];
 	// Room for the tower behind when more than one color prints; otherwise the middle of the plate.
-	const back = multi ? TOWER.front : BED - EDGE;
+	const back = multi ? tower.front : bedD - EDGE;
 	const mid = (lo, hi, size) => (lo + hi - size) / 2;
-	tries.push([mid(0, BED, w), mid(EDGE, back, d), back]);
-	tries.push([mid(0, BED, w), Math.max(CORNER.y, mid(EDGE, back, d)), back]);
-	tries.push([Math.max(CORNER.x, mid(0, BED, w)), mid(EDGE, back, d), back]);
-	tries.push([mid(0, BED, w), Math.max(CORNER.y, mid(EDGE, BED - EDGE, d)), BED - EDGE]);
-	tries.push([Math.max(CORNER.x, mid(0, BED, w)), mid(EDGE, BED - EDGE, d), BED - EDGE]);
+	tries.push([mid(0, bedW, w), mid(EDGE, back, d), back]);
+	tries.push([mid(0, bedW, w), Math.max(corner.y, mid(EDGE, back, d)), back]);
+	tries.push([Math.max(corner.x, mid(0, bedW, w)), mid(EDGE, back, d), back]);
+	tries.push([mid(0, bedW, w), Math.max(corner.y, mid(EDGE, bedD - EDGE, d)), bedD - EDGE]);
+	tries.push([Math.max(corner.x, mid(0, bedW, w)), mid(EDGE, bedD - EDGE, d), bedD - EDGE]);
 	for (const [x0, y0, limit] of tries) {
-		if (x0 < EDGE || y0 < EDGE - 0.01 || x0 + w > BED - EDGE || y0 + d > limit + 0.01) continue;
+		if (x0 < EDGE - 0.01 || y0 < EDGE - 0.01 || x0 + w > bedW - EDGE + 0.01 || y0 + d > limit + 0.01) continue;
 		const at = [[x0 + w / 2, y0 + rowD + big.d / 2]];
 		let x = x0 + (w - rowW) / 2;
 		rest.forEach((b) => {
 			at.push([x + b.w / 2, y0 + b.d / 2]);
 			x += b.w + 14;
 		});
-		const clear = plate.objects.every((q, i) => at[i][0] - q.box.w / 2 >= CORNER.x - 0.01 || at[i][1] - q.box.d / 2 >= CORNER.y - 0.01);
-		if (clear) return { at, tower: !multi || limit === TOWER.front };
+		const clear = plate.objects.every((q, i) => at[i][0] - q.box.w / 2 >= corner.x - 0.01 || at[i][1] - q.box.d / 2 >= corner.y - 0.01);
+		if (clear) return { at, tower: !multi || limit === tower.front };
 	}
 	return null;
 }
@@ -193,7 +208,7 @@ const PETG = {
 	filament_dev_ams_drying_time: '8',
 };
 
-function projectSettings(profile, slots, tower, plates) {
+function projectSettings(profile, printer, slots, tower, plates) {
 	const hexes = slots.map((c) => c.hex);
 	const n = hexes.length;
 	const s = JSON.parse(JSON.stringify(profile.settings));
@@ -203,24 +218,33 @@ function projectSettings(profile, slots, tower, plates) {
 	});
 	s.filament_colour = hexes.map((h) => h.toUpperCase());
 	s.filament_self_index = hexes.flatMap((_, i) => [String(i + 1), String(i + 1)]);
+	if ('H3C' === printer) {
+		s.filament_multi_colour = s.filament_colour;
+		// "name:values of filament 1,values of filament 2,…"
+		s.filament_dev_value_count = s.filament_dev_value_count.map((row) => row + (',' + row.split(':')[1]).repeat(n - 1));
+	}
 	s.flush_volumes_matrix = hexes.flatMap((a, i) => hexes.map((b, j) => (i === j ? '0' : String(flush(a, b)))));
 	s.inherits_group = Array(n + 2).fill('');
 	s.different_settings_to_system = [profile.settings.different_settings_to_system[0], ...Array(n + 1).fill('')];
 	s.enable_prime_tower = tower ? '1' : '0';
-	s.wipe_tower_x = plates.map(() => '110');
-	s.wipe_tower_y = plates.map(() => String(TOWER.y));
+	s.wipe_tower_x = plates.map(() => String(PRINTERS[printer].tower.x));
+	s.wipe_tower_y = plates.map(() => String(PRINTERS[printer].tower.y));
 	return JSON.stringify(s, null, 4);
 }
 
 /**
  * o        what model build() returned
  * order    { title, colors: { part: key }, palette: { key: { hex, name, material } } }
+ * profiles { P1S, H3C } p1s-settings.json and h3c-settings.json
  * settings { maxColors } how many spools the printer can load at once
- * Returns { blob, plates: [ { name, colors: [ key ] } ], tower }
+ * Returns { blob, plates: [ { name, colors: [ key ] } ], tower, printer: 'P1S' | 'H3C' }
  */
-export async function project(o, order, profile, { maxColors = 3 } = {}) {
+export async function project(o, order, profiles, { maxColors = 3 } = {}) {
 	const materials = Object.fromEntries(Object.entries(order.palette).map(([key, c]) => [key, c.material]));
-	const plates = plan(o, order.colors, maxColors, materials);
+	const planFor = (name) => plan(o, order.colors, Math.min(maxColors, PRINTERS[name].colors), materials, PRINTERS[name]);
+	let printer = 'P1S';
+	let plates = planFor(printer);
+	if (plates.some((p) => !p.at || p.colors.length > PRINTERS.P1S.colors)) plates = planFor((printer = 'H3C'));
 	const lost = plates.find((p) => !p.at);
 	if (lost) throw new Error(lost.name + ' does not fit on the plate');
 	const keys = [...new Set(plates.flatMap((p) => p.colors))];
@@ -237,8 +261,8 @@ export async function project(o, order, profile, { maxColors = 3 } = {}) {
 	let plateXml = '';
 
 	plates.forEach((plate, pi) => {
-		const ox = (pi % cols) * STEP;
-		const oy = -Math.floor(pi / cols) * STEP;
+		const ox = (pi % cols) * PRINTERS[printer].w * STEP;
+		const oy = -Math.floor(pi / cols) * PRINTERS[printer].d * STEP;
 		let instances = '';
 		plate.objects.forEach((obj, oi) => {
 			const [px, py] = plate.at.at[oi];
@@ -296,13 +320,13 @@ export async function project(o, order, profile, { maxColors = 3 } = {}) {
 	);
 	files.push(
 		['Metadata/model_settings.config', `${XML}<config>\n${config}${plateXml}  <assemble>\n  </assemble>\n</config>\n`],
-		['Metadata/project_settings.config', projectSettings(profile, keys.map((k) => order.palette[k]), tower, plates)],
+		['Metadata/project_settings.config', projectSettings(profiles[printer], printer, keys.map((k) => order.palette[k]), tower, plates)],
 		[
 			'Metadata/slice_info.config',
 			`${XML}<config>\n  <header>\n    <header_item key="X-BBL-Client-Type" value="slicer"/>\n    <header_item key="X-BBL-Client-Version" value="${APP}"/>\n  </header>\n</config>\n`,
 		]
 	);
-	return { blob: await zip(files), tower, plates: plates.map((p) => ({ name: p.name, colors: p.colors })), slots: keys };
+	return { blob: await zip(files), tower, printer, plates: plates.map((p) => ({ name: p.name, colors: p.colors })), slots: keys };
 }
 
 /* ---------- A small zip writer ---------- */

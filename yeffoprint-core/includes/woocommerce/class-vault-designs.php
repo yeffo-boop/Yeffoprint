@@ -33,7 +33,7 @@ class YeffoPrint_Vault_Designs {
 	/** What prints together, so shares the printer's spools. */
 	private const PLATES = [
 		'lid'  => [ 'lid', 'lettering', 'inside' ],
-		'tray' => [ 'insert', 'ring3', 'ring10' ],
+		'tray' => [ 'insert', 'ring3', 'ring10', 'ring30' ],
 	];
 
 	/* ---------- Saved designs ---------- */
@@ -56,6 +56,8 @@ class YeffoPrint_Vault_Designs {
 		foreach ( array_merge( array_keys( YeffoPrint_Print_Vault::PARTS ), self::EXTRA_PARTS ) as $part ) {
 			$parts[ $part ] = absint( $value['parts'][ $part ] ?? 0 );
 		}
+		// Designs from before the 30 mL slots.
+		$parts['ring30'] = $parts['ring30'] ?: $parts['ring10'];
 		return [
 			'id'     => (string) preg_replace( '/[^a-z0-9]/', '', (string) ( $value['id'] ?? '' ) ),
 			'name'   => mb_substr( trim( sanitize_text_field( (string) ( $value['name'] ?? '' ) ) ), 0, 40 ),
@@ -282,7 +284,7 @@ class YeffoPrint_Vault_Designs {
 	public static function problem( array $design, int $print_id, ?array $filaments = null ): string {
 		$settings  = YeffoPrint_Print_Vault::settings( $print_id );
 		$filaments = $filaments ?? YeffoPrint_Print_Meta::get_filaments();
-		if ( ! $settings || in_array( $print_id, $design['skip'], true ) ) {
+		if ( ! YeffoPrint_Print_Vault::is_case( $settings ) || in_array( $print_id, $design['skip'], true ) ) {
 			return __( 'Turned off for this case', 'yeffoprint-core' );
 		}
 		foreach ( self::filament_ids( $design ) as $id ) {
@@ -346,7 +348,7 @@ class YeffoPrint_Vault_Designs {
 	/** The designs a customer can pick on this item, ready for the page and its live preview. */
 	public static function for_item( int $print_id ): array {
 		$designs = array_filter( self::all(), static fn( array $d ): bool => $d['live'] );
-		if ( ! $designs || ! YeffoPrint_Print_Vault::settings( $print_id ) ) {
+		if ( ! $designs || ! YeffoPrint_Print_Vault::is_case( YeffoPrint_Print_Vault::settings( $print_id ) ) ) {
 			return [];
 		}
 		$filaments = YeffoPrint_Print_Meta::get_filaments();
@@ -454,7 +456,7 @@ class YeffoPrint_Vault_Designs {
 		$items     = [];
 		foreach ( get_posts( [ 'post_type' => 'yp_print', 'post_status' => [ 'publish', 'draft' ], 'posts_per_page' => -1, 'orderby' => 'menu_order', 'order' => 'ASC', 'meta_key' => YeffoPrint_Print_Vault::META ] ) as $post ) {
 			$settings = YeffoPrint_Print_Vault::settings( $post->ID );
-			if ( $settings ) {
+			if ( YeffoPrint_Print_Vault::is_case( $settings ) ) {
 				$items[] = [
 					'id'         => $post->ID,
 					'title'      => $post->post_title,

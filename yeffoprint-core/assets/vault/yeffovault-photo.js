@@ -21,7 +21,7 @@ export async function area(style, pick) {
 		const model = await import(new URL('yeffovault-model.js' + new URL(import.meta.url).search, import.meta.url).href);
 		vault = model.createVault({});
 	}
-	const L = vault.layout(style, pick.box || pick.pens || pick.n3, pick.n10);
+	const L = vault.layout(style, pick.box || pick.pens || pick.n3, pick.n10, pick.n30);
 	const a = L && vault.photoArea(L);
 	return a ? { w: a.w, h: a.h } : null;
 }

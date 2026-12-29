@@ -248,6 +248,10 @@
 			var vault = meta[ META.vault ] && meta[ META.vault ].style ? meta[ META.vault ] : null;
 			var holdsPens = !! vault && 'pens' === vault.holds;
 			var holdsGear = !! vault && 'gear' === vault.holds;
+			var holdsCaddy = !! vault && 'caddy' === vault.holds;
+			var slotPrice = function ( key, amount, label ) {
+				return '<div class="yp-field"><label for="yp-pr-vault-' + key + '">' + label + '</label><input type="number" step="0.01" min="0" id="yp-pr-vault-' + key + '" name="vault_' + key + '" value="' + ( parseFloat( amount ) || 0 ) + '" /></div>';
+			};
 			// The storage box's inserts, in the page's order (INSERTS in class-print-vault.php).
 			var GEAR = [ [ 'bins', 'Compartments' ], [ 'batteries', 'Batteries' ], [ 'cards', 'Memory cards' ] ];
 			var gearPrice = function ( key, size, amount, label ) {
@@ -297,15 +301,15 @@
 							'<div class="yp-field"><label for="yp-pr-desc">Description</label><textarea id="yp-pr-desc" name="description" rows="3">' + YP.escapeHtml( isEdit ? ( print.content.raw || '' ).replace( /<[^>]+>/g, '' ).trim() : '' ) + '</textarea></div>' +
 							( vault ?
 								( holdsGear ? gearHtml() : '' ) +
-								'<div class="yp-field"><label>' + ( holdsGear ? 'Printing' : 'YeffoVault slots' ) + '</label>' +
-									( holdsGear ? '' : '<p class="yp-field__hint">' + ( holdsPens ? 'Customers pick how many pens, needles and alcohol pad pockets they need. The price is the base price plus this for every pen, the first one too.' : 'Customers pick how many 3 mL and 10 mL slots they need. The price is the base price plus these.' ) + '</p>' ) +
+								'<div class="yp-field"><label>' + ( holdsGear ? 'Printing' : holdsCaddy ? 'YeffoCaddy slots' : 'YeffoVault slots' ) + '</label>' +
+									( holdsGear ? '' : '<p class="yp-field__hint">' + ( holdsPens ? 'Customers pick how many pens, needles and alcohol pad pockets they need. The price is the base price plus this for every pen, the first one too.' : holdsCaddy ? 'Customers pick vial slots and cups. The price is the base price plus these, rounded up to a whole dollar. The tray is always included.' : 'Customers pick how many 3 mL, 10 mL and 30 mL slots they need. The price is the base price plus these.' ) + '</p>' ) +
 									'<div class="yp-form__row yp-form__row--three">' +
 										( holdsGear ? '' : holdsPens ?
-											'<div class="yp-field"><label for="yp-pr-vault-pen">Each pen ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-pen" name="vault_pen" value="' + ( parseFloat( vault.per_pen ) || 0 ) + '" /></div>' :
-											'<div class="yp-field"><label for="yp-pr-vault-3">Each 3 mL slot ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-3" name="vault_3" value="' + ( parseFloat( vault.per_3ml ) || 0 ) + '" /></div>' +
-											'<div class="yp-field"><label for="yp-pr-vault-10">Each 10 mL slot ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-10" name="vault_10" value="' + ( parseFloat( vault.per_10ml ) || 0 ) + '" /></div>' ) +
-										'<div class="yp-field"><label for="yp-pr-vault-colors">Spools your printer loads at once</label><input type="number" step="1" min="1" max="16" id="yp-pr-vault-colors" name="vault_colors" value="' + ( parseInt( vault.max_colors, 10 ) || 3 ) + '" /></div>' +
-										'<div class="yp-field"><label for="yp-pr-vault-front">Front text charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-front" name="vault_front" value="' + ( undefined === vault.front_price ? 3 : parseFloat( vault.front_price ) || 0 ) + '" /></div>' +
+											slotPrice( 'pen', vault.per_pen, 'Each pen ($)' ) :
+											slotPrice( '3', vault.per_3ml, 'Each 3 mL slot ($)' ) + slotPrice( '10', vault.per_10ml, 'Each 10 mL slot ($)' ) + slotPrice( '30', undefined === vault.per_30ml ? 2 : vault.per_30ml, 'Each 30 mL slot ($)' ) +
+											( holdsCaddy ? slotPrice( 'cup', vault.per_cup, 'Each cup ($)' ) : '' ) ) +
+										( holdsCaddy ? '' : '<div class="yp-field"><label for="yp-pr-vault-colors">Spools your printer loads at once</label><input type="number" step="1" min="1" max="16" id="yp-pr-vault-colors" name="vault_colors" value="' + ( parseInt( vault.max_colors, 10 ) || 8 ) + '" /></div>' +
+										'<div class="yp-field"><label for="yp-pr-vault-front">Front text charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-front" name="vault_front" value="' + ( undefined === vault.front_price ? 3 : parseFloat( vault.front_price ) || 0 ) + '" /></div>' ) +
 									'</div>' +
 								'</div>' : '' ) +
 							'<div class="yp-field"' + ( vault ? ' hidden' : '' ) + '><label>Sizes</label>' +
@@ -734,14 +738,18 @@
 					} );
 				}
 				if ( vault ) {
+					// A price that isn't on this item's form is 0.
+					var each = function ( key ) { return form.elements[ 'vault_' + key ] ? Math.max( 0, parseFloat( form.elements[ 'vault_' + key ].value ) || 0 ) : 0; };
 					body.meta[ META.vault ] = {
 						style: vault.style,
 						holds: vault.holds || 'vials',
-						per_3ml: holdsPens || holdsGear ? 0 : Math.max( 0, parseFloat( form.vault_3.value ) || 0 ),
-						per_10ml: holdsPens || holdsGear ? 0 : Math.max( 0, parseFloat( form.vault_10.value ) || 0 ),
-						per_pen: holdsPens ? Math.max( 0, parseFloat( form.vault_pen.value ) || 0 ) : 0,
-						front_price: Math.max( 0, parseFloat( form.vault_front.value ) || 0 ),
-						max_colors: Math.max( 1, parseInt( form.vault_colors.value, 10 ) || 3 )
+						per_3ml: each( '3' ),
+						per_10ml: each( '10' ),
+						per_30ml: each( '30' ),
+						per_cup: each( 'cup' ),
+						per_pen: each( 'pen' ),
+						front_price: each( 'front' ),
+						max_colors: form.vault_colors ? Math.max( 1, parseInt( form.vault_colors.value, 10 ) || 8 ) : vault.max_colors || 8
 					};
 					if ( holdsGear ) {
 						var amount = function ( key, size ) { return Math.max( 0, parseFloat( form.elements[ 'gear_' + key + '_' + size ].value ) || 0 ); };

@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: 30 mL vials, H3C sizes and the pick-your-slots YeffoCaddy (2026-12-29), branch claude/project-thread-r30o56 from 05e78b63, 0.9.113.** Goal: 30 mL slots on YeffoVault Field and the YeffoCaddy, case limits raised from the P1S plate to the H3C's (Jeff has both now), YeffoCaddy (print 526) with customer-picked slots and cups. Constraint: cases that fit the P1S keep their exact shape, since order files are rebuilt from the model. First step: yeffovault-model.js layout(). Next: tests, practice store, pictures to Jeff, wait for merge.
+
 **Open: space designs (2026-12-29), branch claude/project-thread-imbiyu, 0.9.112.** See docs/SITE.md "Space designs". Tested on a throwaway WordPress install (Special designs screen on Field, Quiver and Loadout, product page on desktop and phone, cart) and by slicing the week 2 giveaway Carry in PrusaSlicer; nothing printed, no file opened in Bambu Studio. Next: Jeff says merge, check the three are listed and hidden; he switches them on in Catalog > Special designs.
 
 **Open: PLA starting color (2026-12-29), branch claude/print-start-color-1798565592, 0.9.111.** See docs/SITE.md "Starting color". Next: check it's live.

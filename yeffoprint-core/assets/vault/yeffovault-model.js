@@ -1,5 +1,6 @@
 /**
- * YeffoVault: builds a vial case with any count of 3 mL and 10 mL slots.
+ * YeffoVault: builds a vial case with any count of 3 mL, 10 mL and 30 mL slots,
+ * and the YeffoCaddy, an open organizer with the same kind of picks.
  *
  * The customer page (live preview) and the dashboard (Bambu Studio file) both
  * run this, so what a customer sees is what prints. Only the Field style is
@@ -11,7 +12,7 @@
  */
 export function createVault(wasm) {
 	const { Manifold, CrossSection } = wasm;
-	const T = { s: { r: 8.5, p: 20, dep: 19.5, vial: 38 }, l: { r: 11.75, p: 26.5, dep: 30, vial: 53.5 } };
+	const T = { s: { r: 8.5, p: 20, dep: 19.5, vial: 38 }, l: { r: 11.75, p: 26.5, dep: 30, vial: 53.5 }, x: { r: 18.75, p: 40.5, dep: 30, vial: 78 } };
 	const C = {
 		wall: 2.6,
 		floor: 2.4,
@@ -32,11 +33,14 @@ export function createVault(wasm) {
 		headH: 3.2,
 		latchOut: 7.4,
 		latchUp: 11,
-		bed: 250,
-		cornerW: 213.5,
-		cornerD: 185.5,
 		snapD: 0.65,
 	};
+	// Room for the slots (mm) on each printer's plate, less the walls, hinges, latches and a small edge. The P1S comes first and also has
+	// to stay off its front left corner, so a case that fits it keeps the shape it always had; anything bigger is for the H3C (330 x 320).
+	const PLATES = [
+		{ w: 228, d: 210, cornerW: 213.5, cornerD: 185.5 },
+		{ w: 302, d: 274, cornerW: 999, cornerD: 999 },
+	];
 	const range = (n, f) => Array.from({ length: n }, (_, i) => f(i));
 	const STYLE = {
 		field: { ratio: 1.12, floor: 2.4, top: 3 },
@@ -54,7 +58,7 @@ export function createVault(wasm) {
 			P = C.pad,
 			W = N.w,
 			slots = [];
-		if (pens < 1 || pens > 6 || pads < 0 || pads > 2 || needles < 0) return null;
+		if (pens < 1 || pens > 10 || pads < 0 || pads > 2 || needles < 0) return null;
 		// width left for the needles, then how many rows of them
 		const nw = W - pads * N.pp - (pads ? 4 : 0),
 			cols = Math.floor(nw / N.np),
@@ -63,7 +67,7 @@ export function createVault(wasm) {
 		const strip = pads ? 57 : rows * N.np,
 			D0 = pens * N.p + (strip ? N.gap + strip : 0) + 6,
 			D = Math.max(50, D0);
-		if (D > C.bed - 2 * C.wall - 2 * P - 1 - 28.8) return null;
+		if (D > PLATES[1].d) return null;
 		let y = -D / 2 + (D - D0) / 2 + 3;
 		for (let i = 0; i < pens; i++) slots.push({ type: 'pen', x: 0, y: y + (i + 0.5) * N.p });
 		const penTop = (y += pens * N.p);
@@ -241,57 +245,123 @@ export function createVault(wasm) {
 			ys = cards.map((s) => -s.y);
 		return [...new Set(cards.map((s) => s.x))].map((x) => box(x - 1.3, x + 1.3, Math.min(...ys) - 2, Math.max(...ys) + 2, top, L.LH + 4 - 6.5));
 	}
-	// n3 is the number of 3 mL slots, { pens, needles, pads } for the pen case, or { box, set } for the storage box
-	function layout(style, n3, n10) {
+	/* ---- YeffoCaddy: one open piece. Vial slots on the left, tall cups on the right, a tray across the front ----
+	   Sizes come from Jeff's own caddy. x = width, y = depth (front is -y), z = up, printed the way it stands. */
+	const CADDY = {
+		w: 320, // the widest that prints (H3C)
+		least: 70,
+		low: 22,
+		tall: 75,
+		floor: 3,
+		edge: 4,
+		wall: 3,
+		zone: 64,
+		tray: 25,
+		gap: 5,
+		slot: { s: { d: 18.5, p: 21, rows: 3 }, l: { d: 27, p: 30.5, rows: 2 }, x: { d: 37.5, p: 41, rows: 1 } },
+		cup: { wide: 48, narrow: 33 },
+	};
+	function caddyLayout({ n3 = 0, n10 = 0, n30 = 0, wide = 0, narrow = 0 }) {
+		const Q = CADDY,
+			d = 2 * Q.edge + Q.zone + Q.gap + Q.tray,
+			groups = [['s', n3], ['l', n10], ['x', n30]].map(([k, n]) => ({ k, n, cols: Math.ceil(n / Q.slot[k].rows) })),
+			cups = [...Array(wide).fill('wide'), ...Array(narrow).fill('narrow')],
+			block = groups.reduce((q, g) => q + g.cols * Q.slot[g.k].p, 0),
+			cw = cups.length ? cups.reduce((q, c) => q + Q.cup[c] + Q.wall, Q.wall) : 0,
+			gap = block && cw ? 4 : 0,
+			inside = block + gap + cw,
+			w = Math.max(2 * Q.edge + inside, Q.least),
+			ym = d / 2 - Q.edge - Q.zone / 2,
+			slots = [];
+		if (!(block + cw) || w > Q.w) return null;
+		let x = -w / 2 + Q.edge + (cw ? 0 : (w - 2 * Q.edge - inside) / 2);
+		groups.forEach(({ k, n, cols }) => {
+			const { p, rows } = Q.slot[k];
+			for (let i = 0; i < n; i++) {
+				const c = Math.floor(i / rows),
+					here = Math.min(rows, n - c * rows);
+				slots.push({ type: k, x: x + (c + 0.5) * p, y: ym + ((here - 1) / 2 - (i % rows)) * p });
+			}
+			x += cols * p;
+		});
+		x = w / 2 - Q.edge - cw;
+		const tower = cw ? { x, w: cw } : null;
+		x += Q.wall;
+		cups.forEach((c) => {
+			slots.push({ type: c, x: x + Q.cup[c] / 2, y: ym, w: Q.cup[c], d: Q.zone - 2 * Q.wall });
+			x += Q.cup[c] + Q.wall;
+		});
+		slots.push({ type: 'tray', x: 0, y: -d / 2 + Q.edge + Q.tray / 2, w: w - 2 * Q.edge, d: Q.tray });
+		return { caddy: true, S: { floor: Q.floor, top: 0 }, slots, tower, w, d, H: cw ? Q.tall : Q.low, screws: [] };
+	}
+	function caddy(pick) {
+		const L = caddyLayout(pick),
+			Q = CADDY;
+		if (!L) return null;
+		const rr = (x, y, w, d, r) => CrossSection.square([w - 2 * r, d - 2 * r], true).offset(r, 'Round', 2, 64).translate([x, y]),
+			ym = L.d / 2 - Q.edge - Q.zone / 2,
+			solid = [rr(0, 0, L.w, L.d, 10).extrude(Q.low)];
+		if (L.tower) solid.push(rr(L.tower.x + L.tower.w / 2, ym, L.tower.w, Q.zone, 10).extrude(Q.tall));
+		const cut = L.slots.map((s) => {
+			const hole = Q.slot[s.type];
+			return (hole ? Manifold.cylinder(99, hole.d / 2, hole.d / 2, 96).translate(s.x, s.y, 0) : rr(s.x, s.y, s.w, s.d, 4).extrude(99)).translate(0, 0, Q.floor);
+		});
+		return { L, parts: [['base', U(solid).subtract(U(cut)), {}]] };
+	}
+	// n3, n10, n30 are the slots of each size. In place of n3: { pens, needles, pads } for the pen case, { box, set } for the storage box,
+	// { caddy: { n3, n10, n30, wide, narrow } } for the YeffoCaddy
+	function layout(style, n3, n10 = 0, n30 = 0) {
 		if (n3 && n3.box) return boxLayout(style, n3);
+		if (n3 && n3.caddy) return caddyLayout(n3.caddy);
 		if (typeof n3 === 'object') return penLayout(style, n3);
 		const S = STYLE[style],
 			P = C.pad;
 		let best = null;
-		const maxW = C.bed - 2 * C.wall - 2 * P - 1 - 10.8,
-			maxD = C.bed - 2 * C.wall - 2 * P - 1 - 28.8;
 		const block = (n, c, k) => (n ? { k, n, c, r: Math.ceil(n / c), w: c * T[k].p, d: Math.ceil(n / c) * T[k].p } : null);
-		for (let a = n3 ? 1 : 0; a <= (n3 ? Math.min(n3, 11) : 0); a++)
-			for (let b = n10 ? 1 : 0; b <= (n10 ? Math.min(n10, 8) : 0); b++) {
-				const A = block(n3, a, 's'),
-					B = block(n10, b, 'l'),
-					gap = A && B ? 2 : 0;
-				const w0 = (A ? A.w : 0) + (B ? B.w : 0) + gap,
-					W = Math.max(104, w0),
-					d0 = Math.max(A ? A.d : 0, B ? B.d : 0),
-					D = Math.max(50, d0);
-				if (W > maxW || D > maxD || (W > C.cornerW && D > C.cornerD)) continue;
-				const waste = [A, B].reduce((q, x) => q + (x ? (x.r * x.c - x.n) * T[x.k].p ** 2 : 0), 0);
-				const score = ((W + 22) * (D + 22) + waste * 0.5) * (1 + 0.55 * Math.abs(Math.log(W / D / S.ratio)));
-				if (!best || score < best.score - 1e-6) best = { score, W, D, w0, A, B, gap };
-			}
+		const tries = (n, most) => (n ? range(Math.min(n, most), (i) => i + 1) : [0]);
+		for (const plate of PLATES) {
+			for (const a of tries(n3, 15))
+				for (const b of tries(n10, 11))
+					for (const c of tries(n30, 7)) {
+						const blocks = [block(n3, a, 's'), block(n10, b, 'l'), block(n30, c, 'x')].filter(Boolean);
+						if (!blocks.length) return null;
+						const w0 = blocks.reduce((q, x) => q + x.w, 0) + 2 * (blocks.length - 1),
+							W = Math.max(104, w0),
+							D = Math.max(50, ...blocks.map((x) => x.d));
+						if (W > plate.w || D > plate.d || (W > plate.cornerW && D > plate.cornerD)) continue;
+						const waste = blocks.reduce((q, x) => q + (x.r * x.c - x.n) * T[x.k].p ** 2, 0);
+						const score = ((W + 22) * (D + 22) + waste * 0.5) * (1 + 0.55 * Math.abs(Math.log(W / D / S.ratio)));
+						if (!best || score < best.score - 1e-6) best = { score, W, D, w0, blocks };
+					}
+			if (best) break;
+		}
 		if (!best) return null;
 		const slots = [],
-			{ A, B, W, D, w0, gap } = best,
-			st = (W - w0) / ((A ? 1 : 0) + (B ? 1 : 0));
+			{ blocks, W, D, w0 } = best,
+			st = (W - w0) / blocks.length;
 		let x = -W / 2;
 		const notch = [];
-		[A, B].forEach((q, i) => {
-			if (!q) return;
+		blocks.forEach((q) => {
 			const w = q.w + st,
 				sy = D / q.r;
+			q.x = x;
 			for (let r = 0; r < q.r; r++) {
 				const m = Math.floor(q.n / q.r) + (r < q.n % q.r ? 1 : 0);
 				for (let k = 0; k < m; k++) slots.push({ type: q.k, x: x + ((k + 0.5) / m) * w, y: D / 2 - (r + 0.5) * sy });
 			}
 			q.cut = q.r > 1 ? D / 2 - Math.round(q.r / 2) * sy : null;
-			x += w + gap;
+			x += w + 2;
 		});
-		const L = A || B,
-			R = B || A;
+		const L = blocks[0],
+			R = blocks[blocks.length - 1];
 		if (L.cut !== null) notch.push([-1, L.cut]);
 		if (R.cut !== null) notch.push([1, R.cut]);
-		const big = n10 > 0,
+		const big = n10 + n30 > 0,
 			IW = W + 1 + 2 * P,
 			ID = D + 1 + 2 * P,
 			ins = big || style === 'carry' ? T.l.dep + C.cap : 26.4,
 			RIM = S.floor + 0.2 + ins + 4;
-		const H = Math.max(RIM + C.LH + S.top - 3, S.floor + (big ? T.l.vial : T.s.vial + 5.5) + 2.5 + S.top);
+		const H = Math.max(RIM + C.LH + S.top - 3, S.floor + (n30 ? T.x.vial : n10 ? T.l.vial : T.s.vial + 5.5) + 2.5 + S.top);
 		return {
 			S,
 			slots,
@@ -304,8 +374,26 @@ export function createVault(wasm) {
 			RIM,
 			LH: H - RIM,
 			H,
-			rows: [A && [A.c, A.r], B && [B.c, B.r]],
+			// with 30 mL vials the lid is too high to hold shorter ones in their slots: vialRibs() does it. free = the lid's part without ribs
+			ribs: n30 > 0 && n3 + n10 > 0,
+			free: n30 > 0 && n3 + n10 > 0 ? [R.x, W / 2] : null,
+			rows: blocks.map((q) => [q.c, q.r]),
 		};
+	}
+	// One rib inside the lid over every row of 3 mL and 10 mL vials, stopping 2 mm above their caps.
+	function vialRibs(L) {
+		const out = [];
+		['s', 'l'].forEach((k) => {
+			const t = T[k],
+				own = L.slots.filter((s) => k === s.type),
+				floor = 's' === k ? L.S.floor + 0.2 + L.ins - t.dep : L.S.floor, // a 3 mL vial rests on its ledge, a 10 mL one on the case floor
+				tip = L.H - (floor + t.vial + 2);
+			[...new Set(own.map((s) => s.y))].forEach((y) => {
+				const xs = own.filter((s) => s.y === y).map((s) => s.x);
+				out.push(box(Math.min(...xs) - t.r, Math.max(...xs) + t.r, -y - 1.1, -y + 1.1, L.S.top - 0.5, tip));
+			});
+		});
+		return out;
 	}
 	/* ---- small solid helpers ---- */
 	const box = (x0, x1, y0, y1, z0, z1) => Manifold.cube([x1 - x0, y1 - y0, z1 - z0]).translate(x0, y0, z0);
@@ -401,12 +489,12 @@ export function createVault(wasm) {
 		]);
 		const tubes = [],
 			cuts = [];
-		// 10 mL tubes are open and the vial stands on the case floor; 3 mL vials rest on a 45 degree ledge. Nothing to bridge.
+		// 10 mL and 30 mL tubes are open and the vial stands on the case floor; 3 mL vials rest on a 45 degree ledge. Nothing to bridge.
 		L.slots.forEach((s, i) => {
 			if (!T[s.type]) return;
 			const t = T[s.type],
 				y = -s.y,
-				big = s.type === 'l',
+				big = s.type !== 's',
 				len = big || i % 3 === 0 ? L.ins : t.dep + 3.6;
 			tubes.push(Manifold.cylinder(len, t.r + C.tube, t.r + C.tube).translate(s.x, y, 0));
 			cuts.push(Manifold.cylinder(1.1, t.r + 1, t.r).translate(s.x, y, -0.6));
@@ -449,8 +537,8 @@ export function createVault(wasm) {
 		if ('bins' === L.set) return binInsert(L, K, ribs);
 		if (L.box) return gearInsert(L, K, { plate, skirt, line, ribs, nt });
 		if (L.pens) return penInsert(L, K, { plate, skirt, line, ribs, nt });
-		L.ring = { s: null, l: null };
-		['s', 'l'].forEach((k) => {
+		L.ring = { s: null, l: null, x: null };
+		['s', 'l', 'x'].forEach((k) => {
 			const at = L.slots.filter((s) => s.type === k);
 			if (at.length) L.ring[k] = now(U(at.map((s) => Manifold.cylinder(ART, T[k].r + 1.2, T[k].r + 1.2, 96).translate(s.x, -s.y, 0))));
 		});
@@ -624,6 +712,11 @@ export function createVault(wasm) {
 	const trayArea = (L) => ({ w: L.IW, h: L.ID });
 	/* where a special design's message goes inside the lid, y = its middle. The pen case keeps it between the ribs that hold the pens */
 	const insideArea = (L) => {
+		if (L.free) {
+			// beside the ribs, over the 30 mL vials
+			const [a, b] = L.free;
+			return { w: b - a - 6, h: Math.min(34, L.ID * 0.5), x: (a + b) / 2, y: 0 };
+		}
 		if ('cards' === L.set) {
 			// left of the ribs over the microSD cards
 			const right = Math.min(...L.slots.filter((s) => 'msd' === s.type).map((s) => s.x)) - 5;
@@ -711,15 +804,19 @@ export function createVault(wasm) {
 	}
 	/* o.snap  latch strength
 	   o.photo true = the lid is a frame for a photo tile (photoLid), in place of its art
-   o.inlay { lid, name, ring3, ring10, rim }: true = that detail is its own color, set flush into the part (rim = the band around the base's top)
+   o.inlay { lid, name, ring3, ring10, ring30, rim }: true = that detail is its own color, set flush into the part (rim = the band around the base's top)
    o.art   { text, image, images: [ { key: filament, loops } ] }: customer's lid art as contours in mm (lid center = 0,0, +y = back)
    o.art.front: their text for the front, center = 0,0, as read from the front. No text = no plate there
    o.art.tray   [ { key: filament, loops } ] set into the tray's top, o.art.inside: words raised on the inside of the lid. Special designs only */
-	function build(style, n3, n10, o = {}) {
+	function build(style, n3, n10, n30 = 0, o = {}) {
+		if (n3 && n3.caddy) {
+			const made = caddy(n3.caddy);
+			return made && { style, ...made };
+		}
 		const { snap = 0.58, inlay = {}, art = null } = o,
 			plain = false,
 			lidArt = !!o.photo || !!art && [art.text, art.image, art.images].some((a) => a && a.length);
-		const L = layout(style, n3, n10);
+		const L = layout(style, n3, n10, n30);
 		if (!L || (o.photo && !photoArea(L))) return null;
 		const K = kit(L),
 			{ w, d, RIM, LH, S } = L,
@@ -880,7 +977,7 @@ export function createVault(wasm) {
 					.extrude(z + 1)
 					.translate(0, 0, -1);
 			};
-		const keepers = L.pens ? penLidRibs(L) : 'cards' === L.set ? cardRibs(L) : [];
+		const keepers = L.pens ? penLidRibs(L) : 'cards' === L.set ? cardRibs(L) : L.ribs ? vialRibs(L) : [];
 		inD.push(...keepers);
 		// stiffening ribs inside the lid; a photo's frame does that job on its own
 		if (!plain && !o.photo) {
@@ -1228,6 +1325,7 @@ export function createVault(wasm) {
 		[
 			['ring3', 's'],
 			['ring10', 'l'],
+			['ring30', 'x'],
 		].forEach(([k, t]) => {
 			if (inlay[k] && L.ring[t]) {
 				const m = now(L.ring[t].intersect(I));
@@ -1297,5 +1395,5 @@ export function createVault(wasm) {
 			return { name: 'Screw', lid: false, len: s.len, m: m.translate(0, y, z) };
 		});
 	}
-	return { N, T, GEAR, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea, trayArea, insideArea, PHOTO, photoArea };
+	return { N, T, GEAR, CADDY, C, ART, layout, insert, springLatch, build, assembled, screwSolids, artArea, frontArea, trayArea, insideArea, PHOTO, photoArea };
 }

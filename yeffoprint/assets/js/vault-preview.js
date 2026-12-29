@@ -574,7 +574,7 @@
 	/** Shows what the case is for: a sample of everything it holds. */
 	function addContents( slots, group ) {
 		var of = function ( type ) { return slots.filter( function ( s ) { return s.type === type; } ); };
-		addVials( of( 's' ).concat( of( 'l' ) ), group );
+		addVials( of( 's' ).concat( of( 'l' ), of( 'x' ) ), group );
 		of( 'pen' ).forEach( function ( p, i ) { addPen( p, i, group ); } );
 		addNeedles( of( 'ndl' ), group );
 		addPads( of( 'pad' ), group );
@@ -582,8 +582,54 @@
 		addBatteries( of( 'aaa' ), 5.1, 44.5, 0x1f6fb8, group );
 		addCards( of( 'sd' ), 24, 32, 2.1, [ [ '#1d2a44', '128GB' ], [ '#a32222', '64GB' ], [ '#22252b', '256GB' ] ], group );
 		addCards( of( 'msd' ), 11, 15, 1, [ [ '#22252b', '64' ], [ '#a32222', '32' ] ], group );
+		of( 'wide' ).forEach( function ( p ) { addPouches( p, true, group ); } );
+		of( 'narrow' ).forEach( function ( p ) { addPouches( p, false, group ); } );
+		of( 'tray' ).forEach( function ( p ) { addTray( p, group ); } );
 		of( 'pocket' ).forEach( function ( p ) { addSticks( p, group ); } );
 		addSmallParts( of( 'bin' ), group );
+	}
+
+	/** Wrapped syringes or needles standing in a cup. */
+	function addPouches( p, big, group ) {
+		var film = new THREE.MeshPhysicalMaterial( { color: 0xf4f6f8, transparent: true, opacity: 0.13, roughness: 0.2, side: THREE.DoubleSide, depthWrite: false } );
+		var paper = soft( new THREE.MeshStandardMaterial( { color: 0xe6e8ea, roughness: 0.75 } ) );
+		var w = big ? 30 : 21, h = big ? 128 : 92, n = big ? 6 : 5;
+		var ticks = drawn( 64, 512, function ( c ) { c.fillStyle = '#f7f8f9'; c.fillRect( 0, 0, 64, 512 ); c.fillStyle = '#1a1d22'; for ( var i = 0; i < 21; i++ ) { c.fillRect( 14, 20 + i * 23, i % 5 ? 18 : 34, 5 ); } } );
+		for ( var i = 0; i < n; i++ ) {
+			var g = new THREE.Group();
+			put( g, new THREE.BoxGeometry( w, h, 0.5 ), paper, 0, h / 2, -4.4 );
+			var f = new THREE.Mesh( new THREE.BoxGeometry( w - 4, h - 12, 7.5 ), film ); f.position.set( 0, h / 2, 0 ); f.renderOrder = 3; g.add( f );
+			if ( big ) {
+				put( g, lathe( [ [ 0, 26 ], [ 3.4, 26 ], [ 3.4, 84 ], [ 0, 84 ] ], 24 ), new THREE.MeshStandardMaterial( { map: ticks, roughness: 0.3 } ) );
+				put( g, lathe( [ [ 0, 84 ], [ 2.6, 84 ], [ 3.6, 86 ], [ 3.2, 114 ], [ 0, 115 ] ], 24 ), plastic( 0xf07a1c, 0.35 ) );
+				put( g, lathe( [ [ 0, 8 ], [ 4.6, 8 ], [ 4.6, 10 ], [ 1.6, 10 ], [ 1.6, 26 ], [ 5.6, 26 ], [ 5.6, 28 ], [ 0, 28 ] ], 24 ), plastic( 0xf07a1c, 0.35 ) );
+			} else {
+				put( g, lathe( [ [ 0, 20 ], [ 2.6, 20 ], [ 2.2, 66 ], [ 0, 67 ] ], 24 ), plastic( 0xe9ebee, 0.25 ) );
+				put( g, lathe( [ [ 0, 64 ], [ 3, 64 ], [ 3.6, 80 ], [ 0, 80 ] ], 24 ), plastic( 0x7a55c0, 0.35 ) );
+			}
+			var a = ( i + 0.5 ) / n - 0.5;
+			g.position.set( p.x + Math.sin( i * 4.1 ) * ( p.w - w - 3 ) * 0.42, p.y + 0.4, p.z + a * ( p.d - 14 ) );
+			g.rotation.set( -0.05, 0, Math.sin( i * 4.1 ) * -0.03 );
+			group.add( g );
+		}
+	}
+
+	/** Alcohol pads standing in the front tray, and a wrapped needle lying beside them when there's room. */
+	function addTray( p, group ) {
+		var side = plastic( 0xe8ecf1, 0.45 );
+		var top = soft( new THREE.MeshPhysicalMaterial( { color: 0xd8d8d8, roughness: 0.38, map: drawn( 512, 512, function ( c ) {
+			c.fillStyle = '#f6f8fb'; c.fillRect( 0, 0, 512, 512 ); c.fillStyle = '#1b5fa8'; c.fillRect( 0, 120, 512, 150 );
+			c.fillStyle = '#fff'; c.textAlign = 'center'; c.font = '800 62px Arial'; c.fillText( 'ALCOHOL', 256, 186 ); c.fillText( 'PREP PAD', 256, 250 );
+			c.fillStyle = '#1b5fa8'; c.font = '600 34px Arial'; c.fillText( '70% Isopropyl', 256, 340 );
+		} ) } ) );
+		var geo = new THREE.BoxGeometry( 50, 50, 1.1 ), x = p.w > 80 ? p.x + p.w / 2 - 31 : p.x;
+		for ( var i = 0; i < 7; i++ ) { var o = put( group, geo, [ side, side, side, side, top, side ], x + Math.sin( i * 5 ) * 0.8, p.y + 24.4, p.z - 5 + i * 1.7 ); o.rotation.x = -0.26; }
+		if ( p.w > 118 ) {
+			var g = new THREE.Group();
+			put( g, new THREE.BoxGeometry( 60, 0.5, 20 ), soft( new THREE.MeshStandardMaterial( { color: 0xe6e8ea, roughness: 0.75 } ) ), 0, 0.4, 0 );
+			var b = put( g, lathe( [ [ 0, -22 ], [ 2.4, -22 ], [ 2.4, 8 ], [ 3.6, 9 ], [ 3.6, 22 ], [ 0, 22 ] ], 24 ), plastic( 0x7a55c0, 0.35 ), 0, 4.4, 0 ); b.rotation.z = Math.PI / 2;
+			g.position.set( p.x - p.w / 2 + 38, p.y, p.z ); group.add( g );
+		}
 	}
 
 	function addVials( slots, group ) {
@@ -592,7 +638,8 @@
 		var paper = new THREE.MeshStandardMaterial( { color: 0xffffff, roughness: 0.7 } );
 		var kinds = {
 			s: { r: 7.9, h: 28, neck: 4.6, top: 36.5, cap: 6.6, color: 0xec008c, fill: 0xffffff, fh: 7, lab: [ 7, 25 ] },
-			l: { r: 11.3, h: 37, neck: 6, top: 48.5, cap: 10, color: 0x00aeef, fill: 0xdff1f7, fh: 26, lab: [ 9, 33 ] }
+			l: { r: 11.3, h: 37, neck: 6, top: 48.5, cap: 10, color: 0x00aeef, fill: 0xdff1f7, fh: 26, lab: [ 9, 33 ] },
+			x: { r: 18.2, h: 50, neck: 9, top: 64, cap: 14.5, color: 0x1f9d55, fill: 0xdff1f7, fh: 40, lab: [ 9, 41 ] }
 		};
 		Object.keys( kinds ).forEach( function ( k ) {
 			var v = kinds[ k ], g = new THREE.Group();
@@ -611,8 +658,9 @@
 	function labelArt( k ) {
 		var c = document.createElement( 'canvas' ); c.width = 1024; c.height = 420; var g = c.getContext( '2d' );
 		g.fillStyle = '#fff'; g.fillRect( 0, 0, 1024, 420 );
-		g.fillStyle = 's' === k ? '#ec008c' : '#00aeef'; g.fillRect( 0, 0, 1024, 60 ); g.fillRect( 0, 390, 1024, 30 );
-		g.fillStyle = '#14161f'; g.textAlign = 'center'; g.font = '800 92px Arial'; g.fillText( 's' === k ? '3 mL' : '10 mL', 512, 200 ); g.fillText( 's' === k ? '3 mL' : '10 mL', 40, 200 );
+		var name = { s: '3 mL', l: '10 mL', x: '30 mL' }[ k ];
+		g.fillStyle = { s: '#ec008c', l: '#00aeef', x: '#1f9d55' }[ k ]; g.fillRect( 0, 0, 1024, 60 ); g.fillRect( 0, 390, 1024, 30 );
+		g.fillStyle = '#14161f'; g.textAlign = 'center'; g.font = '800 92px Arial'; g.fillText( name, 512, 200 ); g.fillText( name, 40, 200 );
 		g.font = '600 44px Arial'; g.fillText( 'SAMPLE', 512, 280 ); return c;
 	}
 
