@@ -1167,14 +1167,21 @@ class YeffoPrint_Print_Meta {
 		return null;
 	}
 
-	/** The first in-stock filament's ID, or the first one's when none are. */
-	private static function first_available( array $colors ): int {
+	/**
+	 * The color a part starts in when its own default isn't sold: an in-stock
+	 * solid PLA, else any in-stock PLA, else any in-stock one. PLA because
+	 * it's most of what the shop has: a lid starting in the only ASA color
+	 * would take no text, logo or contrasting lines.
+	 */
+	public static function first_available( array $colors ): int {
+		$best = [ -1, $colors[0]['id'] ?? 0 ];
 		foreach ( $colors as $color ) {
-			if ( $color['in_stock'] ) {
-				return $color['id'];
+			$score = $color['in_stock'] ? 1 + ( 'PLA' === $color['material'] ? 2 + ( 'solid' === $color['finish'] ? 1 : 0 ) : 0 ) : -1;
+			if ( $score > $best[0] ) {
+				$best = [ $score, $color['id'] ];
 			}
 		}
-		return $colors[0]['id'] ?? 0;
+		return $best[1];
 	}
 
 	/** An add-on's color: any in-stock filament this item offers for it. */
