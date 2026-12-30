@@ -45,8 +45,23 @@
 
 	function made() {
 		var out = {};
-		Object.keys( info.options ).forEach( function ( key ) { out[ key ] = radio( key ); } );
+		Object.keys( info.options ).forEach( function ( key ) {
+			var choices = info.options[ key ][ 1 ];
+			// How many letters they typed, or an option with nothing to choose, has no buttons.
+			out[ key ] = key === info.counted ? String( Math.min( choices.length, Math.max( 1, squeezed().length ) ) ) : ( 1 === choices.length ? choices[ 0 ][ 0 ] : radio( key ) );
+		} );
 		return out;
+	}
+
+	/** The letters of the first word, for a piece that is priced by them. */
+	function squeezed() {
+		return field( Object.keys( info.words )[ 0 ] ).replace( /\s+/g, '' ).toUpperCase();
+	}
+
+	/** Is this color part or word there with the options picked? The same as used() in class-print-kit.php. */
+	function used( key, picks ) {
+		var only = info.only[ key ];
+		return ! only || only[ 1 ].indexOf( ( picks || made() )[ only[ 0 ] ] ) >= 0;
 	}
 
 	function size() {
@@ -77,11 +92,14 @@
 	/** The piece the way market-kit.js takes it. A sample stands in until they type: the cart asks for the real words. */
 	function shown() {
 		var f = fields();
-		var words = f.words, rows = f.rows;
+		var words = f.words, rows = f.rows, picks = made();
 		if ( f.blank ) {
 			words.name = '';
 		} else if ( 'name' in words && ! words.name ) {
-			words.name = 'Your Shop';
+			words.name = { clicker: 'YEFFO', spinner: 'YOUR NAME', egg: 'NAME' }[ info.kind ] || 'Your Shop';
+			if ( info.counted ) {
+				picks[ info.counted ] = String( words.name.length );
+			}
 		}
 		if ( info.rows && ! typedRows( rows ) ) {
 			rows = rows.map( function ( row, i ) {
@@ -93,7 +111,7 @@
 				return out;
 			} );
 		}
-		return { kind: info.kind, made: made(), words: words, rows: rows, font: f.font, icon: f.icon };
+		return { kind: info.kind, made: picks, words: words, rows: rows, font: f.font, icon: f.icon };
 	}
 
 	function color( part ) {
@@ -108,9 +126,9 @@
 	/** The same check as colors_error() in class-print-kit.php, while they pick. */
 	function colorProblem() {
 		var clash = info.clash.filter( function ( pair ) {
-			return color( pair[ 0 ] ) && color( pair[ 1 ] ) && color( pair[ 0 ] ).value === color( pair[ 1 ] ).value;
+			return used( pair[ 0 ] ) && used( pair[ 1 ] ) && color( pair[ 0 ] ) && color( pair[ 1 ] ) && color( pair[ 0 ] ).value === color( pair[ 1 ] ).value;
 		} )[ 0 ];
-		return clash ? partName( clash[ 0 ] ) + ' and ' + partName( clash[ 1 ] ) + ' are the same color, so your words wouldn’t show. Pick another color for one of them.' : '';
+		return clash ? partName( clash[ 0 ] ) + ' and ' + partName( clash[ 1 ] ) + ' are the same color, so one wouldn’t show. Pick another color for one of them.' : '';
 	}
 
 	/** What still has to be typed before it can go in the cart. */
@@ -130,7 +148,7 @@
 		size: size,
 		price: function () { return YPKit.price( info.base, info.adds, made() ); },
 		canName: function () { return false; },
-		unused: function () { return false; },
+		unused: function ( part ) { return ! used( part ); },
 		problem: function () { return colorProblem() || wordProblem(); },
 		fields: fields
 	};
@@ -145,6 +163,7 @@
 		box.querySelectorAll( '[data-yp-kit-row]' ).forEach( function ( el ) {
 			el.hidden = parseInt( el.getAttribute( 'data-yp-kit-row' ), 10 ) >= f.rows.length;
 		} );
+		Object.keys( info.words ).forEach( function ( key ) { box.querySelector( '[data-yp-kit-box="' + key + '"]' ).hidden = ! used( key ); } );
 		if ( blankEl ) {
 			box.querySelector( '[data-yp-kit-box="name"]' ).hidden = blankEl.checked;
 		}
@@ -175,7 +194,7 @@
 
 	function paint() {
 		// What it's shown with, not for sale.
-		var colors = { paper: { name: '', hex: '#ffffff', finish: 'matte' }, wood: { name: '', hex: '#b98a55', finish: 'matte' } };
+		var colors = { paper: { name: '', hex: '#ffffff', finish: 'matte' }, wood: { name: '', hex: '#b98a55', finish: 'matte' }, dark: { name: '', hex: '#2b2d31', finish: 'matte' }, metal: { name: '', hex: '#c3c8ce', finish: 'silk' } };
 		root.querySelectorAll( '[data-yp-part]' ).forEach( function ( slot ) {
 			var input = slot.querySelector( 'input[type="radio"]:checked' );
 			if ( input ) {

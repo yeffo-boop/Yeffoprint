@@ -176,6 +176,7 @@ class YeffoPrint_Print_Controller {
 
 		$unused = $bins ? YeffoPrint_Print_Bins::unused_parts( $size, $front ) : ( YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size, $front ) : [] );
 		$unused = $stand ? YeffoPrint_Print_Scan::unused_parts( $print_id, $size ) : $unused;
+		$unused = $piece ? YeffoPrint_Print_Kit::unused_parts( $print_id, $size ) : $unused;
 		$picks  = $design ? $design['picks'] : YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), $unused );
 		if ( is_wp_error( $picks ) ) {
 			return $picks;

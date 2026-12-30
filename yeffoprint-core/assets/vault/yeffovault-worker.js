@@ -30,7 +30,7 @@ let station = null;
 let scans = null;
 let kits = null;
 /** line => its model file and what makes it. */
-const KITS = { market: ['market-kit.js', 'createMarket'] };
+const KITS = { market: ['market-kit.js', 'createMarket'], play: ['play-kit.js', 'createPlay'] };
 let uses = 0;
 
 async function engine() {

@@ -57,4 +57,35 @@ return [
 		'Set of 12 tags, edges up to 3/4 in' => [ [ 'ink' => 6, 'front' => 91, 'frame' => 415.5 ], [ 122, 66, 130 ] ],
 		'Set of 12 tags, edges up to 1 in' => [ [ 'ink' => 6, 'front' => 91, 'frame' => 426 ], [ 122, 66, 130 ] ],
 	],
+	'clicker' => [
+		'1 key' => [ [ 'frame' => 4.5, 'ink' => 0.5, 'front' => 1.5 ], [ 41, 24, 23 ] ],
+		'2 keys' => [ [ 'frame' => 8, 'ink' => 0.5, 'front' => 1.5, 'accent' => 1.5 ], [ 60, 24, 23 ] ],
+		'3 keys' => [ [ 'frame' => 11, 'ink' => 0.5, 'front' => 1.5, 'accent' => 1.5, 'key3' => 1.5 ], [ 79, 24, 23 ] ],
+		'4 keys' => [ [ 'frame' => 14, 'ink' => 0.5, 'front' => 1.5, 'accent' => 1.5, 'key3' => 1.5, 'key4' => 1.5 ], [ 98, 24, 23 ] ],
+		'5 keys' => [ [ 'frame' => 17.5, 'ink' => 0.5, 'front' => 3, 'accent' => 1.5, 'key3' => 1.5, 'key4' => 1.5 ], [ 117, 24, 23 ] ],
+		'6 keys' => [ [ 'frame' => 20.5, 'ink' => 0.5, 'front' => 3, 'accent' => 3, 'key3' => 1.5, 'key4' => 1.5 ], [ 136, 24, 23 ] ],
+		'7 keys' => [ [ 'frame' => 23.5, 'ink' => 0.5, 'front' => 3, 'accent' => 3, 'key3' => 3, 'key4' => 1.5 ], [ 155, 24, 23 ] ],
+		'8 keys' => [ [ 'frame' => 27, 'ink' => 0.5, 'front' => 3, 'accent' => 3, 'key3' => 3, 'key4' => 3 ], [ 174, 24, 23 ] ],
+	],
+	'spinner' => [
+		'3.3 in across' => [ [ 'frame' => 34.5, 'front' => 6, 'accent' => 8, 'ink' => 5.5 ], [ 84, 84, 19 ] ],
+		'3.8 in across' => [ [ 'frame' => 41.5, 'front' => 7, 'accent' => 11.5, 'ink' => 7 ], [ 97, 97, 19 ] ],
+	],
+	'flexi' => [
+		'6 in long' => [ [ 'frame' => 28.5, 'accent' => 1.5, 'ink' => 0.5 ], [ 68, 149, 30 ] ],
+		'8 in long' => [ [ 'frame' => 55.5, 'accent' => 2.5, 'ink' => 0.5 ], [ 90, 201, 39 ] ],
+	],
+	'buddy' => [
+		'Happy buddy' => [ [ 'frame' => 49.5, 'ink' => 0.5, 'front' => 7, 'accent' => 0.5 ], [ 92, 72, 76 ] ],
+		'Grumpy buddy' => [ [ 'key3' => 46.5, 'ink' => 0.5, 'front' => 7, 'accent' => 0.5 ], [ 92, 72, 76 ] ],
+		'Happy and grumpy buddies' => [ [ 'frame' => 49.5, 'ink' => 1, 'front' => 14.5, 'accent' => 1, 'key3' => 46.5 ], [ 184, 72, 76 ] ],
+	],
+	'cable' => [
+		'Cat' => [ [ 'frame' => 22, 'ink' => 0.5, 'front' => 0.5 ], [ 42, 45, 62 ] ],
+		'Bear' => [ [ 'key3' => 22.5, 'ink' => 0.5, 'front' => 0.5 ], [ 42, 45, 62 ] ],
+		'Cat and bear' => [ [ 'frame' => 22, 'ink' => 0.5, 'front' => 1, 'key3' => 22.5 ], [ 95, 45, 62 ] ],
+	],
+	'egg' => [
+		'Egg with a baby dino' => [ [ 'frame' => 42.5, 'accent' => 9, 'ink' => 0.5, 'front' => 10 ], [ 64, 70, 78 ] ],
+	],
 ];

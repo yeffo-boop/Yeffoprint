@@ -381,7 +381,13 @@
 			card: 'One piece.' + plate,
 			riser: 'The steps print upside down.' + plate + ' Push the clips over the edges underneath to hold the steps together.',
 			earring: 'The rack slides into the base.' + plate,
-			clip: 'Glue two hooks into the pockets on the back of each tag.'
+			clip: 'Glue two hooks into the pockets on the back of each tag.',
+			clicker: 'Press an MX-style keyboard switch into every hole until it clicks, push the keys on in order (' + esc( k.words.name || '' ) + '), then add a 25 mm split ring.',
+			spinner: 'Lay the ring down, set the middle gear in it and drop the six small gears around it, switching colors as you go. Glue on the name ring and the knob. Keep glue off the teeth.',
+			flexi: 'It prints in one piece with moving joints. Bend each joint gently to free it. Press in the gills and eyes with a drop of glue.',
+			buddy: 'Glue in the eyes, mouth and antenna tip. The sign stands in its holder. No glue.',
+			cable: 'Glue in the snout and eyes, then put a sticky dot underneath.',
+			egg: 'Glue the ring into the bottom half, and the name plate, spots and eyes into their pockets. The top presses over the ring.'
 		}[ k.kind ] || '' ) + '</p>';
 	}
 

@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: YeffoMarket (2026-12-30), branch claude/project-thread-sthx0w, 0.9.129.** See docs/SITE.md "YeffoMarket and the print kit". Tested on a throwaway WordPress install (six pages, phone size on two of them, cart, a stand-in paid order, eight print files, price editor) and site-check; sliced in PrusaSlicer, nothing printed, no file opened in Bambu Studio. Next: Jeff OKs prices and says merge, check it's live, publish the six drafts. Then YeffoPlay on the same kit (mockups approved; pictures in the project files).
+**Open: YeffoPlay (2026-12-30), branch claude/project-thread-sthx0w, 0.9.130.** See docs/SITE.md "YeffoPlay". Tested on a throwaway WordPress install (six pages, phone size on four, cart, a stand-in paid order, eleven print files) and site-check; sliced in PrusaSlicer, nothing printed, no file opened in Bambu Studio. Next: Jeff OKs prices and says merge, check it's live, publish the six drafts, and he buys switches, key rings and sticky dots.
+
+**Open: YeffoMarket (PR #639, 0.9.129), live and on sale 2026-12-29.** Nothing printed yet. Next: after Jeff's test print fix any fit in market-kit.js.
 
 **Open: YeffoScan counter stands (PR #638, 0.9.128), live and on sale 2026-12-29.** Nothing printed yet. Next: after Jeff's test print fix any fit in scan-stand.js.
 
