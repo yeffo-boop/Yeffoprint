@@ -31,7 +31,7 @@
 
 **Open: YeffoVault Outpost, the pen station (2026-12-29), branch claude/project-thread-niuzca, 0.9.114.** See docs/SITE.md "YeffoVault Outpost". Tested on a throwaway WordPress install (page on desktop and phone, cart, a stand-in order, the order page's print file) and by building and slicing 12 sizes in PrusaSlicer; nothing printed, no file opened in Bambu Studio, no real order. Next: merge, publish the draft it creates, set 519 to draft; after Jeff's test print change `HOLES` in yeffovault-station.js (and STATION_HOLES in class-print-vault.php) if a slot doesn't fit.
 
-**Open: old 3D prints off the shop (2026-12-29), branch claude/project-thread-y4flgu, 0.9.113.** See docs/SITE.md "Old 3D prints off the shop". The items are already hidden live. This branch adds the homepage photo and the redirect for old links. Next: Jeff OKs the photo, merge, check it's live.
+Closed: old 3D prints off the shop (PR #622, 0.9.113), live 2026-12-29.
 
 Closed: space designs (PR #621, 0.9.112), live but hidden 2026-12-29.
 
@@ -59,7 +59,7 @@ Closed: every filament on every 3D print (PR #615, 0.9.106), live 2026-12-29; th
 
 Closed: Electric and Ghost special designs (PR #609, 0.9.100), live but hidden 2026-12-27; Jeff sets prices and switches them on.
 
-**Open: YeffoVault Quiver needle hole (PR #608, on sale since 2026-12-29 with the untested 17 mm hole).** Next: Jeff prints the fit test and says which needle hole (1 to 4 dots = 15.5, 16.5, 17.5, 18.5 mm) fits and whether pens and pads fit; if not 17, set `N.needle` (and `np`, hole + 2 mm) in yeffovault-model.js and the same spacing in pens_fit().
+**Open: YeffoVault Quiver after the fit test (2026-12-30), branch claude/quiver-needle-hole-179865166530473, 0.9.132.** Needle hole now 15.5 mm; spacing unchanged, so slot limits and weights are too. The first test piece's pen groove was only 98 mm long, so the 170 x 21 mm slot and the lid's ribs are still untried with a real pen. Next: Jeff tries the pen slot test or a full case.
 
 Closed: YeffoVault special designs screen (PR #608, 0.9.99), live 2026-12-27; no print from a design yet.
 
