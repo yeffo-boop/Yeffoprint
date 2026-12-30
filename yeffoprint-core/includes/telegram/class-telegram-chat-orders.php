@@ -748,7 +748,7 @@ class YeffoPrint_Telegram_Chat_Orders {
 			$product_id = YeffoPrint_Print_Product::get_linked_product_id( $post->ID );
 			$product    = $product_id && function_exists( 'wc_get_product' ) ? wc_get_product( $product_id ) : null;
 			// A YeffoVault's slot counts and eight colors, and a stacking bin's size and pattern, or a YeffoScan stand's words and links, are picked on its own page.
-			return ! YeffoPrint_Print_Vault::settings( $post->ID ) && ! YeffoPrint_Print_Bins::settings( $post->ID ) && ! YeffoPrint_Print_Scan::settings( $post->ID ) && YeffoPrint_Print_Meta::from_price( $post->ID ) > 0 && $product && 'publish' === $product->get_status();
+			return ! YeffoPrint_Print_Vault::settings( $post->ID ) && ! YeffoPrint_Print_Bins::settings( $post->ID ) && ! YeffoPrint_Print_Scan::settings( $post->ID ) && ! YeffoPrint_Print_Kit::settings( $post->ID ) && YeffoPrint_Print_Meta::from_price( $post->ID ) > 0 && $product && 'publish' === $product->get_status();
 		} ) );
 	}
 

@@ -1,0 +1,5 @@
+Lettering for the customizable 3D prints, each under the SIL Open Font License 1.1 (text in OFL-geist.txt):
+
+kit-script.woff2: Pacifico. Copyright 2018 The Pacifico Project Authors (https://github.com/googlefonts/Pacifico)
+kit-slab.woff2: Alfa Slab One. Copyright 2016 The Alfa Slab One Project Authors (http://www.jmsole.cl | info@jmsole.cl), with Reserved Font Name "Alfa Slab".
+kit-round.woff2: Fredoka Bold. Copyright 2016 The Fredoka Project Authors (https://github.com/hafontia/Fredoka-One)

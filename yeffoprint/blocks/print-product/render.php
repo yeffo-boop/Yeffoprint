@@ -48,6 +48,8 @@ $is_caddy    = $vault && 'caddy' === $vault['holds'];
 $bins        = $print['bins'] ?? null;
 // A YeffoScan stand: shape, words and links (class-print-scan.php).
 $scan        = $print['scan'] ?? null;
+// A customizable piece: options, words, lettering and picture (class-print-kit.php).
+$kit         = $print['kit'] ?? null;
 $stands       = $vault && 'station' === $vault['holds']; // The pen station: no lid, so nothing to open or close.
 $vault_counts = []; // [ key, label, price each, note, starts at, least, most ]
 if ( $vault && 'pens' === $vault['holds'] ) {
@@ -342,7 +344,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 			// one of Jeff's case models; the photo stays one tap away.
 			// An item without sizes can have one model of its own.
 			$item_model = ! $sizes && class_exists( 'YeffoPrint_Print_Meta' ) ? YeffoPrint_Print_Meta::item_model( (int) $print_id ) : '';
-			$has_models = $vault || $bins || $scan || $item_model || array_filter( array_column( $sizes, 'model' ) );
+			$has_models = $vault || $bins || $scan || $kit || $item_model || array_filter( array_column( $sizes, 'model' ) );
 			if ( $has_models ) :
 				?>
 				<div class="yp-print-3d" data-yp-3d<?php echo $item_model ? ' data-yp-3d-model="' . esc_attr( $item_model ) . '"' : ''; ?> hidden>
@@ -395,6 +397,10 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 						<button type="button" data-yp-3d-view="front" aria-pressed="false"><?php esc_html_e( 'Front', 'yeffoprint' ); ?></button>
 						<button type="button" data-yp-3d-view="side" aria-pressed="false"><?php esc_html_e( 'Side', 'yeffoprint' ); ?></button>
 						<button type="button" data-yp-3d-view="back" aria-pressed="false"><?php esc_html_e( 'Back', 'yeffoprint' ); ?></button>
+					<?php elseif ( $kit ) : ?>
+						<button type="button" data-yp-3d-view="sign" aria-pressed="false"><?php esc_html_e( 'Front', 'yeffoprint' ); ?></button>
+						<button type="button" data-yp-3d-view="turned" aria-pressed="false"><?php esc_html_e( 'Side', 'yeffoprint' ); ?></button>
+						<button type="button" data-yp-3d-view="behind" aria-pressed="false"><?php esc_html_e( 'Back', 'yeffoprint' ); ?></button>
 					<?php elseif ( $scan ) : ?>
 						<button type="button" data-yp-3d-view="<?php echo 'tap' === $scan['kind'] ? 'over' : 'sign'; ?>" aria-pressed="false"><?php echo esc_html( 'tap' === $scan['kind'] ? __( 'Top', 'yeffoprint' ) : __( 'Front', 'yeffoprint' ) ); ?></button>
 						<button type="button" data-yp-3d-view="<?php echo 'tap' === $scan['kind'] ? 'sign' : 'turned'; ?>" aria-pressed="false"><?php esc_html_e( 'Side', 'yeffoprint' ); ?></button>
@@ -572,6 +578,8 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 					</div>
 				<?php elseif ( $scan ) : ?>
 					<?php require __DIR__ . '/scan.php'; ?>
+				<?php elseif ( $kit ) : ?>
+					<?php require __DIR__ . '/kit.php'; ?>
 				<?php elseif ( $vault && $vault['options'] ) : ?>
 					<div class="yp-vault" data-yp-vault data-holds="gear" data-max-colors="<?php echo (int) $vault['max_colors']; ?>" data-limits="[]">
 						<fieldset class="yp-print-sizes">
@@ -675,7 +683,7 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 				<?php if ( $slots ) : ?>
 					<div data-yp-vault-own>
 					<p class="yp-print__section-title">
-						<?php echo esc_html( $is_caddy ? __( 'Choose your color', 'yeffoprint' ) : ( $vault || $bins || $scan ? __( 'Color every part', 'yeffoprint' ) : __( 'Choose your filament', 'yeffoprint' ) ) ); ?>
+						<?php echo esc_html( $is_caddy ? __( 'Choose your color', 'yeffoprint' ) : ( $vault || $bins || $scan || $kit ? __( 'Color every part', 'yeffoprint' ) : __( 'Choose your filament', 'yeffoprint' ) ) ); ?>
 					</p>
 
 					<?php $type_guide = YeffoPrint_Print_Meta::type_guide( $slots[0]['colors'] ); ?>

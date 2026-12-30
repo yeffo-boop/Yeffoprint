@@ -86,8 +86,9 @@ class YeffoPrint_Print_Parcel {
 	public static function measure( int $print_id, string $size ): ?array {
 		$vault = YeffoPrint_Print_Vault::settings( $print_id );
 		$scan  = YeffoPrint_Print_Scan::settings( $print_id );
-		if ( $vault || $scan || YeffoPrint_Print_Bins::settings( $print_id ) ) {
-			$made = $scan ? YeffoPrint_Print_Scan::measure( $print_id, $size ) : ( $vault ? YeffoPrint_Print_Vault::measure( $size ) : YeffoPrint_Print_Bins::measure( $size ) );
+		$kit   = YeffoPrint_Print_Kit::settings( $print_id );
+		if ( $vault || $scan || $kit || YeffoPrint_Print_Bins::settings( $print_id ) ) {
+			$made = $kit ? YeffoPrint_Print_Kit::measure( $print_id, $size ) : ( $scan ? YeffoPrint_Print_Scan::measure( $print_id, $size ) : ( $vault ? YeffoPrint_Print_Vault::measure( $size ) : YeffoPrint_Print_Bins::measure( $size ) ) );
 			if ( ! $made ) {
 				return null;
 			}
