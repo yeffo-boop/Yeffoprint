@@ -5701,3 +5701,9 @@ a.ypn-floor__step:focus {
 	.ypn-fl-row { flex-wrap: wrap; }
 	.ypn-fl-row > div { flex-basis: 55%; }
 }
+
+/* A YeffoScan stand's address, on the order page and the 3D prints screen. */
+.ypn-vault__hint a {
+	color: inherit;
+	overflow-wrap: anywhere;
+}

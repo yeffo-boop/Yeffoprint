@@ -155,7 +155,12 @@ class YeffoPrint_Print_Scan {
 		$text = static fn( $value, string $key ): string => mb_substr( trim( sanitize_text_field( is_scalar( $value ) ? (string) $value : '' ) ), 0, self::MOST[ $key ] );
 		$link = static function ( $value ): string {
 			$value = is_scalar( $value ) ? trim( (string) $value ) : '';
-			return '' === $value ? '' : ( strlen( $value ) > 500 ? '' : YeffoPrint_Short_Links::clean_target( $value ) );
+			if ( '' === $value ) {
+				return '';
+			}
+			// One of our own links, from an earlier stand, is fine too.
+			$own = YeffoPrint_Short_Links::own_code( preg_match( '#^https?://#i', $value ) ? $value : 'https://' . $value );
+			return '' !== $own ? home_url( '/v/' . strtoupper( $own ) ) : YeffoPrint_Short_Links::clean_target( $value );
 		};
 
 		$out = [
@@ -221,6 +226,8 @@ class YeffoPrint_Print_Scan {
 			$url = $link( $raw['link'] ?? '' );
 			if ( '' !== $url ) {
 				$out['links'][] = $url;
+			} elseif ( ! $draft && is_scalar( $raw['link'] ?? '' ) && strlen( trim( (string) ( $raw['link'] ?? '' ) ) ) > 300 ) {
+				return $no( __( 'That link is over 300 characters. Look for a shorter share link on the same page.', 'yeffoprint-core' ) );
 			} elseif ( ! $draft ) {
 				return $no( __( 'Type the full web address your stand should open, like yourshop.com/review.', 'yeffoprint-core' ) );
 			}
@@ -336,10 +343,10 @@ class YeffoPrint_Print_Scan {
 		} else {
 			$part = [ 'front' => 'pay' === $kind ? 6.0 : 15.0, 'ink' => 2.0, 'accent' => 'follow' === $kind ? 1.0 : 0.5 ];
 		}
-		return [ 'frame' => self::total( $kind, $made ) - array_sum( $part ) ] + $part;
+		return [ 'frame' => self::weight( $kind, $made ) - array_sum( $part ) ] + $part;
 	}
 
-	private static function total( string $kind, array $made ): float {
+	public static function weight( string $kind, array $made ): float {
 		return self::GRAMS[ $made['shape'] ] + ( 'wifi' === $kind ? 3.0 : 0.0 );
 	}
 
@@ -351,7 +358,7 @@ class YeffoPrint_Print_Scan {
 			return null;
 		}
 		[ $w, $d, $h ] = self::BOX[ $made['shape'] ];
-		return [ 'grams' => self::total( $kind, $made ), 'w' => (float) $w, 'd' => (float) $d + ( 'wifi' === $kind ? 39 : 0 ), 'h' => (float) $h ];
+		return [ 'grams' => self::weight( $kind, $made ), 'w' => (float) $w, 'd' => (float) $d + ( 'wifi' === $kind ? 39 : 0 ), 'h' => (float) $h ];
 	}
 
 	/** What this stand sells at, before filament charges. 0 for one that can't be ordered. */
@@ -367,8 +374,9 @@ class YeffoPrint_Print_Scan {
 
 	/* ---------- The product page ---------- */
 
+	/** Our own thank-you link, so scanning a picture of a stand opens the shop. */
 	private static function sample_code(): array {
-		return YeffoPrint_Qr_Renderer::rows( YeffoPrint_Short_Links::qr_url( 'YEFFO' ) );
+		return YeffoPrint_Qr_Renderer::rows( YeffoPrint_Short_Links::qr_url( 'THANKS' ) );
 	}
 
 	/** Everything the page needs (assets/js/print-scan.js in the theme). */
@@ -475,7 +483,7 @@ class YeffoPrint_Print_Scan {
 			foreach ( $scan['links'] as $i => $url ) {
 				// An unpaid order gets no working link: anyone could make one and never pay.
 				$short       = $order ? YeffoPrint_Short_Links::for_print( $order, $url, $item->get_name(), $paid, true ) : $url;
-				$waiting     = $waiting || $short === $url;
+				$waiting     = $waiting || '' === YeffoPrint_Short_Links::own_code( $short );
 				$texts[ $i ] = $short;
 			}
 			// Android reads a tag's address with its case, so the chip gets the small-letter one.
@@ -513,7 +521,7 @@ class YeffoPrint_Print_Scan {
 			'review' => [ 'YeffoScan Review Stand', 'scan-review', 24, 'A counter stand that opens your review page. Works with Google, Yelp, Facebook or any other link.', 'A counter stand with five stars and a scan code for leaving a review', [ 'frame' => 'Black', 'ink' => 'Black', 'accent' => 'Sunflower Yellow' ] ],
 			'pay'    => [ 'YeffoScan Pay Stand', 'scan-pay', 24, 'A counter stand that opens your payment page. Works with Venmo, Cash App, PayPal or any other payment link.', 'An arch shaped counter stand with a scan to pay code', [ 'frame' => 'Green', 'ink' => 'Black', 'accent' => 'Yellow' ] ],
 			'follow' => [ 'YeffoScan Follow Stand', 'scan-follow', 24, 'A counter stand that opens your Instagram, TikTok or Facebook page. Add a heart or a star to the corner.', 'A round counter stand with a follow us code and a heart', [ 'frame' => 'Pink', 'ink' => 'Black', 'accent' => 'Pink' ] ],
-			'menu'   => [ 'YeffoScan Table Tower', 'scan-menu', 44, 'A four-sided table stand for your menu, with the table number on top. Each side can open its own page.', 'A four-sided table stand with menu codes and a table number', [ 'frame' => 'Black', 'ink' => 'Black', 'accent' => 'Orange' ] ],
+			'menu'   => [ 'YeffoScan Table Tower', 'scan-menu', 45, 'A four-sided table stand for your menu, with the table number on top. Each side can open its own page.', 'A four-sided table stand with menu codes and a table number', [ 'frame' => 'Black', 'ink' => 'Black', 'accent' => 'Orange' ] ],
 			'wifi'   => [ 'YeffoScan Wi-Fi Stand', 'scan-wifi', 24, 'A stand that puts guests on your Wi-Fi with one scan. Show the network and password on the front, or keep them in the code.', 'A counter stand with a Wi-Fi code and waves on top', [ 'frame' => 'Cyan', 'ink' => 'Black', 'accent' => 'Cyan' ] ],
 			'tap'    => [ 'YeffoScan Tap to Connect', 'scan-tap', 22, 'A counter puck that opens your page when a phone touches it. A chip sits inside, with no battery and no app.', 'A round counter puck with a tap your phone mark', [ 'frame' => 'Black', 'ink' => 'Black', 'accent' => 'Cyan' ] ],
 		];

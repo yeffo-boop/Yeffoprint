@@ -408,7 +408,7 @@
 		outEl.innerHTML = '';
 		var file = v.look ? 'bin-' + [ v.w, v.d, v.h ].join( 'x' ) + 'in-' + v.pattern + ( v.name ? '-' + v.name.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf' : v.stand ? '' : vaultFile( v );
 		if ( v.stand ) {
-			file = 'YeffoScan-' + v.stand.kind + '-' + v.stand.shape + '.3mf';
+			file = 'YeffoScan-' + v.stand.kind + ( v.stand.shape === v.stand.kind ? '' : '-' + v.stand.shape ) + '.3mf';
 		}
 		( v.stand ? buildScan( v, 'YeffoScan ' + number + ' ' + v.size ) : v.look ? buildBin( v, 'Stacking bin ' + number + ' ' + v.size ) : build( v, ( v.caddy ? 'YeffoCaddy ' : 'YeffoVault ' ) + number + ' ' + v.size ) ).then( function ( out ) {
 			save( out.blob, ( number ? number + '-' : '' ) + file );

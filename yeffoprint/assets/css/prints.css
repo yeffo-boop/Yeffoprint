@@ -1788,6 +1788,10 @@
 	margin: 0 0 0.85rem;
 }
 
+.yp-scan__field[hidden] {
+	display: none;
+}
+
 .yp-scan__field label {
 	display: block;
 	margin-bottom: 0.3rem;
@@ -1813,6 +1817,8 @@
 
 .yp-scan__field small {
 	display: block;
+	font-size: 0.8125rem;
+	line-height: 1.4;
 	margin-top: 0.3rem;
 	color: var(--wp--preset--color--charcoal);
 }

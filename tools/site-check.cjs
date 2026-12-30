@@ -66,6 +66,7 @@ if (hasPHP) check('php', ['tools/vial-strength-test.php']);
 if (hasPHP) check('php', ['tools/phone-number-test.php']);
 if (hasPHP) check('php', ['tools/yeffovault-test.php']);
 if (hasPHP) check('php', ['tools/stacking-bins-test.php']);
+if (hasPHP) check('php', ['tools/scan-stand-test.php']);
 if (hasPHP) check('php', ['tools/print-parcel-test.php']);
 if (hasPHP) check('php', ['tools/print-materials-test.php']);
 if (hasPHP) check('php', ['tools/filament-test.php']);

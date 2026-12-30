@@ -121,10 +121,14 @@
 
 	/** Notes under the form: the colors first, then a link that needs fixing once they've typed one. */
 	function note() {
-		var typed = 'wifi' === kind ? field( 'ssid' ) && field( 'pass' ) : Array.prototype.some.call( box.querySelectorAll( 'input[type="url"]' ), function ( input ) { return input.value.trim(); } );
+		var typed = 'wifi' === kind ? field( 'ssid' ) && field( 'pass' ) : Array.prototype.some.call( box.querySelectorAll( '[data-yp-scan-field$="link"]' ), function ( input ) { return input.value.trim(); } );
 		var text = colorProblem() || ( typed && served.key === asked() ? served.problem : '' );
 		noteEl.textContent = text;
 		noteEl.classList.toggle( 'is-warning', !! text );
+		if ( 'wifi' === kind ) {
+			// The network takes that line's place.
+			box.querySelector( '[data-yp-scan-field="foot"]' ).parentNode.hidden = ticked( 'show' );
+		}
 		box.querySelectorAll( '[data-yp-scan-side]' ).forEach( function ( el ) {
 			var i = el.getAttribute( 'data-yp-scan-side' );
 			el.textContent = field( 'side' + i + 'head' ) || ( field( 'side' + i + 'link' ) ? field( 'side' + i + 'link' ) : 'Repeats the others' );

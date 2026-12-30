@@ -383,7 +383,7 @@ class YeffoPrint_Short_Links {
 	}
 
 	/** The code in one of our own yeffodesign.com/v/CODE links, or ''. */
-	private static function own_code( string $url ): string {
+	public static function own_code( string $url ): string {
 		$home = preg_replace( '#^https?://(www\.)?#i', '', untrailingslashit( home_url() ) );
 		return preg_match( '#^https?://(?:www\.)?' . preg_quote( $home, '#' ) . '/v/([A-Za-z0-9]{4,10})/?$#i', $url, $m ) ? $m[1] : '';
 	}

@@ -16,7 +16,8 @@ $scan_field = static function ( string $key, string $label, string $value, int $
 	?>
 	<div class="yp-scan__field">
 		<label for="<?php echo esc_attr( $id ); ?>"><?php echo esc_html( $label ); ?></label>
-		<input type="<?php echo esc_attr( $type ); ?>" id="<?php echo esc_attr( $id ); ?>" value="<?php echo esc_attr( $value ); ?>" maxlength="<?php echo (int) $max; ?>" placeholder="<?php echo esc_attr( $example ); ?>" autocomplete="off"<?php echo 'url' === $type ? ' inputmode="url"' : ''; ?><?php echo in_array( $key, [ 'ssid', 'pass' ], true ) || 'url' === $type ? ' autocapitalize="off" autocorrect="off" spellcheck="false"' : ''; ?> data-yp-scan-field="<?php echo esc_attr( $key ); ?>"<?php echo '' !== $hint ? ' aria-describedby="' . esc_attr( $id ) . '-hint"' : ''; ?> />
+		<?php // Links are plain text boxes: a "url" box refuses yourshop.com without https://. ?>
+		<input type="text" id="<?php echo esc_attr( $id ); ?>" value="<?php echo esc_attr( $value ); ?>" maxlength="<?php echo (int) $max; ?>" placeholder="<?php echo esc_attr( $example ); ?>" autocomplete="off"<?php echo 'url' === $type ? ' inputmode="url"' : ''; ?><?php echo in_array( $key, [ 'ssid', 'pass' ], true ) || 'url' === $type ? ' autocapitalize="off" autocorrect="off" spellcheck="false"' : ''; ?> data-yp-scan-field="<?php echo esc_attr( $key ); ?>"<?php echo '' !== $hint ? ' aria-describedby="' . esc_attr( $id ) . '-hint"' : ''; ?> />
 		<?php if ( '' !== $hint ) : ?>
 			<small id="<?php echo esc_attr( $id ); ?>-hint"><?php echo esc_html( $hint ); ?></small>
 		<?php endif; ?>
