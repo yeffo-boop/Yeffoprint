@@ -75,6 +75,17 @@
 .yp-dark-main .yp-gw__result h2 { margin-bottom: 0.4rem; font-size: 1.75rem; line-height: 1.15; }
 .yp-gw__link { margin-top: 0.75rem; padding: 0; border: 0; background: none; color: #fff; font: 600 0.9375rem/1.4 Inter, sans-serif; text-decoration: underline; text-underline-offset: 3px; cursor: pointer; }
 
+/* A winner's shipping details (blocks/giveaway/prize.php) */
+.yp-gw__hero--prize { min-height: 70vh; }
+.yp-gw__prize { display: grid; grid-template-columns: minmax(0, 620px) minmax(0, 420px); gap: 3rem; align-items: start; }
+.yp-gw__form--prize { grid-template-columns: 1fr 1fr; align-items: start; }
+.yp-gw__form--prize > * { grid-column: 1 / -1; }
+.yp-gw__form--prize .is-half { grid-column: span 1; }
+.yp-dark-main .yp-gw .yp-gw__f select { width: 100%; height: 48px; margin: 0; padding: 0 0.7rem; border-radius: 12px; border: 1px solid rgba(255, 255, 255, 0.28); background: var(--yp-dk-ink); color: #fff; font: 400 1rem/1.4 Inter, sans-serif; }
+.yp-dark-main .yp-gw .yp-gw__f [aria-invalid="true"] { border-color: #ffb4a8; }
+.yp-gw select:focus-visible { outline: 2px solid #00aeef; outline-offset: 2px; }
+.yp-gw [data-gw-claimed]:focus { outline: none; }
+
 /* Line-up and rules */
 .yp-gw__sec { padding-top: 3.5rem; scroll-margin-top: 3rem; }
 .yp-dark-main .yp-gw__sec > h2 { margin: 0.6rem 0 1.5rem; font-size: clamp(2rem, 3.4vw, 2.9rem); line-height: 1; letter-spacing: -0.03em; }
@@ -93,7 +104,7 @@
 
 @media (max-width: 900px) {
 	.yp-gw__wrap { padding-inline: 1.25rem; }
-	.yp-gw__heroin, .yp-gw__form, .yp-gw__weeks { grid-template-columns: minmax(0, 1fr); }
+	.yp-gw__heroin, .yp-gw__form:not(.yp-gw__form--prize), .yp-gw__weeks, .yp-gw__prize { grid-template-columns: minmax(0, 1fr); }
 	.yp-gw__heroin { gap: 1.75rem; }
 	.yp-gw__hero { padding: calc(var(--yp-header-height, 80px) + 1.75rem) 0 1.75rem; }
 	.yp-gw__staff + .yp-gw__hero { padding-top: 1.75rem; }

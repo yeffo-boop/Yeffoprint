@@ -46,13 +46,21 @@
 			var passed = r.draws.filter( function ( d ) { return 'passed' === d.status; } ).map( function ( d ) { return d.name; } );
 			var html = '';
 			if ( last && 'passed' !== last.status ) {
+				var open = 'claimed' !== last.status;
+				var act = function ( action, label, primary ) {
+					return '<button type="button" class="ypn-btn' + ( primary ? ' ypn-btn--primary' : '' ) + '" data-gw-winner="' + action + '" data-gw-round="' + r.number + '">' + label + '</button>';
+				};
 				html = '<p><b>' + esc( last.name ) + '</b> · ' + esc( last.email ) + '<br><small class="ypn-muted">Drawn from ' + plural( last.from, 'entry', 'entries' ) + '. ' +
-					( 'drawn' === last.status ? 'Not emailed yet.' : 'emailed' === last.status ? 'Has until ' + esc( last.reply_by ) + ' to reply.' : 'Claimed.' ) + '</small></p>' +
+					( 'drawn' === last.status ? 'Not emailed yet.' :
+						'emailed' === last.status ? ( last.late ? 'Didn’t reply by ' : 'Emailed. Has until ' ) + esc( last.reply_by ) + ( last.late ? '.' : ' to send a shipping address.' ) :
+						last.order ? 'Sent a shipping address. Order ' + esc( last.order.number ) + ': ' + esc( last.order.status ) + '.' : 'Claimed.' ) + '</small></p>' +
 					'<div class="ypn-gw__acts">' +
-						( 'drawn' === last.status ? '<button type="button" class="ypn-btn ypn-btn--primary" data-gw-winner="email" data-gw-round="' + r.number + '">Email winner</button>' : '' ) +
-						( 'emailed' === last.status ? '<button type="button" class="ypn-btn ypn-btn--primary" data-gw-winner="claimed" data-gw-round="' + r.number + '">Claimed</button>' : '' ) +
-						( 'claimed' !== last.status ? '<button type="button" class="ypn-btn" data-gw-winner="pass" data-gw-round="' + r.number + '">Pick someone else</button>' : '' ) +
-					'</div>';
+						( 'drawn' === last.status ? act( 'email', 'Email winner', true ) : '' ) +
+						( last.order ? ( last.order.ship ? '<a class="ypn-btn ypn-btn--primary" href="#/ship/' + last.order.id + '">Buy shipping label</a>' : '' ) + '<a class="ypn-btn" href="#/order/' + last.order.id + '">View order</a>' : '' ) +
+						( open ? act( 'pass', 'Pick someone else', last.late ) : '' ) +
+						( 'emailed' === last.status && ! last.late ? act( 'email', 'Send email again' ) : '' ) +
+					'</div>' +
+					( 'emailed' === last.status ? '<p class="ypn-muted ypn-gw__alt">Did they reply with an address instead? <a href="' + escAttr( last.claim_url ) + '" target="_blank" rel="noopener">Enter it for them</a>. Handing it over in person? <button type="button" class="ypn-more" data-gw-winner="claimed" data-gw-round="' + r.number + '">Mark claimed</button></p>' : '' );
 			} else if ( 'closed' === r.state ) {
 				html = '<div class="ypn-gw__acts"><button type="button" class="ypn-btn ypn-btn--primary" data-gw-draw="' + r.number + '"' + ( r.entries ? '' : ' disabled' ) + '>Draw a winner</button></div>';
 			} else {
@@ -201,7 +209,7 @@
 				var winner = data.rounds[ round - 1 ].draws.slice( -1 )[ 0 ];
 				YP.confirmModal( {
 					title: 'Email the winner?',
-					message: winner.name + ' (' + winner.email + ') will be told they won the YeffoVault ' + name + ' and asked for a shipping address.',
+					message: winner.name + ' (' + winner.email + ') will be told they won the YeffoVault ' + name + ' and get a link to enter their shipping address. That makes a free order you can buy a label for.',
 					confirmLabel: 'Send email',
 					onConfirm: function () { run( t, post( '/winner', { round: round, action: action } ) ); }
 				} );
@@ -211,6 +219,13 @@
 					message: 'Do this only if the winner can’t win under the rules or didn’t reply in time. They aren’t emailed, and they’re left out of later draws.',
 					confirmLabel: 'Pass on this winner',
 					danger: true,
+					onConfirm: function () { run( t, post( '/winner', { round: round, action: action } ) ); }
+				} );
+			} else if ( 'claimed' === action ) {
+				YP.confirmModal( {
+					title: 'Mark it claimed?',
+					message: 'Use this when no shipping label is needed. No order is made, and their link stops working.',
+					confirmLabel: 'Mark claimed',
 					onConfirm: function () { run( t, post( '/winner', { round: round, action: action } ) ); }
 				} );
 			} else if ( action ) {

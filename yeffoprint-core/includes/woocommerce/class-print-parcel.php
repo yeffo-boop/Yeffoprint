@@ -167,13 +167,13 @@ class YeffoPrint_Print_Parcel {
 	}
 
 	/**
-	 * @param array<int, array{print_id:int,size:string,qty:int}> $rows print_id 0 = not a 3D print
+	 * @param array<int, array{print_id:int,size:string,qty:int,made?:?array}> $rows print_id 0 = not a 3D print
 	 */
 	private static function from_rows( array $rows ): array {
 		$prints = [];
 		$others = false;
 		foreach ( $rows as $row ) {
-			$made = $row['print_id'] ? self::measure( $row['print_id'], $row['size'] ) : null;
+			$made = $row['made'] ?? ( $row['print_id'] ? self::measure( $row['print_id'], $row['size'] ) : null );
 			if ( $made ) {
 				$prints[] = $made + [ 'qty' => max( 1, $row['qty'] ) ];
 			} else {
@@ -247,6 +247,8 @@ class YeffoPrint_Print_Parcel {
 			'print_id' => (int) ( $snapshot['id'] ?? 0 ),
 			'size'     => (string) ( $snapshot['size'] ?? '' ),
 			'qty'      => $qty,
+			// A giveaway case isn't an item in the shop, so its line carries its own weight and size.
+			'made'     => $item ? ( $item->get_meta( YeffoPrint_Giveaway_Prize::PACKED, true ) ?: null ) : null,
 		];
 	}
 }

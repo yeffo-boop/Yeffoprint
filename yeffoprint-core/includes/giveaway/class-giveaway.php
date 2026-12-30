@@ -15,7 +15,8 @@
  *
  * After a week closes, staff press Draw in Customers > Giveaway: one
  * confirmed entry is picked with random_int(). Staff see the name before
- * anyone is emailed, and can draw again if the winner doesn't answer.
+ * anyone is emailed, and can draw again if the winner doesn't answer. The
+ * winner's address and free order: class-giveaway-prize.php.
  * Nobody can win twice, and staff accounts are left out.
  *
  * Legal shape (Oregon ORS 646A.803 and OAR 137-020-0430): the page shows
@@ -121,11 +122,11 @@ class YeffoPrint_Giveaway {
 	 * Settings and weeks
 	 * ---------------------------------------------------------------- */
 
-	private static function timezone(): \DateTimeZone {
+	public static function timezone(): \DateTimeZone {
 		return new \DateTimeZone( self::TIMEZONE );
 	}
 
-	private static function now(): int {
+	public static function now(): int {
 		/** Lets a test site move the clock. */
 		return (int) apply_filters( 'yeffoprint_giveaway_now', time() );
 	}
@@ -239,7 +240,7 @@ class YeffoPrint_Giveaway {
 		] ) );
 	}
 
-	private static function contact_email(): string {
+	public static function contact_email(): string {
 		$email = (string) get_option( YeffoPrint_Admin_Menu::CONTACT_RECIPIENT_EMAIL_OPTION, YeffoPrint_Admin_Menu::CONTACT_RECIPIENT_EMAIL_DEFAULT );
 		return is_email( $email ) ? $email : YeffoPrint_Admin_Menu::CONTACT_RECIPIENT_EMAIL_DEFAULT;
 	}
@@ -291,6 +292,9 @@ class YeffoPrint_Giveaway {
 			return;
 		}
 		nocache_headers(); // It changes by the clock.
+		if ( YeffoPrint_Giveaway_Prize::on_page() ) {
+			return; // A winner can claim after the giveaway has closed.
+		}
 		if ( ! self::settings()['open'] && ! current_user_can( 'manage_woocommerce' ) ) {
 			wp_safe_redirect( home_url( '/' ) );
 			exit;
@@ -350,6 +354,7 @@ class YeffoPrint_Giveaway {
 		return [
 			'staff_open'  => $settings['open'],
 			'is_staff'    => $staff,
+			'prize'       => YeffoPrint_Giveaway_Prize::page_data(),
 			'preview'     => $preview,
 			'current'     => $current,
 			'next'        => $next,
@@ -523,7 +528,7 @@ class YeffoPrint_Giveaway {
 	 * Emails
 	 * ---------------------------------------------------------------- */
 
-	private static function send( string $to, string $subject, string $heading, string $body ): bool {
+	public static function send( string $to, string $subject, string $heading, string $body ): bool {
 		$mailer = WC()->mailer();
 		return (bool) $mailer->send(
 			$to,
@@ -533,18 +538,18 @@ class YeffoPrint_Giveaway {
 		);
 	}
 
-	private static function p( string $text ): string {
+	public static function p( string $text ): string {
 		return '<p>' . esc_html( $text ) . '</p>';
 	}
 
-	private static function button( string $label, string $text, string $url, string $sub ): string {
+	public static function button( string $label, string $text, string $url, string $sub ): string {
 		return '<table class="yp-payment-cta" role="presentation" cellpadding="0" cellspacing="0" width="100%"><tbody><tr><td>' .
 			'<span class="yp-payment-cta-label">' . esc_html( $label ) . '</span>' .
 			'<a class="yp-payment-cta-button" href="' . esc_url( $url ) . '">' . esc_html( $text ) . '</a>' .
 			'<span class="yp-payment-cta-sub">' . esc_html( $sub ) . '</span></td></tr></tbody></table>';
 	}
 
-	private static function page_url(): string {
+	public static function page_url(): string {
 		return home_url( '/' . self::PAGE_SLUG . '/' );
 	}
 
@@ -598,18 +603,22 @@ class YeffoPrint_Giveaway {
 		);
 	}
 
-	private static function send_winner( array $draw, array $round ): bool {
+	private static function send_winner( array $draw, array $round, int $emailed_at ): bool {
 		return self::send(
 			$draw['email'],
 			sprintf( /* translators: %s: case name */ __( 'You won the YeffoVault %s!', 'yeffoprint-core' ), $round['name'] ),
 			__( 'You won!', 'yeffoprint-core' ),
 			self::p( sprintf( /* translators: %s: first name */ __( 'Hi %s,', 'yeffoprint-core' ), $draw['name'] ) ) .
 			self::p( sprintf( /* translators: %s: case name */ __( 'Your name was drawn, and the YeffoVault %s is yours. It’s free, and so is shipping.', 'yeffoprint-core' ), $round['name'] ) ) .
-			self::p( sprintf(
+			self::p( __( 'Tell us where to send it. It takes about a minute.', 'yeffoprint-core' ) ) .
+			self::button(
+				__( 'Claim your prize', 'yeffoprint-core' ),
+				__( 'Enter my shipping details →', 'yeffoprint-core' ),
+				YeffoPrint_Giveaway_Prize::url( $round['number'], $draw ),
 				/* translators: %s: day */
-				__( 'Reply to this email by %s with your full name and US shipping address, and tell us you’re 18 or older. If we don’t hear from you by then, we’ll draw another name.', 'yeffoprint-core' ),
-				wp_date( 'l, F j', self::now() + self::REPLY_DAYS * DAY_IN_SECONDS, self::timezone() )
-			) ) .
+				sprintf( __( 'Do this by %s at 11:59 PM Pacific, or we’ll draw another name.', 'yeffoprint-core' ), YeffoPrint_Giveaway_Prize::reply_by( $emailed_at ) )
+			) .
+			self::p( __( 'You need to be 18 or older and live in the US. If the button doesn’t work, reply to this email with your full name, address and phone number.', 'yeffoprint-core' ) ) .
 			self::p( __( 'We’ll never ask you for money or card details to claim it.', 'yeffoprint-core' ) ) .
 			self::p( 'Yeffo' )
 		);
@@ -626,13 +635,13 @@ class YeffoPrint_Giveaway {
 	}
 
 	/** The week's draw that still stands (not passed over), or null. */
-	private static function standing( array $draws, int $number ): ?array {
+	public static function standing( array $draws, int $number ): ?array {
 		$list = $draws[ $number ] ?? [];
 		$last = end( $list );
 		return $last && 'passed' !== $last['status'] ? $last : null;
 	}
 
-	private static function round( int $number ): ?array {
+	public static function round( int $number ): ?array {
 		return self::settings()['rounds'][ $number - 1 ] ?? null;
 	}
 
@@ -693,14 +702,16 @@ class YeffoPrint_Giveaway {
 		$draw = $draws[ $number ][ $last ];
 
 		if ( 'email' === $action ) {
-			if ( 'drawn' !== $draw['status'] ) {
-				return self::error( __( 'The winner has already been emailed.', 'yeffoprint-core' ), 409 );
+			// Sending it again keeps the first email's last day to reply.
+			$emailed_at = (int) $draw['emailed_at'] ?: self::now();
+			if ( 'claimed' === $draw['status'] || self::now() >= YeffoPrint_Giveaway_Prize::deadline( $emailed_at ) ) {
+				return self::error( __( 'It’s too late to email this winner.', 'yeffoprint-core' ), 409 );
 			}
-			if ( ! self::send_winner( $draw, $round ) ) {
+			if ( ! self::send_winner( $draw, $round, $emailed_at ) ) {
 				return self::error( __( 'The email didn’t send. Please try again.', 'yeffoprint-core' ), 500 );
 			}
 			$draw['status']     = 'emailed';
-			$draw['emailed_at'] = time();
+			$draw['emailed_at'] = $emailed_at;
 		} elseif ( 'claimed' === $action ) {
 			$draw['status'] = 'claimed';
 		} elseif ( 'pass' === $action && 'claimed' !== $draw['status'] ) {
@@ -711,6 +722,15 @@ class YeffoPrint_Giveaway {
 		$draws[ $number ][ $last ] = $draw;
 		update_option( self::DRAWS_OPTION, $draws, false );
 		return true;
+	}
+
+	/** The winner sent their address and it's on an order now. */
+	public static function mark_claimed( int $number, int $order_id ): void {
+		$draws = self::draws();
+		$last  = array_key_last( $draws[ $number ] );
+		$draws[ $number ][ $last ]['status']   = 'claimed';
+		$draws[ $number ][ $last ]['order_id'] = $order_id;
+		update_option( self::DRAWS_OPTION, $draws, false );
 	}
 
 	/** One push per week, the morning after it closes, if nobody has been drawn. */
@@ -754,9 +774,7 @@ class YeffoPrint_Giveaway {
 			$round['state']     = $now < $round['opens'] ? 'upcoming' : ( $now < $round['closes'] ? 'open' : 'closed' );
 			$round['closes_on'] = self::day( $round['end'] );
 			$round['entries']   = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE removed = 0 AND ( rounds & %d ) > 0", self::bit( $n ) ) ); // phpcs:ignore WordPress.DB
-			$round['draws']     = array_map( static fn( array $d ): array => $d + [
-				'reply_by' => $d['emailed_at'] ? wp_date( 'l, F j', $d['emailed_at'] + self::REPLY_DAYS * DAY_IN_SECONDS, self::timezone() ) : '',
-			], $draws[ $n ] ?? [] );
+			$round['draws']     = array_map( static fn( array $d ): array => $d + YeffoPrint_Giveaway_Prize::admin_data( $n, $d ), $draws[ $n ] ?? [] );
 		}
 		unset( $round );
 

@@ -14,7 +14,12 @@ if ( ! class_exists( 'YeffoPrint_Giveaway' ) ) {
 }
 yeffoprint_mark_dark_page();
 
-$g    = YeffoPrint_Giveaway::page_data();
+$g     = YeffoPrint_Giveaway::page_data();
+$prize = $g['prize'];
+if ( $prize ) { // A winner's link: only the form, whatever week it is.
+	require __DIR__ . '/prize.php';
+	return;
+}
 $week = $g['current'];
 $left = 0;
 foreach ( $g['weeks'] as $w ) {
