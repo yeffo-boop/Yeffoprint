@@ -14,6 +14,8 @@
  *      { bin: { w, d, h (inches), look, pattern }, count, name: outlines from art() or null, colors }
  *      kind 'scan' | 'scanPrint' is a YeffoScan stand (scan-stand.js):
  *      { scan: the stand, words: outlines from words() in yeffovault-art.js, colors }
+ *      kind 'kit' | 'kitPrint' is a piece from a customizable line (market-kit.js):
+ *      { line: a key of KITS, kit: the piece, words: outlines from kitWords(), colors, titles }
  * Out: { id, ok, ... } or { id, error }
  *
  * Preview pieces are in the closed case's pose, in three.js axes (y up, front +z), mm.
@@ -26,6 +28,9 @@ let vault = null;
 let bins = null;
 let station = null;
 let scans = null;
+let kits = null;
+/** line => its model file and what makes it. */
+const KITS = { market: ['market-kit.js', 'createMarket'] };
 let uses = 0;
 
 async function engine() {
@@ -47,6 +52,7 @@ async function engine() {
 		station = loaded.stand.createStation(wasm);
 		bins = (await import(url('stacking-bin.js'))).createBins(wasm);
 		scans = (await import(url('scan-stand.js'))).createScan(wasm);
+		kits = { wasm };
 		uses = 0;
 	}
 	uses++;
@@ -245,10 +251,36 @@ async function scanPrint(order, settings) {
 	return Object.assign({ ok: true }, await loaded.file.project(o, order, { P1S, H3C }, settings || {}));
 }
 
+/** A line's models, loaded the first time one is asked for. */
+async function maker(line) {
+	await engine();
+	const [file, make] = KITS[line];
+	kits.tools = kits.tools || (await import(url('kit-tools.js'))).createTools(kits.wasm);
+	kits[line] = kits[line] || (await import(url(file)))[make](kits.wasm, kits.tools);
+	return kits;
+}
+
+async function kit(order) {
+	const o = (await maker(order.line))[order.line].build(order.kit, order.words || {}, true);
+	const parts = o.objects.flatMap((x) => x.seen).map(([part, m, flat]) => {
+		const { pos, nrm, tri } = flat ? facets(m) : triangles(m);
+		return { part, lid: false, up: 1, pos, nrm, index: new Uint32Array(tri), plate: 0 };
+	});
+	return { ok: true, parts, slots: [], sign: true, size: o.size, hinge: { y: o.size.h, z: 0 } };
+}
+
+async function kitPrint(order, settings) {
+	const made = await maker(order.line);
+	const o = made[order.line].build(order.kit, order.words || {});
+	const [P1S, H3C] = await profiles();
+	o.plates = made.tools.plates(o.objects, order.colors, order.titles || {}, loaded.file.bounds);
+	return Object.assign({ ok: true }, await loaded.file.project(o, order, { P1S, H3C }, settings || {}));
+}
+
 self.onmessage = async (event) => {
 	const { id, kind, order, settings } = event.data;
 	try {
-		const out = await { preview, area, print, binArea, bin, binPrint, scan, scanPrint }[kind](order, settings);
+		const out = await { preview, area, print, binArea, bin, binPrint, scan, scanPrint, kit, kitPrint }[kind](order, settings);
 		const move = [];
 		(out.parts || []).forEach((p) => p.pos && move.push(p.pos.buffer, p.nrm.buffer, p.index.buffer));
 		self.postMessage(Object.assign({ id }, out), move);

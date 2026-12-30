@@ -177,6 +177,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-vault.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-bins.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-scan.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-kit.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-print-covers.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-vault-designs.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/woocommerce/class-vault-photo.php';
@@ -327,6 +328,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Print_Vault();
 		new YeffoPrint_Print_Bins();
 		new YeffoPrint_Print_Scan();
+		new YeffoPrint_Print_Kit();
 		new YeffoPrint_Vault_Photo();
 		new YeffoPrint_Label_Color_Meta();
 		new YeffoPrint_Label_Svg();

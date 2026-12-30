@@ -731,6 +731,9 @@ class YeffoPrint_Print_Meta {
 		if ( YeffoPrint_Print_Scan::settings( $print_id ) ) {
 			return YeffoPrint_Print_Scan::price( $print_id, $size );
 		}
+		if ( YeffoPrint_Print_Kit::settings( $print_id ) ) {
+			return YeffoPrint_Print_Kit::price( $print_id, $size );
+		}
 
 		foreach ( self::get_size_options( $print_id ) as $option ) {
 			if ( $option['name'] === $size ) {
@@ -756,6 +759,9 @@ class YeffoPrint_Print_Meta {
 		}
 		if ( YeffoPrint_Print_Scan::settings( $print_id ) ) {
 			return YeffoPrint_Print_Scan::from_price( $print_id );
+		}
+		if ( YeffoPrint_Print_Kit::settings( $print_id ) ) {
+			return YeffoPrint_Print_Kit::from_price( $print_id );
 		}
 
 		$options = self::get_size_options( $print_id );
@@ -870,6 +876,7 @@ class YeffoPrint_Print_Meta {
 		$vault        = YeffoPrint_Print_Vault::settings( $print_id );
 		$bins         = YeffoPrint_Print_Bins::settings( $print_id );
 		$scan         = YeffoPrint_Print_Scan::settings( $print_id );
+		$kit          = YeffoPrint_Print_Kit::settings( $print_id );
 
 		return [
 			'id'           => $post->ID,
@@ -890,6 +897,8 @@ class YeffoPrint_Print_Meta {
 			'bins'         => $bins ? YeffoPrint_Print_Bins::page_payload( $print_id, $bins ) : null,
 			// Which YeffoScan stand it is and its prices, null for any other item.
 			'scan'         => $scan ? YeffoPrint_Print_Scan::page_payload( $print_id, $scan ) : null,
+			// A customizable piece's options and words, null for any other item.
+			'kit'          => $kit ? YeffoPrint_Print_Kit::page_payload( $print_id, $kit ) : null,
 			'slots'        => $slots,
 			'sold_out'     => self::no_colors( $print_id ),
 		];
@@ -965,6 +974,9 @@ class YeffoPrint_Print_Meta {
 		}
 		if ( YeffoPrint_Print_Scan::settings( $print_id ) ) {
 			return YeffoPrint_Print_Scan::resolve_size( $print_id, $size );
+		}
+		if ( YeffoPrint_Print_Kit::settings( $print_id ) ) {
+			return YeffoPrint_Print_Kit::resolve_size( $print_id, $size );
 		}
 
 		$sizes = self::get_sizes( $print_id );
@@ -1333,6 +1345,11 @@ class YeffoPrint_Print_Meta {
 		$scan = $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_SCAN ] ?? null;
 		if ( $scan ) {
 			$rows = array_merge( $rows, YeffoPrint_Print_Scan::rows( $scan, $scan['kind'] ) );
+		}
+
+		$kit = $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_KIT ] ?? null;
+		if ( $kit ) {
+			$rows = array_merge( $rows, YeffoPrint_Print_Kit::rows( $kit ) );
 		}
 
 		$photo = $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_PHOTO ] ?? null;

@@ -166,4 +166,6 @@ class YeffoPrint_Cart_Item_Keys {
 	public const PRINT_PHOTO       = 'yp_print_photo';
 	/** What the customer typed for a YeffoScan stand: YeffoPrint_Print_Scan::clean() plus its 'kind'. */
 	public const PRINT_SCAN        = 'yp_print_scan';
+	/** The words, lettering and picture for a customizable line: YeffoPrint_Print_Kit::clean() plus its 'kind'. */
+	public const PRINT_KIT         = 'yp_print_kit';
 }

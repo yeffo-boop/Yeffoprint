@@ -26,10 +26,10 @@ class YeffoPrint_Print_Estimate {
 		return $scale >= self::LEAST && $scale <= self::MOST ? $scale : 1.0;
 	}
 
-	/** vials | pens | gear | caddy | station | bins | scan, '' for a print with fixed sizes. */
+	/** vials | pens | gear | caddy | station | bins | scan | kit, '' for a print with fixed sizes. */
 	private static function kind( int $print_id ): string {
 		$vault = YeffoPrint_Print_Vault::settings( $print_id );
-		return $vault ? $vault['holds'] : ( YeffoPrint_Print_Bins::settings( $print_id ) ? 'bins' : ( YeffoPrint_Print_Scan::settings( $print_id ) ? 'scan' : '' ) );
+		return $vault ? $vault['holds'] : ( YeffoPrint_Print_Bins::settings( $print_id ) ? 'bins' : ( YeffoPrint_Print_Scan::settings( $print_id ) ? 'scan' : ( YeffoPrint_Print_Kit::settings( $print_id ) ? 'kit' : '' ) ) );
 	}
 
 	/**
@@ -65,6 +65,12 @@ class YeffoPrint_Print_Estimate {
 					$side( 'w', 'Wide (in)', 6 ), $side( 'd', 'Deep (in)', 7 ), $side( 'h', 'Tall (in)', 4 ),
 					$choose( 'pattern', 'Pattern', $looks ),
 				];
+			case 'kit':
+				$fields = [];
+				foreach ( YeffoPrint_Print_Kit::KINDS[ YeffoPrint_Print_Kit::settings( $print_id )['kind'] ]['options'] as $key => [ $title, $choices ] ) {
+					$fields[] = $choose( $key, $title, array_map( static fn( array $choice ): array => [ $choice[0], $choice[1] ], $choices ) );
+				}
+				return $fields;
 			case 'scan':
 				$kind = YeffoPrint_Print_Scan::settings( $print_id )['kind'];
 				if ( 'tap' === $kind ) {
@@ -101,6 +107,8 @@ class YeffoPrint_Print_Estimate {
 				return YeffoPrint_Print_Vault::box_text( $in['box'], $in['insert'] );
 			case 'bins':
 				return YeffoPrint_Print_Bins::size_text( [ 'count' => (int) $in['count'] ] + $in );
+			case 'kit':
+				return YeffoPrint_Print_Kit::size_text( YeffoPrint_Print_Kit::settings( $print_id )['kind'], $in );
 			case 'scan':
 				return YeffoPrint_Print_Scan::size_text( YeffoPrint_Print_Scan::settings( $print_id )['kind'], $in['shape'] ?? '', false, '1' === ( $in['code'] ?? '' ) );
 		}
@@ -121,7 +129,7 @@ class YeffoPrint_Print_Estimate {
 		// An insert that isn't on sale yet still has a weight.
 		$gear = YeffoPrint_Print_Vault::parse_box( $size );
 		$scan = 'scan' === self::kind( $print_id );
-		$size = $bins ? YeffoPrint_Print_Bins::resolve_size( $size ) : ( $gear || $scan ? $size : YeffoPrint_Print_Vault::resolve_size( $print_id, $size ) );
+		$size = $bins ? YeffoPrint_Print_Bins::resolve_size( $size ) : ( $gear || $scan || 'kit' === self::kind( $print_id ) ? $size : YeffoPrint_Print_Vault::resolve_size( $print_id, $size ) );
 		if ( is_wp_error( $size ) ) {
 			return $size;
 		}

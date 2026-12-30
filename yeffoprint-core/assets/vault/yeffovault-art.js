@@ -484,6 +484,68 @@ export async function words(list, font) {
 	);
 }
 
+/** The lettering styles a kit offers (market-kit.js): each its own file, loaded when it's used. */
+const kitFonts = {};
+function kitFont(name, url) {
+	kitFonts[name] =
+		kitFonts[name] ||
+		new FontFace('YeffoKit ' + name, 'url("' + url + '")')
+			.load()
+			.then((face) => document.fonts.add(face))
+			.catch(() => {
+				delete kitFonts[name]; // The connection dropped: try again next time.
+				throw new Error('The lettering could not load');
+			});
+	return kitFonts[name];
+}
+
+/**
+ * The words on a kit: list = texts() in market-kit.js, fonts = { style: address }.
+ * Answers { key: outlines }, each as big as its room allows and centered on 0,0
+ * by its ink, because a script's tails reach further than capitals do.
+ */
+export async function kitWords(list, fonts) {
+	await Promise.all([...new Set(list.map((t) => t.font))].map((f) => kitFont(f, fonts[f])));
+	return Object.fromEntries(
+		list.map((t) => {
+			const detail = t.h > 14 || t.w > 110 ? 9 : 18;
+			const pad = 4;
+			const c = canvas(t.w * detail + 2 * pad, t.h * detail + 2 * pad);
+			const g = c.getContext('2d');
+			const face = (px) => px + 'px "YeffoKit ' + t.font + '", "Arial Black", Arial, sans-serif';
+			g.font = face(100);
+			const read = (line) => g.measureText(line);
+			const words = t.text.split(/\s+/).filter(Boolean);
+			const gap = 'script' === t.font ? 1.3 : 1.12;
+			let best = null;
+			for (let n = 1; n <= Math.min(t.lines || 1, words.length); n++) {
+				const lines = wrap(words, n, (line) => read(line).width);
+				const all = lines.map(read);
+				const wide = Math.max(...all.map((m) => m.actualBoundingBoxLeft + m.actualBoundingBoxRight));
+				const up = all[0].actualBoundingBoxAscent;
+				const down = all[n - 1].actualBoundingBoxDescent;
+				const tall = up + (n - 1) * gap * 100 + down;
+				const px = 100 * Math.min((t.w * detail) / wide, (t.h * detail) / tall);
+				if (!best || px > best.px * 1.15) best = { px, lines, up, tall };
+			}
+			if (t.cap) {
+				// Number tiles: every one the same size, on the same line.
+				const px = t.cap / 0.71;
+				best = { px: px * detail, lines: [t.text], up: 71, tall: 71 };
+			}
+			g.font = face(best.px);
+			g.fillStyle = '#000';
+			g.textBaseline = 'alphabetic';
+			const k = best.px / 100;
+			best.lines.forEach((line, i) => {
+				const m = read(line);
+				g.fillText(line, c.width / 2 + (m.actualBoundingBoxLeft - m.actualBoundingBoxRight) / 2, c.height / 2 + (best.up - best.tall / 2 + i * gap * 100) * k);
+			});
+			return [t.key, trace(c, detail, 0.1)];
+		})
+	);
+}
+
 /**
  * The art() options for a special design (class-vault-designs.php): d = { parts:
  * { part: filament id }, lid, tray: { scale, rotate, matches: [ { from, filament_id } ] }

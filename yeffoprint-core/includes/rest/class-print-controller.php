@@ -152,7 +152,12 @@ class YeffoPrint_Print_Controller {
 		if ( is_wp_error( $scan ) ) {
 			return $scan;
 		}
-		$front = $stand ? '' : ( $bins ? YeffoPrint_Print_Bins::resolve_name( $size, $request->get_param( 'front_text' ) ) : YeffoPrint_Print_Vault::resolve_front_text( $print_id, $request->get_param( 'front_text' ) ) );
+		$piece = YeffoPrint_Print_Kit::settings( $print_id );
+		$kit   = $piece ? YeffoPrint_Print_Kit::clean( $piece['kind'], $size, $request->get_param( 'kit' ) ) : null;
+		if ( is_wp_error( $kit ) ) {
+			return $kit;
+		}
+		$front = $stand || $piece ? '' : ( $bins ? YeffoPrint_Print_Bins::resolve_name( $size, $request->get_param( 'front_text' ) ) : YeffoPrint_Print_Vault::resolve_front_text( $print_id, $request->get_param( 'front_text' ) ) );
 		if ( is_wp_error( $front ) ) {
 			return $front;
 		}
@@ -193,7 +198,7 @@ class YeffoPrint_Print_Controller {
 			return $mixed;
 		}
 
-		$unreadable = $stand ? YeffoPrint_Print_Scan::colors_error( $print_id, $picks ) : null;
+		$unreadable = $stand ? YeffoPrint_Print_Scan::colors_error( $print_id, $picks ) : ( $piece ? YeffoPrint_Print_Kit::colors_error( $print_id, $picks ) : null );
 		if ( $unreadable ) {
 			return $unreadable;
 		}
@@ -224,6 +229,7 @@ class YeffoPrint_Print_Controller {
 			YeffoPrint_Cart_Item_Keys::PRINT_DESIGN      => $design['design'] ?? null,
 			YeffoPrint_Cart_Item_Keys::PRINT_PHOTO       => $photo,
 			YeffoPrint_Cart_Item_Keys::PRINT_SCAN        => $scan ? [ 'kind' => $stand['kind'] ] + $scan : null,
+			YeffoPrint_Cart_Item_Keys::PRINT_KIT         => $kit ? [ 'kind' => $piece['kind'] ] + $kit : null,
 		] );
 		YeffoPrint_Cart_Pricing::allow_next_add( false );
 

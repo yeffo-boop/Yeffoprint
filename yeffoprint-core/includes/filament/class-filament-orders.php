@@ -207,6 +207,7 @@ class YeffoPrint_Filament_Orders {
 		$vault  = YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::part_grams( $size ) : null;
 		$vault  = YeffoPrint_Print_Bins::settings( $print_id ) ? YeffoPrint_Print_Bins::part_grams( $size ) : $vault;
 		$vault  = YeffoPrint_Print_Scan::settings( $print_id ) ? YeffoPrint_Print_Scan::part_grams( $print_id, $size ) : $vault;
+		$vault  = YeffoPrint_Print_Kit::settings( $print_id ) ? YeffoPrint_Print_Kit::part_grams( $print_id, $size ) : $vault;
 		$scale  = YeffoPrint_Print_Estimate::scale( $print_id );
 		$packed = null === $vault ? YeffoPrint_Print_Parcel::measure( $print_id, $size ) : null;
 		$total  = $packed ? $packed['oz'] * 28.3495 : 0.0;

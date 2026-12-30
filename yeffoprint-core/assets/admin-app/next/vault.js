@@ -8,7 +8,8 @@
  * to open in HueForge, the tile's size and the customer's proof.
  * Stacking bins (class-print-bins.php, item.bins) get the same block. A
  * YeffoScan stand (class-print-scan.php, item.scan) too, with the address to
- * write on its tap chip. A speaker cover (class-print-covers.php, item.cover) has a ready-made file.
+ * write on its tap chip, and so does a YeffoMarket piece (class-print-kit.php,
+ * item.kit). A speaker cover (class-print-covers.php, item.cover) has a ready-made file.
  */
 ( function () {
 	'use strict';
@@ -187,6 +188,13 @@
 				'<div class="ypn-vault__out" data-ypn-vault-out role="status"></div>' +
 			'</div>';
 		}
+		if ( item.kit ) {
+			return '<div class="ypn-vault" data-ypn-vault="' + escAttr( JSON.stringify( item.kit ) ) + '" data-order="' + escAttr( String( orderNumber || '' ) ) + '" data-quantity="' + escAttr( String( item.quantity ) ) + '">' +
+				'<div class="ypn-vault__head"><strong>' + esc( item.name ) + '</strong> <span>' + esc( item.kit.size + ( item.kit.kit.words.name ? ', “' + item.kit.kit.words.name + '”' : '' ) ) + '</span></div>' +
+				fileHtml() +
+				'<div class="ypn-vault__out" data-ypn-vault-out role="status"></div>' +
+			'</div>';
+		}
 		if ( ! item.vault ) {
 			return '';
 		}
@@ -343,6 +351,40 @@
 		return '<p>The sign slides into the base.' + ( s.name ? ' Glue the name plate into the front, letters out.' : '' ) + chip + '</p>';
 	}
 
+	/** A piece from a customizable line: resolves with { blob, plates, slots, palette }. The file is one order line's piece or set. */
+	function buildKit( v, title ) {
+		var colors = {}, palette = {};
+		Object.keys( v.colors ).forEach( function ( part ) {
+			colors[ part ] = String( v.colors[ part ].id );
+			palette[ v.colors[ part ].id ] = v.colors[ part ];
+		} );
+		return Promise.all( [ import( cfg.art ), import( cfg[ v.line ] ) ] ).then( function ( mods ) {
+			var builder = mods[ 0 ].builder( cfg.worker );
+			var done = function () { builder.stop(); };
+			var made = mods[ 0 ].kitWords( mods[ 1 ].texts( v.kit ), cfg.fonts ).then( function ( words ) {
+				return builder.ask( 'kitPrint', { line: v.line, kit: v.kit, words: words, colors: colors, titles: v.titles, palette: palette, title: title }, { printer: printer() } );
+			} ).then( function ( out ) {
+				out.palette = palette;
+				return out;
+			} );
+			made.then( done, done );
+			return made;
+		} );
+	}
+
+	function kitFinish( v ) {
+		var k = v.kit;
+		var plate = k.words.name || k.icon ? ' Glue the name plate into the front, letters out.' : '';
+		return '<p>' + ( {
+			sign: 'The sign slides into the base. No glue.',
+			price: 'Each card slides into its base. Slide the tiles for the starting prices in from the side' + ( k.rows.some( function ( r ) { return r.price; } ) ? ': ' + esc( k.rows.map( function ( r ) { return r.name + ( r.price ? ' $' + r.price : '' ); } ).join( ', ' ) ) : '' ) + '. The rest of the tiles go in a bag.',
+			card: 'One piece.' + plate,
+			riser: 'The steps print upside down.' + plate + ' Push the clips over the edges underneath to hold the steps together.',
+			earring: 'The rack slides into the base.' + plate,
+			clip: 'Glue two hooks into the pockets on the back of each tag.'
+		}[ k.kind ] || '' ) + '</p>';
+	}
+
 	/** What it takes to finish a printed one: a case's screws, or the pen station's name plate. */
 	function finishHtml( out, v, screws ) {
 		if ( v.caddy ) {
@@ -372,7 +414,7 @@
 		var bins = v.look ? quantity * v.count : 0;
 		var after = bins ?
 			'<p>' + ( bins > 1 ? 'The file is one bin. <strong>Print every plate ' + bins + ' times.</strong> ' : '' ) + ( 'swap' === v.look ? 'Slide the panels into the frame from the top' + ( v.name ? ', name facing out' : '' ) + '. No glue.' : 'Nothing to put together.' ) + '</p>' :
-			v.stand ? scanFinish( v, quantity ) : finishHtml( out, v, screws );
+			v.kit ? kitFinish( v ) : v.stand ? scanFinish( v, quantity ) : finishHtml( out, v, screws );
 		return '<p>' + ( opens ? 'Opening in Bambu Studio' : 'Downloaded' ) + ', set up for the <strong>' + esc( out.printer ) + '</strong>' + ( 'H3C' === out.printer && ! printer() ? ' because it needs the bigger plate or more colors than the P1S loads' : '' ) + '. ' + ( opens ? 'There, match' : 'Open it in Bambu Studio, match' ) + ' each numbered color to its spool, and slice every plate.' + ( quantity > 1 && ! bins ? ' <strong>Print it ' + quantity + ' times.</strong>' : '' ) + '</p>' +
 			'<ul>' + lines + '</ul>' +
 			( other.length ? '<p class="ypn-vault__warn">' + esc( other.join( ', ' ) ) + '. In Bambu Studio, set that slot to your spool’s own preset. It never shares a plate with PLA.</p>' : '' ) +
@@ -406,11 +448,14 @@
 		button.disabled = true;
 		button.textContent = 'Building…';
 		outEl.innerHTML = '';
-		var file = v.look ? 'bin-' + [ v.w, v.d, v.h ].join( 'x' ) + 'in-' + v.pattern + ( v.name ? '-' + v.name.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf' : v.stand ? '' : vaultFile( v );
+		var file = v.look ? 'bin-' + [ v.w, v.d, v.h ].join( 'x' ) + 'in-' + v.pattern + ( v.name ? '-' + v.name.replace( /[^a-z0-9]+/gi, '-' ) : '' ) + '.3mf' : v.stand || v.kit ? '' : vaultFile( v );
+		if ( v.kit ) {
+			file = ( v.slug + '-' + v.size ).replace( /[^a-z0-9]+/gi, '-' ) + '.3mf';
+		}
 		if ( v.stand ) {
 			file = 'YeffoScan-' + v.stand.kind + ( v.stand.shape === v.stand.kind ? '' : '-' + v.stand.shape ) + '.3mf';
 		}
-		( v.stand ? buildScan( v, 'YeffoScan ' + number + ' ' + v.size ) : v.look ? buildBin( v, 'Stacking bin ' + number + ' ' + v.size ) : build( v, ( v.caddy ? 'YeffoCaddy ' : 'YeffoVault ' ) + number + ' ' + v.size ) ).then( function ( out ) {
+		( v.kit ? buildKit( v, v.slug + ' ' + number + ' ' + v.size ) : v.stand ? buildScan( v, 'YeffoScan ' + number + ' ' + v.size ) : v.look ? buildBin( v, 'Stacking bin ' + number + ' ' + v.size ) : build( v, ( v.caddy ? 'YeffoCaddy ' : 'YeffoVault ' ) + number + ' ' + v.size ) ).then( function ( out ) {
 			save( out.blob, ( number ? number + '-' : '' ) + file );
 			outEl.innerHTML = resultHtml( out, v, parseInt( box.getAttribute( 'data-quantity' ), 10 ) || 1 );
 		} ).catch( function ( error ) {

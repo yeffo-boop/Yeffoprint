@@ -861,6 +861,8 @@ class YeffoPrint_Admin_Order_Controller {
 			'bins'          => YeffoPrint_Print_Bins::order_payload( $item ),
 			// And for a YeffoScan stand.
 			'scan'          => YeffoPrint_Print_Scan::order_payload( $item ),
+			// And for a customizable line (class-print-kit.php).
+			'kit'           => YeffoPrint_Print_Kit::order_payload( $item ),
 			// A speaker cover: its ready print file and the color for each slot.
 			'cover'         => YeffoPrint_Print_Covers::order_payload( $item ),
 			// A 3D print: its filament in grams, wait and Printed state (filament.js).

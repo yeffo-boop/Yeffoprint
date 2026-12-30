@@ -27,6 +27,7 @@
 		vault: '_yp_print_vault',
 		bins: '_yp_print_bins',
 		scan: '_yp_print_scan',
+		kit: '_yp_print_kit',
 		price: '_yp_print_price',
 		shipsIn: '_yp_print_ships_in',
 		group: '_yp_print_group',
@@ -287,6 +288,16 @@
 			};
 			// A YeffoScan stand: customers pick the shape, words and link (class-print-scan.php).
 			var scan = meta[ META.scan ] && meta[ META.scan ].kind ? meta[ META.scan ] : null;
+			// A YeffoMarket piece and the like: customers pick the options and words (class-print-kit.php).
+			var kit = meta[ META.kit ] && meta[ META.kit ].kind ? meta[ META.kit ] : null;
+			var kitPrices = kit ? ( ( yeffoprintAdminApp.vault || {} ).kits || {} )[ kit.kind ] || [] : [];
+			var kitHtml = function () {
+				return '<div class="yp-field"><label>What each choice adds</label><p class="yp-field__hint">Added to the base price above. The total is rounded up to a whole dollar.</p><div class="yp-form__row yp-form__row--three">' +
+					kitPrices.map( function ( row ) {
+						var now = ( kit.adds || {} )[ row[ 0 ] ];
+						return '<div class="yp-field"><label for="yp-pr-kit-' + YP.escapeAttr( row[ 0 ] ) + '">' + YP.escapeHtml( row[ 1 ] ) + ' ($)</label><input type="number" step="0.01" min="0" id="yp-pr-kit-' + YP.escapeAttr( row[ 0 ] ) + '" data-yp-kit-add="' + YP.escapeAttr( row[ 0 ] ) + '" value="' + ( parseFloat( undefined === now ? row[ 2 ] : now ) || 0 ) + '" /></div>';
+					} ).join( '' ) + '</div></div>';
+			};
 			var addons = meta[ META.addons ] || {};
 			var plates = meta[ META.plates ] || {};
 			var activeSlot = slots.length ? 0 : -1;
@@ -313,7 +324,7 @@
 								'<datalist id="yp-pr-groups">' + allPrints.map( function ( p ) { return ( p.meta || {} )[ META.group ] || ''; } ).filter( function ( g, i, all ) { return g && all.indexOf( g ) === i; } ).map( function ( g ) { return '<option value="' + YP.escapeAttr( g ) + '"></option>'; } ).join( '' ) + '</datalist>' +
 								'<p class="yp-field__hint">The heading it’s listed under on the 3D Prints page. Pick one you already use, or type a new one.</p></div>' +
 							'<div class="yp-field"><label>Shipping prices</label>' +
-								'<p class="yp-field__hint">For items that cost more to ship. When this item is in the cart, each shipping option costs at least the price set here. An order only ever pays its highest shipping price, never two added together, and an add-on order pays just the difference. Free shipping and local pickup stay free. Leave a box empty to use that option\u2019s normal rate.' + ( vault || bins || scan ? ' Shipping weight and size are worked out from the ' + ( scan ? 'shape' : bins ? 'size' : 'slots or box' ) + ' the customer picks.' : '' ) + '</p>' +
+								'<p class="yp-field__hint">For items that cost more to ship. When this item is in the cart, each shipping option costs at least the price set here. An order only ever pays its highest shipping price, never two added together, and an add-on order pays just the difference. Free shipping and local pickup stay free. Leave a box empty to use that option\u2019s normal rate.' + ( vault || bins || scan || kit ? ' Shipping weight and size are worked out from the ' + ( kit ? 'options' : scan ? 'shape' : bins ? 'size' : 'slots or box' ) + ' the customer picks.' : '' ) + '</p>' +
 								'<div class="yp-print-shipping-editor">' +
 									( shippingOptions.length ? shippingOptions.map( function ( option ) {
 										var value = parseFloat( ( meta[ META.shipping ] || {} )[ option.id ] ) || '';
@@ -324,6 +335,7 @@
 							'</div>' +
 							'<div class="yp-field"><label for="yp-pr-desc">Description</label><textarea id="yp-pr-desc" name="description" rows="3">' + YP.escapeHtml( isEdit ? ( print.content.raw || '' ).replace( /<[^>]+>/g, '' ).trim() : '' ) + '</textarea><p class="yp-field__hint">The first sentence also shows under the item on the 3D Prints page, so keep it short.</p></div>' +
 							( bins ? binsHtml() : '' ) +
+							( kit ? kitHtml() : '' ) +
 							( scan && 'tap' !== scan.kind && 'wifi' !== scan.kind ? '<div class="yp-form__row yp-form__row--three"><div class="yp-field"><label for="yp-pr-scan-tap">Tap chip adds ($)</label><input type="number" step="0.01" min="0" id="yp-pr-scan-tap" name="scan_tap" value="' + ( parseFloat( scan.tap ) || 0 ) + '" /></div></div>' : '' ) +
 							( vault ?
 								( holdsGear ? gearHtml() : '' ) +
@@ -338,7 +350,7 @@
 										'<div class="yp-field"><label for="yp-pr-vault-front">Front text charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-front" name="vault_front" value="' + ( undefined === vault.front_price ? 3 : parseFloat( vault.front_price ) || 0 ) + '" /></div>' ) +
 									'</div>' +
 								'</div>' : '' ) +
-							'<div class="yp-field"' + ( vault || bins || scan ? ' hidden' : '' ) + '><label>Sizes</label>' +
+							'<div class="yp-field"' + ( vault || bins || scan || kit ? ' hidden' : '' ) + '><label>Sizes</label>' +
 								'<p class="yp-field__hint">The customer picks one. Give a size its own price, or leave the price empty to use the base price. A size\u2019s photo replaces the main photo while it\u2019s picked. No sizes means the item comes in one size. Weight and measurements are for the finished item, closed, without a box: checkout adds the box and quotes shipping from it. Fill in all four, or it\u2019s quoted as your usual label mailer.</p>' +
 								'<div class="yp-print-sizes-editor" data-yp-sizes></div>' +
 								'<button type="button" class="yp-row-action" data-yp-size-add>+ Add size</button>' +
@@ -352,7 +364,7 @@
 											} ).join( '' ) +
 										'</select></p>' : '' ) +
 							'</div>' +
-							'<div class="yp-field"' + ( bins || scan ? ' hidden' : '' ) + '><label>Personalization</label>' +
+							'<div class="yp-field"' + ( bins || scan || kit ? ' hidden' : '' ) + '><label>Personalization</label>' +
 								'<p class="yp-field__hint">Paid extras the customer can tick on the product page. Both start unticked.</p>' +
 								'<div class="yp-print-addons-editor">' +
 									'<div class="yp-field"><label for="yp-pr-area">Where it goes</label><input type="text" id="yp-pr-area" name="addon_area" placeholder="lid" value="' + YP.escapeAttr( addons.area || 'lid' ) + '" /></div>' +
@@ -795,6 +807,12 @@
 				}
 				if ( scan ) {
 					body.meta[ META.scan ] = { kind: scan.kind, tap: form.elements.scan_tap ? Math.max( 0, parseFloat( form.elements.scan_tap.value ) || 0 ) : parseFloat( scan.tap ) || 0 };
+				}
+				if ( kit ) {
+					body.meta[ META.kit ] = { kind: kit.kind, adds: Object.assign( {}, kit.adds ) };
+					form.querySelectorAll( '[data-yp-kit-add]' ).forEach( function ( input ) {
+						body.meta[ META.kit ].adds[ input.getAttribute( 'data-yp-kit-add' ) ] = Math.max( 0, parseFloat( input.value ) || 0 );
+					} );
 				}
 				var seen = {};
 				body.meta[ META.sizes ] = [];

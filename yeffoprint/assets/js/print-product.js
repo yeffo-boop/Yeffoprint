@@ -437,7 +437,7 @@
 	}
 
 	/* Stacking bins: size, price and color rules come from print-bins.js. */
-	var bins = root.ypBins || root.ypScan || null; // Both settle the size, the price and which colors count.
+	var bins = root.ypBins || root.ypScan || root.ypKit || null; // Each settles the size, the price and which colors count.
 
 	/* A special design settles every color, the lid picture and the lid text (class-vault-designs.php). */
 	var designsEl = root.querySelector( '[data-yp-vault-designs]' );
@@ -1374,7 +1374,8 @@
 			return;
 		}
 
-		var stand = root.ypScan ? root.ypScan.problem() : '';
+		var own = root.ypScan || root.ypKit;
+		var stand = own ? own.problem() : '';
 		if ( stand ) {
 			setStatus( stand, true );
 			return;
@@ -1395,6 +1396,7 @@
 				text: lidText(),
 				front_text: frontText(),
 				scan: root.ypScan ? root.ypScan.fields() : null,
+				kit: root.ypKit ? root.ypKit.fields() : null,
 				text_color: lidText() && addonColor( textAddon ) ? parseInt( addonColor( textAddon ).value, 10 ) : 0,
 				image_id: addonOn( imageAddon ) ? imageId : 0,
 				image_color: addonOn( imageAddon ) && 'match' !== imageMode() && addonColor( imageAddon ) ? parseInt( addonColor( imageAddon ).value, 10 ) : 0,

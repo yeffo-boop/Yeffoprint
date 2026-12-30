@@ -1870,3 +1870,51 @@
 .yp-scan .yp-vault__cards--three .yp-print-size > span {
 	text-align: center;
 }
+
+/* ---------- Customizable pieces (blocks/print-product/kit.php, assets/js/print-kit.js) ---------- */
+
+/* The lettering buttons, once print-kit.js has loaded the fonts. */
+.yp-kit__font.is-script {
+	font-family: "YeffoKit script", sans-serif;
+	font-weight: 400;
+}
+
+.yp-kit__font.is-slab {
+	font-family: "YeffoKit slab", sans-serif;
+	font-weight: 400;
+}
+
+.yp-kit__font.is-round {
+	font-family: "YeffoKit round", sans-serif;
+}
+
+.yp-kit__cards--many {
+	grid-template-columns: repeat(4, minmax(0, 1fr));
+}
+
+.yp-kit__cards--many .yp-print-size > span {
+	padding-inline: 0.4rem;
+	text-align: center;
+}
+
+.yp-kit__row {
+	margin-bottom: 0.5rem;
+}
+
+.yp-kit__row[hidden] {
+	display: none;
+}
+
+.yp-kit__row > strong {
+	display: block;
+	margin-bottom: 0.35rem;
+	font-size: 0.9rem;
+}
+
+.yp-kit__blank {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.95rem;
+	min-height: 32px;
+}

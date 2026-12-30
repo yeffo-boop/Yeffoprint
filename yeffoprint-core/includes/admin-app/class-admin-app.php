@@ -231,6 +231,8 @@ class YeffoPrint_Admin_App {
 			'printModels'     => class_exists( 'YeffoPrint_Print_Meta' ) ? YeffoPrint_Print_Meta::models() : [],
 			// Order page: builds a YeffoVault's Bambu Studio file (next/vault.js).
 			'vault'           => array_merge( YeffoPrint_Print_Vault::script_config(), [
+				// The choices that can cost extra on each customizable print, for Catalog > 3D Prints.
+				'kits'  => array_map( static fn( string $kind ): array => YeffoPrint_Print_Kit::price_rows( $kind ), array_combine( array_keys( YeffoPrint_Print_Kit::KINDS ), array_keys( YeffoPrint_Print_Kit::KINDS ) ) ),
 				// Special designs (next/vault-designs.js) draws the same live case as the product page.
 				'preview'  => add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/js/vault-preview.js' ) ), get_theme_file_uri( 'assets/js/vault-preview.js' ) ),
 				'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),

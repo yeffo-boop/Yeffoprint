@@ -322,7 +322,8 @@ add_action( 'wp_enqueue_scripts', function () {
 		$print_bins = class_exists( 'YeffoPrint_Print_Bins' ) && YeffoPrint_Print_Bins::settings( (int) get_queried_object_id() );
 		// So does print-scan.js for a YeffoScan stand.
 		$print_scan = ! $print_bins && class_exists( 'YeffoPrint_Print_Scan' ) && YeffoPrint_Print_Scan::settings( (int) get_queried_object_id() );
-		$print_own  = $print_bins ? 'print-bins' : ( $print_scan ? 'print-scan' : '' );
+		$print_kit  = ! $print_bins && ! $print_scan && class_exists( 'YeffoPrint_Print_Kit' ) && YeffoPrint_Print_Kit::settings( (int) get_queried_object_id() ); // Name signs, price stands and the like.
+		$print_own  = $print_bins ? 'print-bins' : ( $print_scan ? 'print-scan' : ( $print_kit ? 'print-kit' : '' ) );
 		if ( $print_own ) {
 			foreach ( [ 'vault-preview' => [], $print_own => [ 'yeffoprint-vault-preview' ] ] as $script => $needs ) {
 				wp_enqueue_script( 'yeffoprint-' . $script, get_theme_file_uri( 'assets/js/' . $script . '.js' ), $needs, yeffoprint_asset_version( 'assets/js/' . $script . '.js' ), [ 'strategy' => 'defer' ] );
