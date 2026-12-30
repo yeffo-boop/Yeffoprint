@@ -3,7 +3,7 @@
  * Customizable 3D prints (class-print-kit.php): the page's wording and price
  * (yeffoprint/assets/js/print-kit.js) must match the cart's, every size needs
  * its sliced weight (tools/print-kit-weights.mjs), and every one must build as
- * solid pieces that lie on a P1S plate (assets/vault/market-kit.js).
+ * solid pieces that lie on a P1S plate (assets/vault/*-kit.js).
  */
 define( 'ABSPATH', __DIR__ );
 class WP_Error {
@@ -65,6 +65,13 @@ $check( $typed( [ 'rows' => [ [ 'price' => '3/$5' ] ] ] ) instanceof WP_Error, '
 $check( $typed( [ 'rows' => [] ] ) instanceof WP_Error, 'an empty set is refused' );
 $check( YeffoPrint_Print_Kit::clean( 'sign', 'Oval sign, 7 in wide', [] ) instanceof WP_Error, 'a sign without a name is refused' );
 
+// A clicker is priced by its letters, and colors a size doesn't have are left out.
+$keys = static fn( string $name ) => YeffoPrint_Print_Kit::clean( 'clicker', '4 keys', [ 'words' => [ 'name' => $name ] ] );
+$check( is_array( $keys( 'ma ya' ) ) && 'MAYA' === $keys( 'ma ya' )['words']['name'], 'clicker letters are capitals without spaces' );
+$check( $keys( 'MAY' ) instanceof WP_Error, 'a clicker with the wrong number of keys is refused' );
+$meta = [ YeffoPrint_Print_Kit::META => YeffoPrint_Print_Kit::sanitize( [ 'kind' => 'clicker' ] ), 'price' => 9 ];
+$check( [ 'key3', 'key4' ] === YeffoPrint_Print_Kit::unused_parts( 1, '2 keys' ), 'a two-letter clicker has two key colors' );
+
 $file = tempnam( sys_get_temp_dir(), 'kit' );
 file_put_contents( $file, json_encode( $all ) );
 $js = <<<'JS'
@@ -76,26 +83,32 @@ const window = {}, bad = [];
 new Function( 'window', 'document', fs.readFileSync( page, 'utf8' ) )( window, { getElementById: () => null } );
 // Copies named .mjs: Node reads a plain .js file as an old-style script.
 const dir = fs.mkdtempSync( file + '-' );
-for ( const [ from, to ] of [ [ 'kit-tools.js', 'tools.mjs' ], [ 'market-kit.js', 'market.mjs' ], [ 'manifold/manifold.js', 'manifold.mjs' ], [ 'manifold/manifold.wasm', 'manifold.wasm' ] ] ) fs.copyFileSync( vault + from, dir + '/' + to );
+for ( const [ from, to ] of [ [ 'kit-tools.js', 'tools.mjs' ], [ 'market-kit.js', 'market.mjs' ], [ 'play-kit.js', 'play.mjs' ], [ 'manifold/manifold.js', 'manifold.mjs' ], [ 'manifold/manifold.wasm', 'manifold.wasm' ] ] ) fs.copyFileSync( vault + from, dir + '/' + to );
 const load = ( name ) => import( pathToFileURL( dir + '/' + name ).href );
 const wasm = await ( await load( 'manifold.mjs' ) ).default();
 wasm.setup();
 const tools = ( await load( 'tools.mjs' ) ).createTools( wasm );
-const lines = { market: ( await load( 'market.mjs' ) ).createMarket( wasm, tools ) };
+const lines = { market: ( await load( 'market.mjs' ) ).createMarket( wasm, tools ), play: ( await load( 'play.mjs' ) ).createPlay( wasm, tools ) };
 fs.rmSync( dir, { recursive: true } );
 for ( const k of all ) {
 	const what = k.kind + ' ' + k.text;
 	if ( window.YPKit.text( k.options, k.made ) !== k.text ) bad.push( what + ': the page words it differently' );
 	if ( window.YPKit.price( k.base, k.adds, k.made ) !== k.price ) bad.push( what + ': the page has another price' );
-	const s = { kind: k.kind, made: k.made, words: { name: 'Cafe', line: 'BREAD' }, rows: Array.from( { length: +k.made.count || 0 }, () => ( { name: 'SOAP', price: '11' } ) ), font: 'bold', icon: k.icon };
+	const s = { kind: k.kind, made: k.made, words: { name: k.made.keys ? 'ABCDEFGH'.slice( 0, +k.made.keys ) : 'Cafe', line: 'BREAD', happy: 'HI', grumpy: 'NO' }, rows: Array.from( { length: +k.made.count || 0 }, () => ( { name: 'SOAP', price: '11' } ) ), font: 'bold', icon: k.icon };
 	// A plain bar for every word: this checks the solids, not the lettering.
 	const words = Object.fromEntries( lines[ k.line ].texts( s ).map( ( t ) => [ t.key, [ [ [ -t.w / 3, -t.h / 3 ], [ t.w / 3, -t.h / 3 ], [ t.w / 3, t.h / 3 ], [ -t.w / 3, t.h / 3 ] ] ] ] ) );
 	for ( const o of lines[ k.line ].build( s, words ).objects.filter( ( q ) => q.flat ) ) {
 		const whole = tools.U( Object.values( o.flat ) ), b = whole.boundingBox();
-		if ( whole.isEmpty() || whole.decompose().length !== 1 ) bad.push( what + ': ' + o.name + ' is not one solid piece' );
+		if ( whole.isEmpty() || whole.decompose().length !== ( o.moving || 1 ) ) bad.push( what + ': ' + o.name + ( o.moving ? ' has joints that are stuck or loose' : ' is not one solid piece' ) );
 		if ( Math.abs( b.min[ 2 ] ) > 0.001 ) bad.push( what + ': ' + o.name + ' does not lie on the plate' );
 		if ( b.max[ 0 ] - b.min[ 0 ] > 246 || b.max[ 1 ] - b.min[ 1 ] > 246 || b.max[ 2 ] > 250 ) bad.push( what + ': ' + o.name + ' is too big for the plate' );
 	}
+}
+// The gear spinner's small gears must never run into the ring or the middle while it turns.
+for ( const size of [ 'small', 'large' ] ) for ( const turned of [ 0, 7, 16 ] ) {
+	const o = lines.play.spinner( { kind: 'spinner', made: { size }, words: {}, rows: [] }, {}, false, turned ).objects;
+	const at = ( name ) => o.filter( ( q ) => name === q.name ).flatMap( ( q ) => q.seen.map( ( w ) => w[ 1 ] ) );
+	for ( const other of [ ...at( 'Ring' ), ...at( 'Middle gear' ) ] ) for ( const gear of at( 'Small gear' ) ) if ( gear.intersect( other ).volume() > 0.3 ) bad.push( 'spinner ' + size + ': the gears jam at ' + turned + ' degrees' );
 }
 console.log( JSON.stringify( { bad } ) );
 JS;

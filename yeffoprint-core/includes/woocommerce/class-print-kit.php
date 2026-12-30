@@ -3,7 +3,9 @@
  * Customizable 3D prints that are described by a list instead of having a class
  * each. First line: YeffoMarket, table displays for makers and vendors (Jeff,
  * 2026-12-29: "A collection for small business, farmers market, and craft
- * vendors", "All would need to be customizable on the site").
+ * vendors", "All would need to be customizable on the site"). Second: YeffoPlay,
+ * small desk things for adults ("Affordable impulse purchases like mechanical
+ * clickers, fidgets, desk creatures").
  *
  * A normal 3D Print (yp_print) with one extra setting, META, that says which
  * piece it is and what its options add to the price. KINDS says what customers
@@ -11,7 +13,7 @@
  * the order as the size text ("Oval sign, 9 in wide"); the words, lettering and
  * picture are their own cart value, PRINT_KIT, frozen in the snapshot as `kit`.
  * The page (theme blocks/print-product/kit.php, assets/js/print-kit.js) draws
- * its form from KINDS too, and assets/vault/market-kit.js draws the piece for
+ * its form from KINDS too, and assets/vault/{line}-kit.js draws the piece for
  * the live preview and the order's Bambu Studio file.
  *
  * Adding a piece: an entry in KINDS, its drawing, then tools/print-kit-weights.mjs
@@ -39,6 +41,8 @@ class YeffoPrint_Print_Kit {
 	 * font     the lettering it starts in, '' = no choice; icon the same, null = none
 	 * parts    part key => [ name, hint, default filament ]
 	 * clash    pairs that must not be the same color
+	 * only     part key or word key => [ option, values it's used with ]; left out = always used
+	 * counted  the option that is how many letters the first word has, so it has no buttons
 	 */
 	public const KINDS = [
 		'sign'    => [
@@ -126,6 +130,73 @@ class YeffoPrint_Print_Kit {
 			'parts'   => [ 'frame' => [ 'Border, item and hooks', '', 'Green' ], 'front' => [ 'Tag', '', 'White' ], 'ink' => [ 'Price', '', 'Black' ] ],
 			'clash'   => [ [ 'frame', 'front' ], [ 'ink', 'front' ] ],
 		],
+		'clicker' => [
+			'line'    => 'play',
+			'options' => [
+				'keys' => [ 'Keys', [ [ '1', '1 key', '1 key', 0 ], [ '2', '2 keys', '2 keys', 3 ], [ '3', '3 keys', '3 keys', 6 ], [ '4', '4 keys', '4 keys', 9 ], [ '5', '5 keys', '5 keys', 12 ], [ '6', '6 keys', '6 keys', 15 ], [ '7', '7 keys', '7 keys', 18 ], [ '8', '8 keys', '8 keys', 21 ] ], '' ],
+			],
+			'counted' => 'keys',
+			'words'   => [ 'name' => [ 'Name or initials', '', 8, 'Up to 8 letters. Every letter is a key, and the price goes by how many there are.', 'e.g. MAYA' ] ],
+			'need'    => 'Type the letters for your keys.',
+			'font'    => 'bold',
+			'icon'    => null,
+			'parts'   => [ 'frame' => [ 'Case', '', 'Black' ], 'front' => [ 'First key', 'And the fifth', 'Pink' ], 'accent' => [ 'Second key', 'And the sixth', 'Orange' ], 'key3' => [ 'Third key', 'And the seventh', 'Cyan' ], 'key4' => [ 'Fourth key', 'And the eighth', 'Green' ], 'ink' => [ 'Letters', '', 'White' ] ],
+			'only'    => [ 'accent' => [ 'keys', [ '2', '3', '4', '5', '6', '7', '8' ] ], 'key3' => [ 'keys', [ '3', '4', '5', '6', '7', '8' ] ], 'key4' => [ 'keys', [ '4', '5', '6', '7', '8' ] ] ],
+			'clash'   => [ [ 'ink', 'front' ], [ 'ink', 'accent' ], [ 'ink', 'key3' ], [ 'ink', 'key4' ] ],
+		],
+		'spinner' => [
+			'line'    => 'play',
+			'options' => [ 'size' => [ 'Size', [ [ 'small', '3.3 in', '3.3 in across', 0 ], [ 'large', '3.8 in', '3.8 in across', 4 ] ], '' ] ],
+			'words'   => [ 'name' => [ 'Name on the ring', '', 12, 'It goes around twice, so it reads from either side.', 'e.g. NOAH' ] ],
+			'need'    => 'Type the name, or tick “Leave the name off”.',
+			'blank'   => true,
+			'font'    => 'bold',
+			'icon'    => null,
+			'parts'   => [ 'frame' => [ 'Ring', '', 'Cyan' ], 'front' => [ 'Name and three small gears', '', 'White' ], 'accent' => [ 'Middle gear', '', 'Orange' ], 'ink' => [ 'Other three small gears', '', 'Pink' ] ],
+			'clash'   => [ [ 'front', 'frame' ] ],
+		],
+		'flexi'   => [
+			'line'    => 'play',
+			'options' => [ 'size' => [ 'Size', [ [ 'small', '6 in long', '6 in long', 0 ], [ 'large', '8 in long', '8 in long', 8 ] ], '' ] ],
+			'words'   => [],
+			'need'    => '',
+			'font'    => '',
+			'icon'    => null,
+			'parts'   => [ 'frame' => [ 'Body', '', 'Pink' ], 'accent' => [ 'Gills', '', 'White' ], 'ink' => [ 'Eyes', '', 'Black' ] ],
+			'clash'   => [ [ 'ink', 'frame' ] ],
+		],
+		'buddy'   => [
+			'line'    => 'play',
+			'options' => [ 'mood' => [ 'Which mood?', [ [ 'happy', 'Happy', 'Happy buddy', 0 ], [ 'grumpy', 'Grumpy', 'Grumpy buddy', 0 ], [ 'both', 'Both', 'Happy and grumpy buddies', 14 ] ], '' ] ],
+			'words'   => [ 'happy' => [ 'The happy one’s sign', 'COME ON IN', 16, '', 'e.g. COME ON IN' ], 'grumpy' => [ 'The grumpy one’s sign', 'NOT NOW', 16, '', 'e.g. NOT NOW' ] ],
+			'need'    => '',
+			'font'    => 'bold',
+			'icon'    => null,
+			'parts'   => [ 'frame' => [ 'Happy buddy', '', 'Orange' ], 'key3' => [ 'Grumpy buddy', '', 'Cyan' ], 'front' => [ 'Sign and eyes', '', 'White' ], 'ink' => [ 'Words, pupils and mouth', '', 'Black' ], 'accent' => [ 'Antenna tip', 'And the happy one’s tongue', 'Pink' ] ],
+			'only'    => [ 'frame' => [ 'mood', [ 'happy', 'both' ] ], 'key3' => [ 'mood', [ 'grumpy', 'both' ] ], 'happy' => [ 'mood', [ 'happy', 'both' ] ], 'grumpy' => [ 'mood', [ 'grumpy', 'both' ] ] ],
+			'clash'   => [ [ 'ink', 'front' ] ],
+		],
+		'cable'   => [
+			'line'    => 'play',
+			'options' => [ 'animal' => [ 'Which one?', [ [ 'cat', 'Cat', 'Cat', 0 ], [ 'bear', 'Bear', 'Bear', 0 ], [ 'both', 'One of each', 'Cat and bear', 10 ] ], 'Holds a charging cable up to 4.5 mm thick, which is most phone cables.' ] ],
+			'words'   => [],
+			'need'    => '',
+			'font'    => '',
+			'icon'    => null,
+			'parts'   => [ 'frame' => [ 'Cat', '', 'Orange' ], 'key3' => [ 'Bear', '', 'Cyan' ], 'front' => [ 'Snout', '', 'White' ], 'ink' => [ 'Eyes and nose', '', 'Black' ] ],
+			'only'    => [ 'frame' => [ 'animal', [ 'cat', 'both' ] ], 'key3' => [ 'animal', [ 'bear', 'both' ] ] ],
+			'clash'   => [ [ 'ink', 'front' ] ],
+		],
+		'egg'     => [
+			'line'    => 'play',
+			'options' => [ 'size' => [ 'Size', [ [ 'one', '3 in tall', 'Egg with a baby dino', 0 ] ], '' ] ],
+			'words'   => [ 'name' => [ 'Name on the egg', '', 12, '', 'e.g. LEO' ] ],
+			'need'    => 'Type the name for the egg.',
+			'font'    => 'bold',
+			'icon'    => null,
+			'parts'   => [ 'frame' => [ 'Egg', '', 'Pink' ], 'accent' => [ 'Spots and name plate', '', 'White' ], 'front' => [ 'Baby dino', '', 'Green' ], 'ink' => [ 'Name and eyes', '', 'Black' ] ],
+			'clash'   => [ [ 'ink', 'accent' ] ],
+		],
 	];
 
 	/** kind => [ name in the shop, slug, price, first sentence (the card on the 3D Prints page), the rest, photo description ]. */
@@ -136,9 +207,16 @@ class YeffoPrint_Print_Kit {
 		'riser'   => [ 'YeffoMarket Step Riser', 'market-step-riser', 32, 'Display steps that lift the back rows so people see everything.', "Pick how many steps, how wide and how deep, and put your name across the front. Each step stands on its own and clips to the next, so it comes apart for the drive home.\n\nEach step is 1.5 in higher than the one in front. What you see on it isn’t included.", 'A three step table riser with a shop name on the front' ],
 		'earring' => [ 'YeffoMarket Earring Stand', 'market-earring-stand', 28, 'An earring stand for hooks, hoops and studs, with your name on the base.', "Every bar has notches that keep hooks and hoops in place, and small holes for studs. Pick 2, 3 or 4 bars, the height and your colors.\n\nThe rack slides out of its base for packing.\n\nSize, about: 7.6 in wide x 3 in deep, 8 or 9.5 in tall. Earrings aren’t included.", 'An arched earring stand with three bars and a name on the base' ],
 		'clip'    => [ 'YeffoMarket Crate Tags', 'market-crate-tags', 15, 'Price tags that hang on the edge of a crate or basket.', "Type the item and the price for each one and pick your colors. Two hooks on the back go over the edge, so there are no pins or string.\n\nMeasure the edge they’ll hang on and pick the size that fits it.\n\nSize, about: 4.7 in wide x 2.4 in tall. The crate isn’t included.", 'A price tag for tomatoes hanging on a wooden crate' ],
+		'clicker' => [ 'YeffoPlay Name Clicker', 'play-name-clicker', 9, 'A keychain with a real keyboard switch under every letter.', "Type a name or initials, up to 8 letters, and pick a color for the keys, the case and the letters. Every key clicks like a good keyboard.\n\nComes with the switches in and a metal key ring on.\n\nSize, about: 1 in wide, 0.9 in tall and 0.75 in long for each key. Made for adults and desks. It has small parts, so it’s not for little kids.", 'A keychain with four colorful keyboard keys' ],
+		'spinner' => [ 'YeffoPlay Gear Spinner', 'play-gear-spinner', 18, 'A desk fidget where turning the middle moves every gear.', "Put a name on the ring and pick four colors. Turn the knob in the middle and all six small gears roll around with it.\n\nSize, about: 3.3 or 3.8 in across and 0.8 in thick. Made for adults and desks. It has small parts, so it’s not for little kids.", 'A round gear fidget with a name on the ring' ],
+		'flexi'   => [ 'YeffoPlay Flexi Axolotl', 'play-flexi-axolotl', 14, 'A desk axolotl with joints that really wiggle.', "The body prints in one go with ten moving joints, so there’s nothing to come apart. Pick the body, gill and eye colors.\n\nSize, about: 6 or 8 in long. Made for adults and desks. It has small parts, so it’s not for little kids.", 'A pink axolotl with a jointed tail' ],
+		'buddy'   => [ 'YeffoPlay Mood Buddies', 'play-mood-buddies', 22, 'A desk buddy that tells people if it’s a good time.', "Get the happy one, the grumpy one, or both and put out the one that fits the day. You write what their signs say, up to 16 letters each.\n\nThe sign slides out, so you can order another one later.\n\nSize, about: 3.6 in wide, 2.6 in tall and 2.6 in deep. Made for adults and desks. It has small parts, so it’s not for little kids.", 'A happy and a grumpy round desk creature holding signs' ],
+		'cable'   => [ 'YeffoPlay Cable Hugger', 'play-cable-hugger', 14, 'A little animal that hugs your charger so it stops falling behind the desk.', "Pick a cat, a bear or one of each, and their colors. Press the cable into its arms and it stays there. A sticky pad underneath keeps it in place.\n\nSize, about: 1.6 in wide, 1.7 in deep and 2.4 in tall. The cable isn’t included. It has small parts, so it’s not for little kids.", 'A small cat and bear figure holding a white charging cable' ],
+		'egg'     => [ 'YeffoPlay Hatchling', 'play-hatchling', 20, 'An egg with a name on it and a baby dino inside.', "Pull the top off and a baby dino looks out. Put a name on the egg and pick the egg, spot and dino colors. Take the dino out and there’s room for a small gift.\n\nSize, about: 2.9 in tall and 2.5 in across. Made for desks and shelves. It has small parts, so it’s not for little kids.", 'A pink spotted egg with a green baby dino looking out' ],
 	];
 
-	private const GROUP = 'For your business';
+	/** The heading each line goes under on the 3D Prints page. */
+	private const GROUPS = [ 'market' => 'For your business', 'play' => 'Fun for your desk' ];
 
 	public function __construct() {
 		add_action( 'init', [ $this, 'register_meta' ] );
@@ -222,6 +300,19 @@ class YeffoPrint_Print_Kit {
 		return $made;
 	}
 
+	/** Is this part or word there with these options? */
+	private static function used( array $piece, array $made, string $key ): bool {
+		$only = $piece['only'][ $key ] ?? null;
+		return ! $only || in_array( $made[ $only[0] ] ?? '', $only[1], true );
+	}
+
+	/** Color parts this one doesn't have, so nobody picks them, pays for them or loads them. */
+	public static function unused_parts( int $print_id, string $size ): array {
+		$kind = self::settings( $print_id )['kind'] ?? '';
+		$made = self::parse( $kind, $size );
+		return $made ? array_values( array_filter( array_keys( self::KINDS[ $kind ]['parts'] ), static fn( string $part ): bool => ! self::used( self::KINDS[ $kind ], $made, $part ) ) ) : [];
+	}
+
 	/** @return string|\WP_Error */
 	public static function resolve_size( int $print_id, $size ) {
 		$size = is_scalar( $size ) ? sanitize_text_field( (string) $size ) : '';
@@ -248,12 +339,19 @@ class YeffoPrint_Print_Kit {
 		$text  = static fn( $value, int $most ): string => mb_substr( trim( sanitize_text_field( is_scalar( $value ) ? (string) $value : '' ) ), 0, $most );
 		$out   = [ 'words' => [], 'rows' => [], 'font' => '', 'icon' => '' ];
 		foreach ( $piece['words'] as $key => [ , , $most ] ) {
-			$out['words'][ $key ] = $text( $raw['words'][ $key ] ?? '', $most );
+			$out['words'][ $key ] = self::used( $piece, $made, $key ) ? $text( $raw['words'][ $key ] ?? '', $most ) : '';
 		}
 		if ( ! empty( $piece['blank'] ) && ! empty( $raw['blank'] ) ) {
 			$out['words']['name'] = '';
 		} elseif ( '' !== $piece['need'] && '' === reset( $out['words'] ) ) {
 			return new \WP_Error( 'yeffoprint_print_kit', $piece['need'], [ 'status' => 400 ] );
+		}
+		if ( isset( $piece['counted'] ) ) {
+			$first                  = array_key_first( $out['words'] );
+			$out['words'][ $first ] = mb_strtoupper( (string) preg_replace( '/\s+/u', '', $out['words'][ $first ] ) );
+			if ( mb_strlen( $out['words'][ $first ] ) !== (int) $made[ $piece['counted'] ] ) {
+				return new \WP_Error( 'yeffoprint_print_kit', __( 'The number of letters changed. Check the price and press Add to Cart again.', 'yeffoprint-core' ), [ 'status' => 400 ] );
+			}
 		}
 		if ( isset( $piece['rows'] ) ) {
 			$typed = array_values( (array) ( $raw['rows'] ?? [] ) );
@@ -291,7 +389,7 @@ class YeffoPrint_Print_Kit {
 		foreach ( $piece['clash'] ?? [] as [ $words, $on ] ) {
 			if ( isset( $ids[ $words ], $ids[ $on ] ) && (int) $ids[ $words ] === (int) $ids[ $on ] ) {
 				/* translators: 1: a color choice, e.g. "Name", 2: the one it sits on */
-				return new \WP_Error( 'yeffoprint_print_kit', sprintf( __( '“%1$s” and “%2$s” are the same color, so your words wouldn’t show. Pick another color for one of them.', 'yeffoprint-core' ), $piece['parts'][ $words ][0], $piece['parts'][ $on ][0] ), [ 'status' => 400 ] );
+				return new \WP_Error( 'yeffoprint_print_kit', sprintf( __( '“%1$s” and “%2$s” are the same color, so one wouldn’t show. Pick another color for one of them.', 'yeffoprint-core' ), $piece['parts'][ $words ][0], $piece['parts'][ $on ][0] ), [ 'status' => 400 ] );
 			}
 		}
 		return null;
@@ -314,8 +412,10 @@ class YeffoPrint_Print_Kit {
 
 	/** What it weighs and measures packed, for shipping (class-print-parcel.php). @return array{grams:float,w:float,d:float,h:float}|null millimeters */
 	public static function measure( int $print_id, string $size ): ?array {
-		$row = self::weights( self::settings( $print_id )['kind'] ?? '', $size );
-		return $row ? [ 'grams' => (float) array_sum( $row[0] ), 'w' => (float) $row[1][0], 'd' => (float) $row[1][1], 'h' => (float) $row[1][2] ] : null;
+		$kind = self::settings( $print_id )['kind'] ?? '';
+		$row  = self::weights( $kind, $size );
+		$more = 'clicker' === $kind ? 4.0 + 4.5 * (int) $size : 0.0; // The keyboard switches and the key ring.
+		return $row ? [ 'grams' => (float) array_sum( $row[0] ) + $more, 'w' => (float) $row[1][0], 'd' => (float) $row[1][1], 'h' => (float) $row[1][2] ] : null;
 	}
 
 	/** What this one sells at, before filament charges. 0 for one that can't be ordered. */
@@ -362,6 +462,8 @@ class YeffoPrint_Print_Kit {
 			'icon'    => $piece['icon'],
 			'icons'   => null === $piece['icon'] ? [] : self::ICONS,
 			'clash'   => $piece['clash'],
+			'only'    => (object) ( $piece['only'] ?? [] ),
+			'counted' => $piece['counted'] ?? '',
 		];
 	}
 
@@ -448,7 +550,7 @@ class YeffoPrint_Print_Kit {
 				'slug'        => $slug,
 				'status'      => 'draft',
 				'price'       => $price,
-				'meta'        => [ self::META => self::sanitize( [ 'kind' => $kind ] ), YeffoPrint_Print_Meta::GROUP => self::GROUP ],
+				'meta'        => [ self::META => self::sanitize( [ 'kind' => $kind ] ), YeffoPrint_Print_Meta::GROUP => self::GROUPS[ self::KINDS[ $kind ]['line'] ] ],
 				'addons'      => false,
 				'parts'       => self::KINDS[ $kind ]['parts'],
 				'photo_alt'   => $alt,

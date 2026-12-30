@@ -397,6 +397,10 @@ $addon_swatches = static function ( string $name, string $label ) use ( $print, 
 						<button type="button" data-yp-3d-view="front" aria-pressed="false"><?php esc_html_e( 'Front', 'yeffoprint' ); ?></button>
 						<button type="button" data-yp-3d-view="side" aria-pressed="false"><?php esc_html_e( 'Side', 'yeffoprint' ); ?></button>
 						<button type="button" data-yp-3d-view="back" aria-pressed="false"><?php esc_html_e( 'Back', 'yeffoprint' ); ?></button>
+					<?php elseif ( $kit && in_array( $kit['kind'], [ 'clicker', 'spinner', 'flexi' ], true ) ) : // Lies flat, so it's looked at from above. ?>
+						<button type="button" data-yp-3d-view="<?php echo 'flexi' === $kit['kind'] ? 'front' : 'over'; ?>" aria-pressed="false"><?php esc_html_e( 'Top', 'yeffoprint' ); ?></button>
+						<button type="button" data-yp-3d-view="sign" aria-pressed="false"><?php esc_html_e( 'Front', 'yeffoprint' ); ?></button>
+						<button type="button" data-yp-3d-view="turned" aria-pressed="false"><?php esc_html_e( 'Side', 'yeffoprint' ); ?></button>
 					<?php elseif ( $kit ) : ?>
 						<button type="button" data-yp-3d-view="sign" aria-pressed="false"><?php esc_html_e( 'Front', 'yeffoprint' ); ?></button>
 						<button type="button" data-yp-3d-view="turned" aria-pressed="false"><?php esc_html_e( 'Side', 'yeffoprint' ); ?></button>

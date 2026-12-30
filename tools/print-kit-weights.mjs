@@ -29,15 +29,21 @@ const PACKED = {
 	riser: (m) => [m.width * 25.4, (m.steps > 3 ? 3 : 2) * m.depth * 25.4, m.steps * 38],
 	earring: (m, size) => [size.w, size.h - 4, 30],
 	clip: (m) => [122, 66, { 3: 45, 6: 70, 12: 130 }[m.count]],
+	clicker: (m, size) => [size.w + 6, size.d, size.h],
+	spinner: (m, size) => [size.w, size.d, size.h],
+	flexi: (m, size) => [size.w + 6, size.d, size.h + 4],
+	buddy: (m, size) => [size.w, size.d + 4, size.h + 10],
+	cable: (m, size) => [size.w, size.d, size.h],
+	egg: () => [64, 70, 78], // closed
 };
 
 const temp = fs.mkdtempSync(os.tmpdir() + '/kit-');
-for (const [from, to] of [['kit-tools.js', 'tools.mjs'], ['market-kit.js', 'market.mjs'], ['manifold/manifold.js', 'manifold.mjs'], ['manifold/manifold.wasm', 'manifold.wasm']]) fs.copyFileSync(VAULT + from, temp + '/' + to);
+for (const [from, to] of [['kit-tools.js', 'tools.mjs'], ['market-kit.js', 'market.mjs'], ['play-kit.js', 'play.mjs'], ['manifold/manifold.js', 'manifold.mjs'], ['manifold/manifold.wasm', 'manifold.wasm']]) fs.copyFileSync(VAULT + from, temp + '/' + to);
 const load = (name) => import(pathToFileURL(temp + '/' + name).href);
 const wasm = await (await load('manifold.mjs')).default();
 wasm.setup();
 const tools = (await load('tools.mjs')).createTools(wasm);
-const makers = { market: (await load('market.mjs')).createMarket(wasm, tools) };
+const makers = { market: (await load('market.mjs')).createMarket(wasm, tools), play: (await load('play.mjs')).createPlay(wasm, tools) };
 fs.rmSync(temp, { recursive: true });
 
 const kinds = JSON.parse(execFileSync('php', ['-r', "define('ABSPATH',1); require $argv[1]; echo json_encode(YeffoPrint_Print_Kit::KINDS);", HERE + '/../yeffoprint-core/includes/woocommerce/class-print-kit.php'], { encoding: 'utf8' }));
@@ -83,7 +89,7 @@ for (const [kind, piece] of Object.entries(kinds)) {
 	for (const { made, text } of sizes) {
 		const maker = makers[piece.line];
 		const rows = Array.from({ length: +made.count || 0 }, () => ({ name: 'SOAP BARS', price: 'price' === kind ? '18' : '$4 / LB' }));
-		const s = { kind, made, words: { name: 'Juniper & Fern', line: 'HANDMADE SOAP' }, rows, font: 'script', icon: null === piece.icon ? '' : 'sprig' };
+		const s = { kind, made, words: { name: made.keys ? 'A'.repeat(+made.keys) : 'Juniper & Fern', line: 'HANDMADE SOAP', happy: 'COME ON IN', grumpy: 'NOT NOW' }, rows, font: 'script', icon: null === piece.icon ? '' : 'sprig' };
 		// Bars where the words go, about as much ink as lettering.
 		const words = Object.fromEntries(maker.texts(s).map((t) => [t.key, [[[-t.w / 3, -t.h / 5], [t.w / 3, -t.h / 5], [t.w / 3, t.h / 5], [-t.w / 3, t.h / 5]]]]));
 		const o = maker.build(s, words);

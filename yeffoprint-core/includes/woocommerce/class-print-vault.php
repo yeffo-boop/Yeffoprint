@@ -988,6 +988,7 @@ class YeffoPrint_Print_Vault {
 			'station'   => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'yeffovault-station.js' ),
 			'scan'      => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'scan-stand.js' ),
 			'market'    => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'market-kit.js' ),
+			'play'      => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'play-kit.js' ),
 			'worker'    => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . $dir . 'yeffovault-worker.js' ),
 			'font'      => add_query_arg( 'ver', $ver, YEFFOPRINT_CORE_URL . 'assets/fonts/geist-800.ttf' ),
 			// Lettering styles for the names on a kit (class-print-kit.php).

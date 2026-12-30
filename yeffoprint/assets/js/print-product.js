@@ -1070,11 +1070,15 @@
 		var wait = design ? design.wait || 0 : 0;
 		Object.keys( pieces ).forEach( function ( piece ) { pieceNote( pieces[ piece ] ); } );
 
+		var number = 0;
 		slots.forEach( function ( slotEl ) {
 			var index = slotEl.getAttribute( 'data-yp-slot' );
 			slotEl.hidden = slotUnused( slotEl );
 			if ( slotEl.hidden ) {
 				return;
+			}
+			if ( bins ) {
+				slotEl.querySelector( '.yp-print-slot__num' ).textContent = ++number; // No gaps where a color isn't used.
 			}
 			var input = picked( slotEl );
 			var dotColor = root.querySelector( '[data-yp-dot="' + index + '"] .yp-print__dot-color' );
@@ -1185,6 +1189,11 @@
 		update();
 	} );
 	qtyInput.addEventListener( 'input', update );
+	form.addEventListener( 'input', function ( event ) {
+		if ( event.target.hasAttribute( 'data-yp-kit-field' ) ) {
+			update(); // A name clicker's price and colors go by the letters typed.
+		}
+	} );
 	if ( textInput ) {
 		textInput.addEventListener( 'input', update );
 	}

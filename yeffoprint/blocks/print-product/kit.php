@@ -45,6 +45,9 @@ $kit_named = static fn( array $names ): array => array_map( static fn( string $k
 <div class="yp-vault yp-scan yp-kit" data-yp-kit="<?php echo esc_attr( wp_json_encode( $kit ) ); ?>">
 	<?php
 	foreach ( $kit['options'] as $key => [ $kit_title, $kit_choices, $kit_note ] ) {
+		if ( $key === $kit['counted'] || 1 === count( $kit_choices ) ) {
+			continue; // Counted from what they type, or nothing to choose.
+		}
 		$kit_cards( $key, $kit_title, array_map( static fn( array $choice ): array => [ $choice[0], $choice[1], $kit['adds'][ $key . '.' . $choice[0] ] ], $kit_choices ), $kit_choices[0][0], $kit_note );
 	}
 	?>
