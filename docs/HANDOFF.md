@@ -47,7 +47,7 @@ Closed: one filament list and Find photo (PR #617, 0.9.108), live 2026-12-29; hi
 
 Closed: every filament on every 3D print (PR #615, 0.9.106), live 2026-12-29; the PETG print file was not opened in Bambu Studio.
 
-**Open: photo lids for every YeffoVault (2026-12-28), branch claude/project-thread-z6imbh, 0.9.105, switched off.** See docs/SITE.md "YeffoVault photo lids". Tested on a throwaway WordPress install (product pages on desktop and phone, cart, order, print files, proof email with a stand-in mailer, the switch) and by checking the model in 25 case sizes; nothing printed, no file opened in Bambu Studio, no real email. Next: Jeff says merge, check it's live and still hidden; after his fit test set `PHOTO.snap` in yeffovault-model.js if 2 dots isn't the one; he switches it on in Catalog > Special designs.
+**Open: photo lids for every YeffoVault (PR #614, 0.9.105), live but switched off.** See docs/SITE.md "YeffoVault photo lids". Fit test printed 2026-12-29: Jeff picked the 3-dot back, set in 0.9.131 on branch claude/project-thread-z6imbh. No full photo lid printed yet. Next: he says merge, check it's live, then he switches it on in Catalog > Special designs.
 
 **Open: 3D print weights and live rates on pay links (PR #613, 0.9.104, merged).** See docs/SITE.md. Next: save `_yp_print_packed` on prints 516, 428, 1088, 1086, 526, 523, 519 and 511 (numbers in docs/print-weights.json) if not done, then compare real checkout and pay link prices.
 

@@ -740,7 +740,7 @@ export function createVault(wasm) {
 		back: 1.2,
 		rim: 4.8,
 		wall: 2.2,
-		snap: 0.5, // how far the back's bumps reach into their groove
+		snap: 0.65, // how far the back's bumps reach into their groove. Jeff's pick from the fit test (3 dots)
 	};
 	/* the window (w x h) and the tile behind it (tw x th), or null when the lid is too small. photo_area() in class-print-vault.php is a copy */
 	const photoArea = (L) => {
