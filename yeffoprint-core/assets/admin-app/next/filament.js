@@ -422,9 +422,34 @@
 			'<p class="ypn-fl-acts"><button type="submit" class="ypn-btn ypn-btn--primary">Save</button></p></form>';
 	};
 
+	/** What one customizable print uses with the picks in its form. */
+	function estimateHtml( e ) {
+		return e.message ? '<p class="ypn-fl-warn">' + esc( e.message ) + '</p>' :
+			'<p class="ypn-fl-big">' + g( e.total ) + '</p>' + e.parts.map( function ( part ) {
+				return '<div class="ypn-fl-line"><span>' + esc( part.name ) + '</span><b>' + ( part.grams < 10 ? part.grams + ' g' : g( part.grams ) ) + '</b></div>';
+			} ).join( '' );
+	}
+
+	function tryHtml( p ) {
+		var off = Math.round( ( p.estimate.scale - 1 ) * 1000 ) / 10;
+		return '<form class="ypn-card ypn-fl-form" data-fl-form="scale" data-fl-try="' + p.id + '" data-id="' + p.id + '"><h3 class="ypn-card__title">' + esc( p.title ) + ( p.active ? '' : ' <span class="ypn-pill">Hidden</span>' ) + '</h3><div class="ypn-fl-picks">' +
+			p.fields.map( function ( f ) {
+				return '<label class="ypn-fl-f"><span>' + esc( f.label ) + '</span>' + ( f.options ?
+					'<select data-pick="' + f.key + '">' + options( f.options, f.value ) + '</select>' :
+					'<input type="number" inputmode="decimal" data-pick="' + f.key + '" value="' + f.value + '" min="' + f.min + '" max="' + f.max + '" step="' + f.step + '">' ) + '</label>';
+			} ).join( '' ) + '</div><div data-fl-estimate aria-live="polite">' + estimateHtml( p.estimate ) + '</div>' +
+			'<details class="ypn-fl-fix"' + ( off ? ' open' : '' ) + '><summary>Bambu Studio says something else?</summary><p class="ypn-muted">Slice a file with the options above, add up every plate and type the total. Every other size of this item moves by the same percent.' +
+			( off ? ' <b>Now ' + Math.abs( off ) + '% ' + ( off > 0 ? 'above' : 'below' ) + ' the formula.</b>' : '' ) + '</p><div class="ypn-fl-two">' + field( 'Total in Bambu Studio (g)', 'total', '' ) +
+			'<p class="ypn-fl-acts"><button type="submit" class="ypn-btn">Save</button>' + ( off ? act( 'scale-off', 'Back to the formula', ' data-id="' + p.id + '"' ) : '' ) + '</p></div></details></form>';
+	}
+
 	screens.grams = function () {
-		return back() + '<section class="ypn-card"><h3 class="ypn-card__title">Grams per print</h3><p class="ypn-muted">What one print uses of each part’s color, so paid orders can set it aside. Grey numbers are worked out from the 3D model. Type your slicer’s number to use that instead. YeffoVaults aren’t here: theirs is worked out from the slots each customer picks.</p></section>' +
-			data.prints.map( function ( p ) {
+		var custom = data.prints.filter( function ( p ) { return p.fields; } );
+		var fixed = data.prints.filter( function ( p ) { return ! p.fields; } );
+		return back() + '<section class="ypn-card"><h3 class="ypn-card__title">Grams per print</h3><p class="ypn-muted">Every order works out its own grams from what the customer picked, so there’s nothing to set for the customizable ones. Try any options here to see the numbers. A name, lid text or a logo adds a few grams more.</p></section>' +
+			custom.map( tryHtml ).join( '' ) +
+			( fixed.length ? '<h4>Prints with set sizes</h4><p class="ypn-muted">Grey numbers are worked out from the 3D model. Type your slicer’s number to use that instead.</p>' : '' ) +
+			fixed.map( function ( p ) {
 				return '<section class="ypn-card"><h3 class="ypn-card__title">' + esc( p.title ) + ( p.active ? '' : ' <span class="ypn-pill">Hidden</span>' ) + '</h3>' + p.sizes.map( function ( size ) {
 					return '<form class="ypn-fl-sizes" data-fl-form="grams" data-id="' + p.id + '" data-size="' + escAttr( size.name ) + '"><b>' + esc( '*' === size.name ? 'One size' : size.name ) + '</b>' + size.parts.map( function ( part ) {
 						return '<label><span>' + esc( part.name ) + '</span><input type="number" min="0" step="any" inputmode="decimal" data-part="' + escAttr( part.name ) + '" value="' + ( part.typed ? part.grams : '' ) + '" placeholder="' + ( null === part.grams ? 'not set' : part.typed ? '' : part.grams ) + '"' + ( null === part.grams ? ' class="is-missing"' : '' ) + '></label>';
@@ -591,6 +616,7 @@
 					run( b, post( 'key' ), function ( key ) { newKey = key; draw(); } );
 				}
 			},
+			'scale-off': function ( b ) { run( b, saveScale( b.closest( 'form' ), '' ), function () {} ); },
 			copy: function ( b ) { copy( b, b.getAttribute( 'data-text' ) ); },
 			'copy-yaml': function ( b ) { copy( b, yaml() ); },
 			'copy-list': function ( b ) {
@@ -619,8 +645,46 @@
 			}
 		} );
 
+		function picks( form ) {
+			var out = {};
+			form.querySelectorAll( '[data-pick]' ).forEach( function ( input ) { out[ input.getAttribute( 'data-pick' ) ] = input.value; } );
+			return out;
+		}
+
+		/** Works the grams out again once they stop changing the options. */
+		function estimate( form ) {
+			clearTimeout( form.ypWait );
+			form.ypWait = setTimeout( function () {
+				var chosen = picks( form );
+				var asked = form.ypAsked = Object.keys( chosen ).map( function ( key ) { return 'picks[' + key + ']=' + encodeURIComponent( chosen[ key ] ); } ).join( '&' );
+				var url = base + '/estimate/' + form.getAttribute( 'data-id' );
+				YP.request( url + ( url.indexOf( '?' ) < 0 ? '?' : '&' ) + asked ).catch( function ( error ) { return { message: error.message }; } ).then( function ( e ) {
+					if ( form.ypAsked === asked ) {
+						form.querySelector( '[data-fl-estimate]' ).innerHTML = estimateHtml( e );
+					}
+				} );
+			}, 250 );
+		}
+
+		/** Saves a correction, and keeps the options and the place on the page. */
+		function saveScale( form, total ) {
+			var chosen = picks( form );
+			var id = form.getAttribute( 'data-id' );
+			return post( 'grams-scale', { id: +id, picks: chosen, total: total } ).then( function () {
+				var at = window.scrollY;
+				draw();
+				var again = view.querySelector( '[data-fl-try="' + id + '"]' );
+				again.querySelectorAll( '[data-pick]' ).forEach( function ( input ) { input.value = chosen[ input.getAttribute( 'data-pick' ) ]; } );
+				estimate( again );
+				window.scrollTo( 0, at );
+			} );
+		}
+
 		view.addEventListener( 'input', function ( e ) {
 			typed = true;
+			if ( e.target.hasAttribute( 'data-pick' ) ) {
+				estimate( e.target.form );
+			}
 			if ( e.target.hasAttribute( 'data-prefix' ) ) {
 				drawYaml();
 			}
@@ -675,6 +739,7 @@
 					.map( function ( input ) { return { id: +input.getAttribute( 'data-own' ), reorder_at: input.value }; } );
 				return post( 'settings', { reorder_at: v.reorder_at } ).then( function () { return each( own, function ( one ) { return post( 'filament', one ); } ); } ).then( draw );
 			},
+			scale: function ( f, v ) { return saveScale( f, v.total ); },
 			grams: function ( f ) {
 				var grams = {};
 				f.querySelectorAll( '[data-part]' ).forEach( function ( input ) { grams[ input.getAttribute( 'data-part' ) ] = input.value; } );

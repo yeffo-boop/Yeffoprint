@@ -26,6 +26,11 @@ class YeffoPrint_Admin_Filament_Controller {
 			'callback'            => static fn( \WP_REST_Request $r ) => rest_ensure_response( [ 'log' => YeffoPrint_Filament_Stock::log( 50, (int) $r['id'] ) ] ),
 			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
 		] );
+		register_rest_route( self::NAMESPACE, '/admin/filament/estimate/(?P<id>\d+)', [
+			'methods'             => 'GET',
+			'callback'            => static fn( \WP_REST_Request $r ) => rest_ensure_response( YeffoPrint_Print_Estimate::estimate( (int) $r['id'], (array) $r['picks'] ) ),
+			'permission_callback' => [ 'YeffoPrint_Rest_Security', 'admin_write' ],
+		] );
 	}
 
 	/** @return array<string, callable> */
@@ -56,6 +61,7 @@ class YeffoPrint_Admin_Filament_Controller {
 			'start'        => static fn( array $in ) => YeffoPrint_Print_Jobs::start( $id( $in, 'order' ), $id( $in, 'item' ), ! empty( $in['on'] ) ),
 			'remake-printed' => static fn( array $in ) => self::remake_printed( $id( $in, 'order' ), $text( $in, 'remake' ) ),
 			'part-grams'   => static fn( array $in ) => $orders::save_part_grams( $id( $in ), $text( $in, 'size' ), (array) ( $in['parts'] ?? [] ) ),
+			'grams-scale'  => static fn( array $in ) => YeffoPrint_Print_Estimate::save_scale( $id( $in ), (array) ( $in['picks'] ?? [] ), $in['total'] ?? '' ),
 		];
 	}
 
@@ -118,18 +124,32 @@ class YeffoPrint_Admin_Filament_Controller {
 			'to_print'  => array_map( static fn( array $r ): array => array_merge( $r, [ 'needs' => (object) $r['needs'] ] ), $to_print ),
 			'unknown'   => YeffoPrint_Filament_Stock::unknown(),
 			'log'       => YeffoPrint_Filament_Stock::log( 30 ),
-			'prints'    => self::prints(),
+			'prints'    => self::prints( array_column( $to_print, 'print_id' ) ),
 			'sticker'   => home_url( '/f/' ),
 			'endpoint'  => rest_url( self::NAMESPACE . '/filament/printer' ),
 		];
 	}
 
-	/** Grams per part of every 3D print with fixed sizes. YeffoVaults and stacking bins work theirs out. */
-	private static function prints(): array {
+	/**
+	 * Every 3D print on sale. Fixed sizes list their grams per part; the ones
+	 * customers put together themselves carry the options to try instead
+	 * (YeffoPrint_Print_Estimate). One off the shop shows only while a paid
+	 * order still needs it.
+	 */
+	private static function prints( array $needed ): array {
 		$out = [];
 		foreach ( get_posts( [ 'post_type' => 'yp_print', 'post_status' => [ 'publish', 'draft' ], 'posts_per_page' => -1, 'orderby' => 'menu_order title', 'order' => 'ASC' ] ) as $post ) {
 			$slots = YeffoPrint_Print_Meta::get_slots( $post->ID );
-			if ( ! $slots || YeffoPrint_Print_Vault::settings( $post->ID ) || YeffoPrint_Print_Bins::settings( $post->ID ) ) {
+			$row   = [ 'id' => $post->ID, 'title' => $post->post_title, 'active' => 'publish' === $post->post_status ];
+			if ( ! $slots || ( ! $row['active'] && ! in_array( $post->ID, $needed, true ) ) ) {
+				continue;
+			}
+			$fields = YeffoPrint_Print_Estimate::fields( $post->ID );
+			if ( $fields ) {
+				$out[] = $row + [
+					'fields'   => $fields,
+					'estimate' => YeffoPrint_Print_Estimate::estimate( $post->ID, array_column( $fields, 'value', 'key' ) ),
+				];
 				continue;
 			}
 			$typed = YeffoPrint_Filament_Orders::saved_grams( $post->ID );
@@ -141,7 +161,7 @@ class YeffoPrint_Admin_Filament_Controller {
 					'parts' => array_map( static fn( string $name ): array => [ 'name' => $name, 'grams' => $grams[ $name ], 'typed' => isset( $typed[ $size ][ $name ] ) ], array_keys( $grams ) ),
 				];
 			}
-			$out[] = [ 'id' => $post->ID, 'title' => $post->post_title, 'active' => 'publish' === $post->post_status, 'sizes' => $sizes ];
+			$out[] = $row + [ 'sizes' => $sizes ];
 		}
 		return $out;
 	}

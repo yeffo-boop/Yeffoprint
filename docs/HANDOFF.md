@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: grams from the customer's options (2026-12-30), branch claude/project-thread-s8ex8g, 0.9.126.** See docs/SITE.md "Grams from the customer's options". Tested on a throwaway WordPress install (every customizable item, a paid order, correcting and undoing it, desktop and phone) and site-check; not against a real Bambu Studio total. Next: Jeff says merge, check it's live, he types the Witch Hat's grams.
+
 **Open: filament types on 3D print pages (2026-12-29), branch claude/project-thread-8myt6f, 0.9.125.** See docs/SITE.md "Filament types". Tested on a throwaway WordPress install with his live list of colors (desktop and phone). Next: Jeff says merge, check it's live.
 **Open: lower 10 mL and 30 mL slot prices (2026-12-29), branch claude/project-thread-51khzr, 0.9.125.** See docs/SITE.md "Slot prices". The code only rounds the Field up to whole dollars; the prices themselves are saved on prints 1332, 526 and 1407. Next: once live, set them there and check the three pages.
 
