@@ -147,7 +147,12 @@ class YeffoPrint_Print_Controller {
 		}
 
 		$bins  = (bool) YeffoPrint_Print_Bins::settings( $print_id );
-		$front = $bins ? YeffoPrint_Print_Bins::resolve_name( $size, $request->get_param( 'front_text' ) ) : YeffoPrint_Print_Vault::resolve_front_text( $print_id, $request->get_param( 'front_text' ) );
+		$stand = YeffoPrint_Print_Scan::settings( $print_id );
+		$scan  = $stand ? YeffoPrint_Print_Scan::clean( $stand['kind'], $size, $request->get_param( 'scan' ) ) : null;
+		if ( is_wp_error( $scan ) ) {
+			return $scan;
+		}
+		$front = $stand ? '' : ( $bins ? YeffoPrint_Print_Bins::resolve_name( $size, $request->get_param( 'front_text' ) ) : YeffoPrint_Print_Vault::resolve_front_text( $print_id, $request->get_param( 'front_text' ) ) );
 		if ( is_wp_error( $front ) ) {
 			return $front;
 		}
@@ -165,6 +170,7 @@ class YeffoPrint_Print_Controller {
 		}
 
 		$unused = $bins ? YeffoPrint_Print_Bins::unused_parts( $size, $front ) : ( YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::unused_parts( $size, $front ) : [] );
+		$unused = $stand ? YeffoPrint_Print_Scan::unused_parts( $print_id, $size ) : $unused;
 		$picks  = $design ? $design['picks'] : YeffoPrint_Print_Meta::resolve_picks( $print_id, (array) $request->get_param( 'colors' ), $unused );
 		if ( is_wp_error( $picks ) ) {
 			return $picks;
@@ -185,6 +191,11 @@ class YeffoPrint_Print_Controller {
 		$mixed = YeffoPrint_Print_Meta::material_error( $print_id, $picks, $addons );
 		if ( $mixed ) {
 			return $mixed;
+		}
+
+		$unreadable = $stand ? YeffoPrint_Print_Scan::colors_error( $print_id, $picks ) : null;
+		if ( $unreadable ) {
+			return $unreadable;
 		}
 
 		$too_many = YeffoPrint_Print_Vault::settings( $print_id ) ? YeffoPrint_Print_Vault::lid_colors_error( $print_id, $picks, $addons ) : null;
@@ -212,6 +223,7 @@ class YeffoPrint_Print_Controller {
 			YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE => $addons['image_style'],
 			YeffoPrint_Cart_Item_Keys::PRINT_DESIGN      => $design['design'] ?? null,
 			YeffoPrint_Cart_Item_Keys::PRINT_PHOTO       => $photo,
+			YeffoPrint_Cart_Item_Keys::PRINT_SCAN        => $scan ? [ 'kind' => $stand['kind'] ] + $scan : null,
 		] );
 		YeffoPrint_Cart_Pricing::allow_next_add( false );
 

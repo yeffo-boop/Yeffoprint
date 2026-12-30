@@ -1777,3 +1777,90 @@
 		min-height: 44px;
 	}
 }
+
+/* ---------- YeffoScan stands (blocks/print-product/scan.php, assets/js/print-scan.js) ---------- */
+
+.yp-scan .yp-print-sizes {
+	margin-bottom: 1.4rem;
+}
+
+.yp-scan__field {
+	margin: 0 0 0.85rem;
+}
+
+.yp-scan__field label {
+	display: block;
+	margin-bottom: 0.3rem;
+	font-size: 0.9rem;
+	font-weight: 600;
+}
+
+.yp-scan__field input {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 0.65rem 0.75rem;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--input);
+	background: var(--wp--preset--color--white);
+	font: inherit;
+	font-size: 1rem; /* Smaller makes iPhones zoom in. */
+}
+
+.yp-scan__field input:focus-visible {
+	outline: 2px solid var(--wp--custom--focus-ring);
+	outline-offset: 2px;
+}
+
+.yp-scan__field small {
+	display: block;
+	margin-top: 0.3rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-scan__pair {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 0 0.75rem;
+}
+
+.yp-scan__side {
+	margin: 0 0 0.65rem;
+	padding: 0 1rem;
+	border: 1px solid var(--wp--preset--color--light-gray);
+	border-radius: var(--wp--custom--radius--input);
+	background: var(--wp--preset--color--white);
+}
+
+.yp-scan__side summary {
+	padding: 0.8rem 0;
+	cursor: pointer;
+	overflow-wrap: anywhere;
+}
+
+.yp-scan__side summary span {
+	margin-left: 0.4rem;
+	font-size: 0.875rem;
+	color: var(--wp--preset--color--charcoal);
+}
+
+.yp-scan__shape {
+	display: block;
+	width: 26px;
+	height: 32px;
+	margin: 0 auto 0.4rem;
+	border: 2px solid var(--wp--preset--color--near-black);
+	border-radius: 4px;
+}
+
+.yp-scan__shape.is-arch {
+	border-radius: 13px 13px 3px 3px;
+}
+
+.yp-scan__shape.is-round {
+	width: 32px;
+	border-radius: 50%;
+}
+
+.yp-scan .yp-vault__cards--three .yp-print-size > span {
+	text-align: center;
+}

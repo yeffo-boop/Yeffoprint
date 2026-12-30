@@ -867,7 +867,7 @@
 			return mesh;
 		} );
 		addContents( m.slots, vialGroup );
-		dims = { W: m.size.w, D: m.size.d, H: m.hinge.y, T: m.size.h - m.hinge.y, stand: !! m.stand, open: !! m.open }; // open: nothing covers what's inside
+		dims = { W: m.size.w, D: m.size.d, H: m.hinge.y, T: m.size.h - m.hinge.y, stand: !! m.stand, sign: !! m.sign, open: !! m.open }; // open: nothing covers what's inside
 		frame();
 		dirty++;
 	}
@@ -882,8 +882,8 @@
 
 	/* ---------- Camera, drag, open / close ---------- */
 
-	// Where a stacking bin is looked at from: [ around, up ].
-	var BIN_VIEWS = { front: [ -0.55, 0.42 ], side: [ -1.2, 0.26 ], back: [ 2.6, 0.42 ] };
+	// Where a stacking bin or a YeffoScan stand is looked at from: [ around, up ].
+	var BIN_VIEWS = { front: [ -0.55, 0.42 ], side: [ -1.2, 0.26 ], back: [ 2.6, 0.42 ], sign: [ -0.36, 0.2 ], turned: [ -1.05, 0.26 ], behind: [ 2.7, 0.3 ], over: [ -0.3, 0.86 ] };
 
 	function frame() {
 		if ( ! dims ) {
@@ -893,6 +893,11 @@
 			// The pen station: no lid, but full pens stand well above it.
 			dist = Math.max( Math.hypot( dims.W, dims.D ) * 1.3 / ( camera.aspect || 1.16 ), 235 ) / ( 2 * Math.tan( 14 * Math.PI / 180 ) ) + dims.D * 0.4;
 			target.set( 0, 68, 0 );
+			return;
+		}
+		if ( dims.sign ) {
+			dist = Math.max( Math.hypot( dims.W, dims.D ) * 1.3 / ( camera.aspect || 1.16 ), dims.H * 1.62 ) / ( 2 * Math.tan( 14 * Math.PI / 180 ) ) + dims.D * 0.3;
+			target.set( 0, dims.H * 0.46, 0 );
 			return;
 		}
 		var open = 'open' === state.view;

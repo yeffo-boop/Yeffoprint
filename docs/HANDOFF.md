@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: YeffoScan counter stands (2026-12-30), branch claude/project-thread-sthx0w, from 64b9b5a1, 0.9.128.** Six customizable 3D prints (review, pay, follow, table tower, Wi-Fi, tap). Model, PHP class and product page are written; next: test on a throwaway WordPress install, product photos, site-check test, PR. After that YeffoMarket and YeffoPlay (Jeff approved all mockups).
+
 **Open: giveaway winners enter their address, which makes a free order (2026-12-29), branch claude/project-thread-0gdq5e, 0.9.127.** See docs/SITE.md "Giveaway prizes as orders". Tested on a throwaway WordPress install (email, form on desktop and phone, double tap, late and passed-over links, staff entry, order, Pack, box size, Shipped email); no label bought, no real email. Next: Jeff says merge, before the first draw on 2027-01-03.
 
 **Open: grams from the customer's options (2026-12-30), branch claude/project-thread-s8ex8g, 0.9.126.** See docs/SITE.md "Grams from the customer's options". Tested on a throwaway WordPress install (every customizable item, a paid order, correcting and undoing it, desktop and phone) and site-check; not against a real Bambu Studio total. Next: Jeff says merge, check it's live, he types the Witch Hat's grams.

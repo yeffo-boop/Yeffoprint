@@ -320,11 +320,14 @@ add_action( 'wp_enqueue_scripts', function () {
 	if ( is_singular( 'yp_print' ) ) {
 		// Stacking bins: print-bins.js runs first and hands print-product.js the size and price.
 		$print_bins = class_exists( 'YeffoPrint_Print_Bins' ) && YeffoPrint_Print_Bins::settings( (int) get_queried_object_id() );
-		if ( $print_bins ) {
-			foreach ( [ 'vault-preview' => [], 'print-bins' => [ 'yeffoprint-vault-preview' ] ] as $script => $needs ) {
+		// So does print-scan.js for a YeffoScan stand.
+		$print_scan = ! $print_bins && class_exists( 'YeffoPrint_Print_Scan' ) && YeffoPrint_Print_Scan::settings( (int) get_queried_object_id() );
+		$print_own  = $print_bins ? 'print-bins' : ( $print_scan ? 'print-scan' : '' );
+		if ( $print_own ) {
+			foreach ( [ 'vault-preview' => [], $print_own => [ 'yeffoprint-vault-preview' ] ] as $script => $needs ) {
 				wp_enqueue_script( 'yeffoprint-' . $script, get_theme_file_uri( 'assets/js/' . $script . '.js' ), $needs, yeffoprint_asset_version( 'assets/js/' . $script . '.js' ), [ 'strategy' => 'defer' ] );
 			}
-			wp_localize_script( 'yeffoprint-print-bins', 'yeffoprintVault', array_merge( YeffoPrint_Print_Vault::script_config(), [
+			wp_localize_script( 'yeffoprint-' . $print_own, 'yeffoprintVault', array_merge( YeffoPrint_Print_Vault::script_config(), [
 				'threeUrl' => add_query_arg( 'ver', '0.160.1', get_theme_file_uri( 'assets/vendor/three/three.module.min.js' ) ),
 				'photo'    => add_query_arg( 'ver', (string) filemtime( get_theme_file_path( 'assets/images/print-3d-desk.jpg' ) ), get_theme_file_uri( 'assets/images/print-3d-desk.jpg' ) ),
 			] ) );
@@ -332,7 +335,7 @@ add_action( 'wp_enqueue_scripts', function () {
 		wp_enqueue_script(
 			'yeffoprint-print-product',
 			get_theme_file_uri( 'assets/js/print-product.js' ),
-			$print_bins ? [ 'yeffoprint-site', 'yeffoprint-print-bins' ] : [ 'yeffoprint-site' ],
+			$print_own ? [ 'yeffoprint-site', 'yeffoprint-' . $print_own ] : [ 'yeffoprint-site' ],
 			yeffoprint_asset_version( 'assets/js/print-product.js' ),
 			[ 'strategy' => 'defer' ]
 		);

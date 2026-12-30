@@ -399,13 +399,14 @@ class YeffoPrint_Order_Item_Meta {
 		$style    = $image_id && isset( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) ? YeffoPrint_Print_Meta::sanitize_image_style( $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_STYLE ] ) : null;
 		$vault    = YeffoPrint_Print_Vault::settings( $print_id );
 		$bins     = (bool) YeffoPrint_Print_Bins::settings( $print_id );
+		$scan     = $values[ YeffoPrint_Cart_Item_Keys::PRINT_SCAN ] ?? null;
 		$design   = $values[ YeffoPrint_Cart_Item_Keys::PRINT_DESIGN ] ?? null;
 		$photo    = $values[ YeffoPrint_Cart_Item_Keys::PRINT_PHOTO ] ?? null;
 
 		$text_color  = $values[ YeffoPrint_Cart_Item_Keys::PRINT_TEXT_COLOR ] ?? null;
 		$image_color = $values[ YeffoPrint_Cart_Item_Keys::PRINT_IMAGE_COLOR ] ?? null;
 		$print_file = YeffoPrint_Print_Covers::file_key( $print_id, $size );
-		if ( $vault || $bins || '' !== $print_file ) {
+		if ( $vault || $bins || $scan || '' !== $print_file ) {
 			// The order's print file is colored from these.
 			$with_hex = static function ( $pick ) {
 				if ( is_array( $pick ) ) {
@@ -431,6 +432,8 @@ class YeffoPrint_Order_Item_Meta {
 			'size'        => $size,
 			'vault'       => $vault['style'] ?? '',
 			'bins'        => $bins,
+			// A YeffoScan stand's words and links (class-print-scan.php).
+			'scan'        => $scan,
 			// A fixed print file (class-print-covers.php), '' for any other item.
 			'print_file'  => $print_file,
 			'plate'       => $plate,
