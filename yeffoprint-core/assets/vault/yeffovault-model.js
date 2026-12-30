@@ -52,7 +52,8 @@ export function createVault(wasm) {
 	/* ---- layout: 3 mL block on the left, 10 mL block on the right, exact counts, every row spread evenly ---- */
 	/* ---- pen insert: pens lie across the front, needles and alcohol pads behind them ---- */
 	// pen slot 170 x 21 as in the YeffoPen Case; the bottom is a V so any pen up to 21 mm centers itself and nothing needs support
-	const N = { len: 170, r: 10.5, p: 24, straight: 6, flat: 2, w: 178, gap: 9, needle: 8.5, np: 19, ndep: 20, pad: 53, pp: 56 };
+	// needle: 15.5 mm across, the snug one of the four Jeff tried on 2026-12-30
+	const N = { len: 170, r: 10.5, p: 24, straight: 6, flat: 2, w: 178, gap: 9, needle: 7.75, np: 19, ndep: 20, pad: 53, pp: 56 };
 	function penLayout(style, { pens, needles = 0, pads = 0 }) {
 		const S = STYLE[style],
 			P = C.pad,
