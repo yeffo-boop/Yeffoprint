@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: giveaway winners enter their address, which makes a free order (2026-12-29), branch claude/project-thread-0gdq5e, 0.9.127.** See docs/SITE.md "Giveaway prizes as orders". Tested on a throwaway WordPress install (email, form on desktop and phone, double tap, late and passed-over links, staff entry, order, Pack, box size, Shipped email); no label bought, no real email. Next: Jeff says merge, before the first draw on 2027-01-03.
+
 **Open: grams from the customer's options (2026-12-30), branch claude/project-thread-s8ex8g, 0.9.126.** See docs/SITE.md "Grams from the customer's options". Tested on a throwaway WordPress install (every customizable item, a paid order, correcting and undoing it, desktop and phone) and site-check; not against a real Bambu Studio total. Next: Jeff says merge, check it's live, he types the Witch Hat's grams.
 
 **Open: filament types on 3D print pages (2026-12-29), branch claude/project-thread-8myt6f, 0.9.125.** See docs/SITE.md "Filament types". Tested on a throwaway WordPress install with his live list of colors (desktop and phone). Next: Jeff says merge, check it's live.

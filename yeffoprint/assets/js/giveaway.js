@@ -31,6 +31,60 @@
 		} );
 	} );
 
+	/** Sends a form's answers. Rejects with a message to show and, when one box is the problem, its name. */
+	function send( url, data ) {
+		var headers = { 'Content-Type': 'application/json' };
+		if ( window.yeffoprintGiveaway.nonce ) {
+			headers[ 'X-WP-Nonce' ] = window.yeffoprintGiveaway.nonce;
+		}
+		return fetch( url, { method: 'POST', credentials: 'same-origin', headers: headers, body: JSON.stringify( data ) } ).then( function ( response ) {
+			return response.json().then( function ( answer ) {
+				if ( ! response.ok ) {
+					throw Object.assign( new Error( answer.message ), { field: answer.data && answer.data.field } );
+				}
+			} );
+		} ).catch( function ( error ) {
+			throw error instanceof TypeError || error instanceof SyntaxError || ! error.message ? new Error( 'Something went wrong. Please check your connection and try again.' ) : error;
+		} );
+	}
+
+	// A winner's shipping details (blocks/giveaway/prize.php).
+	var claim = document.querySelector( '[data-gw-claim]' );
+	if ( claim ) {
+		claim.addEventListener( 'submit', function ( e ) {
+			e.preventDefault();
+			var claimButton = claim.querySelector( '[type="submit"]' );
+			var claimLabel = claimButton.textContent;
+			var claimError = claim.querySelector( '[data-gw-error]' );
+			var data = { agree: claim.elements.agree.checked };
+			claim.querySelectorAll( '.yp-gw__f input, .yp-gw__f select' ).forEach( function ( input ) {
+				data[ input.name ] = input.value.trim();
+				input.removeAttribute( 'aria-invalid' );
+			} );
+			claimError.hidden = true;
+			claimButton.disabled = true;
+			claimButton.textContent = 'Sending…';
+			send( window.yeffoprintGiveaway.claimUrl, data ).then( function () {
+				var done = document.querySelector( '[data-gw-claimed]' );
+				document.querySelector( '[data-gw-claim-intro]' ).hidden = true;
+				claim.parentNode.hidden = true;
+				done.hidden = false;
+				done.focus();
+				window.scrollTo( 0, 0 );
+			} ).catch( function ( error ) {
+				claimError.textContent = error.message;
+				claimError.hidden = false;
+				claimButton.disabled = false;
+				claimButton.textContent = claimLabel;
+				var field = error.field && claim.elements[ error.field ];
+				if ( field ) {
+					field.setAttribute( 'aria-invalid', 'true' );
+					field.focus();
+				}
+			} );
+		} );
+	}
+
 	var form = document.querySelector( '[data-gw-form]' );
 	if ( ! form ) {
 		return;
@@ -62,37 +116,23 @@
 			return fail( 'Please tick the box to say you’re 18 or older, live in the US and agree to the rules.', f.agree );
 		}
 
-		var headers = { 'Content-Type': 'application/json' };
-		if ( window.yeffoprintGiveaway.nonce ) {
-			headers[ 'X-WP-Nonce' ] = window.yeffoprintGiveaway.nonce;
-		}
 		button.disabled = true;
 		button.textContent = 'Sending…';
-		fetch( window.yeffoprintGiveaway.enterUrl, {
-			method: 'POST',
-			headers: headers,
-			body: JSON.stringify( {
-				name: f.name.value.trim(),
-				email: f.email.value.trim(),
-				website: f.website.value,
-				agree: true,
-				all_weeks: !! ( f.all_weeks && f.all_weeks.checked ),
-				news: f.news.checked,
-				yp_t: Date.now() - opened
-			} )
-		} ).then( function ( response ) {
-			return response.json().then( function ( data ) {
-				if ( ! response.ok ) {
-					throw new Error( data.message );
-				}
-			} );
+		send( window.yeffoprintGiveaway.enterUrl, {
+			name: f.name.value.trim(),
+			email: f.email.value.trim(),
+			website: f.website.value,
+			agree: true,
+			all_weeks: !! ( f.all_weeks && f.all_weeks.checked ),
+			news: f.news.checked,
+			yp_t: Date.now() - opened
 		} ).then( function () {
 			sent.querySelector( '[data-gw-to]' ).textContent = f.email.value.trim();
 			form.hidden = true;
 			sent.hidden = false;
 			sent.focus();
 		} ).catch( function ( error ) {
-			fail( error instanceof TypeError || error instanceof SyntaxError || ! error.message ? 'Something went wrong. Please check your connection and try again.' : error.message );
+			fail( error.message );
 		} ).then( function () {
 			button.disabled = false;
 			button.textContent = label;

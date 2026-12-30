@@ -60,6 +60,7 @@ class YeffoPrint_Order_Value {
 			return __( 'Website design services', 'yeffoprint-core' );
 		}
 		if ( $item->get_meta( '_yp_print_snapshot', true )
+			|| $item->get_meta( YeffoPrint_Giveaway_Prize::PACKED, true )
 			|| ( class_exists( 'YeffoPrint_Print_Product' ) && YeffoPrint_Print_Product::get_print_id( (int) $item->get_product_id() ) > 0 ) ) {
 			return __( '3D printed item', 'yeffoprint-core' );
 		}

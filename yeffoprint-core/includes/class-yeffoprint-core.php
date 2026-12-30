@@ -83,6 +83,7 @@ final class YeffoPrint_Core {
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-giveaway-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/rest/admin/class-admin-vault-designs-controller.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/giveaway/class-giveaway.php';
+		require_once YEFFOPRINT_CORE_PATH . 'includes/giveaway/class-giveaway-prize.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-filament-stock.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-filament-colors.php';
 		require_once YEFFOPRINT_CORE_PATH . 'includes/filament/class-filament-photos.php';
@@ -395,6 +396,7 @@ final class YeffoPrint_Core {
 		new YeffoPrint_Admin_Giveaway_Controller();
 		new YeffoPrint_Admin_Vault_Designs_Controller();
 		new YeffoPrint_Giveaway();
+		new YeffoPrint_Giveaway_Prize();
 		new YeffoPrint_Filament_Stock();
 		new YeffoPrint_Filament_Orders();
 		new YeffoPrint_Admin_Filament_Controller();

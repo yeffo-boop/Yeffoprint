@@ -861,6 +861,7 @@ add_action( 'wp_enqueue_scripts', function () {
 		);
 		wp_localize_script( 'yeffoprint-giveaway', 'yeffoprintGiveaway', [
 			'enterUrl' => esc_url_raw( rest_url( 'yeffoprint-core/v1/giveaway/enter' ) ),
+			'claimUrl' => esc_url_raw( rest_url( 'yeffoprint-core/v1/giveaway/claim' ) ),
 			'nonce'    => is_user_logged_in() ? wp_create_nonce( 'wp_rest' ) : '',
 		] );
 	}

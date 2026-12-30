@@ -5437,6 +5437,7 @@ a.ypn-floor__step:focus {
 .ypn-kpis.ypn-gw__kpis { grid-template-columns: repeat(3, 1fr); }
 .ypn-gw__rounds { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin-bottom: 14px; }
 .ypn-gw__rounds p { margin: 0 0 10px; overflow-wrap: anywhere; }
+.ypn-gw__rounds .ypn-gw__alt { margin: 10px 0 0; font-size: 12.5px; }
 .ypn-gw__rounds + .ypn-card { margin-bottom: 14px; }
 .ypn-gw__set { display: grid; grid-template-columns: 150px minmax(0, 1fr); gap: 16px; margin: 0; padding: 14px 0 18px; border: 0; border-top: 1px solid var(--ypn-line); }
 .ypn-gw__set legend { float: left; grid-column: 1 / -1; padding: 0; font-weight: 700; }

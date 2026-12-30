@@ -321,18 +321,20 @@ class YeffoPrint_Referrals {
 			return self::$ordered_cache[ $key ];
 		}
 
-		$found = false;
-		$base  = [
+		// A giveaway prize isn't a first order. Nobody can win twice, so two is enough to look at.
+		$bought = static fn( array $orders ): bool => (bool) array_filter( $orders, static fn( $order ): bool => YeffoPrint_Giveaway_Prize::CREATED_VIA !== $order->get_created_via() );
+		$found  = false;
+		$base   = [
 			'status'  => self::PAID_STATUSES,
-			'limit'   => 1,
-			'return'  => 'ids',
+			'type'    => 'shop_order',
+			'limit'   => 2,
 			'exclude' => $exclude_order_id ? [ $exclude_order_id ] : [],
 		];
 		if ( $user_id ) {
-			$found = (bool) wc_get_orders( $base + [ 'customer_id' => $user_id ] );
+			$found = $bought( wc_get_orders( $base + [ 'customer_id' => $user_id ] ) );
 		}
 		if ( ! $found && is_email( $email ) ) {
-			$found = (bool) wc_get_orders( $base + [ 'billing_email' => $email ] );
+			$found = $bought( wc_get_orders( $base + [ 'billing_email' => $email ] ) );
 		}
 
 		self::$ordered_cache[ $key ] = $found;
