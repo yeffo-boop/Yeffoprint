@@ -26,10 +26,10 @@ class YeffoPrint_Print_Estimate {
 		return $scale >= self::LEAST && $scale <= self::MOST ? $scale : 1.0;
 	}
 
-	/** vials | pens | gear | caddy | station | bins, '' for a print with fixed sizes. */
+	/** vials | pens | gear | caddy | station | bins | scan, '' for a print with fixed sizes. */
 	private static function kind( int $print_id ): string {
 		$vault = YeffoPrint_Print_Vault::settings( $print_id );
-		return $vault ? $vault['holds'] : ( YeffoPrint_Print_Bins::settings( $print_id ) ? 'bins' : '' );
+		return $vault ? $vault['holds'] : ( YeffoPrint_Print_Bins::settings( $print_id ) ? 'bins' : ( YeffoPrint_Print_Scan::settings( $print_id ) ? 'scan' : '' ) );
 	}
 
 	/**
@@ -65,6 +65,12 @@ class YeffoPrint_Print_Estimate {
 					$side( 'w', 'Wide (in)', 6 ), $side( 'd', 'Deep (in)', 7 ), $side( 'h', 'Tall (in)', 4 ),
 					$choose( 'pattern', 'Pattern', $looks ),
 				];
+			case 'scan':
+				$kind = YeffoPrint_Print_Scan::settings( $print_id )['kind'];
+				if ( 'tap' === $kind ) {
+					return [ $choose( 'code', 'On top', [ [ '0', 'Tap only' ], [ '1', 'Tap and scan code' ] ] ) ];
+				}
+				return [ $choose( 'shape', 'Shape', 'menu' === $kind ? [ [ 'menu', 'Tower' ] ] : array_map( null, array_keys( YeffoPrint_Print_Scan::SHAPES ), array_values( YeffoPrint_Print_Scan::SHAPES ) ) ) ];
 		}
 		return [];
 	}
@@ -95,6 +101,8 @@ class YeffoPrint_Print_Estimate {
 				return YeffoPrint_Print_Vault::box_text( $in['box'], $in['insert'] );
 			case 'bins':
 				return YeffoPrint_Print_Bins::size_text( [ 'count' => (int) $in['count'] ] + $in );
+			case 'scan':
+				return YeffoPrint_Print_Scan::size_text( YeffoPrint_Print_Scan::settings( $print_id )['kind'], $in['shape'] ?? '', false, '1' === ( $in['code'] ?? '' ) );
 		}
 		return '';
 	}
@@ -112,11 +120,13 @@ class YeffoPrint_Print_Estimate {
 		}
 		// An insert that isn't on sale yet still has a weight.
 		$gear = YeffoPrint_Print_Vault::parse_box( $size );
-		$size = $bins ? YeffoPrint_Print_Bins::resolve_size( $size ) : ( $gear ? $size : YeffoPrint_Print_Vault::resolve_size( $print_id, $size ) );
+		$scan = 'scan' === self::kind( $print_id );
+		$size = $bins ? YeffoPrint_Print_Bins::resolve_size( $size ) : ( $gear || $scan ? $size : YeffoPrint_Print_Vault::resolve_size( $print_id, $size ) );
 		if ( is_wp_error( $size ) ) {
 			return $size;
 		}
 		$unused = $bins ? YeffoPrint_Print_Bins::unused_parts( $size, '' ) : YeffoPrint_Print_Vault::unused_parts( $size, '' );
+		$unused = $scan ? YeffoPrint_Print_Scan::unused_parts( $print_id, $size ) : $unused;
 		$slots  = array_values( array_filter( YeffoPrint_Print_Meta::get_slots( $print_id ), static fn( array $slot ): bool => ! in_array( $slot['part'] ?? '', $unused, true ) ) );
 		$grams  = YeffoPrint_Filament_Orders::part_grams( $print_id, $size, $slots );
 		return [

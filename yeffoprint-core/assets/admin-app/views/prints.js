@@ -26,6 +26,7 @@
 	var META = {
 		vault: '_yp_print_vault',
 		bins: '_yp_print_bins',
+		scan: '_yp_print_scan',
 		price: '_yp_print_price',
 		shipsIn: '_yp_print_ships_in',
 		group: '_yp_print_group',
@@ -284,6 +285,8 @@
 						} ).join( '' ) + '</div>';
 					} ).join( '' ) + '</div>';
 			};
+			// A YeffoScan stand: customers pick the shape, words and link (class-print-scan.php).
+			var scan = meta[ META.scan ] && meta[ META.scan ].kind ? meta[ META.scan ] : null;
 			var addons = meta[ META.addons ] || {};
 			var plates = meta[ META.plates ] || {};
 			var activeSlot = slots.length ? 0 : -1;
@@ -310,7 +313,7 @@
 								'<datalist id="yp-pr-groups">' + allPrints.map( function ( p ) { return ( p.meta || {} )[ META.group ] || ''; } ).filter( function ( g, i, all ) { return g && all.indexOf( g ) === i; } ).map( function ( g ) { return '<option value="' + YP.escapeAttr( g ) + '"></option>'; } ).join( '' ) + '</datalist>' +
 								'<p class="yp-field__hint">The heading it’s listed under on the 3D Prints page. Pick one you already use, or type a new one.</p></div>' +
 							'<div class="yp-field"><label>Shipping prices</label>' +
-								'<p class="yp-field__hint">For items that cost more to ship. When this item is in the cart, each shipping option costs at least the price set here. An order only ever pays its highest shipping price, never two added together, and an add-on order pays just the difference. Free shipping and local pickup stay free. Leave a box empty to use that option\u2019s normal rate.' + ( vault || bins ? ' Shipping weight and size are worked out from the ' + ( bins ? 'size' : 'slots or box' ) + ' the customer picks.' : '' ) + '</p>' +
+								'<p class="yp-field__hint">For items that cost more to ship. When this item is in the cart, each shipping option costs at least the price set here. An order only ever pays its highest shipping price, never two added together, and an add-on order pays just the difference. Free shipping and local pickup stay free. Leave a box empty to use that option\u2019s normal rate.' + ( vault || bins || scan ? ' Shipping weight and size are worked out from the ' + ( scan ? 'shape' : bins ? 'size' : 'slots or box' ) + ' the customer picks.' : '' ) + '</p>' +
 								'<div class="yp-print-shipping-editor">' +
 									( shippingOptions.length ? shippingOptions.map( function ( option ) {
 										var value = parseFloat( ( meta[ META.shipping ] || {} )[ option.id ] ) || '';
@@ -321,6 +324,7 @@
 							'</div>' +
 							'<div class="yp-field"><label for="yp-pr-desc">Description</label><textarea id="yp-pr-desc" name="description" rows="3">' + YP.escapeHtml( isEdit ? ( print.content.raw || '' ).replace( /<[^>]+>/g, '' ).trim() : '' ) + '</textarea><p class="yp-field__hint">The first sentence also shows under the item on the 3D Prints page, so keep it short.</p></div>' +
 							( bins ? binsHtml() : '' ) +
+							( scan && 'tap' !== scan.kind && 'wifi' !== scan.kind ? '<div class="yp-form__row yp-form__row--three"><div class="yp-field"><label for="yp-pr-scan-tap">Tap chip adds ($)</label><input type="number" step="0.01" min="0" id="yp-pr-scan-tap" name="scan_tap" value="' + ( parseFloat( scan.tap ) || 0 ) + '" /></div></div>' : '' ) +
 							( vault ?
 								( holdsGear ? gearHtml() : '' ) +
 								'<div class="yp-field"><label>' + ( holdsGear ? 'Printing' : holdsCaddy ? 'YeffoCaddy slots' : 'YeffoVault slots' ) + '</label>' +
@@ -334,7 +338,7 @@
 										'<div class="yp-field"><label for="yp-pr-vault-front">Front text charge ($)</label><input type="number" step="0.01" min="0" id="yp-pr-vault-front" name="vault_front" value="' + ( undefined === vault.front_price ? 3 : parseFloat( vault.front_price ) || 0 ) + '" /></div>' ) +
 									'</div>' +
 								'</div>' : '' ) +
-							'<div class="yp-field"' + ( vault || bins ? ' hidden' : '' ) + '><label>Sizes</label>' +
+							'<div class="yp-field"' + ( vault || bins || scan ? ' hidden' : '' ) + '><label>Sizes</label>' +
 								'<p class="yp-field__hint">The customer picks one. Give a size its own price, or leave the price empty to use the base price. A size\u2019s photo replaces the main photo while it\u2019s picked. No sizes means the item comes in one size. Weight and measurements are for the finished item, closed, without a box: checkout adds the box and quotes shipping from it. Fill in all four, or it\u2019s quoted as your usual label mailer.</p>' +
 								'<div class="yp-print-sizes-editor" data-yp-sizes></div>' +
 								'<button type="button" class="yp-row-action" data-yp-size-add>+ Add size</button>' +
@@ -348,7 +352,7 @@
 											} ).join( '' ) +
 										'</select></p>' : '' ) +
 							'</div>' +
-							'<div class="yp-field"' + ( bins ? ' hidden' : '' ) + '><label>Personalization</label>' +
+							'<div class="yp-field"' + ( bins || scan ? ' hidden' : '' ) + '><label>Personalization</label>' +
 								'<p class="yp-field__hint">Paid extras the customer can tick on the product page. Both start unticked.</p>' +
 								'<div class="yp-print-addons-editor">' +
 									'<div class="yp-field"><label for="yp-pr-area">Where it goes</label><input type="text" id="yp-pr-area" name="addon_area" placeholder="lid" value="' + YP.escapeAttr( addons.area || 'lid' ) + '" /></div>' +
@@ -788,6 +792,9 @@
 					BINS.forEach( function ( row ) {
 						row.forEach( function ( f ) { body.meta[ META.bins ][ f[ 0 ] ] = Math.max( 0, parseFloat( form.elements[ 'bins_' + f[ 0 ] ].value ) || 0 ); } );
 					} );
+				}
+				if ( scan ) {
+					body.meta[ META.scan ] = { kind: scan.kind, tap: form.elements.scan_tap ? Math.max( 0, parseFloat( form.elements.scan_tap.value ) || 0 ) : parseFloat( scan.tap ) || 0 };
 				}
 				var seen = {};
 				body.meta[ META.sizes ] = [];

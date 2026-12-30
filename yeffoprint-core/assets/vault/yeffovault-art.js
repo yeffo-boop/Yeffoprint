@@ -41,13 +41,13 @@ function wrap(words, n, width) {
 	return best.lines;
 }
 
-function drawText(g, text, box) {
+function drawText(g, text, box, most = 4) {
 	const font = (px) => '800 ' + px + 'px "' + FONT + '", "Arial Black", Arial, sans-serif';
 	g.font = font(100);
 	const width = (line) => g.measureText(line).width;
 	const words = text.split(/\s+/).filter(Boolean);
 	let best = null;
-	for (let n = 1; n <= Math.min(4, words.length); n++) {
+	for (let n = 1; n <= Math.min(most, words.length); n++) {
 		const lines = wrap(words, n, width);
 		const px = Math.min((box.w / Math.max(...lines.map(width))) * 100, box.h / (0.86 + (n - 1) * 1.12), TALLEST * DETAIL * 1.4);
 		if (!best || px > best.px * 1.08) best = { px, lines };
@@ -466,6 +466,22 @@ export async function art(o) {
 		out.image = trace(c, DETAIL);
 	}
 	return out;
+}
+
+/**
+ * The words on a YeffoScan stand: list = texts() in scan-stand.js, answer =
+ * { key: outlines }, each centered on 0,0 in its own room.
+ */
+export async function words(list, font) {
+	if (list.length) await loadFont(font);
+	return Object.fromEntries(
+		list.map((t) => {
+			const box = { x: 0, y: 0, w: Math.round(t.w * FRONT_DETAIL), h: Math.round(t.h * FRONT_DETAIL) };
+			const c = canvas(box.w, box.h);
+			drawText(c.getContext('2d'), t.text, box, t.lines || 1);
+			return [t.key, trace(c, FRONT_DETAIL, 0.1)];
+		})
+	);
 }
 
 /**

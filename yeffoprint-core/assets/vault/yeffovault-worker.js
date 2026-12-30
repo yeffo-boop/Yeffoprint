@@ -12,6 +12,8 @@
  *      set in, so colors decide the shape too (see inlays()).
  *      kind 'binArea' | 'bin' | 'binPrint' is a stacking bin (stacking-bin.js):
  *      { bin: { w, d, h (inches), look, pattern }, count, name: outlines from art() or null, colors }
+ *      kind 'scan' | 'scanPrint' is a YeffoScan stand (scan-stand.js):
+ *      { scan: the stand, words: outlines from words() in yeffovault-art.js, colors }
  * Out: { id, ok, ... } or { id, error }
  *
  * Preview pieces are in the closed case's pose, in three.js axes (y up, front +z), mm.
@@ -23,6 +25,7 @@ let loaded = null;
 let vault = null;
 let bins = null;
 let station = null;
+let scans = null;
 let uses = 0;
 
 async function engine() {
@@ -43,6 +46,7 @@ async function engine() {
 		vault = loaded.model.createVault(wasm);
 		station = loaded.stand.createStation(wasm);
 		bins = (await import(url('stacking-bin.js'))).createBins(wasm);
+		scans = (await import(url('scan-stand.js'))).createScan(wasm);
 		uses = 0;
 	}
 	uses++;
@@ -58,9 +62,9 @@ export function inlays(colors) {
 /** What the case holds, the way layout() and build() take it. */
 const holds = (o) => [o.caddy ? { caddy: o.caddy } : o.box || o.pens || o.n3, o.n10, o.n30 || 0];
 
-/** One piece as triangles for three.js, smooth where faces nearly meet, plate faces first. */
-function mesh(v, piece, L) {
-	const g = piece.m.calculateNormals(0, 40).getMesh();
+/** A solid's points and normals in three.js axes. */
+function triangles(m) {
+	const g = m.calculateNormals(0, 40).getMesh();
 	const n = g.numProp;
 	const count = g.vertProperties.length / n;
 	const pos = new Float32Array(count * 3);
@@ -71,6 +75,33 @@ function mesh(v, piece, L) {
 		pos.set([a[p], a[p + 2], -a[p + 1]], i * 3);
 		nrm.set([a[p + 3], a[p + 5], -a[p + 4]], i * 3);
 	}
+	return { pos, nrm, tri: g.triVerts };
+}
+
+/** The same for a color lying on a face: only its face, because the hair-thin edges flicker on screen. */
+function facets(m) {
+	const g = m.getMesh();
+	const all = [];
+	for (let i = 0; i < g.triVerts.length; i += 3) {
+		const p = [0, 1, 2].map((k) => {
+			const q = g.triVerts[i + k] * g.numProp;
+			return [g.vertProperties[q], g.vertProperties[q + 2], -g.vertProperties[q + 1]];
+		});
+		const [a, b] = [1, 2].map((k) => p[k].map((v, j) => v - p[0][j]));
+		const c = [a[1] * b[2] - a[2] * b[1], a[2] * b[0] - a[0] * b[2], a[0] * b[1] - a[1] * b[0]];
+		const size = Math.hypot(...c);
+		if (size > 1e-6) all.push({ p, size, n: c.map((v) => v / size) });
+	}
+	const way = all.reduce((best, t) => (t.size > best.size ? t : best), { size: 0, n: [0, 0, 1] }).n;
+	const keep = all.filter((t) => Math.abs(t.n[0] * way[0] + t.n[1] * way[1] + t.n[2] * way[2]) > 0.9);
+	const pos = new Float32Array(keep.flatMap((t) => t.p.flat()));
+	const nrm = new Float32Array(keep.flatMap((t) => [...t.n, ...t.n, ...t.n]));
+	return { pos, nrm, tri: Array.from({ length: keep.length * 3 }, (_, i) => i) };
+}
+
+/** One piece as triangles for three.js, smooth where faces nearly meet, plate faces first. */
+function mesh(v, piece, L) {
+	const { pos, nrm, tri } = triangles(piece.m);
 	// The faces that print on the plate take its texture: the lid's outside, the base's bottom, the nameplate's front.
 	const lidFace = piece.lid && 'latch' !== piece.name;
 	const badge = ['nameplate', 'name', 'plate', 'ink'].includes(piece.name);
@@ -78,8 +109,8 @@ function mesh(v, piece, L) {
 	if (badge) for (let i = 2; i < pos.length; i += 3) front = Math.max(front, pos[i]);
 	const plate = [];
 	const rest = [];
-	for (let t = 0; t < g.triVerts.length; t += 3) {
-		const [a, b, c] = [g.triVerts[t], g.triVerts[t + 1], g.triVerts[t + 2]];
+	for (let t = 0; t < tri.length; t += 3) {
+		const [a, b, c] = [tri[t], tri[t + 1], tri[t + 2]];
 		const at = (axis, value) => [a, b, c].every((i) => Math.abs(pos[i * 3 + axis] - value) < 0.02);
 		const on = lidFace ? at(1, L.H) : badge ? at(2, front) : 'base' === piece.name && at(1, 0);
 		(on ? plate : rest).push(a, b, c);
@@ -196,10 +227,28 @@ async function binPrint(order, settings) {
 	return Object.assign({ ok: true }, await loaded.file.project(o, order, { P1S, H3C }, settings || {}));
 }
 
+async function scan(order) {
+	await engine();
+	const o = scans.build(order.scan, order.words || {}, true);
+	const parts = scans.pieces(o).map(([part, m, flat]) => {
+		const { pos, nrm, tri } = flat ? facets(m) : triangles(m);
+		return { part, lid: false, up: 1, pos, nrm, index: new Uint32Array(tri), plate: 0 };
+	});
+	return { ok: true, parts, slots: [], sign: true, size: o.size, hinge: { y: o.size.h, z: 0 } };
+}
+
+async function scanPrint(order, settings) {
+	await engine();
+	const o = scans.build(order.scan, order.words || {});
+	const [P1S, H3C] = await profiles();
+	o.plates = scans.plates(o, order.colors, loaded.file.bounds);
+	return Object.assign({ ok: true }, await loaded.file.project(o, order, { P1S, H3C }, settings || {}));
+}
+
 self.onmessage = async (event) => {
 	const { id, kind, order, settings } = event.data;
 	try {
-		const out = await { preview, area, print, binArea, bin, binPrint }[kind](order, settings);
+		const out = await { preview, area, print, binArea, bin, binPrint, scan, scanPrint }[kind](order, settings);
 		const move = [];
 		(out.parts || []).forEach((p) => p.pos && move.push(p.pos.buffer, p.nrm.buffer, p.index.buffer));
 		self.postMessage(Object.assign({ id }, out), move);

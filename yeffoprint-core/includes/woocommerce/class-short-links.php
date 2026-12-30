@@ -346,14 +346,16 @@ class YeffoPrint_Short_Links {
 	 * Called by staff screens only. The order's customer owns the link, so
 	 * they can point the printed labels somewhere else in My Account › QR
 	 * Links. $create false only looks up a link made earlier.
+	 * $always: the customer asked for a link they can change (class-print-scan.php),
+	 * so it is used even when theirs is as short.
 	 */
-	public static function for_print( \WC_Order $order, string $url, string $label = '', bool $create = true ): string {
+	public static function for_print( \WC_Order $order, string $url, string $label = '', bool $create = true, bool $always = false ): string {
 		$url = trim( $url );
 		$own = self::own_code( $url );
 		if ( '' !== $own ) {
 			return self::qr_url( $own ); // Capitals: the compact kind of QR code, however it was typed.
 		}
-		if ( ! preg_match( '#^(https?://|www\.)\S+$#i', $url ) || ! self::makes_smaller_code( $url ) ) {
+		if ( ! preg_match( '#^(https?://|www\.)\S+$#i', $url ) || ( ! $always && ! self::makes_smaller_code( $url ) ) ) {
 			return $url;
 		}
 
@@ -381,7 +383,7 @@ class YeffoPrint_Short_Links {
 	}
 
 	/** The code in one of our own yeffodesign.com/v/CODE links, or ''. */
-	private static function own_code( string $url ): string {
+	public static function own_code( string $url ): string {
 		$home = preg_replace( '#^https?://(www\.)?#i', '', untrailingslashit( home_url() ) );
 		return preg_match( '#^https?://(?:www\.)?' . preg_quote( $home, '#' ) . '/v/([A-Za-z0-9]{4,10})/?$#i', $url, $m ) ? $m[1] : '';
 	}

@@ -728,6 +728,9 @@ class YeffoPrint_Print_Meta {
 		if ( YeffoPrint_Print_Bins::settings( $print_id ) ) {
 			return YeffoPrint_Print_Bins::price( $print_id, $size );
 		}
+		if ( YeffoPrint_Print_Scan::settings( $print_id ) ) {
+			return YeffoPrint_Print_Scan::price( $print_id, $size );
+		}
 
 		foreach ( self::get_size_options( $print_id ) as $option ) {
 			if ( $option['name'] === $size ) {
@@ -750,6 +753,9 @@ class YeffoPrint_Print_Meta {
 		}
 		if ( YeffoPrint_Print_Bins::settings( $print_id ) ) {
 			return YeffoPrint_Print_Bins::from_price( $print_id );
+		}
+		if ( YeffoPrint_Print_Scan::settings( $print_id ) ) {
+			return YeffoPrint_Print_Scan::from_price( $print_id );
 		}
 
 		$options = self::get_size_options( $print_id );
@@ -863,6 +869,7 @@ class YeffoPrint_Print_Meta {
 		$size_options = self::get_size_options( $print_id );
 		$vault        = YeffoPrint_Print_Vault::settings( $print_id );
 		$bins         = YeffoPrint_Print_Bins::settings( $print_id );
+		$scan         = YeffoPrint_Print_Scan::settings( $print_id );
 
 		return [
 			'id'           => $post->ID,
@@ -881,6 +888,8 @@ class YeffoPrint_Print_Meta {
 			'vault'        => $vault ? YeffoPrint_Print_Vault::page_payload( $print_id, $vault ) : null,
 			// Sizes, patterns and prices of the stacking bins, null for any other item.
 			'bins'         => $bins ? YeffoPrint_Print_Bins::page_payload( $print_id, $bins ) : null,
+			// Which YeffoScan stand it is and its prices, null for any other item.
+			'scan'         => $scan ? YeffoPrint_Print_Scan::page_payload( $print_id, $scan ) : null,
 			'slots'        => $slots,
 			'sold_out'     => self::no_colors( $print_id ),
 		];
@@ -953,6 +962,9 @@ class YeffoPrint_Print_Meta {
 		}
 		if ( YeffoPrint_Print_Bins::settings( $print_id ) ) {
 			return YeffoPrint_Print_Bins::resolve_size( $size );
+		}
+		if ( YeffoPrint_Print_Scan::settings( $print_id ) ) {
+			return YeffoPrint_Print_Scan::resolve_size( $print_id, $size );
 		}
 
 		$sizes = self::get_sizes( $print_id );
@@ -1163,7 +1175,7 @@ class YeffoPrint_Print_Meta {
 	/** The printed piece a color choice belongs to. Lid text and images are always part of the piece called 'lid'. */
 	private static function piece( int $print_id, string $name, string $part ): string {
 		if ( '' !== $part ) {
-			return YeffoPrint_Print_Vault::PIECES[ $part ] ?? YeffoPrint_Print_Bins::PIECES[ $part ] ?? YeffoPrint_Print_Covers::PIECES[ $part ] ?? $part;
+			return YeffoPrint_Print_Vault::PIECES[ $part ] ?? YeffoPrint_Print_Bins::PIECES[ $part ] ?? YeffoPrint_Print_Scan::PIECES[ $part ] ?? YeffoPrint_Print_Covers::PIECES[ $part ] ?? $part;
 		}
 		return 0 === strcasecmp( trim( $name ), trim( self::get_addons( $print_id )['area'] ) ) ? 'lid' : 'own:' . $name;
 	}
@@ -1316,6 +1328,11 @@ class YeffoPrint_Print_Meta {
 		$front = (string) ( $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_FRONT_TEXT ] ?? '' );
 		if ( '' !== $front ) {
 			$rows[] = [ 'label' => YeffoPrint_Print_Bins::settings( $print_id ) ? __( 'Name on the sides', 'yeffoprint-core' ) : __( 'Front text', 'yeffoprint-core' ), 'value' => $front, 'url' => '' ];
+		}
+
+		$scan = $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_SCAN ] ?? null;
+		if ( $scan ) {
+			$rows = array_merge( $rows, YeffoPrint_Print_Scan::rows( $scan, $scan['kind'] ) );
 		}
 
 		$photo = $cart_item[ YeffoPrint_Cart_Item_Keys::PRINT_PHOTO ] ?? null;
