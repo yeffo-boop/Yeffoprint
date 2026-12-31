@@ -1,5 +1,7 @@
 # Current handoff
 
+**Open: spools that load themselves from the AMS (2026-12-30), branch claude/project-thread-02bqdm, 0.9.133.** See docs/SITE.md "Spools that load themselves". Tested on a throwaway WordPress install by posting made-up reports (25 cases, page on desktop and phone, a real photo lookup) and by rendering the Home Assistant settings with Jinja; not with a real printer. H3C slot sensor names are a guess. Next: Jeff says merge, check it's live, he pastes the new settings in Home Assistant, watch the first swaps (false questions after a printer restart would mean `BLIP` is too short).
+
 **Open: YeffoPlay (2026-12-30), branch claude/project-thread-sthx0w, 0.9.130.** See docs/SITE.md "YeffoPlay". Tested on a throwaway WordPress install (six pages, phone size on four, cart, a stand-in paid order, eleven print files) and site-check; sliced in PrusaSlicer, nothing printed, no file opened in Bambu Studio. Next: Jeff OKs prices and says merge, check it's live, publish the six drafts, and he buys switches, key rings and sticky dots.
 
 **Open: YeffoMarket (PR #639, 0.9.129), live and on sale 2026-12-29.** Nothing printed yet. Next: after Jeff's test print fix any fit in market-kit.js.

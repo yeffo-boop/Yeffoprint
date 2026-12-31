@@ -192,8 +192,9 @@
 		for ( var n = 1; n <= p.slots; n++ ) {
 			var key = p.name + '-' + n;
 			var s = inSlot( key );
+			var asked = ( data.asks || [] ).some( function ( a ) { return a.slot === key; } );
 			html += '<a class="ypn-fl-slot" href="#/filament/' + ( s ? 'spool-' + s.id : 'slot-' + key ) + '">' + ( s ? spoolDisc( s, 40 ) : disc( '#000', 0, 40 ) ) +
-				'<span><small>Slot ' + n + '</small><b>' + ( s ? esc( filament( s.filament_id ).name ) : 'Empty' ) + '</b><small>' + ( s ? g( s.grams ) : 'Load a spool' ) + '</small></span></a>';
+				'<span><small>Slot ' + n + '</small><b>' + ( asked ? 'Which spool?' : s ? esc( filament( s.filament_id ).name ) : 'Empty' ) + '</b><small>' + ( asked ? 'Loaded, not named' : s ? g( s.grams ) : 'Load a spool' ) + '</small></span></a>';
 		}
 		return '<div class="ypn-fl-printer"><div><h3>' + esc( p.name ) + '</h3><small>' + ( p.busy ? state.replace( p.job, esc( p.job ) ) : state ) + '</small></div><div class="ypn-fl-slots">' + html + '</div></div>';
 	}
@@ -246,6 +247,25 @@
 		} ).join( '' );
 	}
 
+	/** The AMS says something went in, but not which of our spools it is. */
+	function asksHtml() {
+		return ( data.asks || [] ).map( function ( a ) {
+			var now = inSlot( a.slot );
+			var rest = data.spools.filter( function ( s ) { return 'active' === s.status && a.likely.indexOf( s.id ) < 0 && ( ! now || s.id !== now.id ); } );
+			function pick( id, label ) {
+				return act( 'ask-load', label, ' data-id="' + id + '" data-slot="' + escAttr( a.slot ) + '"' );
+			}
+			return '<form class="ypn-card ypn-fl-alert ypn-fl-ask" data-fl-form="ask" data-slot="' + escAttr( a.slot ) + '"><div><b>Which spool is in ' + esc( slotName( a.slot ) ) + '?</b><small>The printer says ' + ( a.type ? esc( a.type ) : 'no type set' ) + ( a.color ? ', ' + esc( a.color ) : '' ) + ( a.hex ? ' ' + dot( a.hex ) : '' ) + '</small></div>' +
+				'<div class="ypn-fl-acts">' + ( now ? pick( now.id, 'Still ' + esc( filament( now.filament_id ).name ) ) : '' ) + a.likely.filter( function ( id ) { return spool( id ) && ( ! now || id !== now.id ); } ).map( function ( id ) {
+					var f = filament( spool( id ).filament_id );
+					return pick( id, dot( f.hex ) + ' ' + esc( f.name ) + ' <small>' + esc( [ f.brand, null === spool( id ).grams ? '' : g( spool( id ).grams ) ].filter( Boolean ).join( ', ' ) ) + '</small>' );
+				} ).join( '' ) + '</div>' +
+				'<div class="ypn-fl-acts">' + ( rest.length ? '<select name="spool" aria-label="Another spool">' + options( [ [ '', 'Another spool' ] ].concat( rest.map( function ( s ) {
+					return [ s.id, filament( s.filament_id ).name + ( filament( s.filament_id ).brand ? ' (' + filament( s.filament_id ).brand + ')' : '' ) + ', ' + where( s ) + ', ' + g( s.grams ) ];
+				} ) ), '' ) + '</select><button type="submit" class="ypn-btn ypn-btn--primary">Load it</button>' : '' ) + link( 'add', 'It’s a new spool' ) + act( 'slot-skip', 'Ignore', ' data-slot="' + escAttr( a.slot ) + '"' ) + '</div></form>';
+		} ).join( '' );
+	}
+
 	function useRow( l, withSpool ) {
 		var kinds = { print: 'Printer', order: 'Order', weighed: '', added: '', empty: '', unknown: 'Unknown spool', skipped: 'Ignored' };
 		var sub = [ withSpool && l.filament_id ? filament( l.filament_id ).name : '', kinds[ l.kind ], when( l.at ) ].filter( Boolean ).join( ' · ' );
@@ -269,7 +289,7 @@
 				'<section class="ypn-card"><h3 class="ypn-card__title">To print</h3>' + toPrintHtml() + '</section>';
 		}
 		return head +
-			shortHtml() + unknownHtml() +
+			shortHtml() + asksHtml() + unknownHtml() +
 			'<section class="ypn-card ypn-fl-printers">' + data.printers.map( printerRow ).join( '' ) + '</section>' +
 			'<div class="ypn-fl-cols"><div><div class="ypn-fl-head"><h3 class="ypn-card__title">Your filament</h3><div class="ypn-fl-chips">' + FILTERS.map( function ( f ) {
 				return act( 'filter', f[ 1 ], ' data-filter="' + f[ 0 ] + '" aria-pressed="' + ( filter === f[ 0 ] ) + '"', 'ypn-chip' + ( filter === f[ 0 ] ? ' is-on' : '' ) );
@@ -348,6 +368,7 @@
 			'<form class="ypn-card ypn-fl-form" data-fl-form="details" data-id="' + s.id + '"><h3 class="ypn-card__title">Details</h3>' + select( 'Filament', 'filament_id', filamentOptions( s.filament_id ) ) +
 				'<div class="ypn-fl-two">' + field( 'Filament on a full spool (g)', 'full', s.full ) + field( 'Price paid ($)', 'price', s.price || '' ) + '</div>' +
 				'<label class="ypn-fl-f"><span>Sticker code</span><input type="text" name="tag" maxlength="12" value="' + escAttr( s.tag ) + '" placeholder="None" autocapitalize="characters"></label>' +
+				( s.chip ? '<p class="ypn-muted">The AMS knows this spool by its chip and loads it here by itself. ' + act( 'forget-chip', 'Wrong spool? Forget the chip', ' data-id="' + s.id + '"', 'ypn-more' ) + '</p>' : '' ) +
 				'<p class="ypn-fl-acts"><button type="submit" class="ypn-btn">Save details</button>' + ( gone ? '' : act( 'dried', 'I dried it today', ' data-id="' + s.id + '"' ) + act( 'empty', 'It’s empty', ' data-id="' + s.id + '"' ) ) + act( 'remove', 'Added by mistake', ' data-id="' + s.id + '"', 'ypn-more' ) + '</p>' +
 				( ! gone && since && Date.now() - new Date( since ) > data.settings.dry_days * 864e5 ? '<p class="ypn-fl-warn">Open for more than ' + plural( data.settings.dry_days, 'day', 'days' ) + ' since it was last dry.</p>' : '' ) + '</form>' +
 			'<section class="ypn-card"><h3 class="ypn-card__title">History</h3><div data-fl-log><p class="ypn-muted">Loading…</p></div></section>';
@@ -470,13 +491,18 @@
 	};
 
 	var newKey = '';
+	/** What Home Assistant calls each AMS slot. */
+	function trayNames( p, e ) {
+		return Array.apply( null, new Array( p.slots ) ).map( function ( x, i ) { return e + '_ams_1_tray_' + ( i + 1 ); } );
+	}
+
 	function yaml() {
 		return '# configuration.yaml\nrest_command:\n  yeffo_filament:\n    url: "' + data.endpoint + '"\n    method: post\n    headers:\n      X-YP-Filament-Key: !secret yeffo_filament_key\n    content_type: "application/json"\n    payload: "{{ report | to_json }}"\n\nautomation yeffo_filament:\n' +
 			data.printers.map( function ( p ) {
 				var input = document.querySelector( '[data-prefix="' + p.id + '"]' );
 				var e = 'sensor.' + ( input && /^[a-z0-9_]+$/.test( input.value ) ? input.value : p.id );
-				return '  - id: yeffo_filament_' + p.id + '\n    alias: "Filament report: ' + p.name + '"\n    mode: queued\n    triggers:\n      - trigger: state\n        entity_id: ' + e + '_print_status\n      - trigger: time_pattern\n        minutes: "/5"\n    actions:\n      - action: rest_command.yeffo_filament\n        data:\n          report:\n            printer: ' + p.id +
-					'\n            status: "{{ states(\'' + e + '_print_status\') }}"\n            name: "{{ states(\'' + e + '_task_name\') }}"\n            progress: "{{ states(\'' + e + '_print_progress\') }}"\n            weight: "{{ states(\'' + e + '_print_weight\') }}"\n            slots: "{{ dict(states.' + e + '_print_weight.attributes) | to_json if states.' + e + '_print_weight else \'{}\' }}"\n';
+				return '  - id: yeffo_filament_' + p.id + '\n    alias: "Filament report: ' + p.name + '"\n    mode: queued\n    triggers:\n      - trigger: state\n        entity_id: ' + e + '_print_status\n      - trigger: state\n        entity_id:\n' + trayNames( p, e ).map( function ( t ) { return '          - ' + t; } ).join( '\n' ) + '\n      - trigger: time_pattern\n        minutes: "/5"\n    actions:\n      - action: rest_command.yeffo_filament\n        data:\n          report:\n            printer: ' + p.id +
+					'\n            status: "{{ states(\'' + e + '_print_status\') }}"\n            name: "{{ states(\'' + e + '_task_name\') }}"\n            progress: "{{ states(\'' + e + '_print_progress\') }}"\n            weight: "{{ states(\'' + e + '_print_weight\') }}"\n            slots: "{{ dict(states.' + e + '_print_weight.attributes) | to_json if states.' + e + '_print_weight else \'{}\' }}"\n            trays: >-\n              {% set ns = namespace(all=[]) %}\n              {% for n in range(1, ' + ( p.slots + 1 ) + ') %}\n              {% set t = \'' + e + '_ams_1_tray_\' ~ n %}\n              {% if states(t) not in [\'unknown\', \'unavailable\'] %}\n              {% set ns.all = ns.all + [{\'slot\': n, \'empty\': state_attr(t, \'empty\'), \'uuid\': state_attr(t, \'tray_uuid\'), \'type\': state_attr(t, \'type\'), \'name\': state_attr(t, \'name\'), \'color\': state_attr(t, \'color\'), \'cols\': state_attr(t, \'cols\'), \'color_name\': state_attr(t, \'color_name\'), \'weight\': state_attr(t, \'tray_weight\'), \'remain\': state_attr(t, \'remain\'), \'remain_enabled\': state_attr(t, \'remain_enabled\')}] %}\n              {% endif %}\n              {% endfor %}\n              {{ ns.all | to_json }}\n';
 			} ).join( '' );
 	}
 
@@ -484,7 +510,7 @@
 		return back() + '<section class="ypn-card"><h3 class="ypn-card__title">Printers</h3>' + data.printers.map( function ( p ) {
 				return '<div class="ypn-fl-row"><div><b>' + esc( p.name ) + '</b><small>' + ( p.seen ? 'Last heard from ' + when( p.seen ) + ( p.status ? ', ' + esc( p.status ) : '' ) : 'Hasn’t reported yet' ) + '</small></div></div>';
 			} ).join( '' ) + '<p class="ypn-muted">' + ( data.connected ? 'Grams come off your spools as prints finish.' : 'Until a printer reports, pressing Printed on an order takes its grams off your spools.' ) + '</p></section>' +
-			'<section class="ypn-card"><h3 class="ypn-card__title">Connect your home server</h3><p>Home Assistant, with its Bambu Lab integration, tells this page what each print used. Your printers stay on Bambu’s cloud.</p>' +
+			'<section class="ypn-card"><h3 class="ypn-card__title">Connect your home server</h3><p>Home Assistant, with its Bambu Lab integration, tells this page what each print used and what’s in the AMS. Bambu’s own spools load themselves here, and a new one is added to your list and the shop. For other brands this page asks which spool went in. Your printers stay on Bambu’s cloud.</p>' +
 			'<h4>1. Key</h4>' + ( newKey ? '<p>Put this in Home Assistant’s <code>secrets.yaml</code>. It’s shown once.</p><pre class="ypn-fl-code">yeffo_filament_key: "' + esc( newKey ) + '"</pre>' + act( 'copy', 'Copy', ' data-text="' + escAttr( 'yeffo_filament_key: "' + newKey + '"' ) + '"' )
 				: '<p class="ypn-muted">' + ( data.has_key ? 'A key is set. Making a new one stops the old one.' : 'It can only report prints, nothing else.' ) + '</p>' + act( 'key', data.has_key ? 'Make a new key' : 'Make a key' ) ) +
 			'<h4>2. Settings</h4><p class="ypn-muted">The name each printer’s sensors start with in Home Assistant:</p><div class="ypn-fl-two">' + data.printers.map( function ( p ) {
@@ -573,6 +599,11 @@
 			window.scrollTo( 0, 0 );
 		}
 
+		/** Which spool is in a slot. When another one came out, ask where that went. */
+		function answer( button, id, slot ) {
+			return run( button, post( 'load', { id: id, slot: slot } ), function ( r ) { return r.previous ? loaded( r ) : draw(); } );
+		}
+
 		function copy( button, text ) {
 			( navigator.clipboard ? navigator.clipboard.writeText( text ) : Promise.reject() ).then( function () {
 				var label = button.textContent;
@@ -607,6 +638,9 @@
 				}
 			},
 			load: function ( b ) { run( b, post( 'load', { id: +b.getAttribute( 'data-id' ), slot: b.getAttribute( 'data-slot' ) } ), loaded ); },
+			'ask-load': function ( b ) { answer( b, +b.getAttribute( 'data-id' ), b.getAttribute( 'data-slot' ) ); },
+			'slot-skip': function ( b ) { run( b, post( 'slot-skip', { slot: b.getAttribute( 'data-slot' ) } ) ); },
+			'forget-chip': function ( b ) { run( b, post( 'forget-chip', { id: +b.getAttribute( 'data-id' ) } ) ); },
 			'undo-load': function ( b ) { run( b, post( 'undo-load', undo ), function () { last = null; go( '' ); } ); },
 			ordered: function ( b ) { run( b, post( 'ordered', { id: +b.getAttribute( 'data-id' ), qty: +b.parentNode.querySelector( '[data-qty]' ).value || 1 } ) ); },
 			'not-ordered': function ( b ) { run( b, post( 'ordered', { id: +b.getAttribute( 'data-id' ), qty: 0 } ) ); },
@@ -728,6 +762,9 @@
 					return Promise.reject( new Error( 'Pick which spool it was.' ) );
 				}
 				return post( 'assign', { id: +f.getAttribute( 'data-id' ), spool: +v.spool, remember: !! v.remember } ).then( draw );
+			},
+			ask: function ( f, v ) {
+				return v.spool ? answer( null, +v.spool, f.getAttribute( 'data-slot' ) ) : Promise.reject( new Error( 'Pick which spool it is.' ) );
 			},
 			alerts: function ( f, v ) {
 				var alerts = {};
