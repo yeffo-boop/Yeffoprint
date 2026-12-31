@@ -85,6 +85,26 @@ class YeffoPrint_Filament_Colors {
 		return false;
 	}
 
+	/** What this brand calls a color of this type, '' when none is close enough. */
+	public static function name_for( string $brand, string $line, string $hex ): string {
+		if ( ! preg_match( '/^#[0-9a-f]{6}$/i', $hex ) ) {
+			return '';
+		}
+		$rgb  = array_map( 'hexdec', str_split( substr( $hex, 1 ), 2 ) );
+		$best = [ 12.0, '' ];
+		foreach ( self::rows() as $r ) {
+			if ( self::brand( $r[0] ) !== self::brand( $brand ) || self::words( $r[1] ) !== self::words( $line ) || 6 !== strlen( $r[3] ) ) {
+				continue;
+			}
+			$far = 0;
+			foreach ( str_split( $r[3], 2 ) as $i => $part ) {
+				$far += ( hexdec( $part ) - $rgb[ $i ] ) ** 2;
+			}
+			$best = sqrt( $far ) < $best[0] ? [ sqrt( $far ), $r[2] ] : $best;
+		}
+		return $best[1];
+	}
+
 	/** The one that is this brand, material and color, or null. */
 	public static function match( string $brand, string $line, string $name ): ?array {
 		$key = self::brand( $brand );

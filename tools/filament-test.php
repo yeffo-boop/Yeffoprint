@@ -7,6 +7,9 @@ define( 'ABSPATH', __DIR__ );
 function get_option( $key, $default = false ) { return $default; }
 
 require __DIR__ . '/../yeffoprint-core/includes/filament/class-filament-stock.php';
+function sanitize_text_field( $v ) { return trim( (string) $v ); }
+function rest_sanitize_boolean( $v ) { return is_string( $v ) ? ! in_array( strtolower( $v ), [ 'false', '0', '' ], true ) : (bool) $v; }
+require __DIR__ . '/../yeffoprint-core/includes/filament/class-filament-trays.php';
 require __DIR__ . '/../yeffoprint-core/includes/woocommerce/class-print-vault.php';
 require __DIR__ . '/../yeffoprint-core/includes/filament/class-filament-colors.php';
 if ( ! class_exists( 'YeffoPrint_Print_Meta' ) ) {
@@ -25,6 +28,17 @@ foreach ( [ 'ams 1 tray 3' => 'P1S-3', 'ams tray 2' => 'P1S-2', 'ams 1 tray 9' =
 }
 $check( 'H3C-9' === YeffoPrint_Filament_Stock::slot_for( 'h3c', 'ams 3h tray 9' ), 'H3C reads its ninth slot' );
 $check( 13 === count( YeffoPrint_Filament_Stock::slots() ), '13 slots in all' );
+
+// What the AMS says is in a slot, and which color on the list that is.
+$tray = [ 'slot' => 2, 'empty' => false, 'uuid' => str_repeat( 'a1', 16 ), 'type' => 'PLA', 'name' => 'Bambu PLA Silk+', 'color' => '#BA9594FF', 'cols' => [ '#BA9594FF' ], 'color_name' => 'Rose Gold', 'weight' => '1000', 'remain' => 12, 'remain_enabled' => true ];
+$read = YeffoPrint_Filament_Trays::read( $tray, 'p1s' );
+$check( 'P1S-2' === $read['slot'] && 'PLA Silk+' === $read['line'] && '#ba9594' === $read['hex'] && 120.0 === $read['grams'] && 32 === strlen( $read['uuid'] ), 'A Bambu spool in the AMS is read' );
+$check( '' === YeffoPrint_Filament_Trays::read( [ 'uuid' => str_repeat( '0', 32 ) ] + $tray, 'p1s' )['uuid'], 'All zeros is no chip' );
+$check( null === YeffoPrint_Filament_Trays::read( [ 'remain_enabled' => false ] + $tray, 'p1s' )['grams'] && null === YeffoPrint_Filament_Trays::read( [ 'remain' => -1 ] + $tray, 'p1s' )['grams'], 'No reading is no grams' );
+$check( null === YeffoPrint_Filament_Trays::read( [ 'slot' => 5 ] + $tray, 'p1s' ) && null === YeffoPrint_Filament_Trays::read( [ 'empty' => null ] + $tray, 'p1s' ), 'A slot that is not there is skipped' );
+$check( YeffoPrint_Filament_Trays::same_color( $read, 'Bambu Lab', 'PLA Silk+', 'Rose Gold Silk', '#000000' ), 'Rose Gold Silk is Rose Gold in PLA Silk+' );
+$check( ! YeffoPrint_Filament_Trays::same_color( $read, 'Elegoo', 'PLA Silk+', 'Rose Gold', '#ba9594' ) && ! YeffoPrint_Filament_Trays::same_color( $read, 'Bambu Lab', 'PLA Basic', 'Rose Gold', '#ba9594' ) && ! YeffoPrint_Filament_Trays::same_color( $read, 'Bambu Lab', 'PLA Silk+', 'Gold', '#ba9594' ), 'Another brand, type or color is not' );
+$check( 'Light Gray' === YeffoPrint_Filament_Colors::name_for( 'Bambu Lab', 'PLA Basic', '#d1d3d5' ), 'A shade without a name gets the brand’s own' );
 
 foreach ( [ [ 'Elegoo', 'PLA', 'Orange', '#fd7c18' ], [ 'Soylein', 'PLA', 'Matte Fluorite', '#69f793' ], [ 'Ambrosia Filament', 'PLA', 'Quadra Teal', '#009ca6' ], [ 'Overture', 'ASA', 'Black', '#000000' ], [ 'Nobody', 'PLA', 'Orange', '' ] ] as [ $brand, $line, $name, $hex ] ) {
 	$check( $hex === ( YeffoPrint_Filament_Colors::match( $brand, $line, $name )['colors'][0] ?? '' ), "$brand $line $name is \"$hex\" on the filament list" );

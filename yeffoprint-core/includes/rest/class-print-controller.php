@@ -65,7 +65,16 @@ class YeffoPrint_Print_Controller {
 	 * links without an extension (Bambu's end in ".media").
 	 */
 	public function import_filament_image( \WP_REST_Request $request ) {
-		$url = esc_url_raw( trim( (string) $request->get_param( 'url' ) ) );
+		$image_id = self::copy_image( trim( (string) $request->get_param( 'url' ) ), (string) $request->get_param( 'name' ) );
+		return is_wp_error( $image_id ) ? $image_id : rest_ensure_response( [
+			'id'  => $image_id,
+			'url' => (string) wp_get_attachment_image_url( $image_id, 'medium_large' ),
+		] );
+	}
+
+	/** Copies a picture into the Media Library. @return int|\WP_Error attachment id */
+	public static function copy_image( string $url, string $title ) {
+		$url = esc_url_raw( $url );
 		if ( ! $url || ! wp_http_validate_url( $url ) ) {
 			return new \WP_Error( 'yeffoprint_filament_image_url', __( 'Paste a full image link starting with https://', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
@@ -87,22 +96,18 @@ class YeffoPrint_Print_Controller {
 			return new \WP_Error( 'yeffoprint_filament_image_type', __( 'That link isn’t a JPG, PNG, WebP or GIF image. Right-click the photo on the brand’s page and copy the image address.', 'yeffoprint-core' ), [ 'status' => 400 ] );
 		}
 
-		$name  = sanitize_file_name( (string) $request->get_param( 'name' ) );
+		$name  = sanitize_file_name( $title );
 		$file  = [
 			'name'     => ( '' !== $name ? $name : 'filament' ) . '.' . $types[ $mime ],
 			'tmp_name' => $tmp,
 		];
-		$image_id = media_handle_sideload( $file, 0, (string) $request->get_param( 'name' ) );
+		$image_id = media_handle_sideload( $file, 0, $title );
 
 		if ( is_wp_error( $image_id ) ) {
 			wp_delete_file( $tmp );
-			return $image_id;
 		}
 
-		return rest_ensure_response( [
-			'id'  => $image_id,
-			'url' => (string) wp_get_attachment_image_url( $image_id, 'medium_large' ),
-		] );
+		return $image_id;
 	}
 
 	public function item( \WP_REST_Request $request ) {

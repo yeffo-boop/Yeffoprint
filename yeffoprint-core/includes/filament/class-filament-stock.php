@@ -8,7 +8,8 @@
  *  - spools: one row per spool. `grams` NULL = nobody has said how much is on
  *    it yet; it then counts as unknown, never as empty. `slot` is a printer
  *    slot key ("P1S-1"), `place` a shelf. Spools are never deleted, only
- *    marked empty or removed.
+ *    marked empty or removed. `rfid` is the chip of a Bambu spool, by which
+ *    the AMS knows it (class-filament-trays.php).
  *  - log: every gram that came or went. `ref` is unique when set, which is
  *    what makes a printer report safe to send twice. A print from a slot with
  *    no spool in it is logged as kind 'unknown' with spool 0 until staff say
@@ -37,7 +38,7 @@ class YeffoPrint_Filament_Stock {
 	/** When the first spool was added: orders paid before that never take grams by themselves. */
 	public const SINCE_OPTION = 'yeffoprint_filament_since';
 
-	private const DB_VERSION        = '1.0';
+	private const DB_VERSION        = '1.1';
 	private const DB_VERSION_OPTION = 'yeffoprint_filament_db_version';
 
 	/** A spool tap waits this long for a slot tap. */
@@ -51,6 +52,8 @@ class YeffoPrint_Filament_Stock {
 		'reorder' => [ 'A filament hits its reorder point', true ],
 		'short'   => [ 'A paid order needs more than I have', true ],
 		'unknown' => [ 'A print used an unknown spool', true ],
+		'slot'    => [ 'A spool went into the AMS and I can’t tell which', true ],
+		'added'   => [ 'A new Bambu spool added itself', true ],
 		'wait'    => [ 'A shop color changes its wait', false ],
 		'dry'     => [ 'An open spool needs drying', false ],
 	];
@@ -100,6 +103,7 @@ class YeffoPrint_Filament_Stock {
 			place VARCHAR(60) NOT NULL DEFAULT '',
 			slot VARCHAR(20) NOT NULL DEFAULT '',
 			tag VARCHAR(12) NOT NULL DEFAULT '',
+			rfid VARCHAR(32) NOT NULL DEFAULT '',
 			status VARCHAR(10) NOT NULL DEFAULT 'active',
 			opened_at DATETIME NULL,
 			dried_at DATETIME NULL,
@@ -201,6 +205,7 @@ class YeffoPrint_Filament_Stock {
 			'place'       => (string) $r['place'],
 			'slot'        => (string) $r['slot'],
 			'tag'         => (string) $r['tag'],
+			'chip'        => '' !== (string) ( $r['rfid'] ?? '' ),
 			'status'      => (string) $r['status'],
 			'opened'      => $iso( $r['opened_at'] ),
 			'dried'       => $iso( $r['dried_at'] ),
@@ -228,6 +233,28 @@ class YeffoPrint_Filament_Stock {
 		}
 		$row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::spools_table() . " WHERE {$column} = %s AND status = 'active' ORDER BY id DESC", $value ), ARRAY_A ); // phpcs:ignore WordPress.DB
 		return $row ? self::row( $row ) : null;
+	}
+
+	/** The spool in a printer slot. */
+	public static function in_slot( string $slot ): ?array {
+		return self::spool_by( 'slot', $slot );
+	}
+
+	/** The spool with this Bambu chip, an empty one too. */
+	public static function by_chip( string $uuid ): ?array {
+		global $wpdb;
+		$row = '' === $uuid ? null : $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM ' . self::spools_table() . " WHERE rfid = %s AND status <> 'removed' ORDER BY id DESC", $uuid ), ARRAY_A ); // phpcs:ignore WordPress.DB
+		return $row ? self::row( $row ) : null;
+	}
+
+	/** A chip sits on one spool: it leaves any other one. '' = forget it. */
+	public static function set_chip( int $id, string $uuid ): bool {
+		global $wpdb;
+		if ( '' !== $uuid ) {
+			$wpdb->update( self::spools_table(), [ 'rfid' => '' ], [ 'rfid' => $uuid ] ); // phpcs:ignore WordPress.DB
+		}
+		self::update( $id, [ 'rfid' => $uuid ] );
+		return true;
 	}
 
 	/** Newest first. $spool_id 0 = every spool. */
@@ -347,8 +374,8 @@ class YeffoPrint_Filament_Stock {
 		return is_numeric( $value ) ? max( 0.0, min( 20000.0, round( (float) $value, 1 ) ) ) : null;
 	}
 
-	/** Adds a spool ( id 0 ) or changes its details. Its grams change through weigh(). @return int|\WP_Error spool id */
-	public static function save( array $in ) {
+	/** Adds a spool ( id 0 ) or changes its details. Its grams change through weigh(). $source 'ams' = it added itself. @return int|\WP_Error spool id */
+	public static function save( array $in, string $source = '' ) {
 		global $wpdb;
 		$id       = absint( $in['id'] ?? 0 );
 		$old      = self::spool( $id );
@@ -383,7 +410,7 @@ class YeffoPrint_Filament_Stock {
 			return new \WP_Error( 'yeffoprint_filament', __( 'The spool wasn’t saved. Try again.', 'yeffoprint-core' ), [ 'status' => 500 ] );
 		}
 		add_option( self::SINCE_OPTION, time(), '', false );
-		self::write_log( [ 'spool_id' => $id, 'filament_id' => $filament, 'grams' => $grams ?? 0, 'kind' => 'added', 'note' => __( 'New spool', 'yeffoprint-core' ) ] );
+		self::write_log( [ 'spool_id' => $id, 'filament_id' => $filament, 'grams' => $grams ?? 0, 'kind' => 'added', 'note' => 'ams' === $source ? __( 'New spool, read by the AMS', 'yeffoprint-core' ) : __( 'New spool', 'yeffoprint-core' ), 'source' => $source ] );
 		YeffoPrint_Filament_Orders::arrived( $filament );
 		YeffoPrint_Meta_Catalog_Feed::flush(); // 3D prints may be back in stock.
 		YeffoPrint_Filament_Orders::changed();
@@ -391,7 +418,7 @@ class YeffoPrint_Filament_Stock {
 	}
 
 	/** Sets what's on a spool: `grams` of filament, or `gross` from the scale less its empty spool. @return true|\WP_Error */
-	public static function weigh( int $id, array $in ) {
+	public static function weigh( int $id, array $in, string $note = '' ) {
 		$spool = self::spool( $id );
 		if ( ! $spool ) {
 			return self::error( __( 'That spool was not found.', 'yeffoprint-core' ) );
@@ -405,7 +432,7 @@ class YeffoPrint_Filament_Stock {
 		if ( $grams < 0 ) {
 			return self::error( __( 'That’s less than the empty spool weighs. Check both numbers.', 'yeffoprint-core' ) );
 		}
-		self::write_log( [ 'spool_id' => $id, 'filament_id' => $spool['filament_id'], 'grams' => $grams - (float) $spool['grams'], 'kind' => 'weighed', 'note' => null !== $gross ? __( 'Weighed on the scale', 'yeffoprint-core' ) : __( 'Set by hand', 'yeffoprint-core' ) ] );
+		self::write_log( [ 'spool_id' => $id, 'filament_id' => $spool['filament_id'], 'grams' => $grams - (float) $spool['grams'], 'kind' => 'weighed', 'note' => '' !== $note ? $note : ( null !== $gross ? __( 'Weighed on the scale', 'yeffoprint-core' ) : __( 'Set by hand', 'yeffoprint-core' ) ) ] );
 		self::update( $id, [ 'grams' => $grams, 'tare_g' => (int) $tare, 'status' => 'active' ] );
 		return true;
 	}
@@ -448,11 +475,11 @@ class YeffoPrint_Filament_Stock {
 
 	/**
 	 * Loads a spool in a printer slot. Whatever was there comes out with no
-	 * place, for staff to say where it went.
+	 * place, for staff to say where it went. $by_printer: the AMS said so.
 	 *
 	 * @return array|\WP_Error { type: 'loaded', slot, spool, previous, undo }
 	 */
-	public static function load( int $id, string $slot ) {
+	public static function load( int $id, string $slot, bool $by_printer = false ) {
 		$spool = self::spool( $id );
 		if ( ! $spool || 'active' !== $spool['status'] ) {
 			return self::error( __( 'That spool was not found, or it’s marked empty.', 'yeffoprint-core' ) );
@@ -468,6 +495,9 @@ class YeffoPrint_Filament_Stock {
 			self::update( $previous['id'], [ 'slot' => '', 'place' => '' ] );
 		}
 		self::update( $id, array_merge( [ 'slot' => $slot, 'place' => '' ], '' === $spool['opened'] ? [ 'opened_at' => self::now() ] : [] ) );
+		if ( ! $by_printer ) {
+			YeffoPrint_Filament_Trays::staff_loaded( $slot, $id );
+		}
 		return [
 			'type'     => 'loaded',
 			'slot'     => $slot,
@@ -675,7 +705,8 @@ class YeffoPrint_Filament_Stock {
 
 	/**
 	 * What a printer is doing, sent every few minutes and on every change:
-	 * { printer, status, name, progress, weight, slots: { "AMS 1 Tray 1": 38.2, … } }
+	 * { printer, status, name, progress, weight, slots: { "AMS 1 Tray 1": 38.2, … },
+	 *   trays: [ what each AMS slot holds, for YeffoPrint_Filament_Trays ] }
 	 *
 	 * The site follows the job itself, because the printer's own start time
 	 * drifts and it can go offline for a moment as a print ends: a busy
@@ -730,6 +761,7 @@ class YeffoPrint_Filament_Stock {
 		// Anything else (offline, unknown) says nothing about the print.
 		$all[ $printer ] = $now;
 		update_option( self::LIVE_OPTION, $all, false );
+		YeffoPrint_Filament_Trays::report( $printer, $in['trays'] ?? null, $now );
 		return [ 'ok' => true, 'taken' => $done ];
 	}
 

@@ -576,7 +576,7 @@ class YeffoPrint_Filament_Orders {
 		$settings = YeffoPrint_Filament_Stock::settings();
 		$saved    = get_option( self::ALERT_OPTION, [] );
 		$told     = is_array( $saved ) ? $saved : [];
-		$due      = [ 'reorder' => [], 'short' => [], 'unknown' => [], 'wait' => (array) ( $told['wait_due'] ?? [] ), 'dry' => [] ];
+		$due      = [ 'reorder' => [], 'short' => [], 'unknown' => [], 'slot' => [], 'added' => [], 'wait' => (array) ( $told['wait_due'] ?? [] ), 'dry' => [] ];
 
 		foreach ( $filaments as $id => $f ) {
 			if ( $f['active'] && $f['low'] && ! $f['on_order']['qty'] ) {
@@ -597,6 +597,19 @@ class YeffoPrint_Filament_Orders {
 			/* translators: 1: print name, 2: grams, 3: slot */
 			$due['unknown'][ $line['id'] ] = sprintf( __( '%1$s used %2$d g from %3$s', 'yeffoprint-core' ), $line['note'], (int) round( -$line['grams'] ), str_replace( '|', ' ', $line['source'] ) );
 		}
+		foreach ( YeffoPrint_Filament_Trays::asks() as $ask ) {
+			if ( $ask['told'] ) {
+				/* translators: 1: printer slot, 2: filament type */
+				$due['slot'][ $ask['slot'] . ':' . $ask['at'] ] = sprintf( __( '%1$s, %2$s', 'yeffoprint-core' ), str_replace( '-', ' slot ', $ask['slot'] ), $ask['type'] ?: __( 'type not set', 'yeffoprint-core' ) );
+			}
+		}
+		foreach ( YeffoPrint_Filament_Stock::log( 40 ) as $line ) {
+			if ( 'added' === $line['kind'] && 'ams' === $line['source'] && time() - strtotime( $line['at'] ) < 2 * DAY_IN_SECONDS ) {
+				$f = $filaments[ $line['filament_id'] ] ?? null;
+				/* translators: 1: type, 2: color */
+				$due['added'][ $line['id'] ] = $f ? sprintf( $f['for_sale'] ? __( '%1$s %2$s is on your list and in the shop', 'yeffoprint-core' ) : __( '%1$s %2$s is on your list', 'yeffoprint-core' ), $f['line'], $f['name'] ) : '';
+			}
+		}
 		foreach ( YeffoPrint_Filament_Stock::spools() as $spool ) {
 			$from = strtotime( $spool['dried'] ?: $spool['opened'] );
 			if ( 'active' === $spool['status'] && $from && time() - $from > $settings['dry_days'] * DAY_IN_SECONDS ) {
@@ -608,10 +621,12 @@ class YeffoPrint_Filament_Orders {
 			'reorder' => __( 'Time to reorder filament', 'yeffoprint-core' ),
 			'short'   => __( 'Not enough filament for a paid order', 'yeffoprint-core' ),
 			'unknown' => __( 'Which spool was that?', 'yeffoprint-core' ),
+			'slot'    => __( 'Which spool did you load?', 'yeffoprint-core' ),
+			'added'   => __( 'New Bambu spool added', 'yeffoprint-core' ),
 			'wait'    => __( 'Shop wait changed', 'yeffoprint-core' ),
 			'dry'     => __( 'Spools that need drying', 'yeffoprint-core' ),
 		];
-		$pages  = [ 'reorder' => 'reorder', 'short' => 'reorder', 'unknown' => '', 'wait' => 'shop', 'dry' => '' ];
+		$pages  = [ 'reorder' => 'reorder', 'short' => 'reorder', 'unknown' => '', 'slot' => '', 'added' => '', 'wait' => 'shop', 'dry' => '' ];
 		$awake  = (int) wp_date( 'G' ) >= 7 && (int) wp_date( 'G' ) < 21;
 		$next   = [ 'wait_due' => [] ];
 		foreach ( $due as $kind => $lines ) {
