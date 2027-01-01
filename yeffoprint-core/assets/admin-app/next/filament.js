@@ -266,6 +266,17 @@
 		} ).join( '' );
 	}
 
+	/** A printer has no scale: it can call a part-used spool full. */
+	function fullAskHtml( id ) {
+		var s = spool( id );
+		if ( ! s || ( data.full_asks || [] ).indexOf( id ) < 0 ) {
+			return '';
+		}
+		var tare = s.tare || 250; // It has Bambu's chip, and their empty spools weigh that.
+		return '<form class="ypn-card ypn-fl-alert ypn-fl-ask" data-fl-form="weigh" data-id="' + id + '"><div><b>Is this ' + esc( filament( s.filament_id ).name ) + ' spool new?</b><small>' + esc( where( s ) ) + '. The printer calls it full, but it has no scale and can say that about a part-used spool too. If it’s not new, weigh it, spool and all. The ' + g( tare ) + ' for the empty spool is taken off for you.</small></div>' +
+			'<div class="ypn-fl-acts"><input type="hidden" name="tare" value="' + tare + '">' + act( 'is-new', 'It’s new, ' + g( s.full ), ' data-id="' + id + '"' ) + '<input type="number" name="gross" min="0" step="any" inputmode="decimal" placeholder="Grams on the scale" aria-label="Grams on the scale, spool and all"><button type="submit" class="ypn-btn ypn-btn--primary">Save weight</button></div></form>';
+	}
+
 	function useRow( l, withSpool ) {
 		var kinds = { print: 'Printer', order: 'Order', weighed: '', added: '', empty: '', unknown: 'Unknown spool', skipped: 'Ignored' };
 		var sub = [ withSpool && l.filament_id ? filament( l.filament_id ).name : '', kinds[ l.kind ], when( l.at ) ].filter( Boolean ).join( ' · ' );
@@ -289,7 +300,7 @@
 				'<section class="ypn-card"><h3 class="ypn-card__title">To print</h3>' + toPrintHtml() + '</section>';
 		}
 		return head +
-			shortHtml() + asksHtml() + unknownHtml() +
+			shortHtml() + asksHtml() + ( data.full_asks || [] ).map( fullAskHtml ).join( '' ) + unknownHtml() +
 			'<section class="ypn-card ypn-fl-printers">' + data.printers.map( printerRow ).join( '' ) + '</section>' +
 			'<div class="ypn-fl-cols"><div><div class="ypn-fl-head"><h3 class="ypn-card__title">Your filament</h3><div class="ypn-fl-chips">' + FILTERS.map( function ( f ) {
 				return act( 'filter', f[ 1 ], ' data-filter="' + f[ 0 ] + '" aria-pressed="' + ( filter === f[ 0 ] ) + '"', 'ypn-chip' + ( filter === f[ 0 ] ? ' is-on' : '' ) );
@@ -358,7 +369,7 @@
 		} ).catch( function () {} );
 		var since = s.dried || s.opened;
 		var gone = 'empty' === s.status;
-		return back( f.name, 'color-' + f.id ) + '<section class="ypn-card ypn-fl-hero">' + spoolDisc( s, 84 ) + '<div><h3>' + title( f ) + '</h3><p class="ypn-fl-big">' + g( s.grams ) + '</p><p class="ypn-muted">' + esc( where( s ) ) +
+		return back( f.name, 'color-' + f.id ) + fullAskHtml( s.id ) + '<section class="ypn-card ypn-fl-hero">' + spoolDisc( s, 84 ) + '<div><h3>' + title( f ) + '</h3><p class="ypn-fl-big">' + g( s.grams ) + '</p><p class="ypn-muted">' + esc( where( s ) ) +
 				( s.opened ? ' · opened ' + day( s.opened ) : '' ) + ( s.dried ? ' · dried ' + day( s.dried ) : '' ) + ( s.price ? ' · $' + s.price.toFixed( 2 ) : '' ) + '</p>' +
 				( f.held ? '<p class="ypn-muted">Paid orders need ' + g( f.held ) + ' of this color.</p>' : '' ) + '</div></section>' +
 			( gone ? '' : '<section class="ypn-card"><h3 class="ypn-card__title">Move it</h3><p class="ypn-fl-acts">' + link( 'load-' + s.id, 'Load in a printer', 'ypn-btn ypn-btn--primary' ) +
@@ -633,6 +644,7 @@
 			},
 			load: function ( b ) { run( b, post( 'load', { id: +b.getAttribute( 'data-id' ), slot: b.getAttribute( 'data-slot' ) } ), loaded ); },
 			'ask-load': function ( b ) { answer( b, +b.getAttribute( 'data-id' ), b.getAttribute( 'data-slot' ) ); },
+			'is-new': function ( b ) { run( b, post( 'is-new', { id: +b.getAttribute( 'data-id' ) } ) ); },
 			'slot-skip': function ( b ) { run( b, post( 'slot-skip', { slot: b.getAttribute( 'data-slot' ) } ) ); },
 			'forget-chip': function ( b ) { run( b, post( 'forget-chip', { id: +b.getAttribute( 'data-id' ) } ) ); },
 			'undo-load': function ( b ) { run( b, post( 'undo-load', undo ), function () { last = null; go( '' ); } ); },

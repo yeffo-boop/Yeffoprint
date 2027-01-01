@@ -457,6 +457,7 @@ class YeffoPrint_Filament_Stock {
 		}
 		self::write_log( [ 'spool_id' => $id, 'filament_id' => $spool['filament_id'], 'grams' => $grams - (float) $spool['grams'], 'kind' => 'weighed', 'note' => '' !== $note ? $note : ( null !== $gross ? __( 'Weighed on the scale', 'yeffoprint-core' ) : __( 'Set by hand', 'yeffoprint-core' ) ) ] );
 		self::update( $id, [ 'grams' => $grams, 'tare_g' => (int) $tare, 'status' => 'active' ] );
+		YeffoPrint_Filament_Trays::full_answered( $id );
 		return true;
 	}
 
