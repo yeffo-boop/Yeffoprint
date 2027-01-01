@@ -493,29 +493,31 @@
 	var newKey = '';
 	/** What Home Assistant calls each AMS slot. */
 	function trayNames( p, e ) {
-		return Array.apply( null, new Array( p.slots ) ).map( function ( x, i ) { return e + '_ams_1_tray_' + ( i + 1 ); } );
+		return Array.apply( null, new Array( p.slots ) ).map( function ( x, i ) { return e + '_' + p.ams + '_tray_' + ( i + 1 ); } );
 	}
 
+	/** Only printers Home Assistant has: sensors that aren't there would just report nothing. */
 	function yaml() {
-		return '# configuration.yaml\nrest_command:\n  yeffo_filament:\n    url: "' + data.endpoint + '"\n    method: post\n    headers:\n      X-YP-Filament-Key: !secret yeffo_filament_key\n    content_type: "application/json"\n    payload: "{{ report | to_json }}"\n\nautomation yeffo_filament:\n' +
-			data.printers.map( function ( p ) {
-				var input = document.querySelector( '[data-prefix="' + p.id + '"]' );
-				var e = 'sensor.' + ( input && /^[a-z0-9_]+$/.test( input.value ) ? input.value : p.id );
+		var ready = data.printers.filter( function ( p ) { return p.sensor; } );
+		return ! ready.length ? '' : '# configuration.yaml\nrest_command:\n  yeffo_filament:\n    url: "' + data.endpoint + '"\n    method: post\n    headers:\n      X-YP-Filament-Key: !secret yeffo_filament_key\n    content_type: "application/json"\n    payload: "{{ report | to_json }}"\n\nautomation yeffo_filament:\n' +
+			ready.map( function ( p ) {
+				var e = 'sensor.' + p.sensor;
 				return '  - id: yeffo_filament_' + p.id + '\n    alias: "Filament report: ' + p.name + '"\n    mode: queued\n    triggers:\n      - trigger: state\n        entity_id: ' + e + '_print_status\n      - trigger: state\n        entity_id:\n' + trayNames( p, e ).map( function ( t ) { return '          - ' + t; } ).join( '\n' ) + '\n      - trigger: time_pattern\n        minutes: "/5"\n    actions:\n      - action: rest_command.yeffo_filament\n        data:\n          report:\n            printer: ' + p.id +
-					'\n            status: "{{ states(\'' + e + '_print_status\') }}"\n            name: "{{ states(\'' + e + '_task_name\') }}"\n            progress: "{{ states(\'' + e + '_print_progress\') }}"\n            weight: "{{ states(\'' + e + '_print_weight\') }}"\n            slots: "{{ dict(states.' + e + '_print_weight.attributes) | to_json if states.' + e + '_print_weight else \'{}\' }}"\n            trays: >-\n              {% set ns = namespace(all=[]) %}\n              {% for n in range(1, ' + ( p.slots + 1 ) + ') %}\n              {% set t = \'' + e + '_ams_1_tray_\' ~ n %}\n              {% if states(t) not in [\'unknown\', \'unavailable\'] %}\n              {% set ns.all = ns.all + [{\'slot\': n, \'empty\': state_attr(t, \'empty\'), \'uuid\': state_attr(t, \'tray_uuid\'), \'type\': state_attr(t, \'type\'), \'name\': state_attr(t, \'name\'), \'color\': state_attr(t, \'color\'), \'cols\': state_attr(t, \'cols\'), \'color_name\': state_attr(t, \'color_name\'), \'weight\': state_attr(t, \'tray_weight\'), \'remain\': state_attr(t, \'remain\'), \'remain_enabled\': state_attr(t, \'remain_enabled\')}] %}\n              {% endif %}\n              {% endfor %}\n              {{ ns.all | to_json }}\n';
+					'\n            status: "{{ states(\'' + e + '_print_status\') }}"\n            name: "{{ states(\'' + e + '_task_name\') }}"\n            progress: "{{ states(\'' + e + '_print_progress\') }}"\n            weight: "{{ states(\'' + e + '_print_weight\') }}"\n            slots: "{{ dict(states.' + e + '_print_weight.attributes) | to_json if states.' + e + '_print_weight else \'{}\' }}"\n            trays: >-\n              {% set ns = namespace(all=[]) %}\n              {% for n in range(1, ' + ( p.slots + 1 ) + ') %}\n              {% set t = \'' + e + '_' + p.ams + '_tray_\' ~ n %}\n              {% if states(t) not in [\'unknown\', \'unavailable\'] %}\n              {% set ns.all = ns.all + [{\'slot\': n, \'empty\': state_attr(t, \'empty\'), \'uuid\': state_attr(t, \'tray_uuid\'), \'type\': state_attr(t, \'type\'), \'name\': state_attr(t, \'name\'), \'color\': state_attr(t, \'color\'), \'cols\': state_attr(t, \'cols\'), \'color_name\': state_attr(t, \'color_name\'), \'weight\': state_attr(t, \'tray_weight\'), \'remain\': state_attr(t, \'remain\'), \'left\': state_attr(t, \'remaining_weight_g\'), \'remain_enabled\': state_attr(t, \'remain_enabled\')}] %}\n              {% endif %}\n              {% endfor %}\n              {{ ns.all | to_json }}\n';
 			} ).join( '' );
 	}
 
 	screens.printers = function () {
 		return back() + '<section class="ypn-card"><h3 class="ypn-card__title">Printers</h3>' + data.printers.map( function ( p ) {
-				return '<div class="ypn-fl-row"><div><b>' + esc( p.name ) + '</b><small>' + ( p.seen ? 'Last heard from ' + when( p.seen ) + ( p.status ? ', ' + esc( p.status ) : '' ) : 'Hasn’t reported yet' ) + '</small></div></div>';
+				return '<div class="ypn-fl-row"><div><b>' + esc( p.name ) + '</b><small>' + ( p.seen ? 'Last heard from ' + when( p.seen ) + ( p.status ? ', ' + esc( p.status ) : '' ) + ( p.trays ? '' : '. What’s in its AMS isn’t coming through yet: paste the newest settings below.' ) : 'Hasn’t reported yet' ) + '</small></div></div>';
 			} ).join( '' ) + '<p class="ypn-muted">' + ( data.connected ? 'Grams come off your spools as prints finish.' : 'Until a printer reports, pressing Printed on an order takes its grams off your spools.' ) + '</p></section>' +
 			'<section class="ypn-card"><h3 class="ypn-card__title">Connect your home server</h3><p>Home Assistant, with its Bambu Lab integration, tells this page what each print used and what’s in the AMS. Bambu’s own spools load themselves here, and a new one is added to your list and the shop. For other brands this page asks which spool went in. Your printers stay on Bambu’s cloud.</p>' +
 			'<h4>1. Key</h4>' + ( newKey ? '<p>Put this in Home Assistant’s <code>secrets.yaml</code>. It’s shown once.</p><pre class="ypn-fl-code">yeffo_filament_key: "' + esc( newKey ) + '"</pre>' + act( 'copy', 'Copy', ' data-text="' + escAttr( 'yeffo_filament_key: "' + newKey + '"' ) + '"' )
 				: '<p class="ypn-muted">' + ( data.has_key ? 'A key is set. Making a new one stops the old one.' : 'It can only report prints, nothing else.' ) + '</p>' + act( 'key', data.has_key ? 'Make a new key' : 'Make a key' ) ) +
-			'<h4>2. Settings</h4><p class="ypn-muted">The name each printer’s sensors start with in Home Assistant:</p><div class="ypn-fl-two">' + data.printers.map( function ( p ) {
-				return '<label class="ypn-fl-f"><span>' + esc( p.name ) + '</span><input type="text" data-prefix="' + p.id + '" value="' + p.id + '" autocapitalize="off" spellcheck="false"></label>';
-			} ).join( '' ) + '</div><p class="ypn-muted">Paste this in <code>configuration.yaml</code> and restart Home Assistant.</p><pre class="ypn-fl-code" data-fl-yaml></pre>' + act( 'copy-yaml', 'Copy' ) + '</section>';
+			'<h4>2. Your printers</h4><p class="ypn-muted">Add each printer to Home Assistant’s Bambu Lab integration (3.0 or newer for the H3C). Then type its serial number here, or paste the name of any of its sensors.</p><form data-fl-form="sensors"><div class="ypn-fl-two">' + data.printers.map( function ( p ) {
+				return '<label class="ypn-fl-f"><span>' + esc( p.name ) + '</span><input type="text" name="' + p.id + '" value="' + escAttr( p.sensor ) + '" placeholder="' + p.id + '_serial number" autocapitalize="off" autocomplete="off" spellcheck="false"></label>';
+			} ).join( '' ) + '</div><button type="submit" class="ypn-btn">Save printers</button></form>' +
+			'<h4>3. Settings</h4>' + ( yaml() ? '<p class="ypn-muted">Paste this in <code>configuration.yaml</code> in place of the older copy, then restart Home Assistant.' + data.printers.filter( function ( p ) { return ! p.sensor; } ).map( function ( p ) { return ' The ' + esc( p.name ) + ' isn’t in it until its box above is filled in.'; } ).join( '' ) + '</p><pre class="ypn-fl-code">' + esc( yaml() ) + '</pre>' + act( 'copy-yaml', 'Copy' ) : '<p class="ypn-muted">Save a printer above and its settings show here.</p>' ) + '</section>';
 	};
 
 	/** Spools running short for paid orders. */
@@ -551,16 +553,8 @@
 		function draw() {
 			if ( document.body.contains( view ) ) {
 				view.innerHTML = '<div class="ypn-fl">' + ( last ? loadedHtml( last ) : screens[ name ]( parts[ 2 ], view ) ) + '</div>';
-				drawYaml();
 				var add = view.querySelector( '[data-fl-form="add"]' );
 				look = add ? YP.filamentFields.bind( add ) : null;
-			}
-		}
-
-		function drawYaml() {
-			var pre = view.querySelector( '[data-fl-yaml]' );
-			if ( pre ) {
-				pre.textContent = yaml();
 			}
 		}
 
@@ -719,9 +713,6 @@
 			if ( e.target.hasAttribute( 'data-pick' ) ) {
 				estimate( e.target.form );
 			}
-			if ( e.target.hasAttribute( 'data-prefix' ) ) {
-				drawYaml();
-			}
 		} );
 
 		/** One request after another: each answer has to be the newest. */
@@ -775,6 +766,14 @@
 				var own = Array.prototype.filter.call( f.querySelectorAll( '[data-own]' ), function ( input ) { return input.value !== input.getAttribute( 'data-was' ); } )
 					.map( function ( input ) { return { id: +input.getAttribute( 'data-own' ), reorder_at: input.value }; } );
 				return post( 'settings', { reorder_at: v.reorder_at } ).then( function () { return each( own, function ( one ) { return post( 'filament', one ); } ); } ).then( draw );
+			},
+			sensors: function ( f, v ) {
+				return post( 'settings', { sensors: v } ).then( function () {
+					var bad = data.printers.filter( function ( p ) { return ( v[ p.id ] || '' ).trim() && ! p.sensor; } );
+					if ( bad.length ) {
+						throw new Error( 'That isn’t a serial number or a sensor name: ' + bad.map( function ( p ) { return p.name; } ).join( ', ' ) );
+					}
+				} ).then( draw );
 			},
 			scale: function ( f, v ) { return saveScale( f, v.total ); },
 			grams: function ( f ) {

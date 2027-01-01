@@ -58,9 +58,10 @@ class YeffoPrint_Filament_Stock {
 		'dry'     => [ 'An open spool needs drying', false ],
 	];
 
+	/** 'ams' = what Home Assistant calls the unit in its slot sensors: sensor.h3c_SERIAL_ams_3h_tray_9. */
 	public const PRINTERS = [
-		'p1s' => [ 'name' => 'P1S', 'slots' => 4 ],
-		'h3c' => [ 'name' => 'H3C', 'slots' => 9 ],
+		'p1s' => [ 'name' => 'P1S', 'slots' => 4, 'ams' => 'ams_1' ],
+		'h3c' => [ 'name' => 'H3C', 'slots' => 9, 'ams' => 'ams_3h' ],
 	];
 
 	private const BUSY = [ 'running', 'pause', 'prepare', 'slicing' ];
@@ -150,6 +151,8 @@ class YeffoPrint_Filament_Stock {
 			'alerts'     => $alerts,
 			// "h3c|ams 1 tray 9" => "H3C-9": slot names a printer used that slot_for() couldn't read.
 			'slot_names' => (array) ( $saved['slot_names'] ?? [] ),
+			// "h3c" => "h3c_SERIAL": what each printer's sensors start with in Home Assistant.
+			'sensors'    => array_intersect_key( (array) ( $saved['sensors'] ?? [] ), self::PRINTERS ),
 		];
 	}
 
@@ -169,11 +172,31 @@ class YeffoPrint_Filament_Stock {
 				$now['alerts'][ $key ] = rest_sanitize_boolean( $in['alerts'][ $key ] );
 			}
 		}
+		foreach ( array_keys( self::PRINTERS ) as $printer ) {
+			if ( is_string( $in['sensors'][ $printer ] ?? null ) ) {
+				$now['sensors'][ $printer ] = self::sensor_start( $printer, $in['sensors'][ $printer ] );
+			}
+		}
 		if ( isset( $in['slot_names'] ) ) {
 			$now['slot_names'] = $in['slot_names'];
 		}
 		update_option( self::OPTION, $now, false );
 		return self::settings();
+	}
+
+	/** What a printer's sensors start with, from its serial number or any one of its sensors. '' when it's neither. */
+	public static function sensor_start( string $printer, string $typed ): string {
+		$text = strtolower( trim( $typed ) );
+		$text = (string) preg_replace( '/^sensor\./', '', $text );
+		$text = trim( (string) preg_replace( '/[^a-z0-9]+/', '_', $text ), '_' );
+		$text = (string) preg_replace( '/_(?:print_(?:status|progress|weight)|task_name|ams_[a-z0-9_]+)$/', '', $text );
+		// Any other sensor of a printer that kept the name the integration gave it.
+		$text = (string) preg_replace( '/^(' . $printer . '_[a-z0-9]{12,20})_.+$/', '$1', $text );
+		// A bare serial number: the integration puts the model in front.
+		if ( preg_match( '/^(?=.*\d)[a-z0-9]{12,20}$/', $text ) ) {
+			$text = $printer . '_' . $text;
+		}
+		return strlen( $text ) <= 80 && $text !== $printer ? $text : '';
 	}
 
 	/** Every slot key: P1S-1 … P1S-4, H3C-1 … H3C-9. @return array<string,string> slot key => printer id */
@@ -759,6 +782,9 @@ class YeffoPrint_Filament_Stock {
 			}
 		}
 		// Anything else (offline, unknown) says nothing about the print.
+		if ( empty( $now['status'] ) ) {
+			unset( $now['seen'] ); // Home Assistant has the settings but not this printer: nothing was ever heard from it.
+		}
 		$all[ $printer ] = $now;
 		update_option( self::LIVE_OPTION, $all, false );
 		YeffoPrint_Filament_Trays::report( $printer, $in['trays'] ?? null, $now );
