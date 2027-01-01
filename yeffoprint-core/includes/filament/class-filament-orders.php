@@ -603,11 +603,12 @@ class YeffoPrint_Filament_Orders {
 				$due['slot'][ $ask['slot'] . ':' . $ask['at'] ] = sprintf( __( '%1$s, %2$s', 'yeffoprint-core' ), str_replace( '-', ' slot ', $ask['slot'] ), $ask['type'] ?: __( 'type not set', 'yeffoprint-core' ) );
 			}
 		}
+		$full = YeffoPrint_Filament_Trays::full_asks();
 		foreach ( YeffoPrint_Filament_Stock::log( 40 ) as $line ) {
 			if ( 'added' === $line['kind'] && 'ams' === $line['source'] && time() - strtotime( $line['at'] ) < 2 * DAY_IN_SECONDS ) {
 				$f = $filaments[ $line['filament_id'] ] ?? null;
 				/* translators: 1: type, 2: color */
-				$due['added'][ $line['id'] ] = $f ? sprintf( $f['for_sale'] ? __( '%1$s %2$s is on your list and in the shop', 'yeffoprint-core' ) : __( '%1$s %2$s is on your list', 'yeffoprint-core' ), $f['line'], $f['name'] ) : '';
+				$due['added'][ $line['id'] ] = $f ? sprintf( $f['for_sale'] ? __( '%1$s %2$s is on your list and in the shop', 'yeffoprint-core' ) : __( '%1$s %2$s is on your list', 'yeffoprint-core' ), $f['line'], $f['name'] ) . ( in_array( $line['spool_id'], $full, true ) ? '. ' . __( 'Is it a new spool, or should you weigh it?', 'yeffoprint-core' ) : '' ) : '';
 			}
 		}
 		foreach ( YeffoPrint_Filament_Stock::spools() as $spool ) {

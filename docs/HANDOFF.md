@@ -1,6 +1,8 @@
 # Current handoff
 
-**Open: H3C printer (2026-12-31), branch claude/project-thread-cc7yas, 0.9.134.** See docs/SITE.md "H3C printer". Sensor names read from ha-bambulab's source; tested on a throwaway WordPress install by rendering the Home Assistant settings with made-up H3C sensors and posting them (not there yet, printing, finished); not with the real printer. Next: once live Jeff adds the H3C to Home Assistant, saves both serial numbers on Filament > Printers, pastes the settings, then one test print (check its grams came off the right slots).
+**Open: "Is this spool new?" (2026-12-31), branch claude/project-thread-cc7yas, 0.9.135.** See docs/SITE.md. Tested on a throwaway WordPress install with made-up P1S and H3C reports and the page on desktop and phone; not with a real printer. Next: Jeff says merge, check it's live.
+
+**Open: H3C printer (PR #644, 0.9.134), live and reporting 2026-12-31.** Its first Bambu spool loaded itself. Next: check that a real print's grams come off its spool.
 
 **Open: spools that load themselves from the AMS (2026-12-30), branch claude/project-thread-02bqdm, 0.9.133.** See docs/SITE.md "Spools that load themselves". Tested on a throwaway WordPress install by posting made-up reports (25 cases, page on desktop and phone, a real photo lookup) and by rendering the Home Assistant settings with Jinja; not with a real printer. Live and working on his P1S since 2026-12-30. Next: watch the first swaps (false questions after a printer restart would mean `BLIP` is too short).
 

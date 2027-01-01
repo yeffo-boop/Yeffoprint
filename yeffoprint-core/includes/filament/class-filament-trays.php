@@ -14,7 +14,8 @@
  * staff are asked which spool went in.
  *
  * Grams: ours stay the count. The AMS estimate only fills in a spool nobody
- * has weighed.
+ * has weighed. Printers have no scale and can call a part-used spool full, so
+ * one read as full is kept as that and staff are asked: new, or weigh it?
  */
 
 defined( 'ABSPATH' ) || exit;
@@ -23,6 +24,8 @@ class YeffoPrint_Filament_Trays {
 
 	/** Slot key => what the printer last said, and whether staff still have to say which spool it is. */
 	private const OPTION = 'yeffoprint_filament_trays';
+	/** Spool ids the AMS called full that nobody has confirmed or weighed. */
+	private const FULL   = 'yeffoprint_filament_full';
 	private const LOCK   = 'yeffoprint_filament_trays';
 	private const PHOTO  = 'yeffoprint_filament_photo';
 
@@ -187,6 +190,7 @@ class YeffoPrint_Filament_Trays {
 		}
 		$grams = null === $tray['grams'] ? null : round( $tray['grams'] + $used, 1 );
 		$id    = $fits[0]['id'] ?? 0;
+		$read  = ! $id || null === $fits[0]['grams'];
 		if ( ! $id ) {
 			$filament = self::filament( $tray );
 			$id       = $filament ? YeffoPrint_Filament_Stock::save( [ 'filament_id' => $filament, 'grams' => $grams, 'full' => $tray['full'], 'tare' => self::EMPTY_TARE ], 'ams' ) : 0;
@@ -195,6 +199,9 @@ class YeffoPrint_Filament_Trays {
 			}
 		} elseif ( null === $fits[0]['grams'] && null !== $grams ) {
 			YeffoPrint_Filament_Stock::weigh( $id, [ 'grams' => $grams ], __( 'Read by the AMS', 'yeffoprint-core' ) );
+		}
+		if ( $read && self::is_full( $grams, $tray['full'] ) ) {
+			update_option( self::FULL, array_values( array_unique( array_merge( self::full_ids(), [ $id ] ) ) ), false );
 		}
 		YeffoPrint_Filament_Stock::set_chip( $id, $tray['uuid'] );
 		return ! is_wp_error( YeffoPrint_Filament_Stock::load( $id, $tray['slot'], true ) );
@@ -345,6 +352,31 @@ class YeffoPrint_Filament_Trays {
 			];
 		}
 		return $out;
+	}
+
+	/** Whether the AMS calls this a full spool. It may have printed a little since. */
+	public static function is_full( ?float $grams, int $full ): bool {
+		return null !== $grams && $grams >= $full * 0.99;
+	}
+
+	/** @return int[] */
+	private static function full_ids(): array {
+		return array_map( 'intval', (array) get_option( self::FULL, [] ) );
+	}
+
+	/** Spools to ask about: new, or should they be weighed? @return int[] */
+	public static function full_asks(): array {
+		$ids = self::full_ids();
+		return $ids ? array_values( array_filter( $ids, static fn( int $id ): bool => 'active' === ( YeffoPrint_Filament_Stock::spool( $id )['status'] ?? '' ) ) ) : [];
+	}
+
+	/** Staff said it's new, or weighed it. */
+	public static function full_answered( int $spool_id ): bool {
+		$ids = self::full_ids();
+		if ( in_array( $spool_id, $ids, true ) ) {
+			update_option( self::FULL, array_values( array_diff( $ids, [ $spool_id ] ) ), false );
+		}
+		return true;
 	}
 
 	/** Staff put this spool in this slot on the site. */
