@@ -107,6 +107,9 @@ class YeffoPrint_Admin_Filament_Controller {
 				'id'       => $id,
 				'name'     => $printer['name'],
 				'slots'    => $printer['slots'],
+				'ams'      => $printer['ams'],
+				'sensor'   => YeffoPrint_Filament_Stock::settings()['sensors'][ $id ] ?? '',
+				'trays'    => YeffoPrint_Filament_Trays::reported( $id ),
 				'seen'     => empty( $now['seen'] ) ? '' : gmdate( 'c', (int) $now['seen'] ),
 				'status'   => (string) ( $now['status'] ?? '' ),
 				'job'      => ! empty( $now['job'] ) ? (string) $now['name'] : '',
@@ -116,7 +119,7 @@ class YeffoPrint_Admin_Filament_Controller {
 			];
 		}
 		return [
-			'settings'  => array_diff_key( YeffoPrint_Filament_Stock::settings(), [ 'slot_names' => 1 ] ),
+			'settings'  => array_diff_key( YeffoPrint_Filament_Stock::settings(), [ 'slot_names' => 1, 'sensors' => 1 ] ),
 			'alerts'    => array_map( static fn( array $a ): string => $a[0], YeffoPrint_Filament_Stock::ALERTS ),
 			'printers'  => $printers,
 			'connected' => YeffoPrint_Filament_Stock::connected(),

@@ -5630,7 +5630,7 @@ a.ypn-floor__step:focus {
 .ypn-fl-f { display: flex; flex-direction: column; gap: 5px; margin-bottom: 12px; }
 .ypn-fl-f > span { color: var(--ypn-mute); font-size: 13px; }
 .ypn-fl-form { max-width: 620px; }
-.ypn-fl-two { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; align-items: end; }
+.ypn-fl-two { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 200px), 1fr)); gap: 12px; align-items: end; }
 .ypn-fl-picks { display: grid; grid-template-columns: repeat(auto-fill, minmax(130px, 1fr)); gap: 0 12px; align-items: end; }
 .ypn-fl-picks label:has(select) { grid-column: span 2; }
 .ypn-fl-fix { margin-top: 14px; }

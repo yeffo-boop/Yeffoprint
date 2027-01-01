@@ -66,6 +66,8 @@ class YeffoPrint_Filament_Trays {
 		$uuid = strtoupper( $text( 'uuid' ) );
 		$line = trim( (string) preg_replace( '/^bambu(?: lab)?\s+/i', '', $text( 'name' ) ?: $text( 'type' ) ) );
 		$left = is_numeric( $raw['remain'] ?? null ) ? (float) $raw['remain'] : -1.0;
+		// The H3C says the grams themselves, other printers only a percent.
+		$kept = is_numeric( $raw['left'] ?? null ) && (float) $raw['left'] > 0 ? min( 10000.0, round( (float) $raw['left'], 1 ) ) : null;
 		$full = is_numeric( $raw['weight'] ?? null ) && (float) $raw['weight'] >= 100 ? min( 10000, (int) $raw['weight'] ) : 1000;
 		return [
 			'slot'  => YeffoPrint_Filament_Stock::PRINTERS[ $printer ]['name'] . '-' . $n,
@@ -78,7 +80,7 @@ class YeffoPrint_Filament_Trays {
 			'hex'   => $hex( $raw['color'] ?? '' ),
 			'cols'  => $cols,
 			'full'  => $full,
-			'grams' => $left > 0 && $left <= 100 && rest_sanitize_boolean( $raw['remain_enabled'] ?? true ) ? round( $full * $left / 100, 1 ) : null,
+			'grams' => $kept ?? ( $left > 0 && $left <= 100 && rest_sanitize_boolean( $raw['remain_enabled'] ?? true ) ? round( $full * $left / 100, 1 ) : null ),
 		];
 	}
 
@@ -298,6 +300,11 @@ class YeffoPrint_Filament_Trays {
 				update_post_meta( $filament_id, YeffoPrint_Print_Meta::FOCUS, $found['focus'] );
 			}
 		}
+	}
+
+	/** Whether this printer's slots have ever come through. */
+	public static function reported( string $printer ): bool {
+		return (bool) array_intersect_key( self::state(), array_filter( YeffoPrint_Filament_Stock::slots(), static fn( string $p ): bool => $p === $printer ) );
 	}
 
 	/* ---------- Asking staff ---------- */
